@@ -1,0 +1,219 @@
+"""Safe HTTP fetcher with strict timeouts and streaming size limits (T02).
+
+Enforces Blueprint Section 3.2 and Section 4.1:
+- Explicit connect and read timeouts (defaults: 3s connect, 10s read)
+- Maximum response body limit (default: 2 MB) with early streaming abort
+- Conditional HTTP requests using ETag / Last-Modified
+- Structured error handling: timeouts, 429 with Retry-After, 401/403, 404, 5xx
+"""
+
+from __future__ import annotations
+
+from email.utils import parsedate_to_datetime
+import time
+from typing import Any
+
+import httpx
+
+from war_alarm.collector.base import CollectorTarget, HTTPResponsePayload
+from war_alarm.config import Settings, get_settings
+from war_alarm.domain.enums import CollectionFailureType
+
+DEFAULT_USER_AGENT = "WarAlarm-OSINT-Collector/0.1.0 (+https://github.com/leeon3345/warAlarm)"
+
+
+class HTTPFetchError(Exception):
+    """Normalized exception raised by HTTP fetcher with classified failure type."""
+
+    def __init__(
+        self,
+        *,
+        failure_type: CollectionFailureType,
+        message: str,
+        status_code: int | None = None,
+        retry_after_seconds: int | None = None,
+        raw_sample: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.failure_type = failure_type
+        self.message = message
+        self.status_code = status_code
+        self.retry_after_seconds = retry_after_seconds
+        self.raw_sample = raw_sample
+
+
+def parse_retry_after(header_value: str | None) -> int | None:
+    """Parse HTTP Retry-After header into integer seconds (RFC 7231 / RFC 9110)."""
+    if not header_value or not header_value.strip():
+        return None
+    raw = header_value.strip()
+    # 1. Delta-seconds
+    if raw.isdigit():
+        return max(0, int(raw))
+    # 2. HTTP-date
+    try:
+        dt = parsedate_to_datetime(raw)
+        delta = (dt.timestamp() - time.time())
+        return max(0, int(delta))
+    except Exception:
+        return None
+
+
+class SafeHTTPFetcher:
+    """Production-grade HTTP client with streaming limits and conditional headers."""
+
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        *,
+        transport: httpx.BaseTransport | None = None,
+        default_headers: dict[str, str] | None = None,
+    ) -> None:
+        self._settings = settings or get_settings()
+        self._transport = transport
+        self._default_headers = default_headers or {
+            "User-Agent": DEFAULT_USER_AGENT,
+            "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+        }
+
+    def fetch(self, target: CollectorTarget) -> HTTPResponsePayload:
+        """Execute HTTP request against target with timeouts, conditional headers, and streaming limit."""
+        connect_timeout = (
+            target.http_connect_timeout_sec
+            if target.http_connect_timeout_sec is not None
+            else self._settings.http_connect_timeout_sec
+        )
+        read_timeout = (
+            target.http_read_timeout_sec
+            if target.http_read_timeout_sec is not None
+            else self._settings.http_read_timeout_sec
+        )
+        max_bytes = (
+            target.max_response_bytes
+            if target.max_response_bytes is not None
+            else self._settings.max_response_bytes
+        )
+
+        timeout = httpx.Timeout(
+            timeout=connect_timeout + read_timeout,
+            connect=connect_timeout,
+            read=read_timeout,
+            write=read_timeout,
+        )
+
+        request_headers = dict(self._default_headers)
+        if target.etag:
+            request_headers["If-None-Match"] = target.etag
+        if target.last_modified:
+            request_headers["If-Modified-Since"] = target.last_modified
+        request_headers.update(target.custom_headers)
+
+        try:
+            with httpx.Client(
+                transport=self._transport,
+                timeout=timeout,
+                follow_redirects=True,
+                max_redirects=5,
+            ) as client:
+                with client.stream("GET", target.url, headers=request_headers) as response:
+                    status = response.status_code
+                    headers_dict = {k.lower(): v for k, v in response.headers.items()}
+                    etag = headers_dict.get("etag")
+                    last_modified = headers_dict.get("last-modified")
+
+                    # HTTP 304 Not Modified: clean empty payload, preserve conditional tokens
+                    if status == 304:
+                        return HTTPResponsePayload(
+                            status_code=304,
+                            headers=headers_dict,
+                            content_bytes=b"",
+                            etag=etag or target.etag,
+                            last_modified=last_modified or target.last_modified,
+                        )
+
+                    # HTTP 429 Too Many Requests: extract Retry-After
+                    if status == 429:
+                        retry_after = parse_retry_after(headers_dict.get("retry-after"))
+                        raise HTTPFetchError(
+                            failure_type=CollectionFailureType.HTTP_429,
+                            message=f"HTTP 429 Too Many Requests from {target.url}",
+                            status_code=429,
+                            retry_after_seconds=retry_after,
+                        )
+
+                    # HTTP 401 / 403 Forbidden / Unauthorized
+                    if status in (401, 403):
+                        raise HTTPFetchError(
+                            failure_type=CollectionFailureType.HTTP_401_403,
+                            message=f"HTTP {status} Access Denied from {target.url}",
+                            status_code=status,
+                        )
+
+                    # HTTP 404 Not Found
+                    if status == 404:
+                        raise HTTPFetchError(
+                            failure_type=CollectionFailureType.HTTP_404,
+                            message=f"HTTP 404 Not Found from {target.url}",
+                            status_code=404,
+                        )
+
+                    # HTTP 5xx Server Errors
+                    if 500 <= status < 600:
+                        raise HTTPFetchError(
+                            failure_type=CollectionFailureType.HTTP_5XX,
+                            message=f"HTTP {status} Server Error from {target.url}",
+                            status_code=status,
+                        )
+
+                    # Any other non-2xx status
+                    if status < 200 or status >= 300:
+                        raise HTTPFetchError(
+                            failure_type=CollectionFailureType.NETWORK_ERROR,
+                            message=f"HTTP {status} Unexpected Status Code from {target.url}",
+                            status_code=status,
+                        )
+
+                    # Read response body under strict size limit
+                    chunks: list[bytes] = []
+                    total_bytes = 0
+                    for chunk in response.iter_bytes(chunk_size=8192):
+                        total_bytes += len(chunk)
+                        if total_bytes > max_bytes:
+                            sample = (b"".join(chunks)[:512]).decode("utf-8", errors="replace")
+                            raise HTTPFetchError(
+                                failure_type=CollectionFailureType.PARSE_ERROR,
+                                message=(
+                                    f"Response body exceeded maximum allowed limit of "
+                                    f"{max_bytes} bytes (received > {total_bytes} bytes)"
+                                ),
+                                status_code=status,
+                                raw_sample=sample,
+                            )
+                        chunks.append(chunk)
+
+                    body = b"".join(chunks)
+                    return HTTPResponsePayload(
+                        status_code=status,
+                        headers=headers_dict,
+                        content_bytes=body,
+                        etag=etag,
+                        last_modified=last_modified,
+                    )
+
+        except httpx.TimeoutException as exc:
+            raise HTTPFetchError(
+                failure_type=CollectionFailureType.TIMEOUT,
+                message=f"HTTP timeout connecting to or reading from {target.url}: {exc}",
+            ) from exc
+        except httpx.NetworkError as exc:
+            raise HTTPFetchError(
+                failure_type=CollectionFailureType.NETWORK_ERROR,
+                message=f"Network error connecting to {target.url}: {exc}",
+            ) from exc
+        except HTTPFetchError:
+            raise
+        except Exception as exc:
+            raise HTTPFetchError(
+                failure_type=CollectionFailureType.UNKNOWN,
+                message=f"Unexpected error fetching {target.url}: {exc}",
+            ) from exc

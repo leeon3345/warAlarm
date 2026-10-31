@@ -1,0 +1,541 @@
+"""SQLAlchemy 2.0 ORM models for the 9 core tables (T01).
+
+Implements Blueprint Section 5.1 & 5.2:
+1. `sources`
+2. `source_state`
+3. `source_records`
+4. `incidents`
+5. `incident_sources`
+6. `event_assessments`
+7. `alert_outbox`
+8. `alert_deliveries`
+9. `collection_runs`
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Enum as SAEnum,
+    ForeignKey,
+    Index,
+     Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.types import JSON
+
+from war_alarm.db.base import Base, UTCDateTime
+from war_alarm.domain.enums import (
+    AlertDeliveryResult,
+    AlertOutboxStatus,
+    AssessmentAction,
+    CollectionFailureType,
+    IncidentStatus,
+    NormalizationStatus,
+    ParserType,
+    RecordProcessingStatus,
+    SeverityLevel,
+    SourceHealthStatus,
+    SourceType,
+    VerificationStatus,
+)
+from war_alarm.domain.keys import utc_now
+
+# Cross-dialect JSON column: uses JSONB on PostgreSQL and standard JSON elsewhere.
+JSONVariant = JSON().with_variant(JSONB(), "postgresql")
+
+
+def _enum_type(enum_cls: type, name: str) -> SAEnum:
+    return SAEnum(
+        enum_cls,
+        name=name,
+        native_enum=False,
+        length=64,
+        validate_strings=True,
+        values_callable=lambda cls: [member.value for member in cls],
+    )
+
+
+class Source(Base):
+    """1. `sources` — Upstream OSINT source definitions and policies (Section 5.1)."""
+
+    __tablename__ = "sources"
+    __table_args__ = (
+        CheckConstraint("poll_interval_seconds >= 30", name="poll_interval_min_30s"),
+        Index("ix_sources_is_enabled", "is_enabled"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    source_type: Mapped[SourceType] = mapped_column(
+        _enum_type(SourceType, "source_type_enum"),
+        nullable=False,
+    )
+    parser_type: Mapped[ParserType] = mapped_column(
+        _enum_type(ParserType, "parser_type_enum"),
+        nullable=False,
+    )
+    poll_interval_seconds: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=300,
+    )
+    is_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_official: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    default_region: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    policy_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    config_json: Mapped[dict[str, Any] | None] = mapped_column(JSONVariant, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    state: Mapped[SourceState | None] = relationship(
+        "SourceState",
+        back_populates="source",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+    records: Mapped[list[SourceRecord]] = relationship(
+        "SourceRecord",
+        back_populates="source",
+    )
+    collection_runs: Mapped[list[CollectionRun]] = relationship(
+        "CollectionRun",
+        back_populates="source",
+        cascade="all, delete-orphan",
+    )
+
+
+class SourceState(Base):
+    """2. `source_state` — Per-source checkpoint, HTTP conditional headers, and health (Section 3.3 & 5.1)."""
+
+    __tablename__ = "source_state"
+    __table_args__ = (
+        CheckConstraint("consecutive_failures >= 0", name="consecutive_failures_non_negative"),
+        CheckConstraint("consecutive_empty_count >= 0", name="consecutive_empty_count_non_negative"),
+        Index("ix_source_state_health_next_retry", "health_status", "next_retry_at"),
+        Index("ix_source_state_next_poll_claim", "next_poll_at", "locked_until", "health_status"),
+    )
+
+    source_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("sources.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    checkpoint: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    pagination_cursor: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    last_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_seen_published_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    etag: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    last_modified: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    consecutive_empty_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_non_empty_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    next_poll_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    next_retry_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    health_status: Mapped[SourceHealthStatus] = mapped_column(
+        _enum_type(SourceHealthStatus, "source_health_status_enum"),
+        nullable=False,
+        default=SourceHealthStatus.HEALTHY,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    source: Mapped[Source] = relationship("Source", back_populates="state")
+
+
+class SourceRecord(Base):
+    """3. `source_records` — Persisted raw OSINT records and persistent processing queue (Section 3.4, 3.5, 4.4, 5.1)."""
+
+    __tablename__ = "source_records"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_id",
+            "dedupe_key",
+            name="uq_source_records_source_dedupe_key",
+        ),
+        Index(
+            "uq_source_records_source_external_id",
+            "source_id",
+            "external_id",
+            unique=True,
+            postgresql_where=text("external_id IS NOT NULL"),
+        ),
+        Index(
+            "ix_source_records_processing_queue",
+            "processing_status",
+            "locked_until",
+            "observed_at",
+        ),
+        Index(
+            "ix_source_records_source_published",
+            "source_id",
+            "published_at",
+        ),
+        CheckConstraint(
+            "attempt_count >= 0",
+            name="ck_source_records_attempt_count_non_negative",
+        ),
+        Index(
+            "ix_source_records_pending_retry",
+            "processing_status",
+            "next_retry_at",
+            "locked_until",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    source_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("sources.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    external_id: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    normalized_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    body_or_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Distinct UTC timestamps (Blueprint Section 3.5)
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    observed_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+    event_time: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+    normalization_status: Mapped[NormalizationStatus] = mapped_column(
+        _enum_type(NormalizationStatus, "normalization_status_enum"),
+        nullable=False,
+        default=NormalizationStatus.PENDING,
+    )
+    processing_status: Mapped[RecordProcessingStatus] = mapped_column(
+        _enum_type(RecordProcessingStatus, "record_processing_status_enum"),
+        nullable=False,
+        default=RecordProcessingStatus.PENDING,
+    )
+    locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    dedupe_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    raw_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONVariant, nullable=True)
+
+    # T04: Normalization payload and persistent retry queue fields
+    normalized_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONVariant, nullable=True)
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    next_retry_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+    source: Mapped[Source] = relationship("Source", back_populates="records")
+    incident_links: Mapped[list[IncidentSource]] = relationship(
+        "IncidentSource",
+        back_populates="source_record",
+    )
+
+
+class Incident(Base):
+    """4. `incidents` — Aggregated crisis/safety incidents across sources (Section 5.1)."""
+
+    __tablename__ = "incidents"
+    __table_args__ = (
+        Index("ix_incidents_status_severity", "status", "severity"),
+        Index("ix_incidents_region_last_observed", "region", "last_observed_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    representative_title: Mapped[str] = mapped_column(Text, nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    incident_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    region: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    first_observed_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+    last_observed_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+    event_time: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    severity: Mapped[SeverityLevel] = mapped_column(
+        _enum_type(SeverityLevel, "severity_level_enum"),
+        nullable=False,
+        default=SeverityLevel.INFO,
+    )
+    verification_status: Mapped[VerificationStatus] = mapped_column(
+        _enum_type(VerificationStatus, "verification_status_enum"),
+        nullable=False,
+        default=VerificationStatus.UNVERIFIED,
+    )
+    status: Mapped[IncidentStatus] = mapped_column(
+        _enum_type(IncidentStatus, "incident_status_enum"),
+        nullable=False,
+        default=IncidentStatus.ACTIVE,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    source_links: Mapped[list[IncidentSource]] = relationship(
+        "IncidentSource",
+        back_populates="incident",
+        cascade="all, delete-orphan",
+    )
+    assessments: Mapped[list[EventAssessment]] = relationship(
+        "EventAssessment",
+        back_populates="incident",
+        cascade="all, delete-orphan",
+    )
+    alerts: Mapped[list[AlertOutbox]] = relationship(
+        "AlertOutbox",
+        back_populates="incident",
+    )
+
+
+class IncidentSource(Base):
+    """5. `incident_sources` — Many-to-many link between incidents and raw source records (Section 5.1)."""
+
+    __tablename__ = "incident_sources"
+    __table_args__ = (
+        UniqueConstraint(
+            "incident_id",
+            "source_record_id",
+            name="uq_incident_sources_incident_record",
+        ),
+        Index("ix_incident_sources_source_record_id", "source_record_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    incident_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    source_record_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("source_records.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    link_reason: Mapped[str] = mapped_column(Text, nullable=False)
+    linked_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+
+    incident: Mapped[Incident] = relationship("Incident", back_populates="source_links")
+    source_record: Mapped[SourceRecord] = relationship(
+        "SourceRecord",
+        back_populates="incident_links",
+    )
+
+
+class EventAssessment(Base):
+    """6. `event_assessments` — Versioned rule evaluation records (Section 5.1 & 6.2)."""
+
+    __tablename__ = "event_assessments"
+    __table_args__ = (
+        Index("ix_event_assessments_incident_assessed_at", "incident_id", "assessed_at"),
+        Index("ix_event_assessments_rule_id_version", "rule_id", "rule_version"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    incident_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    rule_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    rule_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    action: Mapped[AssessmentAction] = mapped_column(
+        _enum_type(AssessmentAction, "assessment_action_enum"),
+        nullable=False,
+    )
+    decision_reason: Mapped[str] = mapped_column(Text, nullable=False)
+    matched_conditions: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant,
+        nullable=False,
+        default=dict,
+    )
+    verification_status: Mapped[VerificationStatus] = mapped_column(
+        _enum_type(VerificationStatus, "verification_status_enum"),
+        nullable=False,
+    )
+    severity: Mapped[SeverityLevel] = mapped_column(
+        _enum_type(SeverityLevel, "severity_level_enum"),
+        nullable=False,
+    )
+    assessed_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+
+    incident: Mapped[Incident] = relationship("Incident", back_populates="assessments")
+
+
+class AlertOutbox(Base):
+    """7. `alert_outbox` — Persistent alert delivery queue with idempotency and lock expiry (Section 5.1, 6.3, 7.1)."""
+
+    __tablename__ = "alert_outbox"
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_alert_outbox_idempotency_key"),
+        CheckConstraint("attempt_count >= 0", name="attempt_count_non_negative"),
+        Index(
+            "ix_alert_outbox_claimable",
+            "status",
+            "next_attempt_at",
+            "locked_until",
+        ),
+        Index("ix_alert_outbox_incident_id", "incident_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    incident_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("incidents.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    assessment_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("event_assessments.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    channel: Mapped[str] = mapped_column(String(64), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[AlertOutboxStatus] = mapped_column(
+        _enum_type(AlertOutboxStatus, "alert_outbox_status_enum"),
+        nullable=False,
+        default=AlertOutboxStatus.PENDING,
+    )
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+    locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payload: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant,
+        nullable=False,
+        default=dict,
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    incident: Mapped[Incident] = relationship("Incident", back_populates="alerts")
+    deliveries: Mapped[list[AlertDelivery]] = relationship(
+        "AlertDelivery",
+        back_populates="outbox",
+        cascade="all, delete-orphan",
+    )
+
+
+class AlertDelivery(Base):
+    """8. `alert_deliveries` — Immutable log of external notification attempts (Section 5.1 & 7.2)."""
+
+    __tablename__ = "alert_deliveries"
+    __table_args__ = (
+        Index("ix_alert_deliveries_outbox_attempted", "outbox_id", "attempted_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    outbox_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("alert_outbox.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    channel: Mapped[str] = mapped_column(String(64), nullable=False)
+    attempted_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+    result: Mapped[AlertDeliveryResult] = mapped_column(
+        _enum_type(AlertDeliveryResult, "alert_delivery_result_enum"),
+        nullable=False,
+    )
+    external_message_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    outbox: Mapped[AlertOutbox] = relationship("AlertOutbox", back_populates="deliveries")
+
+
+class CollectionRun(Base):
+    """9. `collection_runs` — Audit and telemetry log per source fetch execution (Section 5.1 & 10)."""
+
+    __tablename__ = "collection_runs"
+    __table_args__ = (
+        CheckConstraint("fetched_count >= 0", name="fetched_count_non_negative"),
+        CheckConstraint("new_records_count >= 0", name="new_records_count_non_negative"),
+        Index("ix_collection_runs_source_started", "source_id", "started_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    source_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("sources.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    started_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    fetched_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    new_records_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failure_type: Mapped[CollectionFailureType] = mapped_column(
+        _enum_type(CollectionFailureType, "collection_failure_type_enum"),
+        nullable=False,
+        default=CollectionFailureType.NONE,
+    )
+    error_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    source: Mapped[Source] = relationship("Source", back_populates="collection_runs")

@@ -1,0 +1,113 @@
+"""Environment-driven application configuration (T01).
+
+All collection intervals, timeouts, buffer limits, retry policies, and database
+connection parameters are managed through environment variables rather than
+hardcoded constants, in accordance with Section 3.2 and 4.4 of the blueprint.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+from urllib.parse import urlsplit
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Centralized configuration loaded from environment variables or `.env`."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="WAR_ALARM_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        frozen=True,
+    )
+
+    environment: Literal["development", "testing", "production"] = Field(
+        default="development",
+        description="Runtime environment identifier.",
+    )
+
+    # Database connection settings
+    database_url: str = Field(
+        default="postgresql+psycopg://localhost:5432/war_alarm",
+        description="Primary PostgreSQL connection URL (psycopg v3).",
+    )
+    test_database_url: str = Field(
+        default="postgresql+psycopg://localhost:5432/war_alarm_test",
+        description="Isolated PostgreSQL database URL strictly for automated tests.",
+    )
+    db_pool_size: int = Field(default=5, ge=1, le=50)
+    db_max_overflow: int = Field(default=5, ge=0, le=50)
+    db_pool_timeout: int = Field(default=10, ge=1, le=120)
+    db_echo: bool = Field(default=False)
+
+    # Collection intervals & HTTP limits (Blueprint Section 3.2)
+    default_news_rss_interval_sec: int = Field(default=300, ge=30)
+    default_official_interval_sec: int = Field(default=180, ge=30)
+    default_reference_interval_sec: int = Field(default=1800, ge=60)
+    http_connect_timeout_sec: float = Field(default=3.0, gt=0.0, le=60.0)
+    http_read_timeout_sec: float = Field(default=10.0, gt=0.0, le=120.0)
+    max_concurrent_per_source: int = Field(default=1, ge=1, le=10)
+    max_concurrent_total: int = Field(default=3, ge=1, le=50)
+    page_batch_size: int = Field(default=100, ge=1, le=1000)
+    max_response_bytes: int = Field(default=2 * 1024 * 1024, ge=1024)
+    collection_run_timeout_sec: int = Field(default=30, ge=5, le=600)
+
+    # Checkpoints & late-arriving data overlap (Blueprint Section 3.3)
+    checkpoint_overlap_seconds: int = Field(default=600, ge=0, le=86400)
+
+    # Retry & exponential backoff (Blueprint Section 4.2)
+    backoff_base_delay_sec: float = Field(default=5.0, gt=0.0)
+    backoff_max_delay_sec: float = Field(default=900.0, gt=0.0)
+
+    # RAM buffer & batch insertion limits (Blueprint Section 4.4)
+    ram_buffer_max_records: int = Field(default=100, ge=1, le=5000)
+    ram_buffer_max_bytes: int = Field(default=1024 * 1024, ge=4096)
+    db_insert_batch_size: int = Field(default=50, ge=1, le=1000)
+
+    # Alert outbox worker settings (Blueprint Section 7.1)
+    alert_lock_timeout_sec: int = Field(default=120, ge=10, le=3600)
+    alert_max_attempts: int = Field(default=5, ge=1, le=50)
+
+    @model_validator(mode="after")
+    def validate_database_isolation_and_backoff(self) -> "Settings":
+        if self.backoff_max_delay_sec < self.backoff_base_delay_sec:
+            raise ValueError(
+                "backoff_max_delay_sec must be greater than or equal to backoff_base_delay_sec"
+            )
+
+        primary_db = _extract_db_name(self.database_url)
+        test_db = _extract_db_name(self.test_database_url)
+        if primary_db and test_db and primary_db == test_db:
+            raise ValueError(
+                f"test_database_url must not point to the same database name as database_url ({primary_db!r})"
+            )
+        if test_db and not (
+            test_db.endswith("_test") or test_db.startswith("test_") or "test" in test_db.lower()
+        ):
+            raise ValueError(
+                f"test_database_url database name ({test_db!r}) must explicitly contain 'test' to prevent accidental data loss"
+            )
+        return self
+
+    @property
+    def active_database_url(self) -> str:
+        """Return the database URL matching the current runtime environment."""
+        if self.environment == "testing":
+            return self.test_database_url
+        return self.database_url
+
+
+def _extract_db_name(url: str) -> str:
+    parsed = urlsplit(url)
+    return parsed.path.lstrip("/")
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached application settings instance."""
+    return Settings()

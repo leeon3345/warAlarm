@@ -1,0 +1,630 @@
+"""Core transactional database operations shared across T02-T06 (T01).
+
+Implements the data integrity and concurrency primitives required by the blueprint:
+- Atomic raw record persistence + checkpoint advancement (Section 3.3, 4.4, 5.2)
+- Persistent queue claiming with `FOR UPDATE SKIP LOCKED` and `locked_until` expiry recovery (Section 5.2)
+- Same-transaction event assessment + idempotent alert outbox enqueueing (Section 5.2, 6.3)
+- Short-transaction alert outbox claiming & delivery outcome recording (Section 5.2, 7.1)
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import datetime, timedelta, timezone
+import logging
+
+from sqlalchemy import and_, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
+
+from war_alarm.db.models import (
+    AlertDelivery,
+    AlertOutbox,
+    EventAssessment,
+    Incident,
+    Source,
+    SourceRecord,
+    SourceState,
+)
+from war_alarm.domain.enums import (
+    AlertDeliveryResult,
+    AlertOutboxStatus,
+    NormalizationStatus,
+    RecordProcessingStatus,
+    SourceHealthStatus,
+)
+from war_alarm.domain.keys import ensure_utc, utc_now
+from war_alarm.domain.models import (
+    AlertOutboxItemInput,
+    AssessmentDecision,
+    RawRecordCandidate,
+)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from war_alarm.pipeline.base import NormalizedIncidentCandidate
+
+
+def _parse_iso_datetime(value: str | None) -> datetime | None:
+    """Parse ISO 8601 string into a timezone-aware UTC datetime.
+
+    Returns None if value is None, empty, or not a parseable ISO datetime string.
+    """
+    if not value or not value.strip():
+        return None
+    raw = value.strip().replace("Z", "+00:00")
+    try:
+        dt = datetime.fromisoformat(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def should_advance_checkpoint(
+    current_checkpoint: str | None,
+    candidate_checkpoint: str | None,
+) -> bool:
+    """Determine whether candidate_checkpoint should replace current_checkpoint.
+
+    Semantics and Contract:
+    1. Empty candidate:
+       - If candidate_checkpoint is None or whitespace, returns False. A missing candidate
+         never advances an existing checkpoint.
+
+    2. Initial setup:
+       - If current_checkpoint is None or whitespace, returns True for any non-empty candidate.
+
+    3. Time-based ISO 8601 checkpoints (both current and candidate are parseable ISO datetimes):
+       - Chronological evaluation: returns True ONLY if candidate_dt > current_dt.
+       - Strictly guarantees monotonic increase over time, preventing backward regression
+         when processing late-arriving older items, duplicate feeds, or out-of-order batches.
+
+    4. Type mismatch protection:
+       - If current_checkpoint is a valid ISO datetime, but candidate_checkpoint is NOT:
+         Returns False. An established time-based high-water mark cannot be degraded or
+         overwritten by an unparseable opaque token.
+       - If current_checkpoint is an opaque token, but candidate_checkpoint is an ISO datetime:
+         Returns True (allows upgrading from an opaque token to a strict ISO timestamp).
+
+    5. Opaque non-datetime tokens (neither current nor candidate is an ISO datetime):
+       - NOTE: Opaque tokens (e.g. sequence numbers, hashes, or proprietary cursor IDs) lack
+         intrinsic chronological semantics in this function. We do NOT claim monotonic increase
+         for opaque tokens, and arbitrary string lexical comparisons (< or >) are strictly avoided.
+       - Returns True if candidate_checkpoint.strip() != current_checkpoint.strip(),
+         accepting the distinct token update without ordering guarantees.
+    """
+    if not candidate_checkpoint or not candidate_checkpoint.strip():
+        return False
+    if not current_checkpoint or not current_checkpoint.strip():
+        return True
+
+    clean_current = current_checkpoint.strip()
+    clean_candidate = candidate_checkpoint.strip()
+
+    current_dt = _parse_iso_datetime(clean_current)
+    candidate_dt = _parse_iso_datetime(clean_candidate)
+
+    # Both are ISO datetimes: strict chronological monotonic advancement
+    if current_dt is not None and candidate_dt is not None:
+        return candidate_dt > current_dt
+
+    # Current is time-based, candidate is opaque: refuse downgrade to preserve time tracking
+    if current_dt is not None and candidate_dt is None:
+        return False
+
+    # Current is opaque, candidate is time-based: accept transition to ISO time
+    if current_dt is None and candidate_dt is not None:
+        return True
+
+    # Both are opaque: accept distinct token update without claiming monotonic ordering
+    return clean_candidate != clean_current
+
+
+def ensure_source_state(session: Session, source_id: str) -> SourceState:
+    """Return existing `SourceState` for `source_id`, creating an initial row if absent."""
+    state = session.get(SourceState, source_id)
+    if state is None:
+        now = utc_now()
+        state = SourceState(
+            source_id=source_id,
+            consecutive_failures=0,
+            consecutive_empty_count=0,
+            health_status=SourceHealthStatus.HEALTHY,
+            next_poll_at=now,
+            updated_at=now,
+        )
+        session.add(state)
+        session.flush()
+    return state
+
+
+def persist_records_and_advance_checkpoint(
+    session: Session,
+    *,
+    source_id: str,
+    records: Sequence[RawRecordCandidate],
+    next_checkpoint: str | None = None,
+    pagination_cursor: str | None = None,
+    has_more: bool = False,
+    etag: str | None = None,
+    last_modified: str | None = None,
+    attempted_at: datetime | None = None,
+) -> int:
+    """Persist a batch of raw records idempotently and update source checkpoint in one transaction.
+
+    Blueprint rules enforced:
+    1. Duplicate records (matching `(source_id, dedupe_key)` or `(source_id, external_id)`)
+       are safely ignored via `ON CONFLICT DO NOTHING` without aborting the batch.
+    2. Checkpoint is updated ONLY after raw records are flushed in the same transaction.
+       If any database error occurs, the caller's transaction rolls back both the
+       records and the checkpoint.
+    3. When `has_more=True` (pagination in progress), `checkpoint` is NOT finalized;
+       only `pagination_cursor` is updated (Blueprint Section 3.3).
+    """
+    now = ensure_utc(attempted_at, field_name="attempted_at") if attempted_at else utc_now()
+    assert now is not None
+
+    state = ensure_source_state(session, source_id)
+    inserted_count = 0
+    latest_published: datetime | None = state.last_seen_published_at
+
+    if records:
+        rows_to_insert: list[dict[str, object]] = []
+        seen_keys_in_batch: set[str] = set()
+        seen_ext_in_batch: set[str] = set()
+
+        for candidate in records:
+            if candidate.source_id != source_id:
+                raise ValueError(
+                    f"Record source_id ({candidate.source_id!r}) does not match batch source_id ({source_id!r})"
+                )
+            dedupe_key = candidate.resolved_dedupe_key()
+            if dedupe_key in seen_keys_in_batch:
+                continue
+            if candidate.external_id and candidate.external_id in seen_ext_in_batch:
+                continue
+
+            seen_keys_in_batch.add(dedupe_key)
+            if candidate.external_id:
+                seen_ext_in_batch.add(candidate.external_id)
+
+            if candidate.published_at is not None:
+                if latest_published is None or candidate.published_at > latest_published:
+                    latest_published = candidate.published_at
+
+            rows_to_insert.append(
+                {
+                    "source_id": source_id,
+                    "external_id": candidate.external_id,
+                    "url": candidate.url,
+                    "normalized_url": candidate.normalized_url,
+                    "title": candidate.title,
+                    "body_or_summary": candidate.body_or_summary,
+                    "published_at": candidate.published_at,
+                    "observed_at": candidate.observed_at,
+                    "event_time": candidate.event_time,
+                    "normalization_status": NormalizationStatus.PENDING,
+                    "processing_status": RecordProcessingStatus.PENDING,
+                    "dedupe_key": dedupe_key,
+                    "raw_payload": candidate.raw_payload,
+                }
+            )
+
+        if rows_to_insert:
+            stmt = (
+                pg_insert(SourceRecord)
+                .values(rows_to_insert)
+                .on_conflict_do_nothing()
+                .returning(SourceRecord.id)
+            )
+            result = session.execute(stmt)
+            inserted_count = len(result.scalars().all())
+
+    state.last_attempt_at = now
+    state.last_success_at = now
+    state.consecutive_failures = 0
+    state.last_error = None
+    state.next_retry_at = None
+    state.health_status = SourceHealthStatus.HEALTHY
+    state.updated_at = now
+    state.locked_until = None
+
+    if records:
+        state.consecutive_empty_count = 0
+        state.last_non_empty_at = now
+    else:
+        state.consecutive_empty_count += 1
+
+    if latest_published is not None:
+        if state.last_seen_published_at is None or latest_published > state.last_seen_published_at:
+            state.last_seen_published_at = latest_published
+
+    if has_more:
+        # Pagination incomplete: preserve finalized checkpoint, advance cursor only.
+        state.pagination_cursor = pagination_cursor
+    else:
+        state.pagination_cursor = None
+        if next_checkpoint is not None and should_advance_checkpoint(state.checkpoint, next_checkpoint):
+            # Monotonic checkpoint advancement: strictly prevent backward regression
+            state.checkpoint = next_checkpoint
+        if etag is not None:
+            state.etag = etag
+        if last_modified is not None:
+            state.last_modified = last_modified
+
+    session.flush()
+    return inserted_count
+
+
+def record_collection_failure(
+    session: Session,
+    *,
+    source_id: str,
+    error_message: str,
+    next_retry_at: datetime,
+    health_status: SourceHealthStatus = SourceHealthStatus.DEGRADED,
+    attempted_at: datetime | None = None,
+) -> SourceState:
+    """Record a failed collection attempt without advancing `checkpoint` (Blueprint Section 3.3 & 4.2)."""
+    now = ensure_utc(attempted_at, field_name="attempted_at") if attempted_at else utc_now()
+    retry_utc = ensure_utc(next_retry_at, field_name="next_retry_at")
+    assert now is not None and retry_utc is not None
+
+    state = ensure_source_state(session, source_id)
+    state.last_attempt_at = now
+    state.consecutive_failures += 1
+    state.last_error = error_message
+    state.next_retry_at = retry_utc
+    state.next_poll_at = retry_utc
+    state.locked_until = None
+    state.health_status = health_status
+    state.updated_at = now
+    session.flush()
+    return state
+
+
+def claim_source_records_for_processing(
+    session: Session,
+    *,
+    batch_size: int = 50,
+    lock_duration_seconds: int = 120,
+    now: datetime | None = None,
+) -> list[SourceRecord]:
+    """Claim pending or lock-expired `SourceRecord` items using `FOR UPDATE SKIP LOCKED` (Section 4.4 & 5.2).
+
+    Pending records are eligible only if next_retry_at is NULL or next_retry_at <= current_time,
+    preventing premature reclaiming of records in exponential backoff.
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+    lock_expiry = current_time + timedelta(seconds=lock_duration_seconds)
+
+    pending_clause = and_(
+        SourceRecord.processing_status == RecordProcessingStatus.PENDING,
+        or_(
+            SourceRecord.next_retry_at.is_(None),
+            SourceRecord.next_retry_at <= current_time,
+        ),
+    )
+
+    stmt = (
+        select(SourceRecord)
+        .where(
+            or_(
+                pending_clause,
+                and_(
+                    SourceRecord.processing_status == RecordProcessingStatus.PROCESSING,
+                    SourceRecord.locked_until.is_not(None),
+                    SourceRecord.locked_until <= current_time,
+                ),
+            )
+        )
+        .order_by(SourceRecord.observed_at.asc(), SourceRecord.id.asc())
+        .limit(batch_size)
+        .with_for_update(skip_locked=True)
+    )
+
+    records = list(session.scalars(stmt).all())
+    for record in records:
+        record.processing_status = RecordProcessingStatus.PROCESSING
+        record.locked_until = lock_expiry
+    session.flush()
+    return records
+
+
+def complete_source_record_processing(
+    session: Session,
+    *,
+    record_id: int,
+    candidate: NormalizedIncidentCandidate,
+    now: datetime | None = None,
+) -> SourceRecord:
+    """Transition a source record to NORMALIZED and PROCESSED upon successful normalization (T04).
+
+    - Sets normalization_status = NORMALIZED
+    - Sets processing_status = PROCESSED
+    - Releases lease lock (locked_until = None)
+    - Persists normalized candidate DTO payload
+    - Updates normalized_url and clears last_error
+    """
+    record = session.get(SourceRecord, record_id, with_for_update=True)
+    if record is None:
+        raise ValueError(f"SourceRecord {record_id} not found")
+
+    record.normalization_status = NormalizationStatus.NORMALIZED
+    record.processing_status = RecordProcessingStatus.PROCESSED
+    record.locked_until = None
+    record.normalized_payload = candidate.model_dump(mode="json")
+    record.last_error = None
+
+    if candidate.normalized_url:
+        record.normalized_url = candidate.normalized_url
+
+    session.flush()
+    return record
+
+
+def fail_source_record_processing(
+    session: Session,
+    *,
+    record_id: int,
+    error_message: str,
+    now: datetime | None = None,
+) -> SourceRecord:
+    """Quarantine an irrecoverably malformed record as FAILED (T04).
+
+    Prevents corrupted items from blocking queue throughput:
+    - Sets normalization_status = FAILED
+    - Sets processing_status = FAILED
+    - Releases lease lock (locked_until = None)
+    - Records error message in last_error
+    """
+    record = session.get(SourceRecord, record_id, with_for_update=True)
+    if record is None:
+        raise ValueError(f"SourceRecord {record_id} not found")
+
+    record.normalization_status = NormalizationStatus.FAILED
+    record.processing_status = RecordProcessingStatus.FAILED
+    record.locked_until = None
+    record.last_error = error_message
+
+    session.flush()
+    return record
+
+
+def retry_source_record_processing(
+    session: Session,
+    *,
+    record_id: int,
+    error_message: str,
+    next_retry_at: datetime,
+    now: datetime | None = None,
+) -> SourceRecord:
+    """Schedule a retry for a transient failure with exponential backoff delay (T04).
+
+    - Re-queues processing_status = PENDING
+    - Releases active lease lock (locked_until = None)
+    - Sets next_retry_at to prevent immediate premature reclaiming
+    - Increments attempt_count and records last_error
+    """
+    record = session.get(SourceRecord, record_id, with_for_update=True)
+    if record is None:
+        raise ValueError(f"SourceRecord {record_id} not found")
+
+    record.processing_status = RecordProcessingStatus.PENDING
+    record.locked_until = None
+    record.attempt_count = (record.attempt_count or 0) + 1
+    record.next_retry_at = ensure_utc(next_retry_at, field_name="next_retry_at")
+    record.last_error = error_message
+
+    session.flush()
+    return record
+
+
+def recover_stale_record_locks(
+    session: Session,
+    *,
+    now: datetime | None = None,
+) -> int:
+    """Release expired lease locks on source_records left behind by crashed workers (T04).
+
+    Finds records with processing_status = PROCESSING and locked_until <= now,
+    and returns them to PENDING with locked_until = None.
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+
+    stmt = (
+        select(SourceRecord)
+        .where(
+            SourceRecord.processing_status == RecordProcessingStatus.PROCESSING,
+            SourceRecord.locked_until.is_not(None),
+            SourceRecord.locked_until <= current_time,
+        )
+        .with_for_update()
+    )
+
+    stale_records = list(session.scalars(stmt).all())
+    for record in stale_records:
+        record.processing_status = RecordProcessingStatus.PENDING
+        record.locked_until = None
+
+    session.flush()
+    return len(stale_records)
+
+
+def record_assessment_and_enqueue_alerts(
+    session: Session,
+    *,
+    decision: AssessmentDecision,
+    alert_inputs: Sequence[AlertOutboxItemInput] = (),
+) -> tuple[EventAssessment, list[AlertOutbox]]:
+    """Persist an `EventAssessment` and enqueue `AlertOutbox` jobs in the SAME transaction (Section 5.2 & 6.3).
+
+    If an `AlertOutbox` row with the same `idempotency_key` already exists, duplicate
+    alert creation is suppressed without failing the assessment transaction.
+    """
+    incident = session.get(Incident, decision.incident_id)
+    if incident is None:
+        raise ValueError(f"Incident {decision.incident_id} does not exist")
+
+    assessment = EventAssessment(
+        incident_id=decision.incident_id,
+        rule_id=decision.rule_id,
+        rule_version=decision.rule_version,
+        action=decision.action,
+        decision_reason=decision.decision_reason,
+        matched_conditions=decision.matched_conditions,
+        verification_status=decision.verification_status,
+        severity=decision.severity,
+        assessed_at=decision.assessed_at,
+    )
+    session.add(assessment)
+
+    incident.severity = decision.severity
+    incident.verification_status = decision.verification_status
+    incident.updated_at = decision.assessed_at
+    session.flush()
+
+    created_alerts: list[AlertOutbox] = []
+    for item in alert_inputs:
+        if item.incident_id != decision.incident_id:
+            raise ValueError(
+                f"Alert incident_id ({item.incident_id}) must match assessment incident_id ({decision.incident_id})"
+            )
+        idem_key = item.resolved_idempotency_key()
+        now = utc_now()
+        stmt = (
+            pg_insert(AlertOutbox)
+            .values(
+                incident_id=item.incident_id,
+                assessment_id=assessment.id,
+                channel=item.channel,
+                idempotency_key=idem_key,
+                status=AlertOutboxStatus.PENDING,
+                attempt_count=0,
+                next_attempt_at=now,
+                locked_until=None,
+                payload=item.payload,
+                created_at=now,
+                updated_at=now,
+            )
+            .on_conflict_do_nothing(index_elements=[AlertOutbox.idempotency_key])
+            .returning(AlertOutbox.id)
+        )
+        inserted_id = session.execute(stmt).scalar_one_or_none()
+        if inserted_id is not None:
+            outbox_row = session.get(AlertOutbox, inserted_id)
+            if outbox_row is not None:
+                created_alerts.append(outbox_row)
+
+    session.flush()
+    return assessment, created_alerts
+
+
+def claim_alert_outbox_batch(
+    session: Session,
+    *,
+    batch_size: int = 10,
+    lock_duration_seconds: int = 120,
+    now: datetime | None = None,
+) -> list[AlertOutbox]:
+    """Claim ready or lock-expired `AlertOutbox` jobs using `FOR UPDATE SKIP LOCKED` (Section 5.2 & 7.1).
+
+    Designed to be called inside a short transaction that commits immediately
+    BEFORE any external notification HTTP request is made.
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+    lock_expiry = current_time + timedelta(seconds=lock_duration_seconds)
+
+    stmt = (
+        select(AlertOutbox)
+        .where(
+            or_(
+                and_(
+                    AlertOutbox.status.in_(
+                        [AlertOutboxStatus.PENDING, AlertOutboxStatus.RETRY_WAIT]
+                    ),
+                    AlertOutbox.next_attempt_at <= current_time,
+                ),
+                and_(
+                    AlertOutbox.status == AlertOutboxStatus.PROCESSING,
+                    AlertOutbox.locked_until.is_not(None),
+                    AlertOutbox.locked_until <= current_time,
+                ),
+            )
+        )
+        .order_by(AlertOutbox.next_attempt_at.asc(), AlertOutbox.id.asc())
+        .limit(batch_size)
+        .with_for_update(skip_locked=True)
+    )
+
+    jobs = list(session.scalars(stmt).all())
+    for job in jobs:
+        job.status = AlertOutboxStatus.PROCESSING
+        job.locked_until = lock_expiry
+        job.updated_at = current_time
+    session.flush()
+    return jobs
+
+
+def complete_alert_delivery(
+    session: Session,
+    *,
+    outbox_id: int,
+    result: AlertDeliveryResult,
+    max_attempts: int = 5,
+    next_retry_at: datetime | None = None,
+    external_message_id: str | None = None,
+    error_message: str | None = None,
+    attempted_at: datetime | None = None,
+) -> AlertOutbox:
+    """Record the outcome of an alert delivery attempt in a short post-HTTP transaction (Section 7.1)."""
+    now = ensure_utc(attempted_at, field_name="attempted_at") if attempted_at else utc_now()
+    assert now is not None
+
+    outbox = session.get(AlertOutbox, outbox_id, with_for_update=True)
+    if outbox is None:
+        raise ValueError(f"AlertOutbox {outbox_id} not found")
+
+    outbox.attempt_count += 1
+    outbox.locked_until = None
+    outbox.updated_at = now
+
+    delivery = AlertDelivery(
+        outbox_id=outbox.id,
+        channel=outbox.channel,
+        attempted_at=now,
+        result=result,
+        external_message_id=external_message_id,
+        error_message=error_message,
+    )
+    session.add(delivery)
+
+    if result == AlertDeliveryResult.SUCCESS:
+        outbox.status = AlertOutboxStatus.SENT
+        outbox.sent_at = now
+        outbox.last_error = None
+    elif (
+        result == AlertDeliveryResult.PERMANENT_FAILURE
+        or outbox.attempt_count >= max_attempts
+    ):
+        outbox.status = AlertOutboxStatus.DEAD_LETTER
+        outbox.last_error = error_message
+    else:
+        outbox.status = AlertOutboxStatus.RETRY_WAIT
+        outbox.last_error = error_message
+        if next_retry_at is not None:
+            retry_utc = ensure_utc(next_retry_at, field_name="next_retry_at")
+            assert retry_utc is not None
+            outbox.next_attempt_at = retry_utc
+        else:
+            outbox.next_attempt_at = now + timedelta(seconds=30)
+
+    session.flush()
+    return outbox
