@@ -48,6 +48,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from war_alarm.pipeline.base import NormalizedIncidentCandidate
+    from war_alarm.notifier.base import ClaimedOutboxContext
 
 
 def _parse_iso_datetime(value: str | None) -> datetime | None:
@@ -509,6 +510,7 @@ def record_assessment_and_enqueue_alerts(
                 channel=item.channel,
                 idempotency_key=idem_key,
                 status=AlertOutboxStatus.PENDING,
+                claim_generation=0,
                 attempt_count=0,
                 next_attempt_at=now,
                 locked_until=None,
@@ -534,34 +536,45 @@ def claim_alert_outbox_batch(
     *,
     batch_size: int = 10,
     lock_duration_seconds: int = 120,
+    max_attempts: int | None = None,
     now: datetime | None = None,
 ) -> list[AlertOutbox]:
     """Claim ready or lock-expired `AlertOutbox` jobs using `FOR UPDATE SKIP LOCKED` (Section 5.2 & 7.1).
 
-    Designed to be called inside a short transaction that commits immediately
-    BEFORE any external notification HTTP request is made.
+    Contract (T01 & T06):
+    - Designed to be called inside a short transaction that commits immediately
+      BEFORE any external notification HTTP request is made.
+    - Atomically increments monotonic `claim_generation` fencing token (+1).
+    - Preserves `attempt_count` on claim; attempts are consumed on delivery completion or crash recovery.
+    - When `max_attempts` is provided, excludes rows with `attempt_count >= max_attempts`.
     """
     current_time = ensure_utc(now, field_name="now") if now else utc_now()
     assert current_time is not None
     lock_expiry = current_time + timedelta(seconds=lock_duration_seconds)
 
+    ready_or_expired = or_(
+        and_(
+            AlertOutbox.status.in_(
+                [AlertOutboxStatus.PENDING, AlertOutboxStatus.RETRY_WAIT]
+            ),
+            AlertOutbox.next_attempt_at <= current_time,
+        ),
+        and_(
+            AlertOutbox.status == AlertOutboxStatus.PROCESSING,
+            AlertOutbox.locked_until.is_not(None),
+            AlertOutbox.locked_until <= current_time,
+        ),
+    )
+
+    where_clause = (
+        and_(AlertOutbox.attempt_count < max_attempts, ready_or_expired)
+        if max_attempts is not None
+        else ready_or_expired
+    )
+
     stmt = (
         select(AlertOutbox)
-        .where(
-            or_(
-                and_(
-                    AlertOutbox.status.in_(
-                        [AlertOutboxStatus.PENDING, AlertOutboxStatus.RETRY_WAIT]
-                    ),
-                    AlertOutbox.next_attempt_at <= current_time,
-                ),
-                and_(
-                    AlertOutbox.status == AlertOutboxStatus.PROCESSING,
-                    AlertOutbox.locked_until.is_not(None),
-                    AlertOutbox.locked_until <= current_time,
-                ),
-            )
-        )
+        .where(where_clause)
         .order_by(AlertOutbox.next_attempt_at.asc(), AlertOutbox.id.asc())
         .limit(batch_size)
         .with_for_update(skip_locked=True)
@@ -569,6 +582,7 @@ def claim_alert_outbox_batch(
 
     jobs = list(session.scalars(stmt).all())
     for job in jobs:
+        job.claim_generation = (job.claim_generation or 0) + 1
         job.status = AlertOutboxStatus.PROCESSING
         job.locked_until = lock_expiry
         job.updated_at = current_time
@@ -584,6 +598,8 @@ def complete_alert_delivery(
     max_attempts: int = 5,
     next_retry_at: datetime | None = None,
     external_message_id: str | None = None,
+    http_status: int | None = None,
+    duration_ms: int | None = None,
     error_message: str | None = None,
     attempted_at: datetime | None = None,
 ) -> AlertOutbox:
@@ -605,6 +621,8 @@ def complete_alert_delivery(
         attempted_at=now,
         result=result,
         external_message_id=external_message_id,
+        http_status=http_status,
+        duration_ms=duration_ms,
         error_message=error_message,
     )
     session.add(delivery)
@@ -631,6 +649,378 @@ def complete_alert_delivery(
 
     session.flush()
     return outbox
+
+
+def verify_outbox_lease_before_send(
+    session: Session,
+    *,
+    outbox_id: int,
+    expected_generation: int,
+    expected_locked_until: datetime,
+    now: datetime | None = None,
+) -> tuple[bool, AlertDelivery | None]:
+    """Pre-HTTP fencing guard and prior-success short-circuit check (T06).
+
+    Must be called inside a short transaction that commits and closes BEFORE making
+    any external HTTP request.
+
+    Returns:
+        `(False, None)`: Fencing token overtaken, row missing, or lease already expired.
+        `(True, prior_delivery)`: Prior wire attempt already succeeded (`AlertDelivery.result == SUCCESS`);
+            `AlertOutbox` is finalized to `SENT` immediately so caller must skip external re-send.
+        `(True, None)`: Lease is valid and no prior success exists; caller may proceed to external HTTP send.
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    expected_until_utc = ensure_utc(expected_locked_until, field_name="expected_locked_until")
+    assert current_time is not None and expected_until_utc is not None
+
+    outbox = session.get(AlertOutbox, outbox_id, with_for_update=True)
+    if outbox is None:
+        return False, None
+
+    actual_until_utc = ensure_utc(outbox.locked_until, field_name="outbox.locked_until")
+    if (
+        outbox.claim_generation != expected_generation
+        or outbox.status != AlertOutboxStatus.PROCESSING
+        or actual_until_utc is None
+        or actual_until_utc != expected_until_utc
+        or actual_until_utc <= current_time
+    ):
+        return False, None
+
+    prior_success = session.scalars(
+        select(AlertDelivery)
+        .where(
+            and_(
+                AlertDelivery.outbox_id == outbox_id,
+                AlertDelivery.result == AlertDeliveryResult.SUCCESS,
+            )
+        )
+        .order_by(AlertDelivery.attempted_at.desc(), AlertDelivery.id.desc())
+        .limit(1)
+    ).first()
+
+    if prior_success is not None:
+        outbox.status = AlertOutboxStatus.SENT
+        outbox.sent_at = prior_success.attempted_at
+        outbox.locked_until = None
+        outbox.last_error = None
+        outbox.updated_at = current_time
+        session.flush()
+        return True, prior_success
+
+    return True, None
+
+
+def complete_alert_delivery_cas(
+    session: Session,
+    *,
+    outbox_id: int,
+    expected_generation: int,
+    expected_locked_until: datetime,
+    result: AlertDeliveryResult,
+    max_attempts: int = 5,
+    next_retry_at: datetime | None = None,
+    external_message_id: str | None = None,
+    http_status: int | None = None,
+    duration_ms: int | None = None,
+    error_message: str | None = None,
+    attempted_at: datetime | None = None,
+) -> tuple[bool, AlertOutbox | None, AlertDelivery | None]:
+    """Atomically persist `AlertDelivery` and transition `AlertOutbox` via 4-way fencing CAS (T06).
+
+    If the worker's fencing token (`claim_generation`) or lease (`locked_until > now`) was lost
+    during the external HTTP call:
+    - `AlertOutbox` is strictly left untouched (`cas_applied = False`), preventing split-brain overwrites.
+    - An immutable forensic `AlertDelivery` row is still appended (tagged `[STALE_LEASE_WIRE_ATTEMPT ...]`)
+      so external message IDs and wire outcomes are never lost and downstream workers can short-circuit.
+    """
+    now = ensure_utc(attempted_at, field_name="attempted_at") if attempted_at else utc_now()
+    expected_until_utc = ensure_utc(expected_locked_until, field_name="expected_locked_until")
+    assert now is not None and expected_until_utc is not None
+
+    outbox = session.get(AlertOutbox, outbox_id, with_for_update=True)
+    if outbox is None:
+        return False, None, None
+
+    actual_until_utc = ensure_utc(outbox.locked_until, field_name="outbox.locked_until")
+    is_fencing_valid = (
+        outbox.claim_generation == expected_generation
+        and outbox.status == AlertOutboxStatus.PROCESSING
+        and actual_until_utc is not None
+        and actual_until_utc == expected_until_utc
+        and actual_until_utc > now
+    )
+
+    if not is_fencing_valid:
+        stale_tag = (
+            f"[STALE_LEASE_WIRE_ATTEMPT expected_gen={expected_generation} "
+            f"actual_gen={outbox.claim_generation} status={outbox.status.value}]"
+        )
+        forensic_error = f"{stale_tag} {error_message}".strip() if error_message else stale_tag
+        delivery = AlertDelivery(
+            outbox_id=outbox.id,
+            channel=outbox.channel,
+            attempted_at=now,
+            result=result,
+            external_message_id=external_message_id,
+            http_status=http_status,
+            duration_ms=duration_ms,
+            error_message=forensic_error,
+        )
+        session.add(delivery)
+        session.flush()
+        return False, outbox, delivery
+
+    outbox.attempt_count = (outbox.attempt_count or 0) + 1
+    outbox.locked_until = None
+    outbox.updated_at = now
+
+    delivery = AlertDelivery(
+        outbox_id=outbox.id,
+        channel=outbox.channel,
+        attempted_at=now,
+        result=result,
+        external_message_id=external_message_id,
+        http_status=http_status,
+        duration_ms=duration_ms,
+        error_message=error_message,
+    )
+    session.add(delivery)
+
+    if result == AlertDeliveryResult.SUCCESS:
+        outbox.status = AlertOutboxStatus.SENT
+        outbox.sent_at = now
+        outbox.last_error = None
+    elif result == AlertDeliveryResult.PERMANENT_FAILURE:
+        outbox.status = AlertOutboxStatus.DEAD_LETTER
+        outbox.last_error = error_message
+    elif outbox.attempt_count >= max_attempts:
+        outbox.status = AlertOutboxStatus.DEAD_LETTER
+        if error_message and not error_message.startswith("[MAX_ATTEMPTS_EXCEEDED]"):
+            outbox.last_error = f"[MAX_ATTEMPTS_EXCEEDED] {error_message}"
+        else:
+            outbox.last_error = error_message or "[MAX_ATTEMPTS_EXCEEDED]"
+    else:
+        outbox.status = AlertOutboxStatus.RETRY_WAIT
+        outbox.last_error = error_message
+        if next_retry_at is not None:
+            retry_utc = ensure_utc(next_retry_at, field_name="next_retry_at")
+            assert retry_utc is not None
+            outbox.next_attempt_at = retry_utc
+        else:
+            outbox.next_attempt_at = now + timedelta(seconds=30)
+
+    session.flush()
+    return True, outbox, delivery
+
+
+def recover_stale_outbox_locks(
+    session: Session,
+    *,
+    max_attempts: int = 5,
+    now: datetime | None = None,
+) -> int:
+    """Recover expired `AlertOutbox` processing leases via 2-step CAS without blind overwrites (T06).
+
+    - If a prior `AlertDelivery(result=SUCCESS)` already exists for the row, finalizes `status = SENT`.
+    - Otherwise accounts for the crashed attempt (`attempt_count += 1`), transitioning to `DEAD_LETTER`
+      when `attempt_count >= max_attempts`, or `RETRY_WAIT` (`next_attempt_at = now`) otherwise.
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+
+    stmt = (
+        select(
+            AlertOutbox.id,
+            AlertOutbox.claim_generation,
+            AlertOutbox.locked_until,
+            AlertOutbox.attempt_count,
+        )
+        .where(
+            and_(
+                AlertOutbox.status == AlertOutboxStatus.PROCESSING,
+                AlertOutbox.locked_until.is_not(None),
+                AlertOutbox.locked_until <= current_time,
+            )
+        )
+    )
+    stale_candidates = list(session.execute(stmt).all())
+    if not stale_candidates:
+        return 0
+
+    recovered_count = 0
+    for outbox_id, target_gen, target_until, current_attempts in stale_candidates:
+        row = session.scalar(
+            select(AlertOutbox)
+            .where(AlertOutbox.id == outbox_id)
+            .with_for_update(skip_locked=True)
+        )
+        if row is None:
+            continue
+
+        row_until_utc = ensure_utc(row.locked_until, field_name="row.locked_until")
+        target_until_utc = ensure_utc(target_until, field_name="target_until")
+        if (
+            row.status != AlertOutboxStatus.PROCESSING
+            or row.claim_generation != target_gen
+            or row_until_utc is None
+            or row_until_utc != target_until_utc
+            or row_until_utc > current_time
+        ):
+            continue
+
+        prior_success = session.scalars(
+            select(AlertDelivery)
+            .where(
+                and_(
+                    AlertDelivery.outbox_id == row.id,
+                    AlertDelivery.result == AlertDeliveryResult.SUCCESS,
+                )
+            )
+            .order_by(AlertDelivery.attempted_at.desc(), AlertDelivery.id.desc())
+            .limit(1)
+        ).first()
+
+        row.locked_until = None
+        row.updated_at = current_time
+
+        if prior_success is not None:
+            row.status = AlertOutboxStatus.SENT
+            row.sent_at = prior_success.attempted_at
+            row.last_error = None
+        else:
+            new_attempts = (current_attempts or 0) + 1
+            row.attempt_count = new_attempts
+            if new_attempts >= max_attempts:
+                row.status = AlertOutboxStatus.DEAD_LETTER
+                row.last_error = "[STALE_LOCK_RECOVERED_MAX_ATTEMPTS_EXCEEDED]"
+            else:
+                row.status = AlertOutboxStatus.RETRY_WAIT
+                row.next_attempt_at = current_time
+                row.last_error = "[STALE_LOCK_RECOVERED]"
+
+        recovered_count += 1
+
+    session.flush()
+    return recovered_count
+
+
+def requeue_dead_letter_alert(
+    session: Session,
+    *,
+    outbox_id: int,
+    now: datetime | None = None,
+) -> AlertOutbox:
+    """Manually re-queue a quarantined `DEAD_LETTER` alert job for replay (Blueprint Section 7.1 & T06).
+
+    Resets `status = PENDING` and `attempt_count = 0` while strictly preserving monotonic
+    `claim_generation` and all historical `AlertDelivery` audit records.
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+
+    outbox = session.get(AlertOutbox, outbox_id, with_for_update=True)
+    if outbox is None:
+        raise ValueError(f"AlertOutbox {outbox_id} not found")
+    if outbox.status != AlertOutboxStatus.DEAD_LETTER:
+        raise ValueError(
+            f"AlertOutbox {outbox_id} must be in 'dead_letter' status to requeue, got {outbox.status.value!r}"
+        )
+
+    outbox.status = AlertOutboxStatus.PENDING
+    outbox.attempt_count = 0
+    outbox.locked_until = None
+    outbox.next_attempt_at = current_time
+    outbox.updated_at = current_time
+    session.flush()
+    return outbox
+
+
+def requeue_unprocessed_outbox_item_cas(
+    session: Session,
+    *,
+    outbox_id: int,
+    expected_generation: int,
+    expected_locked_until: datetime,
+    reason: str = "INSUFFICIENT_LEASE_BUDGET",
+    now: datetime | None = None,
+) -> bool:
+    """Safely return an unattempted AlertOutbox job to PENDING via strict fencing CAS (T06).
+
+    Called when a claimed outbox job cannot be safely transmitted before its lease
+    expires or because the remaining lease duration is insufficient for HTTP delivery.
+    Because the worker knows external HTTP delivery was never initiated, returning the
+    job to PENDING preserves `attempt_count` without penalty.
+
+    Fencing CAS preconditions (checked with row lock):
+    - row.id == outbox_id
+    - row.claim_generation == expected_generation (fails if overtaken by a new claim)
+    - row.status == AlertOutboxStatus.PROCESSING (fails if already recovered by stale sweeper or completed)
+    - row.locked_until == expected_locked_until (fails if lease was already re-assigned)
+
+    State transition on CAS success (first-to-win):
+    - row.status = AlertOutboxStatus.PENDING
+    - row.locked_until = None
+    - row.next_attempt_at = current_time (immediately eligible for next claim)
+    - row.attempt_count is strictly preserved (NOT incremented!)
+    - row.updated_at = current_time
+    - row.last_error = f"[REQUEUED] {reason}"
+
+    Returns:
+        True if CAS succeeded and row was safely re-queued.
+        False if fencing check failed (generation changed, status changed, lease re-assigned, or missing row).
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    expected_until_utc = ensure_utc(expected_locked_until, field_name="expected_locked_until")
+    assert current_time is not None and expected_until_utc is not None
+
+    row = session.get(AlertOutbox, outbox_id, with_for_update=True)
+    if row is None:
+        return False
+
+    row_until_utc = ensure_utc(row.locked_until, field_name="row.locked_until")
+    if (
+        row.claim_generation != expected_generation
+        or row.status != AlertOutboxStatus.PROCESSING
+        or row_until_utc is None
+        or row_until_utc != expected_until_utc
+    ):
+        return False
+
+    row.status = AlertOutboxStatus.PENDING
+    row.locked_until = None
+    row.next_attempt_at = current_time
+    # row.attempt_count is strictly preserved (NOT incremented)
+    row.updated_at = current_time
+    row.last_error = f"[REQUEUED] {reason}"
+    session.flush()
+    return True
+
+
+def requeue_unprocessed_outbox_batch_cas(
+    session: Session,
+    *,
+    contexts: Sequence[ClaimedOutboxContext],
+    reason: str = "INSUFFICIENT_LEASE_BUDGET",
+    now: datetime | None = None,
+) -> int:
+    """Requeue multiple unattempted AlertOutbox items in a single CAS transaction (T06).
+
+    Returns the count of successfully re-queued items.
+    """
+    requeued_count = 0
+    for ctx in contexts:
+        if requeue_unprocessed_outbox_item_cas(
+            session,
+            outbox_id=ctx.outbox_id,
+            expected_generation=ctx.claim_generation,
+            expected_locked_until=ctx.locked_until,
+            reason=reason,
+            now=now,
+        ):
+            requeued_count += 1
+    return requeued_count
 
 
 # =============================================================================

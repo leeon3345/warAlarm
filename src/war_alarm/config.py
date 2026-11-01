@@ -11,7 +11,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -69,9 +69,22 @@ class Settings(BaseSettings):
     ram_buffer_max_bytes: int = Field(default=1024 * 1024, ge=4096)
     db_insert_batch_size: int = Field(default=50, ge=1, le=1000)
 
-    # Alert outbox worker settings (Blueprint Section 7.1)
+    # Alert outbox worker settings (Blueprint Section 7.1 & T06)
     alert_lock_timeout_sec: int = Field(default=120, ge=10, le=3600)
     alert_max_attempts: int = Field(default=5, ge=1, le=50)
+    alert_batch_size: int = Field(default=20, ge=1, le=500)
+    alert_http_connect_timeout_sec: float = Field(default=3.0, gt=0.0, le=30.0)
+    alert_http_read_timeout_sec: float = Field(default=10.0, gt=0.0, le=60.0)
+    alert_http_write_timeout_sec: float = Field(default=3.0, gt=0.0, le=30.0)
+    alert_safety_margin_sec: float = Field(default=2.0, ge=0.5, le=30.0)
+    alert_max_retry_after_sec: int = Field(default=900, ge=1, le=3600)
+
+    # Multi-channel notification adapter credentials (T06, SecretStr prevents plain-text log leaks)
+    telegram_bot_token: SecretStr | None = Field(default=None)
+    telegram_chat_id: str | None = Field(default=None)
+    telegram_api_base_url: str = Field(default="https://api.telegram.org")
+    discord_webhook_url: SecretStr | None = Field(default=None)
+    slack_webhook_url: SecretStr | None = Field(default=None)
 
     # Incident Linking & Rule Engine settings (T05)
     incident_link_window_hours: int = Field(default=2, ge=1, le=24)
@@ -81,11 +94,34 @@ class Settings(BaseSettings):
     link_max_attempts: int = Field(default=5, ge=1, le=20)
     link_config_error_retry_sec: int = Field(default=300, ge=10, le=3600)
 
+    @property
+    def worst_case_alert_http_duration_sec(self) -> float:
+        """Worst-case duration of a single HTTP notification request (connect + write + read)."""
+        return (
+            self.alert_http_connect_timeout_sec
+            + self.alert_http_write_timeout_sec
+            + self.alert_http_read_timeout_sec
+        )
+
+    @property
+    def minimum_alert_lease_budget_sec(self) -> float:
+        """Minimum lease budget required to safely perform an external HTTP send and post-send CAS."""
+        return self.worst_case_alert_http_duration_sec + self.alert_safety_margin_sec
+
     @model_validator(mode="after")
     def validate_database_isolation_and_backoff(self) -> "Settings":
         if self.backoff_max_delay_sec < self.backoff_base_delay_sec:
             raise ValueError(
                 "backoff_max_delay_sec must be greater than or equal to backoff_base_delay_sec"
+            )
+
+        min_budget = self.minimum_alert_lease_budget_sec
+        if self.alert_lock_timeout_sec < min_budget:
+            raise ValueError(
+                f"alert_lock_timeout_sec ({self.alert_lock_timeout_sec}s) must be greater than or equal to "
+                f"minimum lease budget ({min_budget:.1f}s = connect {self.alert_http_connect_timeout_sec}s + "
+                f"write {self.alert_http_write_timeout_sec}s + read {self.alert_http_read_timeout_sec}s + "
+                f"safety margin {self.alert_safety_margin_sec}s)"
             )
 
         primary_db = _extract_db_name(self.database_url)

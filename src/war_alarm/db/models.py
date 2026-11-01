@@ -450,6 +450,7 @@ class AlertOutbox(Base):
     __table_args__ = (
         UniqueConstraint("idempotency_key", name="uq_alert_outbox_idempotency_key"),
         CheckConstraint("attempt_count >= 0", name="attempt_count_non_negative"),
+        CheckConstraint("claim_generation >= 0", name="claim_generation_non_negative"),
         Index(
             "ix_alert_outbox_claimable",
             "status",
@@ -476,6 +477,11 @@ class AlertOutbox(Base):
         _enum_type(AlertOutboxStatus, "alert_outbox_status_enum"),
         nullable=False,
         default=AlertOutboxStatus.PENDING,
+    )
+    claim_generation: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        default=0,
     )
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     next_attempt_at: Mapped[datetime] = mapped_column(
@@ -516,6 +522,14 @@ class AlertDelivery(Base):
 
     __tablename__ = "alert_deliveries"
     __table_args__ = (
+        CheckConstraint(
+            "http_status IS NULL OR (http_status >= 100 AND http_status <= 599)",
+            name="http_status_range",
+        ),
+        CheckConstraint(
+            "duration_ms IS NULL OR duration_ms >= 0",
+            name="duration_ms_non_negative",
+        ),
         Index("ix_alert_deliveries_outbox_attempted", "outbox_id", "attempted_at"),
     )
 
@@ -536,6 +550,8 @@ class AlertDelivery(Base):
         nullable=False,
     )
     external_message_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     outbox: Mapped[AlertOutbox] = relationship("AlertOutbox", back_populates="deliveries")
