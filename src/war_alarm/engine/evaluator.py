@@ -1,0 +1,240 @@
+"""3-axis crisis rule evaluator and escalation detector (T05).
+
+Implements Blueprint Section 6.1, 6.2, 6.3 requirements:
+- Axis 1: Verification status with independent source filtering (collapsing syndicated articles)
+- Axis 2: Incident severity maintaining high-water mark across all linked records
+- Axis 3: Action determination via strict rule matrix (R005: LOG_ONLY)
+- Deterministic alert escalation tokens preventing duplicate alerts
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from war_alarm.domain.enums import (
+    AssessmentAction,
+    SeverityLevel,
+    VerificationStatus,
+)
+from war_alarm.domain.keys import ensure_utc, utc_now
+from war_alarm.domain.models import AssessmentDecision
+from war_alarm.engine.base import BaseRuleEvaluator
+from war_alarm.engine.rules import (
+    POLICY_VERSION,
+    evaluate_record_severity,
+    match_rule_matrix,
+)
+from war_alarm.pipeline.base import NormalizedIncidentCandidate
+
+_SEVERITY_RANK: dict[SeverityLevel, int] = {
+    SeverityLevel.INFO: 1,
+    SeverityLevel.CAUTION: 2,
+    SeverityLevel.HIGH: 3,
+    SeverityLevel.CRITICAL: 4,
+}
+
+_VERIFICATION_RANK: dict[VerificationStatus, int] = {
+    VerificationStatus.UNVERIFIED: 1,
+    VerificationStatus.SINGLE_SOURCE: 2,
+    VerificationStatus.MULTI_SOURCE_CONFIRMED: 3,
+    VerificationStatus.OFFICIAL_CONFIRMED: 4,
+}
+
+
+class RuleEvaluator(BaseRuleEvaluator):
+    """Production-grade deterministic 3-axis rule engine."""
+
+    def evaluate(
+        self,
+        incident_id: int,
+        records: list[NormalizedIncidentCandidate],
+        sources: dict[str, Any],
+        *,
+        prev_severity: SeverityLevel | None = None,
+        prev_verification: VerificationStatus | None = None,
+        now: datetime | None = None,
+    ) -> AssessmentDecision:
+        current_time = ensure_utc(now, field_name="now") if now else utc_now()
+        assert current_time is not None
+
+        if not records:
+            raise ValueError(f"Cannot evaluate incident {incident_id} with empty records list")
+
+        # 1. Axis 1: Verification Status with syndication deduplication (Section 6.1)
+        verification, verification_reasons = self._resolve_verification_status(records, sources)
+
+        # 2. Axis 2: High-water mark severity across all linked records
+        severity, matched_terms, max_reason = self._resolve_high_water_severity(
+            records,
+            prev_severity=prev_severity,
+        )
+
+        # 3. Axis 3: Rule matrix matching (Section 6.2)
+        rule_id, action, matrix_reason = match_rule_matrix(verification, severity)
+
+        # 4. Check for duplicate reporting suppression (R007)
+        decision_reason = f"[{rule_id}] {matrix_reason} (Max Severity: {severity.value} due to {max_reason})"
+
+        matched_conditions: dict[str, Any] = {
+            "policy_version": POLICY_VERSION,
+            "verification_status": verification.value,
+            "severity": severity.value,
+            "linked_records_count": len(records),
+            "matched_terms": matched_terms,
+            "verification_notes": verification_reasons,
+        }
+
+        return AssessmentDecision(
+            incident_id=incident_id,
+            rule_id=rule_id,
+            rule_version=POLICY_VERSION,
+            verification_status=verification,
+            severity=severity,
+            action=action,
+            decision_reason=decision_reason,
+            matched_conditions=matched_conditions,
+            assessed_at=current_time,
+        )
+
+    @staticmethod
+    def _resolve_verification_status(
+        records: list[NormalizedIncidentCandidate],
+        sources: dict[str, Any],
+    ) -> tuple[VerificationStatus, list[str]]:
+        """Determine verification status using strict independent source accounting (Section 6.1)."""
+        reasons: list[str] = []
+
+        # Check for any verified official source (Blueprint Section 6.1)
+        # Note: The existing schema (Source, SourceRecord, NormalizedIncidentCandidate) does not
+        # carry explicit expiration/revocation metadata (e.g. valid_until, expires_at).
+        # Official verification strictly confirms provenance from a verified official Source in DB.
+        has_official = False
+        for rec in records:
+            src = sources.get(rec.source_id)
+            db_official = bool(getattr(src, "is_official", False)) if src else False
+            if rec.is_official and db_official:
+                has_official = True
+                reasons.append(f"Verified official source identified: {rec.source_id}")
+                break
+
+        if has_official:
+            return VerificationStatus.OFFICIAL_CONFIRMED, reasons
+
+        # Deduplicate syndicated/re-posted items:
+        # Items with identical normalized_url or identical title fingerprints are collapsed
+        independent_clusters: dict[str, set[str]] = {}
+        for rec in records:
+            cluster_key = rec.normalized_url or rec.title.lower().strip()
+            if cluster_key not in independent_clusters:
+                independent_clusters[cluster_key] = set()
+            independent_clusters[cluster_key].add(rec.source_id)
+
+        distinct_sources: set[str] = {rec.source_id for rec in records}
+
+        # Multi-source requires at least 2 independent source IDs across clusters
+        if len(independent_clusters) >= 2 and len(distinct_sources) >= 2:
+            reasons.append(
+                f"Corroborated across {len(distinct_sources)} sources ({len(independent_clusters)} independent clusters)"
+            )
+            return VerificationStatus.MULTI_SOURCE_CONFIRMED, reasons
+
+        # Single source classification
+        single_source_id = next(iter(distinct_sources)) if distinct_sources else "unknown"
+        src_obj = sources.get(single_source_id)
+        config = getattr(src_obj, "config_json", {}) if src_obj else {}
+        reliability = config.get("reliability") if isinstance(config, dict) else None
+
+        if reliability is not None and float(reliability) < 0.5:
+            reasons.append(f"Single source {single_source_id} with low reliability ({reliability})")
+            return VerificationStatus.UNVERIFIED, reasons
+
+        reasons.append(f"Single source: {single_source_id}")
+        return VerificationStatus.SINGLE_SOURCE, reasons
+
+    @staticmethod
+    def _resolve_high_water_severity(
+        records: list[NormalizedIncidentCandidate],
+        *,
+        prev_severity: SeverityLevel | None = None,
+    ) -> tuple[SeverityLevel, list[str], str]:
+        """Determine highest severity across all records, preserving high-water mark."""
+        current_max_rank = _SEVERITY_RANK[prev_severity] if prev_severity else 1
+        current_max_sev = prev_severity or SeverityLevel.INFO
+        current_max_terms: list[str] = []
+        current_max_reason = "Initial baseline"
+
+        for rec in records:
+            sev, terms, reason = evaluate_record_severity(
+                rec.content_text,
+                base_incident_type=rec.incident_type,
+            )
+            rank = _SEVERITY_RANK[sev]
+            if rank > current_max_rank:
+                current_max_rank = rank
+                current_max_sev = sev
+                current_max_terms = terms
+                current_max_reason = f"Record {rec.record_id}: {reason}"
+            elif rank == current_max_rank and terms:
+                for t in terms:
+                    if t not in current_max_terms:
+                        current_max_terms.append(t)
+
+        return current_max_sev, current_max_terms, current_max_reason
+
+
+def compute_escalation_identifier(
+    prev_severity: SeverityLevel | None,
+    prev_verification: VerificationStatus | None,
+    prev_action: AssessmentAction | None,
+    new_decision: AssessmentDecision,
+) -> str | None:
+    """Compute change identifier for alert idempotency key (Section 6.3).
+
+    Returns:
+        - "initial" if this is the first alertable assessment for the incident
+        - "escalation:..." if severity increased, verification upgraded, or action escalated
+        - None if no significant escalation occurred (suppressing duplicate alert per R007)
+    """
+    if new_decision.action not in (AssessmentAction.URGENT_ALERT, AssessmentAction.STANDARD_ALERT):
+        return None
+
+    # First assessment generating an alert
+    if prev_severity is None or prev_action is None:
+        return "initial"
+
+    # Escalation condition 0: Incident was previously non-alerting (LOG_ONLY / OPERATOR_REVIEW)
+    # and now transitions to an active alert (e.g. R005 unverified -> R004 multi-source confirmed)
+    if prev_action in (AssessmentAction.LOG_ONLY, AssessmentAction.OPERATOR_REVIEW):
+        token = (
+            f"escalation:{prev_action.value}->{new_decision.action.value}:"
+            f"{new_decision.severity.value}/{new_decision.verification_status.value}"
+        )
+        return token
+
+    prev_rank = _SEVERITY_RANK[prev_severity]
+    new_rank = _SEVERITY_RANK[new_decision.severity]
+
+    # Escalation condition 1: Severity strictly increased
+    severity_escalated = new_rank > prev_rank
+
+    # Escalation condition 2: Verification rank upgraded
+    prev_v_rank = _VERIFICATION_RANK.get(prev_verification, 0) if prev_verification else 0
+    new_v_rank = _VERIFICATION_RANK.get(new_decision.verification_status, 0)
+    verification_upgraded = new_v_rank > prev_v_rank
+
+    # Escalation condition 3: Action escalated (STANDARD -> URGENT)
+    action_escalated = (
+        prev_action == AssessmentAction.STANDARD_ALERT
+        and new_decision.action == AssessmentAction.URGENT_ALERT
+    )
+
+    if severity_escalated or verification_upgraded or action_escalated:
+        token = (
+            f"escalation:{prev_severity.value}/{prev_verification.value if prev_verification else 'none'}"
+            f"->{new_decision.severity.value}/{new_decision.verification_status.value}"
+        )
+        return token
+
+    # No escalation: duplicate news reporting of known incident (R007)
+    return None

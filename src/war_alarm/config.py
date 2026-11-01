@@ -73,6 +73,14 @@ class Settings(BaseSettings):
     alert_lock_timeout_sec: int = Field(default=120, ge=10, le=3600)
     alert_max_attempts: int = Field(default=5, ge=1, le=50)
 
+    # Incident Linking & Rule Engine settings (T05)
+    incident_link_window_hours: int = Field(default=2, ge=1, le=24)
+    incident_merge_threshold: float = Field(default=0.55, ge=0.0, le=1.0)
+    alert_channels: list[str] = Field(default_factory=list)
+    link_lock_timeout_sec: int = Field(default=120, ge=10, le=3600)
+    link_max_attempts: int = Field(default=5, ge=1, le=20)
+    link_config_error_retry_sec: int = Field(default=300, ge=10, le=3600)
+
     @model_validator(mode="after")
     def validate_database_isolation_and_backoff(self) -> "Settings":
         if self.backoff_max_delay_sec < self.backoff_base_delay_sec:

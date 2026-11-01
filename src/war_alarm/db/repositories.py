@@ -24,6 +24,7 @@ from war_alarm.db.models import (
     AlertOutbox,
     EventAssessment,
     Incident,
+    IncidentSource,
     Source,
     SourceRecord,
     SourceState,
@@ -31,6 +32,8 @@ from war_alarm.db.models import (
 from war_alarm.domain.enums import (
     AlertDeliveryResult,
     AlertOutboxStatus,
+    IncidentStatus,
+    LinkStatus,
     NormalizationStatus,
     RecordProcessingStatus,
     SourceHealthStatus,
@@ -628,3 +631,519 @@ def complete_alert_delivery(
 
     session.flush()
     return outbox
+
+
+# =============================================================================
+# T05: Incident Linking, 2-Phase Queue, and CAS Stale-Lock Primitives
+# =============================================================================
+
+
+def claim_source_records_for_linking(
+    session: Session,
+    *,
+    batch_size: int = 50,
+    lock_duration_seconds: int = 120,
+    max_attempts: int = 5,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Phase 1: Claim normalized records for incident linking with monotonic generation increments (T05).
+
+    Contract:
+    - Atomically increments claim_generation in DB (never decremented or reused).
+    - link_attempt_count is NOT incremented upon claim; it is preserved and only consumed on failure.
+    - Uses FOR UPDATE SKIP LOCKED to prevent multi-worker contention.
+    - Excludes records with link_attempt_count >= max_attempts.
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+    lock_expiry = current_time + timedelta(seconds=lock_duration_seconds)
+
+    # 1. Select eligible record IDs with FOR UPDATE SKIP LOCKED
+    pending_clause = and_(
+        SourceRecord.link_status == LinkStatus.PENDING,
+        or_(
+            SourceRecord.link_next_retry_at.is_(None),
+            SourceRecord.link_next_retry_at <= current_time,
+        ),
+    )
+    expired_clause = and_(
+        SourceRecord.link_status == LinkStatus.LINKING,
+        SourceRecord.link_locked_until.is_not(None),
+        SourceRecord.link_locked_until <= current_time,
+    )
+
+    stmt = (
+        select(SourceRecord.id)
+        .where(
+            and_(
+                SourceRecord.normalization_status == NormalizationStatus.NORMALIZED,
+                SourceRecord.processing_status == RecordProcessingStatus.PROCESSED,
+                SourceRecord.normalized_payload.is_not(None),
+                SourceRecord.link_attempt_count < max_attempts,
+                or_(pending_clause, expired_clause),
+            )
+        )
+        .order_by(SourceRecord.observed_at.asc(), SourceRecord.id.asc())
+        .limit(batch_size)
+        .with_for_update(skip_locked=True)
+    )
+
+    record_ids = list(session.scalars(stmt).all())
+    if not record_ids:
+        return []
+
+    # 2. Update claim status and increment claim_generation
+    claimed_contexts: list[dict[str, Any]] = []
+    for rec_id in record_ids:
+        rec = session.get(SourceRecord, rec_id)
+        if rec is not None:
+            rec.claim_generation = (rec.claim_generation or 0) + 1
+            rec.link_status = LinkStatus.LINKING
+            rec.link_locked_until = lock_expiry
+            claimed_contexts.append(
+                {
+                    "record_id": rec.id,
+                    "claim_generation": rec.claim_generation,
+                    "link_locked_until": rec.link_locked_until,
+                    "link_attempt_count": rec.link_attempt_count or 0,
+                    "normalized_payload": rec.normalized_payload,
+                }
+            )
+
+    session.flush()
+    return claimed_contexts
+
+
+def verify_record_lease_and_lock(
+    session: Session,
+    *,
+    record_id: int,
+    expected_generation: int,
+    expected_locked_until: datetime,
+    now: datetime | None = None,
+) -> bool:
+    """Phase 2 verification: Verify that worker's lease is still valid and lock row (T05).
+
+    Returns True if lease and generation match exactly; False if lease expired or overtaken.
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+
+    stmt = (
+        select(SourceRecord)
+        .where(SourceRecord.id == record_id)
+        .with_for_update()
+    )
+    record = session.scalar(stmt)
+    if record is None:
+        return False
+
+    if record.claim_generation != expected_generation:
+        return False
+    if record.link_status != LinkStatus.LINKING:
+        return False
+    if record.link_locked_until is None or record.link_locked_until <= current_time:
+        return False
+    if record.link_locked_until != expected_locked_until:
+        return False
+
+    return True
+
+
+def complete_record_linking_cas(
+    session: Session,
+    *,
+    record_id: int,
+    expected_generation: int,
+    expected_locked_until: datetime,
+    now: datetime | None = None,
+) -> bool:
+    """Transition record to LINKED via atomic CAS (T05).
+
+    Requires claim_generation, link_status, and link_locked_until to match exactly,
+    AND verifies that the worker's lease has not expired (link_locked_until > current_time).
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+
+    record = session.get(SourceRecord, record_id, with_for_update=True)
+    if record is None:
+        return False
+    if (
+        record.claim_generation != expected_generation
+        or record.link_status != LinkStatus.LINKING
+        or record.link_locked_until != expected_locked_until
+        or record.link_locked_until <= current_time
+    ):
+        return False
+
+    record.link_status = LinkStatus.LINKED
+    record.link_locked_until = None
+    record.link_next_retry_at = None
+    record.link_last_error = None
+    session.flush()
+    return True
+
+
+def fail_record_linking_cas(
+    session: Session,
+    *,
+    record_id: int,
+    expected_generation: int,
+    expected_locked_until: datetime,
+    error_message: str,
+    now: datetime | None = None,
+) -> bool:
+    """Transition record to FAILED via atomic CAS (T05). Consumes 1 attempt.
+
+    Fails if generation/locked_until differs or if worker lease has expired (locked_until <= now).
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+
+    record = session.get(SourceRecord, record_id, with_for_update=True)
+    if record is None:
+        return False
+    if (
+        record.claim_generation != expected_generation
+        or record.link_status != LinkStatus.LINKING
+        or record.link_locked_until != expected_locked_until
+        or record.link_locked_until <= current_time
+    ):
+        return False
+
+    record.link_status = LinkStatus.FAILED
+    record.link_attempt_count = (record.link_attempt_count or 0) + 1
+    record.link_locked_until = None
+    record.link_next_retry_at = None
+    record.link_last_error = error_message
+    session.flush()
+    return True
+
+
+def retry_record_linking_cas(
+    session: Session,
+    *,
+    record_id: int,
+    expected_generation: int,
+    expected_locked_until: datetime,
+    error_message: str,
+    next_retry_at: datetime,
+    now: datetime | None = None,
+) -> bool:
+    """Reschedule record with backoff delay via atomic CAS (T05). Consumes 1 attempt.
+
+    Fails if generation/locked_until differs or if worker lease has expired (locked_until <= now).
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+
+    record = session.get(SourceRecord, record_id, with_for_update=True)
+    if record is None:
+        return False
+    if (
+        record.claim_generation != expected_generation
+        or record.link_status != LinkStatus.LINKING
+        or record.link_locked_until != expected_locked_until
+        or record.link_locked_until <= current_time
+    ):
+        return False
+
+    record.link_status = LinkStatus.PENDING
+    record.link_attempt_count = (record.link_attempt_count or 0) + 1
+    record.link_locked_until = None
+    record.link_next_retry_at = ensure_utc(next_retry_at, field_name="next_retry_at")
+    record.link_last_error = error_message
+    session.flush()
+    return True
+
+
+def block_record_linking_config_error_cas(
+    session: Session,
+    *,
+    record_id: int,
+    expected_generation: int,
+    expected_locked_until: datetime,
+    error_message: str,
+    next_retry_at: datetime,
+    now: datetime | None = None,
+) -> bool:
+    """Put record on hold due to unconfigured alert channels without consuming attempt count (T05).
+
+    Fails if generation/locked_until differs or if worker lease has expired (locked_until <= now).
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+
+    record = session.get(SourceRecord, record_id, with_for_update=True)
+    if record is None:
+        return False
+    if (
+        record.claim_generation != expected_generation
+        or record.link_status != LinkStatus.LINKING
+        or record.link_locked_until != expected_locked_until
+        or record.link_locked_until <= current_time
+    ):
+        return False
+
+    record.link_status = LinkStatus.PENDING
+    # link_attempt_count is strictly preserved (NOT incremented)
+    record.link_locked_until = None
+    record.link_next_retry_at = ensure_utc(next_retry_at, field_name="next_retry_at")
+    record.link_last_error = f"[CONFIG_ERROR] {error_message}"
+    session.flush()
+    return True
+
+
+def recover_stale_linking_locks(
+    session: Session,
+    *,
+    max_attempts: int = 5,
+    now: datetime | None = None,
+) -> int:
+    """Recover expired linking lease locks via 2-step CAS without blind overwrites (T05).
+
+    If worker crashed leaving lease behind, increments link_attempt_count by 1.
+    If attempt count reaches max_attempts, quarantines record as FAILED.
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+
+    stmt = (
+        select(
+            SourceRecord.id,
+            SourceRecord.claim_generation,
+            SourceRecord.link_locked_until,
+            SourceRecord.link_attempt_count,
+        )
+        .where(
+            and_(
+                SourceRecord.link_status == LinkStatus.LINKING,
+                SourceRecord.link_locked_until.is_not(None),
+                SourceRecord.link_locked_until <= current_time,
+            )
+        )
+    )
+    stale_candidates = list(session.execute(stmt).all())
+    if not stale_candidates:
+        return 0
+
+    recovered_count = 0
+    for rec_id, target_gen, target_until, current_attempts in stale_candidates:
+        rec = session.get(SourceRecord, rec_id, with_for_update=True)
+        if rec is None:
+            continue
+        # CAS matching check
+        if (
+            rec.claim_generation == target_gen
+            and rec.link_status == LinkStatus.LINKING
+            and rec.link_locked_until == target_until
+        ):
+            new_attempts = (current_attempts or 0) + 1
+            rec.link_attempt_count = new_attempts
+            rec.link_locked_until = None
+            rec.link_next_retry_at = None
+            if new_attempts >= max_attempts:
+                rec.link_status = LinkStatus.FAILED
+                rec.link_last_error = "[STALE_LOCK_RECOVERED_MAX_ATTEMPTS_EXCEEDED]"
+            else:
+                rec.link_status = LinkStatus.PENDING
+                rec.link_last_error = "[STALE_LOCK_RECOVERED]"
+            recovered_count += 1
+
+    session.flush()
+    return recovered_count
+
+
+def fetch_open_incidents_in_window(
+    session: Session,
+    *,
+    observed_at: datetime,
+    event_time: datetime | None = None,
+    window_hours: int = 2,
+) -> list[Incident]:
+    """Retrieve active crisis incidents overlapping the candidate time window (T05).
+
+    Compares like with like:
+    - Candidate observed_at is checked against Incident observation bounds (first_observed_at / last_observed_at).
+    - If candidate event_time is present, Incident event_time is also matched within window_hours.
+    """
+    window_delta = timedelta(hours=window_hours)
+    obs_clause = and_(
+        Incident.first_observed_at <= observed_at + window_delta,
+        Incident.last_observed_at >= observed_at - window_delta,
+    )
+
+    if event_time is not None:
+        # Strict matching aligned with IncidentLinker:
+        # If candidate has event_time, incidents with event_time must match on event_time window.
+        # Incidents without event_time fall back to observed_at window matching.
+        time_condition = or_(
+            and_(
+                Incident.event_time.is_not(None),
+                Incident.event_time >= event_time - window_delta,
+                Incident.event_time <= event_time + window_delta,
+            ),
+            and_(
+                Incident.event_time.is_(None),
+                obs_clause,
+            ),
+        )
+    else:
+        time_condition = obs_clause
+
+    stmt = (
+        select(Incident)
+        .where(
+            and_(
+                Incident.status == IncidentStatus.ACTIVE,
+                time_condition,
+            )
+        )
+        .order_by(Incident.last_observed_at.desc(), Incident.id.asc())
+    )
+    return list(session.scalars(stmt).all())
+
+
+def _should_update_representative_info(
+    candidate: NormalizedIncidentCandidate,
+    incident: Incident,
+) -> bool:
+    """Determine deterministically whether candidate should update incident's representative title and summary.
+
+    - If candidate.observed_at > incident.last_observed_at: strictly newer observation wins.
+    - If candidate.observed_at < incident.last_observed_at: older/delayed observation is discarded.
+    - If candidate.observed_at == incident.last_observed_at: deterministic tie-breaker using
+      (len(title), title, len(summary), summary) total ordering so that processing order
+      (A then B vs B then A) yields identical representative title and summary even when titles match.
+    """
+    if candidate.observed_at > incident.last_observed_at:
+        return True
+    if candidate.observed_at < incident.last_observed_at:
+        return False
+
+    # Tie-breaker on equal observed_at: commutative total order on title AND summary
+    cand_title = candidate.title or ""
+    inc_title = incident.representative_title or ""
+    cand_summary = candidate.summary or ""
+    inc_summary = incident.summary or ""
+
+    cand_key = (
+        len(cand_title),
+        cand_title,
+        len(cand_summary),
+        cand_summary,
+    )
+    inc_key = (
+        len(inc_title),
+        inc_title,
+        len(inc_summary),
+        inc_summary,
+    )
+    return cand_key > inc_key
+
+
+def create_incident_with_link(
+    session: Session,
+    *,
+    candidate: NormalizedIncidentCandidate,
+    link_reason: str,
+    source_record_id: int | None = None,
+    now: datetime | None = None,
+) -> tuple[Incident, IncidentSource]:
+    """Create a new ACTIVE Incident and atomically link candidate SourceRecord (T05).
+
+    Observation times (first_observed_at, last_observed_at) are strictly set to
+    candidate.observed_at, preserving system observation history. Event time is tracked separately.
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+
+    target_record_id = source_record_id if source_record_id is not None else candidate.record_id
+
+    incident = Incident(
+        representative_title=candidate.title,
+        summary=candidate.summary,
+        incident_type=candidate.incident_type,
+        region=candidate.primary_region,
+        first_observed_at=candidate.observed_at,
+        last_observed_at=candidate.observed_at,
+        event_time=candidate.event_time,
+        status=IncidentStatus.ACTIVE,
+        created_at=current_time,
+        updated_at=current_time,
+    )
+    session.add(incident)
+    session.flush()
+
+    link = IncidentSource(
+        incident_id=incident.id,
+        source_record_id=target_record_id,
+        link_reason=link_reason,
+        linked_at=current_time,
+    )
+    session.add(link)
+    session.flush()
+
+    return incident, link
+
+
+def link_record_to_incident(
+    session: Session,
+    *,
+    incident_id: int,
+    candidate: NormalizedIncidentCandidate,
+    link_reason: str,
+    source_record_id: int | None = None,
+    now: datetime | None = None,
+) -> tuple[Incident, IncidentSource]:
+    """Link candidate SourceRecord to an existing active Incident and refresh boundaries & representative text (T05).
+
+    Observation boundaries are updated strictly using candidate.observed_at.
+    Representative title and summary are updated deterministically via _should_update_representative_info,
+    preventing older/delayed records from overwriting newer info and ensuring arrival-order independence.
+    """
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+
+    incident = session.get(Incident, incident_id, with_for_update=True)
+    if incident is None:
+        raise ValueError(f"Incident {incident_id} not found")
+
+    target_record_id = source_record_id if source_record_id is not None else candidate.record_id
+
+    # Deterministic representative title and summary update
+    if _should_update_representative_info(candidate, incident):
+        incident.representative_title = candidate.title
+        if candidate.summary and candidate.summary.strip():
+            incident.summary = candidate.summary
+
+    # Expand observed_at temporal bounds strictly using observed_at
+    if candidate.observed_at > incident.last_observed_at:
+        incident.last_observed_at = candidate.observed_at
+    if candidate.observed_at < incident.first_observed_at:
+        incident.first_observed_at = candidate.observed_at
+
+    # Track earliest incident event_time if present
+    if candidate.event_time is not None:
+        if incident.event_time is None or candidate.event_time < incident.event_time:
+            incident.event_time = candidate.event_time
+
+    # Specialize region if candidate is more specific (e.g. sub-region under parent)
+    if candidate.primary_region and not incident.region:
+        incident.region = candidate.primary_region
+
+    # Incident remains ACTIVE throughout lifecycle (Blueprint Section 5.1 & T05_TASK.md)
+    incident.status = IncidentStatus.ACTIVE
+    incident.updated_at = current_time
+
+    link = IncidentSource(
+        incident_id=incident.id,
+        source_record_id=target_record_id,
+        link_reason=link_reason,
+        linked_at=current_time,
+    )
+    session.add(link)
+    session.flush()
+
+    return incident, link

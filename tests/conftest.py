@@ -8,6 +8,7 @@ Strictly enforces separation between test data and operational/development data:
 from __future__ import annotations
 
 from collections.abc import Iterator
+import os
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -67,6 +68,7 @@ def alembic_config(test_settings: Settings) -> AlembicConfig:
 def pg_engine(test_settings: Settings, alembic_config: AlembicConfig) -> Iterator[Engine]:
     """Session-scoped PostgreSQL engine connected to the isolated test database."""
     url = test_settings.test_database_url
+    is_explicit = bool(os.environ.get("WAR_ALARM_TEST_DATABASE_URL"))
     try:
         _ensure_test_database_exists(url)
         engine = create_engine(
@@ -79,7 +81,13 @@ def pg_engine(test_settings: Settings, alembic_config: AlembicConfig) -> Iterato
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
     except OperationalError as exc:
-        pytest.skip(f"PostgreSQL test instance is not reachable ({url}): {exc}")
+        if is_explicit:
+            pytest.fail(
+                f"Explicit WAR_ALARM_TEST_DATABASE_URL failed to connect ({exc.__class__.__name__}). Refusing to skip."
+            )
+        pytest.skip(
+            "WAR_ALARM_TEST_DATABASE_URL is not explicitly configured and default connection is unreachable."
+        )
 
     # Clean slate & apply Alembic migration up to head
     Base.metadata.drop_all(bind=engine)

@@ -38,14 +38,22 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def ensure_utc(dt: datetime | None, *, field_name: str = "timestamp") -> datetime | None:
+def ensure_utc(dt: datetime | str | None, *, field_name: str = "timestamp") -> datetime | None:
     """Ensure a datetime is timezone-aware and normalized to UTC.
 
-    Raises ValueError if a naive datetime (without tzinfo) is passed, preventing
+    Accepts timezone-aware datetime or ISO 8601 string representation.
+    Raises ValueError if a naive datetime or string without tzinfo is passed, preventing
     silent timezone confusion across `published_at`, `observed_at`, and `event_time`.
     """
     if dt is None:
         return None
+    if isinstance(dt, str):
+        try:
+            dt = datetime.fromisoformat(dt.replace("Z", "+00:00"))
+        except Exception as exc:
+            raise ValueError(
+                f"{field_name} must be a valid ISO 8601 datetime string, got: {dt!r}"
+            ) from exc
     if dt.tzinfo is None or dt.tzinfo.utcoffset(dt) is None:
         raise ValueError(
             f"{field_name} must be a timezone-aware datetime (UTC required), got naive datetime: {dt!r}"

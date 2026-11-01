@@ -54,6 +54,15 @@ class RecordProcessingStatus(StrEnum):
     FAILED = "failed"
 
 
+class LinkStatus(StrEnum):
+    """Persistent queue linking status of a normalized source record (T05)."""
+
+    PENDING = "pending"
+    LINKING = "linking"
+    LINKED = "linked"
+    FAILED = "failed"
+
+
 class VerificationStatus(StrEnum):
     """Axis 1 of rule engine: factual verification status (Blueprint Section 6.1)."""
 

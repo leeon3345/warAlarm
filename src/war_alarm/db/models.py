@@ -41,6 +41,7 @@ from war_alarm.domain.enums import (
     AssessmentAction,
     CollectionFailureType,
     IncidentStatus,
+    LinkStatus,
     NormalizationStatus,
     ParserType,
     RecordProcessingStatus,
@@ -202,11 +203,25 @@ class SourceRecord(Base):
             "attempt_count >= 0",
             name="ck_source_records_attempt_count_non_negative",
         ),
+        CheckConstraint(
+            "link_attempt_count >= 0",
+            name="ck_source_records_link_attempt_count_non_negative",
+        ),
+        CheckConstraint(
+            "claim_generation >= 0",
+            name="ck_source_records_claim_generation_non_negative",
+        ),
         Index(
             "ix_source_records_pending_retry",
             "processing_status",
             "next_retry_at",
             "locked_until",
+        ),
+        Index(
+            "ix_source_records_link_queue",
+            "link_status",
+            "link_next_retry_at",
+            "link_locked_until",
         ),
     )
 
@@ -250,6 +265,26 @@ class SourceRecord(Base):
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     next_retry_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+    # T05: Incident Linking persistent queue, fencing token, and state fields
+    claim_generation: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        default=0,
+    )
+    link_status: Mapped[LinkStatus] = mapped_column(
+        _enum_type(LinkStatus, "link_status_enum"),
+        nullable=False,
+        default=LinkStatus.PENDING,
+    )
+    link_attempt_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
+    link_locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    link_next_retry_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    link_last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     source: Mapped[Source] = relationship("Source", back_populates="records")
     incident_links: Mapped[list[IncidentSource]] = relationship(

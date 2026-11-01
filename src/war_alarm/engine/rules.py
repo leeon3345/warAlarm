@@ -1,0 +1,530 @@
+"""Crisis rules catalog, deterministic severity dictionaries, and regional roots (T05).
+
+Implements Blueprint Section 6.1, 6.2, 6.3 and Section 14 requirements:
+- Deterministic canonical root resolution and SHA-256 advisory lock keys (no Python hash())
+- Crisis keywords and contextual modifiers (drill/exercise -> CAUTION, all clear -> INFO)
+- Full matrix mapping following PROJECT_GUIDELINE.md Section 6.2 (R005: LOG_ONLY)
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from typing import Any
+
+from war_alarm.domain.enums import AssessmentAction, SeverityLevel, VerificationStatus
+
+POLICY_VERSION = "T05-matrix:v1"
+ADVISORY_LOCK_NAMESPACE = "war_alarm:t05:incident_link"
+GLOBAL_UNASSIGNED_ROOT = "__global_unassigned__"
+
+# 17 Official Metropolitan/Provincial Canonical Roots of South Korea
+CANONICAL_ROOTS: frozenset[str] = frozenset(
+    {
+        "서울",
+        "부산",
+        "대구",
+        "인천",
+        "광주",
+        "대전",
+        "울산",
+        "세종",
+        "경기",
+        "강원",
+        "충북",
+        "충남",
+        "전북",
+        "전남",
+        "경북",
+        "경남",
+        "제주",
+    }
+)
+
+# Canonical Root mapping for crisis-prone frontier islands and administrative divisions
+CANONICAL_ROOT_MAP: dict[str, str] = {
+    # 인천 광역 및 도서/접경 (서해5도, 강화)
+    "인천": "인천",
+    "인천광역시": "인천",
+    "백령도": "인천",
+    "백령": "인천",
+    "대청도": "인천",
+    "대청": "인천",
+    "소청도": "인천",
+    "소청": "인천",
+    "연평도": "인천",
+    "연평": "인천",
+    "소연평도": "인천",
+    "서해5도": "인천",
+    "서해 5도": "인천",
+    "강화": "인천",
+    "강화도": "인천",
+    "강화군": "인천",
+    "옹진": "인천",
+    "옹진군": "인천",
+    # 경기 북부 및 접경
+    "경기": "경기",
+    "경기도": "경기",
+    "김포": "경기",
+    "김포시": "경기",
+    "파주": "경기",
+    "파주시": "경기",
+    "연천": "경기",
+    "연천군": "경기",
+    "고양": "경기",
+    "고양시": "경기",
+    "동두천": "경기",
+    "동두천시": "경기",
+    "포천": "경기",
+    "포천시": "경기",
+    # 강원 접경
+    "강원": "강원",
+    "강원도": "강원",
+    "강원특별자치도": "강원",
+    "철원": "강원",
+    "철원군": "강원",
+    "화천": "강원",
+    "화천군": "강원",
+    "양구": "강원",
+    "양구군": "강원",
+    "인제": "강원",
+    "인제군": "강원",
+    "강원 고성": "강원",
+    "강원도 고성": "강원",
+    "고성(강원)": "강원",
+    "경남 고성": "경남",
+    "경상남도 고성": "경남",
+    "고성(경남)": "경남",
+    # 기타 광역 시·도
+    "서울": "서울",
+    "서울특별시": "서울",
+    "부산": "부산",
+    "부산광역시": "부산",
+    "대구": "대구",
+    "대구광역시": "대구",
+    "광주광역시": "광주",
+    "대전": "대전",
+    "대전광역시": "대전",
+    "울산": "울산",
+    "울산광역시": "울산",
+    "세종": "세종",
+    "세종특별자치시": "세종",
+    "충북": "충북",
+    "충청북도": "충북",
+    "충남": "충남",
+    "충청남도": "충남",
+    "전북": "전북",
+    "전라북도": "전북",
+    "전북특별자치도": "전북",
+    "전남": "전남",
+    "전라남도": "전남",
+    "경북": "경북",
+    "경상북도": "경북",
+    "경남": "경남",
+    "경상남도": "경남",
+    "제주": "제주",
+    "제주도": "제주",
+    "제주특별자치도": "제주",
+    "독도": "경북",
+    "울릉도": "경북",
+}
+
+# Incident type compatibility groups (e.g. missile launch -> air raid siren -> evacuation)
+RELATED_TYPE_GROUPS: list[frozenset[str]] = [
+    frozenset({"air_raid", "missile", "evacuation"}),
+]
+
+# High-precision crisis keywords
+CRITICAL_KEYWORDS: tuple[str, ...] = (
+    "공습경보",
+    "탄도미사일",
+    "미사일 발사",
+    "순항미사일",
+    "대피령",
+    "주민 대피",
+    "방사능 누출",
+    "핵실험",
+    "적 침투",
+    "무장공비",
+    "air raid",
+    "missile launch",
+    "evacuation order",
+)
+
+HIGH_KEYWORDS: tuple[str, ...] = (
+    "경계경보",
+    "교전",
+    "포격",
+    "화력 도발",
+    "무인기 침범",
+    "병력 증강",
+    "방사포",
+    "군 이동",
+    "artillery",
+    "shelling",
+    "border clash",
+)
+
+CAUTION_KEYWORDS: tuple[str, ...] = (
+    "주의보",
+    "통신 장애",
+    "이동 제한",
+    "경계 강화",
+    "훈련",
+    "모의",
+    "연습",
+    "drill",
+    "exercise",
+)
+
+# Contextual modifiers that adjust severity downwards
+MODIFIERS_DOWNGRADE_TO_CAUTION: tuple[str, ...] = (
+    "훈련",
+    "모의",
+    "연습",
+    "시험",
+    "drill",
+    "exercise",
+    "test",
+)
+
+MODIFIERS_DOWNGRADE_TO_INFO: tuple[str, ...] = (
+    "해제",
+    "종료",
+    "상황 종료",
+    "오보",
+    "사실무근",
+    "착오",
+    "all clear",
+    "lifted",
+)
+
+
+AMBIGUOUS_REGIONS: frozenset[str] = frozenset({"고성", "고성군"})
+
+SEOHAE_5_ISLANDS: frozenset[str] = frozenset(
+    {
+        "백령도",
+        "백령",
+        "대청도",
+        "대청",
+        "소청도",
+        "소청",
+        "연평도",
+        "연평",
+        "소연평도",
+        "서해5도",
+        "서해 5도",
+        "옹진",
+        "옹진군",
+    }
+)
+
+
+def resolve_canonical_root(region_name: str | None) -> str:
+    """Resolve a raw or normalized region string to its canonical root metropolitan area.
+
+    Returns GLOBAL_UNASSIGNED_ROOT if region_name is None, empty, unmapped,
+    or inherently ambiguous without higher-level administrative context (e.g. standalone '고성').
+    """
+    if not region_name or not region_name.strip():
+        return GLOBAL_UNASSIGNED_ROOT
+    clean = region_name.strip()
+    if clean in AMBIGUOUS_REGIONS:
+        return GLOBAL_UNASSIGNED_ROOT
+    if clean in CANONICAL_ROOTS:
+        return clean
+    return CANONICAL_ROOT_MAP.get(clean, GLOBAL_UNASSIGNED_ROOT)
+
+
+def compute_advisory_lock_key(
+    canonical_root: str,
+    *,
+    namespace: str = ADVISORY_LOCK_NAMESPACE,
+) -> int:
+    """Compute a deterministic, cross-process signed 64-bit integer for PostgreSQL advisory lock.
+
+    Guarantees consistent 64-bit bigint values regardless of process restart or environment.
+    """
+    token = f"{namespace}:{canonical_root}".encode("utf-8")
+    digest = hashlib.sha256(token).digest()
+    return int.from_bytes(digest[:8], byteorder="big", signed=True)
+
+
+# Active assertion indicators indicating current/new ongoing emergency
+ACTIVE_ASSERTION_INDICATORS: tuple[str, ...] = (
+    "발령",
+    "포착",
+    "발사",
+    "침투",
+    "도발",
+    "교전 중",
+    "실제 상황",
+    "실제 공습",
+    "실제 경보",
+    "실제 발령",
+    "긴급 대피",
+    "사이렌 울려",
+)
+
+# Explicit clearance patterns directly referencing an alert
+EXPLICIT_CLEARANCE_PATTERNS: tuple[str, ...] = (
+    "경보 해제",
+    "공습경보 해제",
+    "경계경보 해제",
+    "대피령 해제",
+    "상황 종료",
+    "오보로 확인",
+    "오보 판명",
+    "사실무근",
+    "all clear",
+    "alert lifted",
+)
+
+_CLAUSE_SPLIT_RE = re.compile(
+    r"[\n\r.!?；;,~]|(?:\b그러나\b|\b하지만\b|\b다만\b|\b반면\b|\b그런데\b)|\b(?:but|however|although)\b|(?<=(?:지만|으나|는데))\s*",
+    re.IGNORECASE,
+)
+
+# Negated, conditional, or ongoing clearance patterns (crisis NOT cleared / alert maintained)
+_NEGATED_OR_CONDITIONAL_CLEARANCE_RE = re.compile(
+    r"(?:"
+    r"해제\s*(?:되지\s*않|되지\s*못|하지\s*않|한\s*바\s*없|된\s*바\s*없|된\s*것은\s*아님|한\s*것은\s*아님|는\s*아님|가\s*아님|안\s*됨|못\s*함|없음|보류|미정|불가)"
+    r"|미해제"
+    r"|해제\s*(?:전까지|이전까지|될\s*때까지|시까지|시\b|예정|검토)"
+    r"|종료\s*(?:되지\s*않|되지\s*못|한\s*바\s*없|된\s*바\s*없|된\s*것은\s*아님|는\s*아님|가\s*아님|안\s*됨|없음|보류|미정|전까지|이전까지|될\s*때까지|시까지|예정|검토)"
+    r"|미종료"
+    r"|오보\s*(?:가\s*아님|가\s*아니|아님|아니|아닌|로\s*보기\s*어렵|가\s*아닌)"
+    r"|사실무근\s*(?:이\s*아님|이\s*아니|아님|아니)"
+    r"|착오\s*(?:가\s*아님|아님|아니)"
+    r"|(?:경보|대피|상황|경계|태세)\s*유지"
+    r"|not\s+(?:lifted|cleared|cancelled|false\s*alarm)"
+    r"|until\s+(?:lifted|cleared|all\s*clear)"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _is_clause_cleared(clause: str) -> bool:
+    c_lower = clause.lower()
+    # Explicitly negated, conditional, or unconfirmed clearance means the crisis is NOT cleared
+    if _NEGATED_OR_CONDITIONAL_CLEARANCE_RE.search(clause) or _NEGATED_OR_CONDITIONAL_CLEARANCE_RE.search(c_lower):
+        return False
+    return any(p in clause or p in c_lower for p in EXPLICIT_CLEARANCE_PATTERNS) or any(
+        m in clause or m in c_lower for m in MODIFIERS_DOWNGRADE_TO_INFO
+    )
+
+
+def _is_clause_drill(clause: str) -> bool:
+    c_lower = clause.lower()
+    return any(d in clause or d in c_lower for d in MODIFIERS_DOWNGRADE_TO_CAUTION)
+
+
+def evaluate_record_severity(
+    content_text: str,
+    *,
+    base_incident_type: str = "general_alert",
+) -> tuple[SeverityLevel, list[str], str]:
+    """Determine single-record severity considering crisis vocabulary and deterministic contextual modifiers.
+
+    Enforces Fail-Safe Rules:
+    1. Distinguishes past/historical clearance from active current warnings.
+       e.g., "이전 경보는 해제됐지만 새 공습경보 발령" preserves CRITICAL.
+    2. Only downgrades to INFO if ALL crisis occurrences are cleared and no active assertion exists.
+    3. Only downgrades to CAUTION if crisis keywords are strictly bounded to drills/exercises and no actual crisis assertion exists.
+    4. Conservative default: if context is ambiguous or mixed, preserves highest crisis severity to prevent false negatives.
+    """
+    lower = content_text.lower()
+    clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(content_text) if c.strip()]
+    if not clauses:
+        clauses = [content_text.strip()]
+
+    has_real_situation = (
+        "실제 상황" in content_text
+        or "실제상황" in content_text
+        or "실제 발령" in content_text
+        or "실제 공습" in content_text
+        or "실제 경보" in content_text
+    )
+
+    has_negated_clearance = bool(
+        _NEGATED_OR_CONDITIONAL_CLEARANCE_RE.search(content_text)
+        or _NEGATED_OR_CONDITIONAL_CLEARANCE_RE.search(lower)
+    )
+
+    # 1. Check for CRITICAL crisis keywords
+    matched_critical: list[str] = [kw for kw in CRITICAL_KEYWORDS if kw in content_text or kw.lower() in lower]
+
+    # 2. Check for HIGH crisis keywords
+    matched_high: list[str] = [kw for kw in HIGH_KEYWORDS if kw in content_text or kw.lower() in lower]
+
+    matched_drill = [dr for dr in MODIFIERS_DOWNGRADE_TO_CAUTION if dr in content_text or dr.lower() in lower]
+    matched_cleared = [cl for cl in MODIFIERS_DOWNGRADE_TO_INFO if cl in content_text or cl.lower() in lower]
+
+    # If critical keywords matched
+    if matched_critical:
+        mentioning_clauses = [
+            c for c in clauses
+            if any(kw in c or kw.lower() in c.lower() for kw in matched_critical)
+        ]
+
+        # Active crisis clauses: mentioning critical keyword, uncleared, and not a drill (unless real situation)
+        active_critical = [
+            c for c in mentioning_clauses
+            if not _is_clause_cleared(c) and (not _is_clause_drill(c) or has_real_situation)
+        ]
+
+        if active_critical:
+            reason_suffix = " (clearance negated/conditional, ongoing crisis asserted)" if has_negated_clearance else ""
+            return (
+                SeverityLevel.CRITICAL,
+                matched_critical,
+                f"Matched critical keyword(s) {matched_critical} with active crisis assertion{reason_suffix}: preserved as CRITICAL",
+            )
+
+        if mentioning_clauses and all(_is_clause_cleared(c) for c in mentioning_clauses):
+            return (
+                SeverityLevel.INFO,
+                matched_critical + (matched_cleared or ["해제"]),
+                "Critical alert explicitly cleared without active event: downgraded to INFO",
+            )
+
+        if mentioning_clauses and all(_is_clause_drill(c) for c in mentioning_clauses) and not has_real_situation:
+            return (
+                SeverityLevel.CAUTION,
+                matched_critical + (matched_drill or ["훈련"]),
+                "Critical alert strictly identified as drill/exercise: downgraded to CAUTION",
+            )
+
+        return (
+            SeverityLevel.CRITICAL,
+            matched_critical,
+            f"Matched critical crisis keyword: '{matched_critical[0]}'",
+        )
+
+    # If high keywords matched
+    if matched_high:
+        mentioning_clauses = [
+            c for c in clauses
+            if any(kw in c or kw.lower() in c.lower() for kw in matched_high)
+        ]
+
+        active_high = [
+            c for c in mentioning_clauses
+            if not _is_clause_cleared(c) and (not _is_clause_drill(c) or has_real_situation)
+        ]
+
+        if active_high:
+            reason_suffix = " (clearance negated/conditional, ongoing crisis asserted)" if has_negated_clearance else ""
+            return (
+                SeverityLevel.HIGH,
+                matched_high,
+                f"Matched high keyword(s) {matched_high} with active crisis assertion{reason_suffix}: preserved as HIGH",
+            )
+
+        if mentioning_clauses and all(_is_clause_cleared(c) for c in mentioning_clauses):
+            return (
+                SeverityLevel.INFO,
+                matched_high + (matched_cleared or ["해제"]),
+                "High-level notice explicitly cleared without active event: downgraded to INFO",
+            )
+
+        if mentioning_clauses and all(_is_clause_drill(c) for c in mentioning_clauses) and not has_real_situation:
+            return (
+                SeverityLevel.CAUTION,
+                matched_high + (matched_drill or ["훈련"]),
+                "High-level activity strictly identified as drill/exercise: downgraded to CAUTION",
+            )
+
+        return (
+            SeverityLevel.HIGH,
+            matched_high,
+            f"Matched high crisis keyword: '{matched_high[0]}'",
+        )
+
+    # Check for general clearance or retraction when no critical/high keywords exist
+    for mod in MODIFIERS_DOWNGRADE_TO_INFO:
+        if mod in content_text or mod in lower:
+            return (
+                SeverityLevel.INFO,
+                [mod],
+                f"Routine informational clearance/retraction notice: '{mod}'",
+            )
+
+    # Check for caution keywords or drill
+    matched_caution: list[str] = [kw for kw in CAUTION_KEYWORDS if kw in content_text or kw.lower() in lower]
+    if matched_caution:
+        return (
+            SeverityLevel.CAUTION,
+            matched_caution,
+            f"Matched caution keyword: '{matched_caution[0]}'",
+        )
+
+    # Fallback based on base_incident_type
+    if base_incident_type in ("air_raid", "nuclear_cbrn"):
+        return SeverityLevel.HIGH, [base_incident_type], f"Fallback severity for '{base_incident_type}'"
+    if base_incident_type in ("missile", "border_clash", "evacuation"):
+        return SeverityLevel.CAUTION, [base_incident_type], f"Fallback severity for '{base_incident_type}'"
+
+    return SeverityLevel.INFO, [], "Default informational severity"
+
+
+def match_rule_matrix(
+    verification: VerificationStatus,
+    severity: SeverityLevel,
+) -> tuple[str, AssessmentAction, str]:
+    """Evaluate the 3-axis matrix and return (rule_id, action, reason).
+
+    Follows PROJECT_GUIDELINE.md Section 6.2 strictly:
+    - R001: OFFICIAL_CONFIRMED + CRITICAL -> URGENT_ALERT
+    - R003: OFFICIAL_CONFIRMED + (HIGH or CAUTION) -> STANDARD_ALERT
+    - R004: MULTI_SOURCE_CONFIRMED + CRITICAL -> URGENT_ALERT
+            MULTI_SOURCE_CONFIRMED + HIGH -> STANDARD_ALERT
+    - R005: SINGLE_SOURCE / UNVERIFIED -> LOG_ONLY (단일 출처의 미확인 군사 주장은 기록 전용, 긴급 알림 금지)
+    - R000: Fallback informational / low severity -> LOG_ONLY
+    """
+    # R001: Official critical command / air raid
+    if verification == VerificationStatus.OFFICIAL_CONFIRMED and severity == SeverityLevel.CRITICAL:
+        return "R001", AssessmentAction.URGENT_ALERT, "Official confirmed critical crisis: urgent alert dispatched."
+
+    # R003: Official safety command or disaster warning
+    if verification == VerificationStatus.OFFICIAL_CONFIRMED and severity in (
+        SeverityLevel.HIGH,
+        SeverityLevel.CAUTION,
+    ):
+        return (
+            "R003",
+            AssessmentAction.STANDARD_ALERT,
+            f"Official confirmed {severity.value} crisis notice: standard alert dispatched.",
+        )
+
+    # R004: Multi-source independent corroboration
+    if verification == VerificationStatus.MULTI_SOURCE_CONFIRMED:
+        if severity == SeverityLevel.CRITICAL:
+            return (
+                "R004",
+                AssessmentAction.URGENT_ALERT,
+                "Multi-source verified critical crisis: urgent alert dispatched.",
+            )
+        if severity == SeverityLevel.HIGH:
+            return (
+                "R004",
+                AssessmentAction.STANDARD_ALERT,
+                "Multi-source verified high crisis: standard alert dispatched.",
+            )
+
+    # R005: Unconfirmed or single-source military claims (strictly LOG_ONLY per Section 6.2 & Section 14.4)
+    if verification in (VerificationStatus.SINGLE_SOURCE, VerificationStatus.UNVERIFIED):
+        if severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH):
+            return (
+                "R005",
+                AssessmentAction.LOG_ONLY,
+                f"Single/unverified source with {severity.value} claims: logged only, urgent alert prohibited (R005).",
+            )
+
+    # R000: Standard logging for informational items
+    return (
+        "R000",
+        AssessmentAction.LOG_ONLY,
+        f"Routine informational or caution assessment ({verification.value}, {severity.value}): logged only.",
+    )
