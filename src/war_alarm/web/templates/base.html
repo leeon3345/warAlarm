@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}WAR-ALARM Situation Room{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+  <header class="header-bar">
+    <a href="/" class="header-title">
+      <span>🚨 WAR-ALARM SITUATION ROOM</span>
+    </a>
+    <div class="header-gauges">
+      <div class="gauge-item">
+        <span id="status-dot" class="status-dot status-{{ system_status.status|default('healthy') }}"></span>
+        <span id="status-text" style="font-weight:700;">{{ system_status.status|default('HEALTHY')|upper }}</span>
+      </div>
+      <div class="gauge-item">
+        <span style="color:var(--text-muted);">DB:</span>
+        <span id="db-latency">{{ system_status.database.latency_ms|default('0.0') }}ms</span>
+      </div>
+      <div class="gauge-item">
+        <span style="color:var(--text-muted);">Freshness:</span>
+        <span id="sources-summary">{{ system_status.collectors.healthy_sources|default(0) }}/{{ system_status.collectors.active_sources|default(0) }} Fresh</span>
+      </div>
+      <div class="gauge-item">
+        <span style="color:var(--text-muted);">Outbox:</span>
+        <span id="outbox-pending">{{ system_status.alert_pipeline.pending_count|default(0) }}</span> pend
+      </div>
+      <div class="gauge-item" {% if system_status.alert_pipeline.dead_letter_count > 0 %}style="border-color:var(--badge-crit);"{% endif %}>
+        <span style="color:var(--text-muted);">Dead-Letter:</span>
+        <span id="dead-letter-count" style="color:{% if system_status.alert_pipeline.dead_letter_count > 0 %}var(--badge-crit){% else %}var(--text-main){% endif %};font-weight:700;">{{ system_status.alert_pipeline.dead_letter_count|default(0) }}</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="/static/js/dashboard.js"></script>
+</body>
+</html>

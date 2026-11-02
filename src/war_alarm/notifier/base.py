@@ -68,6 +68,19 @@ _AUTH_HEADER_RE = re.compile(
 _TOKEN_KV_RE = re.compile(
     r"(?i)\b(bearer|bot_token|token)\s*(?:([:=])\s*|\s+)([^\s,;'\"]+)"
 )
+_PG_DSN_FULL_RE = re.compile(
+    r"(?i)\b(postgresql(?:\+[a-z0-9_]+)?://)(?:[^:@\s/]+(?::[^@\s/]+)?@)?([^/\s?#]+)(?:/([^\s?#;'\"]*))?"
+)
+_PG_CONNECTION_FAIL_RE = re.compile(
+    r"""(?i)connection to server at ["']?[^"'\s,]+["']?,\s*port\s*\d+\s*failed"""
+)
+_PG_HOST_REFUSED_RE = re.compile(
+    r"""(?i)(?:on host|to server at)\s+["']?[^"'\s,]+["']?\s+and accepting\s+TCP/IP connections on port\s*\d+"""
+)
+_PG_USER_FAIL_RE = re.compile(
+    r"""(?i)\b((?:for\s+user|role)\s+)(?:(["'])([^"'\s]+)\2|([a-zA-Z0-9_.-]+))"""
+)
+_SQL_PARAMETERS_RE = re.compile(r"(?i)(\[parameters:\s*)[^\]]+(\])", re.DOTALL)
 
 
 def sanitize_error_message(
@@ -75,7 +88,7 @@ def sanitize_error_message(
     *,
     extra_secrets: Sequence[str] = (),
 ) -> str | None:
-    """Redact bot tokens, webhook secret URL segments, and auth headers from error strings."""
+    """Redact bot tokens, webhook secrets, DB credentials/hosts/users, SQL parameters, and auth headers."""
     if message is None:
         return None
     sanitized = message
@@ -84,6 +97,11 @@ def sanitize_error_message(
         if clean:
             sanitized = sanitized.replace(clean, "***REDACTED***")
 
+    sanitized = _PG_DSN_FULL_RE.sub(r"\1***REDACTED_AUTH***@***REDACTED_HOST***/\3", sanitized)
+    sanitized = _PG_CONNECTION_FAIL_RE.sub('connection to server at "***REDACTED_HOST***", port *** failed', sanitized)
+    sanitized = _PG_HOST_REFUSED_RE.sub('on host "***REDACTED_HOST***" and accepting TCP/IP connections on port ***', sanitized)
+    sanitized = _PG_USER_FAIL_RE.sub(lambda m: f"{m.group(1)}{m.group(2) or ''}***REDACTED_USER***{m.group(2) or ''}", sanitized)
+    sanitized = _SQL_PARAMETERS_RE.sub(r"\1***REDACTED_SQL_PARAMS***\2", sanitized)
     sanitized = _TELEGRAM_BOT_TOKEN_RE.sub("/bot***REDACTED***", sanitized)
     sanitized = _DISCORD_WEBHOOK_RE.sub(r"\1***REDACTED***", sanitized)
     sanitized = _SLACK_WEBHOOK_RE.sub(r"\1***REDACTED***", sanitized)

@@ -378,6 +378,7 @@ class IncidentEngineService:
             session,
             decision=decision,
             alert_inputs=alert_inputs,
+            now=eval_time,
         )
 
         # 11. Atomic CAS completion of SourceRecord with fresh timestamp

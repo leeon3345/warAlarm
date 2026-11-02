@@ -22,7 +22,9 @@ def create_db_engine(
 
     connect_args: dict[str, object] = {}
     if url.startswith("postgresql"):
-        connect_args["options"] = "-c timezone=utc"
+        timeout_ms = int(cfg.db_statement_timeout_sec * 1000)
+        connect_args["options"] = f"-c timezone=utc -c statement_timeout={timeout_ms}"
+        connect_args["connect_timeout"] = max(1, int(cfg.db_connect_timeout_sec))
 
     return create_engine(
         url,

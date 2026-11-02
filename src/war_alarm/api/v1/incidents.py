@@ -1,0 +1,126 @@
+"""Incident listing and explainable detail endpoints (T07)."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import logging
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Query
+from sqlalchemy.orm import Session
+
+from war_alarm.api.deps import get_readonly_db_session
+from war_alarm.api.errors import BadRequestError, NotFoundError
+from war_alarm.api.schemas.incidents import IncidentDetailResponse, IncidentListResponse
+from war_alarm.db.repositories import (
+    get_incident_detail_with_provenance,
+    list_incidents_paginated,
+)
+from war_alarm.domain.enums import (
+    AssessmentAction,
+    IncidentStatus,
+    SeverityLevel,
+    VerificationStatus,
+)
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+
+def _parse_iso_datetime(value: str | None, param_name: str) -> datetime | None:
+    if not value or not value.strip():
+        return None
+    raw = value.strip().replace("Z", "+00:00")
+    try:
+        dt = datetime.fromisoformat(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception as exc:
+        raise BadRequestError(
+            f"Invalid ISO datetime format for parameter {param_name!r}: {value!r}",
+            code="INVALID_DATETIME",
+        ) from exc
+
+
+def _parse_enum_list[E](raw: str | None, enum_cls: type[E], param_name: str) -> list[E] | None:
+    if not raw or not raw.strip():
+        return None
+    results = []
+    tokens = [t.strip() for t in raw.split(",") if t.strip()]
+    for token in tokens:
+        try:
+            results.append(enum_cls(token))  # type: ignore[call-arg]
+        except ValueError as exc:
+            valid_vals = [e.value for e in enum_cls]  # type: ignore[attr-defined]
+            raise BadRequestError(
+                f"Invalid value {token!r} for parameter {param_name!r}. Allowed values: {valid_vals}",
+                code="INVALID_ENUM_VALUE",
+            ) from exc
+    return results
+
+
+@router.get(
+    "",
+    response_model=IncidentListResponse,
+    summary="List crisis incidents with multi-axis filtering and keyset cursor pagination",
+)
+def list_incidents(
+    severity: str | None = Query(None, description="Comma-separated severity levels (info,caution,high,critical)"),
+    verification: str | None = Query(None, description="Comma-separated verification statuses"),
+    action: str | None = Query(None, description="Comma-separated assessment actions"),
+    region: str | None = Query(None, description="Geographic region name"),
+    status: str | None = Query(None, description="Comma-separated incident statuses (active,updated,resolved,superseded)"),
+    since: str | None = Query(None, description="Earliest observed timestamp (ISO 8601 UTC)"),
+    until: str | None = Query(None, description="Latest observed timestamp (ISO 8601 UTC)"),
+    cursor: str | None = Query(None, description="Opaque cursor token from previous page"),
+    limit: int = Query(20, ge=1, le=100, description="Page size"),
+    session: Session = Depends(get_readonly_db_session),
+) -> IncidentListResponse:
+    """Retrieve filtered incidents ordered by last_observed_at DESC, id DESC."""
+    parsed_severity = _parse_enum_list(severity, SeverityLevel, "severity")
+    parsed_verification = _parse_enum_list(verification, VerificationStatus, "verification")
+    parsed_action = _parse_enum_list(action, AssessmentAction, "action")
+    parsed_status = _parse_enum_list(status, IncidentStatus, "status")
+    parsed_since = _parse_iso_datetime(since, "since")
+    parsed_until = _parse_iso_datetime(until, "until")
+
+    try:
+        items, next_cursor, has_more = list_incidents_paginated(
+            session,
+            severity=parsed_severity,
+            verification=parsed_verification,
+            action=parsed_action,
+            region=region,
+            status=parsed_status,
+            since=parsed_since,
+            until=parsed_until,
+            cursor=cursor,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise BadRequestError(str(exc), code="INVALID_CURSOR") from exc
+
+    return IncidentListResponse(
+        items=items,  # type: ignore[arg-type]
+        next_cursor=next_cursor,
+        has_more=has_more,
+    )
+
+
+@router.get(
+    "/{id}",
+    response_model=IncidentDetailResponse,
+    summary="Retrieve incident detail with provenance records and 3-axis assessments",
+)
+def get_incident(
+    id: Annotated[int, Path(ge=1, description="Incident numeric ID")],
+    session: Session = Depends(get_readonly_db_session),
+) -> IncidentDetailResponse:
+    """Return complete incident details including provenance timeline and explainability."""
+    detail = get_incident_detail_with_provenance(session, id)
+    if detail is None:
+        raise NotFoundError(f"Incident with ID {id} was not found.", code="INCIDENT_NOT_FOUND")
+
+    return IncidentDetailResponse(**detail)

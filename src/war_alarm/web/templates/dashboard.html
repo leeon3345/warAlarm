@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}종합 상황판 — WAR-ALARM{% endblock %}
+
+{% block content %}
+<div class="grid-dashboard">
+  <!-- Left Column: Live Incidents Feed -->
+  <section>
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">실시간 위기 사건 (Live Incidents)</h2>
+        <span style="font-size:0.85rem;color:var(--text-muted);">총 {{ incidents|length }}건 표시</span>
+      </div>
+
+      {% if incidents %}
+        {% for inc in incidents %}
+          <div class="incident-item">
+            <div class="incident-title-row">
+              <a href="/incidents/{{ inc.id }}" class="incident-title">
+                [{{ inc.id }}] {{ inc.representative_title }}
+              </a>
+              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                <!-- Axis 2: Severity -->
+                {% if inc.severity.value == 'critical' %}
+                  <span class="badge badge-crit">CRITICAL</span>
+                {% elif inc.severity.value == 'high' %}
+                  <span class="badge badge-high">HIGH</span>
+                {% elif inc.severity.value == 'caution' %}
+                  <span class="badge badge-caut">CAUTION</span>
+                {% else %}
+                  <span class="badge badge-info">INFO</span>
+                {% endif %}
+
+                <!-- Axis 1: Verification -->
+                {% if inc.verification_status.value == 'official_confirmed' %}
+                  <span class="badge badge-official">공식확인</span>
+                {% elif inc.verification_status.value == 'multi_source_confirmed' %}
+                  <span class="badge badge-multi">다중출처</span>
+                {% elif inc.verification_status.value == 'single_source' %}
+                  <span class="badge badge-single">단일출처</span>
+                {% else %}
+                  <span class="badge badge-unverified">미검증</span>
+                {% endif %}
+
+                <!-- Axis 3: Action -->
+                {% if inc.latest_action and inc.latest_action.value == 'urgent_alert' %}
+                  <span class="badge badge-urgent">긴급발송</span>
+                {% elif inc.latest_action and inc.latest_action.value == 'standard_alert' %}
+                  <span class="badge badge-standard">일반발송</span>
+                {% elif inc.latest_action and inc.latest_action.value == 'operator_review' %}
+                  <span class="badge badge-review">운영자검토</span>
+                {% elif inc.latest_action and inc.latest_action.value == 'log_only' %}
+                  <span class="badge badge-log">기록전용</span>
+                {% endif %}
+              </div>
+            </div>
+
+            {% if inc.summary %}
+              <p style="font-size:0.875rem;color:#cbd5e1;margin-bottom:0.4rem;">
+                {{ inc.summary }}
+              </p>
+            {% endif %}
+
+            <div class="incident-meta">
+              <span>권역: <strong>{{ inc.region|default('전국/미지정') }}</strong></span>
+              <span>유형: {{ inc.incident_type }}</span>
+              <span>수합 출처: {{ inc.sources_count }}개</span>
+              <span>최종 관측: {{ inc.last_observed_at }}</span>
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p style="padding:1.5rem;text-align:center;color:var(--text-muted);">
+          현재 감지된 위기 사건이 없습니다.
+        </p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Right Column: Sources Telemetry & Alert Pipeline -->
+  <aside>
+    <!-- Sources Freshness Table -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">수집 출처 신선도 (Sources Freshness)</h2>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>출처명</th>
+              <th>지연</th>
+              <th>실패</th>
+              <th>상태</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for src in sources %}
+              <tr>
+                <td>
+                  <strong>{{ src.name }}</strong>
+                  {% if src.is_official %}<span style="font-size:0.7rem;color:var(--badge-info);">[공식]</span>{% endif %}
+                </td>
+                <td>{{ src.staleness_seconds }}s</td>
+                <td>{{ src.consecutive_failures }}</td>
+                <td>
+                  {% if src.health_status.value == 'healthy' %}
+                    <span class="status-dot status-healthy"></span> <small>FRESH</small>
+                  {% elif src.health_status.value == 'degraded' %}
+                    <span class="status-dot status-degraded"></span> <small>STALE</small>
+                  {% elif src.health_status.value == 'down' %}
+                    <span class="status-dot status-unhealthy"></span> <small>DOWN</small>
+                  {% else %}
+                    <small style="color:var(--text-muted);">OFF</small>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Alert Queue Summary -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">알림 아웃박스 현황 (Alert Outbox)</h2>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:1rem;">
+        <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
+          <div style="font-size:0.75rem;color:var(--text-muted);">Pending</div>
+          <div style="font-size:1.25rem;font-weight:700;">{{ alert_summary.queue_status.pending|default(0) }}</div>
+        </div>
+        <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
+          <div style="font-size:0.75rem;color:var(--text-muted);">Processing</div>
+          <div style="font-size:1.25rem;font-weight:700;">{{ alert_summary.queue_status.processing|default(0) }}</div>
+        </div>
+        <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
+          <div style="font-size:0.75rem;color:var(--text-muted);">Retry Wait</div>
+          <div style="font-size:1.25rem;font-weight:700;">{{ alert_summary.queue_status.retry_wait|default(0) }}</div>
+        </div>
+        <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
+          <div style="font-size:0.75rem;color:var(--text-muted);">Sent (Total)</div>
+          <div style="font-size:1.25rem;font-weight:700;color:var(--color-healthy);">{{ alert_summary.queue_status.sent|default(0) }}</div>
+        </div>
+      </div>
+
+      <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid {% if alert_summary.queue_status.dead_letter > 0 %}var(--badge-crit){% else %}var(--border-color){% endif %};display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:0.75rem;color:var(--text-muted);">Dead-Letter (수동 격리)</div>
+          <div style="font-size:1.25rem;font-weight:700;color:{% if alert_summary.queue_status.dead_letter > 0 %}var(--badge-crit){% else %}var(--text-main){% endif %};">
+            {{ alert_summary.queue_status.dead_letter|default(0) }}
+          </div>
+        </div>
+        <span style="font-size:0.75rem;color:var(--text-muted);">조회 전용 모니터</span>
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

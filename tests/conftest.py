@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from war_alarm.config import Settings
 from war_alarm.db.base import Base
+from war_alarm.db.session import create_db_engine
 
 
 def _build_admin_url(test_db_url: str) -> tuple[str, str]:
@@ -71,12 +72,9 @@ def pg_engine(test_settings: Settings, alembic_config: AlembicConfig) -> Iterato
     is_explicit = bool(os.environ.get("WAR_ALARM_TEST_DATABASE_URL"))
     try:
         _ensure_test_database_exists(url)
-        engine = create_engine(
-            url,
-            pool_size=5,
-            max_overflow=5,
-            pool_pre_ping=True,
-            connect_args={"options": "-c timezone=utc"},
+        engine = create_db_engine(
+            test_settings,
+            database_url=url,
         )
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))

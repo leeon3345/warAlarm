@@ -44,6 +44,18 @@ class Settings(BaseSettings):
     db_max_overflow: int = Field(default=5, ge=0, le=50)
     db_pool_timeout: int = Field(default=10, ge=1, le=120)
     db_echo: bool = Field(default=False)
+    db_connect_timeout_sec: int = Field(
+        default=3,
+        ge=1,
+        le=60,
+        description="Database TCP/auth connection timeout in seconds.",
+    )
+    db_statement_timeout_sec: int = Field(
+        default=5,
+        ge=1,
+        le=300,
+        description="Database query/statement execution timeout in seconds.",
+    )
 
     # Collection intervals & HTTP limits (Blueprint Section 3.2)
     default_news_rss_interval_sec: int = Field(default=300, ge=30)

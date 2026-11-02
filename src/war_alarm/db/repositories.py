@@ -11,17 +11,20 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
+import base64
 import logging
+import time
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 logger = logging.getLogger(__name__)
 
 from war_alarm.db.models import (
     AlertDelivery,
     AlertOutbox,
+    CollectionRun,
     EventAssessment,
     Incident,
     IncidentSource,
@@ -32,11 +35,14 @@ from war_alarm.db.models import (
 from war_alarm.domain.enums import (
     AlertDeliveryResult,
     AlertOutboxStatus,
+    AssessmentAction,
     IncidentStatus,
     LinkStatus,
     NormalizationStatus,
     RecordProcessingStatus,
+    SeverityLevel,
     SourceHealthStatus,
+    VerificationStatus,
 )
 from war_alarm.domain.keys import ensure_utc, utc_now
 from war_alarm.domain.models import (
@@ -466,6 +472,7 @@ def record_assessment_and_enqueue_alerts(
     *,
     decision: AssessmentDecision,
     alert_inputs: Sequence[AlertOutboxItemInput] = (),
+    now: datetime | None = None,
 ) -> tuple[EventAssessment, list[AlertOutbox]]:
     """Persist an `EventAssessment` and enqueue `AlertOutbox` jobs in the SAME transaction (Section 5.2 & 6.3).
 
@@ -494,6 +501,8 @@ def record_assessment_and_enqueue_alerts(
     incident.updated_at = decision.assessed_at
     session.flush()
 
+    resolved_now = now() if callable(now) else now
+    enqueued_at = ensure_utc(resolved_now) or decision.assessed_at or utc_now()
     created_alerts: list[AlertOutbox] = []
     for item in alert_inputs:
         if item.incident_id != decision.incident_id:
@@ -501,7 +510,6 @@ def record_assessment_and_enqueue_alerts(
                 f"Alert incident_id ({item.incident_id}) must match assessment incident_id ({decision.incident_id})"
             )
         idem_key = item.resolved_idempotency_key()
-        now = utc_now()
         stmt = (
             pg_insert(AlertOutbox)
             .values(
@@ -512,11 +520,11 @@ def record_assessment_and_enqueue_alerts(
                 status=AlertOutboxStatus.PENDING,
                 claim_generation=0,
                 attempt_count=0,
-                next_attempt_at=now,
+                next_attempt_at=enqueued_at,
                 locked_until=None,
                 payload=item.payload,
-                created_at=now,
-                updated_at=now,
+                created_at=enqueued_at,
+                updated_at=enqueued_at,
             )
             .on_conflict_do_nothing(index_elements=[AlertOutbox.idempotency_key])
             .returning(AlertOutbox.id)
@@ -1537,3 +1545,612 @@ def link_record_to_incident(
     session.flush()
 
     return incident, link
+
+
+# =============================================================================
+# T07 Read-Only Query Operations (Section 2 & 3 of T07 Design)
+# =============================================================================
+
+
+def encode_incident_cursor(dt: datetime, incident_id: int) -> str:
+    """Encode an (observed_at, incident_id) tuple into a URL-safe Base64 opaque cursor token."""
+    utc_dt = ensure_utc(dt, field_name="cursor_dt")
+    assert utc_dt is not None
+    payload = f"{utc_dt.isoformat()}|{incident_id}"
+    return base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii")
+
+
+def decode_incident_cursor(cursor_str: str) -> tuple[datetime, int]:
+    """Decode a URL-safe Base64 cursor token into an (observed_at, incident_id) tuple.
+
+    Raises ValueError if cursor format is corrupt or unparseable.
+    """
+    try:
+        raw = base64.urlsafe_b64decode(cursor_str.encode("ascii")).decode("utf-8")
+        dt_str, id_str = raw.split("|", 1)
+        dt = datetime.fromisoformat(dt_str)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.astimezone(timezone.utc)
+        return dt, int(id_str)
+    except Exception as exc:
+        raise ValueError(f"Invalid cursor format: {cursor_str!r}") from exc
+
+
+def get_system_status_telemetry(
+    session: Session,
+    *,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Compute comprehensive system health, freshness, and alert pipeline telemetry (T07).
+
+    Evaluates:
+    1. Database connectivity & latency via `SELECT 1` ping.
+    2. Per-source freshness and SLA bounds using Section 3.2 unified metrics.
+    3. Alert outbox backlog, dead letter, and stale lock counts.
+    4. Deterministic 3-tier overall status ('healthy', 'degraded', 'unhealthy').
+    """
+    now_utc = ensure_utc(now) if now else utc_now()
+    assert now_utc is not None
+
+    # 1. Database Ping & Latency
+    db_latency_ms: float | None = None
+    db_status = "connected"
+    t_start = time.perf_counter()
+    try:
+        session.execute(text("SELECT 1"))
+        db_latency_ms = round((time.perf_counter() - t_start) * 1000, 2)
+    except Exception as exc:
+        from war_alarm.notifier.base import sanitize_error_message
+        logger.error("System telemetry: Database ping failed: %s", sanitize_error_message(str(exc)))
+        db_status = "disconnected"
+
+    # 2. Collector Freshness
+    sources = session.scalars(
+        select(Source).options(joinedload(Source.state)).order_by(Source.id)
+    ).unique().all()
+
+    total_sources = len(sources)
+    active_sources = 0
+    healthy_sources = 0
+    degraded_sources = 0
+    down_sources = 0
+
+    for src in sources:
+        if not src.is_enabled:
+            continue
+        active_sources += 1
+        st = src.state
+        last_succ = st.last_success_at if st else None
+        consec_failures = st.consecutive_failures if st else 0
+
+        if last_succ is not None:
+            staleness_sec = max(0.0, (now_utc - last_succ).total_seconds())
+        else:
+            ref_dt = src.created_at if src.created_at else now_utc
+            staleness_sec = max(0.0, (now_utc - ref_dt).total_seconds())
+
+        poll_interval = float(src.poll_interval_seconds)
+
+        # Unified SLA formula from Section 3.2
+        if staleness_sec <= poll_interval * 2.0 and consec_failures < 3:
+            healthy_sources += 1
+        elif staleness_sec <= poll_interval * 5.0 and consec_failures < 10:
+            degraded_sources += 1
+        else:
+            down_sources += 1
+
+    # 3. Alert Pipeline Telemetry
+    # Query state counts from alert_outbox
+    outbox_status_counts: dict[AlertOutboxStatus, int] = {
+        st: 0 for st in AlertOutboxStatus
+    }
+    status_rows = session.execute(
+        select(AlertOutbox.status, func.count(AlertOutbox.id)).group_by(AlertOutbox.status)
+    ).all()
+    for row_status, count in status_rows:
+        if row_status in outbox_status_counts:
+            outbox_status_counts[row_status] = count
+
+    # Sent in last 24h
+    day_ago = now_utc - timedelta(hours=24)
+    sent_24h_count = session.scalar(
+        select(func.count(AlertOutbox.id)).where(
+            AlertOutbox.status == AlertOutboxStatus.SENT,
+            AlertOutbox.sent_at >= day_ago,
+        )
+    ) or 0
+
+    # Stale locks in outbox: status == PROCESSING and locked_until < now_utc
+    stale_locks_count = session.scalar(
+        select(func.count(AlertOutbox.id)).where(
+            AlertOutbox.status == AlertOutboxStatus.PROCESSING,
+            AlertOutbox.locked_until.is_not(None),
+            AlertOutbox.locked_until < now_utc,
+        )
+    ) or 0
+
+    pending_count = outbox_status_counts[AlertOutboxStatus.PENDING]
+    processing_count = outbox_status_counts[AlertOutboxStatus.PROCESSING]
+    retry_wait_count = outbox_status_counts[AlertOutboxStatus.RETRY_WAIT]
+    dead_letter_count = outbox_status_counts[AlertOutboxStatus.DEAD_LETTER]
+
+    # 4. Three-tier System Status Decision Matrix (Section 3.2)
+    if db_status != "connected":
+        system_status = "unhealthy"
+    elif (active_sources > 0 and down_sources == active_sources) or retry_wait_count > 100 or stale_locks_count > 20:
+        system_status = "unhealthy"
+    elif degraded_sources > 0 or down_sources > 0 or dead_letter_count > 0 or (10 < retry_wait_count <= 100) or (5 < stale_locks_count <= 20):
+        system_status = "degraded"
+    else:
+        system_status = "healthy"
+
+    return {
+        "status": system_status,
+        "timestamp": now_utc.isoformat(),
+        "database": {
+            "status": db_status,
+            "latency_ms": db_latency_ms,
+        },
+        "collectors": {
+            "total_sources": total_sources,
+            "active_sources": active_sources,
+            "healthy_sources": healthy_sources,
+            "degraded_sources": degraded_sources,
+            "down_sources": down_sources,
+        },
+        "alert_pipeline": {
+            "pending_count": pending_count,
+            "processing_count": processing_count,
+            "retry_wait_count": retry_wait_count,
+            "dead_letter_count": dead_letter_count,
+            "sent_24h_count": sent_24h_count,
+            "stale_locks_count": stale_locks_count,
+        },
+    }
+
+
+def list_incidents_paginated(
+    session: Session,
+    *,
+    severity: list[SeverityLevel] | None = None,
+    verification: list[VerificationStatus] | None = None,
+    action: list[AssessmentAction] | None = None,
+    region: str | None = None,
+    status: list[IncidentStatus] | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+    cursor: str | None = None,
+    limit: int = 20,
+) -> tuple[list[dict[str, Any]], str | None, bool]:
+    """Retrieve filtered incidents with Keyset Cursor Pagination and latest action (T07)."""
+    fetch_limit = min(max(1, limit), 100)
+
+    # Base query
+    stmt = select(Incident)
+
+    # Filters
+    filters = []
+    if severity:
+        filters.append(Incident.severity.in_(severity))
+    if verification:
+        filters.append(Incident.verification_status.in_(verification))
+    if region:
+        clean_region = region.strip()
+        if clean_region:
+            filters.append(Incident.region == clean_region)
+    if status:
+        filters.append(Incident.status.in_(status))
+    else:
+        # Default status filter: ACTIVE and UPDATED
+        filters.append(Incident.status.in_([IncidentStatus.ACTIVE, IncidentStatus.UPDATED]))
+
+    if since:
+        since_utc = ensure_utc(since)
+        if since_utc:
+            filters.append(Incident.last_observed_at >= since_utc)
+    if until:
+        until_utc = ensure_utc(until)
+        if until_utc:
+            filters.append(Incident.last_observed_at <= until_utc)
+
+    # Filter by action if specified (requires subquery / correlation on EventAssessment)
+    if action:
+        # Latest assessment action match
+        latest_assessment_subq = (
+            select(EventAssessment.incident_id)
+            .where(EventAssessment.action.in_(action))
+            .distinct()
+        )
+        filters.append(Incident.id.in_(latest_assessment_subq))
+
+    # Keyset Cursor: (last_observed_at, id) < (cursor_dt, cursor_id)
+    if cursor:
+        cursor_dt, cursor_id = decode_incident_cursor(cursor)
+        cursor_cond = or_(
+            Incident.last_observed_at < cursor_dt,
+            and_(
+                Incident.last_observed_at == cursor_dt,
+                Incident.id < cursor_id,
+            ),
+        )
+        filters.append(cursor_cond)
+
+    if filters:
+        stmt = stmt.where(and_(*filters))
+
+    # Deterministic order by last_observed_at DESC, id DESC
+    stmt = stmt.order_by(Incident.last_observed_at.desc(), Incident.id.desc())
+
+    # Pre-fetch assessments to determine latest_action and source links count without N+1
+    stmt = stmt.options(
+        selectinload(Incident.assessments),
+        selectinload(Incident.source_links),
+    )
+
+    # Fetch limit + 1 to detect has_more
+    stmt = stmt.limit(fetch_limit + 1)
+
+    records = list(session.scalars(stmt).unique().all())
+
+    has_more = len(records) > fetch_limit
+    items_to_return = records[:fetch_limit]
+
+    next_cursor = None
+    if has_more and items_to_return:
+        last_item = items_to_return[-1]
+        next_cursor = encode_incident_cursor(last_item.last_observed_at, last_item.id)
+
+    results = []
+    for inc in items_to_return:
+        # Extract latest action from assessments
+        latest_action = None
+        if inc.assessments:
+            sorted_assessments = sorted(inc.assessments, key=lambda a: a.assessed_at, reverse=True)
+            latest_action = sorted_assessments[0].action
+
+        results.append(
+            {
+                "id": inc.id,
+                "representative_title": inc.representative_title,
+                "summary": inc.summary,
+                "incident_type": inc.incident_type,
+                "region": inc.region,
+                "severity": inc.severity,
+                "verification_status": inc.verification_status,
+                "status": inc.status,
+                "first_observed_at": inc.first_observed_at.isoformat(),
+                "last_observed_at": inc.last_observed_at.isoformat(),
+                "event_time": inc.event_time.isoformat() if inc.event_time else None,
+                "sources_count": len(inc.source_links),
+                "latest_action": latest_action,
+                "created_at": inc.created_at.isoformat(),
+                "updated_at": inc.updated_at.isoformat(),
+            }
+        )
+
+    return results, next_cursor, has_more
+
+
+def get_incident_detail_with_provenance(
+    session: Session,
+    incident_id: int,
+) -> dict[str, Any] | None:
+    """Retrieve full incident details with provenance records and explainable 3-axis assessments (T07).
+
+    Guarantees N+1 prevention by utilizing single-phase joinedload and selectinload.
+    """
+    stmt = (
+        select(Incident)
+        .where(Incident.id == incident_id)
+        .options(
+            selectinload(Incident.assessments),
+            joinedload(Incident.source_links)
+            .joinedload(IncidentSource.source_record)
+            .joinedload(SourceRecord.source),
+        )
+    )
+
+    incident = session.scalar(stmt)
+    if incident is None:
+        return None
+
+    # Map provenance
+    provenance = []
+    for link in sorted(incident.source_links, key=lambda l: l.linked_at):
+        rec = link.source_record
+        src = rec.source if rec else None
+        provenance.append(
+            {
+                "source_id": src.id if src else (rec.source_id if rec else "unknown"),
+                "source_name": src.name if src else "Unknown Source",
+                "is_official": src.is_official if src else False,
+                "source_record_id": rec.id if rec else link.source_record_id,
+                "external_id": rec.external_id if rec else None,
+                "url": rec.url if rec else None,
+                "original_title": rec.title if rec else "",
+                "published_at": rec.published_at.isoformat() if rec and rec.published_at else None,
+                "observed_at": rec.observed_at.isoformat() if rec else link.linked_at.isoformat(),
+                "link_reason": link.link_reason,
+            }
+        )
+
+    # Map assessments
+    assessments = []
+    for asm in sorted(incident.assessments, key=lambda a: a.assessed_at, reverse=True):
+        assessments.append(
+            {
+                "id": asm.id,
+                "rule_id": asm.rule_id,
+                "rule_version": asm.rule_version,
+                "action": asm.action,
+                "severity": asm.severity,
+                "verification_status": asm.verification_status,
+                "decision_reason": asm.decision_reason,
+                "matched_conditions": asm.matched_conditions,
+                "assessed_at": asm.assessed_at.isoformat(),
+            }
+        )
+
+    return {
+        "id": incident.id,
+        "representative_title": incident.representative_title,
+        "summary": incident.summary,
+        "incident_type": incident.incident_type,
+        "region": incident.region,
+        "severity": incident.severity,
+        "verification_status": incident.verification_status,
+        "status": incident.status,
+        "first_observed_at": incident.first_observed_at.isoformat(),
+        "last_observed_at": incident.last_observed_at.isoformat(),
+        "event_time": incident.event_time.isoformat() if incident.event_time else None,
+        "created_at": incident.created_at.isoformat(),
+        "updated_at": incident.updated_at.isoformat(),
+        "provenance": provenance,
+        "assessments": assessments,
+    }
+
+
+def list_sources_with_freshness(
+    session: Session,
+    *,
+    is_enabled: bool | None = None,
+    health_status: SourceHealthStatus | None = None,
+    is_official: bool | None = None,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """List all registered upstream sources with freshness staleness, failure counts, and health (T07)."""
+    from war_alarm.notifier.base import sanitize_error_message
+    now_utc = ensure_utc(now) if now else utc_now()
+    assert now_utc is not None
+
+    stmt = select(Source).options(joinedload(Source.state))
+
+    filters = []
+    if is_enabled is not None:
+        filters.append(Source.is_enabled == is_enabled)
+    if is_official is not None:
+        filters.append(Source.is_official == is_official)
+
+    if filters:
+        stmt = stmt.where(and_(*filters))
+
+    stmt = stmt.order_by(Source.id)
+
+    sources = session.scalars(stmt).unique().all()
+    results = []
+
+    for src in sources:
+        st = src.state
+        last_succ = st.last_success_at if st else None
+        last_attempt = st.last_attempt_at if st else None
+        consec_failures = st.consecutive_failures if st else 0
+        consec_empty = st.consecutive_empty_count if st else 0
+        raw_error = st.last_error if st else None
+        last_error = sanitize_error_message(raw_error)
+        next_poll = st.next_poll_at.isoformat() if st and st.next_poll_at else None
+
+        if last_succ is not None:
+            staleness_sec = int(max(0.0, (now_utc - last_succ).total_seconds()))
+        else:
+            ref_dt = src.created_at if src.created_at else now_utc
+            staleness_sec = int(max(0.0, (now_utc - ref_dt).total_seconds()))
+
+        poll_interval = float(src.poll_interval_seconds)
+
+        if not src.is_enabled:
+            computed_health = SourceHealthStatus.DISABLED
+        elif staleness_sec <= poll_interval * 2.0 and consec_failures < 3:
+            computed_health = SourceHealthStatus.HEALTHY
+        elif staleness_sec <= poll_interval * 5.0 and consec_failures < 10:
+            computed_health = SourceHealthStatus.DEGRADED
+        else:
+            computed_health = SourceHealthStatus.DOWN
+
+        if health_status is not None and computed_health != health_status:
+            continue
+
+        results.append(
+            {
+                "id": src.id,
+                "name": src.name,
+                "url": src.url,
+                "source_type": src.source_type,
+                "parser_type": src.parser_type,
+                "poll_interval_seconds": src.poll_interval_seconds,
+                "is_enabled": src.is_enabled,
+                "is_official": src.is_official,
+                "default_region": src.default_region,
+                "health_status": computed_health,
+                "staleness_seconds": staleness_sec,
+                "last_attempt_at": last_attempt.isoformat() if last_attempt else None,
+                "last_success_at": last_succ.isoformat() if last_succ else None,
+                "consecutive_failures": consec_failures,
+                "consecutive_empty_count": consec_empty,
+                "last_error": last_error,
+                "next_poll_at": next_poll,
+            }
+        )
+
+    return results
+
+
+def get_alert_outbox_summary(
+    session: Session,
+    *,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Retrieve alert queue distribution, channel delivery statistics, and stale lock counts (T07)."""
+    now_utc = ensure_utc(now) if now else utc_now()
+    assert now_utc is not None
+
+    status_counts: dict[str, int] = {st.value: 0 for st in AlertOutboxStatus}
+    rows = session.execute(
+        select(AlertOutbox.status, func.count(AlertOutbox.id)).group_by(AlertOutbox.status)
+    ).all()
+    for row_status, count in rows:
+        status_key = row_status.value if hasattr(row_status, "value") else str(row_status)
+        if status_key in status_counts:
+            status_counts[status_key] = count
+
+    # Channel stats (sent vs total delivery attempts)
+    day_ago = now_utc - timedelta(hours=24)
+    channel_rows = session.execute(
+        select(
+            AlertDelivery.channel,
+            AlertDelivery.result,
+            func.count(AlertDelivery.id),
+            func.avg(AlertDelivery.duration_ms),
+        )
+        .where(AlertDelivery.attempted_at >= day_ago)
+        .group_by(AlertDelivery.channel, AlertDelivery.result)
+    ).all()
+
+    channel_stats: dict[str, dict[str, Any]] = {}
+    for ch, res, cnt, avg_dur in channel_rows:
+        if ch not in channel_stats:
+            channel_stats[ch] = {
+                "success_count": 0,
+                "transient_failure_count": 0,
+                "permanent_failure_count": 0,
+                "avg_duration_ms": 0.0,
+            }
+        res_val = res.value if hasattr(res, "value") else str(res)
+        if res_val == AlertDeliveryResult.SUCCESS.value:
+            channel_stats[ch]["success_count"] = cnt
+            channel_stats[ch]["avg_duration_ms"] = round(float(avg_dur or 0.0), 1)
+        elif res_val == AlertDeliveryResult.TRANSIENT_FAILURE.value:
+            channel_stats[ch]["transient_failure_count"] = cnt
+        elif res_val == AlertDeliveryResult.PERMANENT_FAILURE.value:
+            channel_stats[ch]["permanent_failure_count"] = cnt
+
+    stale_locks_count = session.scalar(
+        select(func.count(AlertOutbox.id)).where(
+            AlertOutbox.status == AlertOutboxStatus.PROCESSING,
+            AlertOutbox.locked_until.is_not(None),
+            AlertOutbox.locked_until < now_utc,
+        )
+    ) or 0
+
+    return {
+        "queue_status": status_counts,
+        "channels_24h": channel_stats,
+        "stale_locks_count": stale_locks_count,
+        "timestamp": now_utc.isoformat(),
+    }
+
+
+def list_alert_outbox_records(
+    session: Session,
+    *,
+    status: AlertOutboxStatus | None = None,
+    channel: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[dict[str, Any]]:
+    """Retrieve alert outbox queue items with sanitized error messages (T07)."""
+    from war_alarm.notifier.base import sanitize_error_message
+    fetch_limit = min(max(1, limit), 100)
+    fetch_offset = max(0, offset)
+
+    stmt = select(AlertOutbox)
+    filters = []
+    if status is not None:
+        filters.append(AlertOutbox.status == status)
+    if channel is not None:
+        filters.append(AlertOutbox.channel == channel.strip())
+
+    if filters:
+        stmt = stmt.where(and_(*filters))
+
+    stmt = stmt.order_by(AlertOutbox.id.desc()).offset(fetch_offset).limit(fetch_limit)
+    records = session.scalars(stmt).all()
+
+    results = []
+    for item in records:
+        results.append(
+            {
+                "id": item.id,
+                "incident_id": item.incident_id,
+                "assessment_id": item.assessment_id,
+                "channel": item.channel,
+                "idempotency_key": item.idempotency_key,
+                "status": item.status,
+                "claim_generation": item.claim_generation,
+                "attempt_count": item.attempt_count,
+                "next_attempt_at": item.next_attempt_at.isoformat(),
+                "locked_until": item.locked_until.isoformat() if item.locked_until else None,
+                "last_error": sanitize_error_message(item.last_error),
+                "payload": item.payload,
+                "sent_at": item.sent_at.isoformat() if item.sent_at else None,
+                "created_at": item.created_at.isoformat(),
+                "updated_at": item.updated_at.isoformat(),
+            }
+        )
+    return results
+
+def list_alert_deliveries_records(
+    session: Session,
+    *,
+    channel: str | None = None,
+    result: AlertDeliveryResult | None = None,
+    outbox_id: int | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[dict[str, Any]]:
+    """Retrieve external notification attempt logs with sanitized error messages (T07)."""
+    from war_alarm.notifier.base import sanitize_error_message
+    fetch_limit = min(max(1, limit), 100)
+    fetch_offset = max(0, offset)
+
+    stmt = select(AlertDelivery)
+    filters = []
+    if channel is not None:
+        filters.append(AlertDelivery.channel == channel.strip())
+    if result is not None:
+        filters.append(AlertDelivery.result == result)
+    if outbox_id is not None:
+        filters.append(AlertDelivery.outbox_id == outbox_id)
+
+    if filters:
+        stmt = stmt.where(and_(*filters))
+
+    stmt = stmt.order_by(AlertDelivery.id.desc()).offset(fetch_offset).limit(fetch_limit)
+    records = session.scalars(stmt).all()
+
+    results = []
+    for d in records:
+        results.append(
+            {
+                "id": d.id,
+                "outbox_id": d.outbox_id,
+                "channel": d.channel,
+                "attempted_at": d.attempted_at.isoformat(),
+                "result": d.result,
+                "external_message_id": d.external_message_id,
+                "http_status": d.http_status,
+                "duration_ms": d.duration_ms,
+                "error_message": sanitize_error_message(d.error_message),
+            }
+        )
+    return results

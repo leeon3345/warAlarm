@@ -1,0 +1,60 @@
+"""Pydantic v2 schemas for alert outbox queue and delivery telemetry (T07)."""
+
+from __future__ import annotations
+
+from typing import Any
+from pydantic import BaseModel, ConfigDict, Field
+
+from war_alarm.domain.enums import AlertDeliveryResult, AlertOutboxStatus
+
+
+class ChannelStats(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    success_count: int = Field(default=0, ge=0)
+    transient_failure_count: int = Field(default=0, ge=0)
+    permanent_failure_count: int = Field(default=0, ge=0)
+    avg_duration_ms: float = Field(default=0.0, ge=0.0)
+
+
+class AlertStatusSummaryResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    queue_status: dict[str, int]
+    channels_24h: dict[str, ChannelStats]
+    stale_locks_count: int = Field(default=0, ge=0)
+    timestamp: str
+
+
+class AlertOutboxItemResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    incident_id: int
+    assessment_id: int | None = None
+    channel: str
+    idempotency_key: str
+    status: AlertOutboxStatus
+    claim_generation: int
+    attempt_count: int
+    next_attempt_at: str
+    locked_until: str | None = None
+    last_error: str | None = None
+    payload: dict[str, Any] = Field(default_factory=dict)
+    sent_at: str | None = None
+    created_at: str
+    updated_at: str
+
+
+class AlertDeliveryItemResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    outbox_id: int
+    channel: str
+    attempted_at: str
+    result: AlertDeliveryResult
+    external_message_id: str | None = None
+    http_status: int | None = None
+    duration_ms: int | None = None
+    error_message: str | None = None

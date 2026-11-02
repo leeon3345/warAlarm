@@ -1,0 +1,216 @@
+"""FastAPI application factory, lifespan lifecycle, and global exception handlers (T07)."""
+
+from __future__ import annotations
+
+import asyncio
+from contextlib import asynccontextmanager
+import logging
+from pathlib import Path
+import traceback
+from typing import AsyncIterator
+
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from war_alarm.api.errors import APIError, ProblemDetail
+from war_alarm.api.v1.router import v1_router
+from war_alarm.api.v1.status import router as health_root_router
+from war_alarm.config import Settings, get_settings
+from war_alarm.db.session import create_db_engine, create_session_factory
+from war_alarm.domain.keys import utc_now
+from war_alarm.notifier.base import sanitize_error_message
+from war_alarm.web.router import web_router
+
+logger = logging.getLogger(__name__)
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "web" / "static"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Manage application startup/shutdown lifecycle with threadpool-delegated DB ping & dispose."""
+    settings = getattr(app.state, "settings", None) or get_settings()
+    engine = getattr(app.state, "engine", None)
+    if engine is None:
+        engine = create_db_engine(settings)
+        app.state.engine = engine
+    if not hasattr(app.state, "session_factory") or app.state.session_factory is None:
+        app.state.session_factory = create_session_factory(engine)
+
+    # 1. Startup: Delegate blocking database ping to worker threadpool with deadline
+    # Note on Cancellation & Timeout Guarantees:
+    # - `db_connect_timeout_sec` (configured in create_db_engine via psycopg connect_timeout) bounds TCP/auth handshake.
+    # - `db_statement_timeout_sec` (configured in create_db_engine options) bounds server query execution globally for all connections.
+    # - `asyncio.timeout(5.0)` bounds the coroutine await time. IMPORTANT: cancelling the
+    #   coroutine does NOT terminate the OS thread in `asyncio.to_thread`. The worker thread
+    #   continues running detached until the underlying driver timeout occurs.
+    # - Upon timeout, `engine.dispose()` marks the pool for disposal so returned connections
+    #   are closed immediately rather than reused.
+    def _sync_ping() -> None:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+
+    try:
+        async with asyncio.timeout(5.0):
+            await asyncio.to_thread(_sync_ping)
+        logger.info("FastAPI lifespan: Initial database ping succeeded via threadpool.")
+    except (Exception, asyncio.CancelledError) as exc:
+        sanitized = sanitize_error_message(str(exc))
+        logger.critical("FastAPI lifespan: Initial database ping failed or cancelled: %s", sanitized)
+        # Attempt clean dispose before re-raising
+        try:
+            await asyncio.to_thread(engine.dispose)
+        except Exception:
+            pass
+        if isinstance(exc, asyncio.CancelledError):
+            raise
+        raise RuntimeError(f"Database initialization failed during lifespan startup: {sanitized}") from None
+
+    yield
+
+    # 2. Shutdown: Delegate pool disposal to worker threadpool
+    logger.info("FastAPI lifespan: Disposing database connection pool...")
+    try:
+        async with asyncio.timeout(5.0):
+            await asyncio.to_thread(engine.dispose)
+        logger.info("FastAPI lifespan: Database pool disposed cleanly.")
+    except (Exception, asyncio.CancelledError) as exc:
+        sanitized_dispose_err = sanitize_error_message(str(exc))
+        logger.error("FastAPI lifespan: Error disposing database pool: %s", sanitized_dispose_err)
+        if isinstance(exc, asyncio.CancelledError):
+            raise
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and configure a production-ready FastAPI application instance (T07)."""
+    cfg = settings or get_settings()
+
+    app = FastAPI(
+        title="WAR-ALARM OSINT Crisis & Alerting API",
+        version="0.1.0",
+        description="Read-only status, crisis incidents, source freshness, and alert telemetry API.",
+        lifespan=lifespan,
+        docs_url="/docs",
+        redoc_url=None,
+    )
+
+    app.state.settings = cfg
+    app.state.engine = None
+    app.state.session_factory = None
+
+    # Global Exception Handlers enforcing RFC 7807 & Zero Secret Leakage
+
+    @app.exception_handler(APIError)
+    def api_error_handler(request: Request, exc: APIError) -> JSONResponse:
+        sanitized_detail = sanitize_error_message(exc.detail) or exc.detail
+        problem = ProblemDetail(
+            type=exc.error_type,
+            title=exc.title,
+            status=exc.status_code,
+            detail=sanitized_detail,
+            instance=request.url.path,
+            code=exc.code,
+            timestamp=utc_now().isoformat(),
+        )
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=problem.model_dump(),
+            media_type="application/problem+json",
+        )
+
+    @app.exception_handler(RequestValidationError)
+    def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Construct sanitized validation summary omitting raw input values to prevent credential/token reflection
+        messages: list[str] = []
+        for err in exc.errors():
+            loc = ".".join(str(part) for part in err.get("loc", []) if part != "body")
+            msg = err.get("msg", "Invalid value")
+            err_type = err.get("type", "validation_error")
+            messages.append(f"{loc}: {msg} ({err_type})" if loc else f"{msg} ({err_type})")
+
+        clean_detail = "; ".join(messages) if messages else "Request validation failed."
+        sanitized_detail = sanitize_error_message(clean_detail) or clean_detail
+
+        problem = ProblemDetail(
+            type="https://war-alarm.local/errors/validation-error",
+            title="Unprocessable Entity",
+            status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=sanitized_detail,
+            instance=request.url.path,
+            code="VALIDATION_ERROR",
+            timestamp=utc_now().isoformat(),
+        )
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content=problem.model_dump(),
+            media_type="application/problem+json",
+        )
+
+    @app.exception_handler(SQLAlchemyError)
+    def database_error_handler(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+        # Strictly suppress raw DB exception from client response to prevent credential/schema leaks
+        raw_msg = str(exc)
+        sanitized_log = sanitize_error_message(raw_msg)
+        logger.error("Database error on %s: %s", request.url.path, sanitized_log)
+
+        problem = ProblemDetail(
+            type="https://war-alarm.local/errors/database-unavailable",
+            title="Database Service Unavailable",
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The database service is currently unavailable or timed out. Please retry later.",
+            instance=request.url.path,
+            code="DATABASE_UNAVAILABLE",
+            timestamp=utc_now().isoformat(),
+        )
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=problem.model_dump(),
+            media_type="application/problem+json",
+        )
+
+    @app.exception_handler(Exception)
+    def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+        raw_msg = str(exc)
+        sanitized_log = sanitize_error_message(raw_msg)
+        tb_str = traceback.format_exc()
+        sanitized_tb = sanitize_error_message(tb_str)
+        logger.error(
+            "Unhandled server error on %s: %s\nTraceback:\n%s",
+            request.url.path,
+            sanitized_log,
+            sanitized_tb,
+        )
+
+        problem = ProblemDetail(
+            type="https://war-alarm.local/errors/internal-server-error",
+            title="Internal Server Error",
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected internal error occurred. Please contact system operators.",
+            instance=request.url.path,
+            code="INTERNAL_SERVER_ERROR",
+            timestamp=utc_now().isoformat(),
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content=problem.model_dump(),
+            media_type="application/problem+json",
+        )
+
+    # Mount static assets if directory exists
+    if STATIC_DIR.is_dir():
+        app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    # Include root probes (/healthz, /readyz)
+    app.include_router(health_root_router, tags=["probes"])
+
+    # Include v1 REST API (/api/v1/...)
+    app.include_router(v1_router)
+
+    # Include Web SSR Dashboard (/ and /incidents/{id})
+    app.include_router(web_router)
+
+    return app
