@@ -60,6 +60,7 @@ EXPECTED_TABLES = {
     "alert_outbox",
     "alert_deliveries",
     "collection_runs",
+    "pipeline_stage_heartbeats",
 }
 
 

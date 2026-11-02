@@ -25,6 +25,7 @@ from war_alarm.db.models import AlertOutbox
 from war_alarm.db.repositories import (
     claim_alert_outbox_batch,
     complete_alert_delivery_cas,
+    record_pipeline_stage_heartbeat,
     recover_stale_outbox_locks,
     requeue_dead_letter_alert,
     requeue_unprocessed_outbox_batch_cas,
@@ -34,6 +35,7 @@ from war_alarm.db.repositories import (
 from war_alarm.db.session import session_scope
 from war_alarm.domain.enums import AlertDeliveryResult, AlertOutboxStatus
 from war_alarm.domain.keys import ensure_utc, utc_now
+from war_alarm.monitoring.security import HeartbeatErrorCode
 from war_alarm.notifier.base import (
     AlertMessage,
     ChannelSendResult,
@@ -116,9 +118,11 @@ class NotificationWorker:
         | Sequence[NotificationChannelAdapter]
         | None = None,
         settings: Settings | None = None,
+        watchdog: Any = None,
     ) -> None:
         self._session_factory = session_factory
         self._settings = settings or get_settings()
+        self._watchdog = watchdog
         self._adapters: dict[str, NotificationChannelAdapter] = {}
 
         if adapters is None:
@@ -133,6 +137,30 @@ class NotificationWorker:
     def register_adapter(self, adapter: NotificationChannelAdapter) -> None:
         """Register or replace an adapter for `adapter.channel_name`."""
         self._adapters[adapter.channel_name.strip().lower()] = adapter
+
+    def _record_heartbeat(
+        self,
+        now: datetime,
+        *,
+        status: str = "healthy",
+        error_code: HeartbeatErrorCode | None = None,
+    ) -> None:
+        if self._settings.heartbeat_enabled:
+            try:
+                with session_scope(self._session_factory) as hb_session:
+                    record_pipeline_stage_heartbeat(
+                        hb_session,
+                        "notifier",
+                        status=status,
+                        error_code=error_code,
+                        now=now,
+                    )
+            except Exception as exc:
+                clean_err = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
+                logger.warning("Failed to persist notifier stage heartbeat: %s", clean_err)
+
+        if self._watchdog is not None:
+            self._watchdog.record_stage_cycle("notifier", now=now)
 
     def recover_stale_locks(
         self,
@@ -221,244 +249,261 @@ class NotificationWorker:
             + self._settings.alert_http_read_timeout_sec
         )
 
-        # Step 0: Recover expired processing leases from crashed workers
-        recovered_stale_count = (
-            self.recover_stale_locks(now=now) if recover_stale else 0
-        )
-
-        # Step 1 (TX1): Short claim transaction — commits immediately before external HTTP calls
-        with session_scope(self._session_factory) as claim_session:
-            claimed_contexts = self.claim_batch(
-                claim_session,
-                batch_size=batch_size,
-                lock_timeout_sec=effective_timeout,
-                now=now,
+        try:
+            # Step 0: Recover expired processing leases from crashed workers
+            recovered_stale_count = (
+                self.recover_stale_locks(now=now) if recover_stale else 0
             )
 
-        if not claimed_contexts:
+            # Step 1 (TX1): Short claim transaction — commits immediately before external HTTP calls
+            with session_scope(self._session_factory) as claim_session:
+                claimed_contexts = self.claim_batch(
+                    claim_session,
+                    batch_size=batch_size,
+                    lock_timeout_sec=effective_timeout,
+                    now=now,
+                )
+
+            if not claimed_contexts:
+                completion_time = _resolve_now(now)
+                self._record_heartbeat(completion_time, status="healthy", error_code=None)
+                duration_ms = max(0, int((time.perf_counter() - t_start) * 1000))
+                return NotifierBatchResult(
+                    recovered_stale_count=recovered_stale_count,
+                    claimed_count=0,
+                    duration_ms=duration_ms,
+                )
+
+            sent_count = 0
+            retry_scheduled_count = 0
+            dead_letter_count = 0
+            fencing_aborted_count = 0
+            dedup_short_circuited_count = 0
+            budget_requeued_count = 0
+
+            # Step 2: Process each claimed outbox job without holding DB locks across external HTTP I/O
+            for idx, ctx in enumerate(claimed_contexts):
+                channel_key = ctx.channel.strip().lower()
+                adapter = self._adapters.get(channel_key)
+
+                # Determine worst-case HTTP duration and required lease budget (HTTP duration + safety margin)
+                if adapter is not None and hasattr(adapter, "worst_case_duration_sec"):
+                    channel_http_duration = adapter.worst_case_duration_sec
+                else:
+                    channel_http_duration = self._settings.worst_case_alert_http_duration_sec
+
+                required_budget_sec = channel_http_duration + self._settings.alert_safety_margin_sec
+
+                # Check 1: Pre-DB check using fresh timestamp
+                pre_db_time = _resolve_now(now)
+                if ctx.locked_until <= pre_db_time:
+                    logger.warning(
+                        "Aborting outbox %d (gen=%d) before DB check: lease already expired (locked_until=%s, now=%s). "
+                        "Safely requeuing unattempted remaining batch items via CAS to preserve attempt_count.",
+                        ctx.outbox_id,
+                        ctx.claim_generation,
+                        ctx.locked_until,
+                        pre_db_time,
+                    )
+                    remaining_to_requeue = claimed_contexts[idx:]
+                    with session_scope(self._session_factory) as req_session:
+                        requeued = requeue_unprocessed_outbox_batch_cas(
+                            req_session,
+                            contexts=remaining_to_requeue,
+                            reason="EXPIRED_LEASE_PRE_DB",
+                            now=pre_db_time,
+                        )
+                    budget_requeued_count += requeued
+                    fencing_aborted_count += (len(remaining_to_requeue) - requeued)
+                    break
+
+                remaining_pre_db = (ctx.locked_until - pre_db_time).total_seconds()
+                if remaining_pre_db < required_budget_sec:
+                    logger.warning(
+                        "Aborting outbox %d (gen=%d) before DB check: insufficient remaining lease "
+                        "(%.2fs < required budget %.2fs). Proactively requeuing remaining batch items via CAS.",
+                        ctx.outbox_id,
+                        ctx.claim_generation,
+                        remaining_pre_db,
+                        required_budget_sec,
+                    )
+                    remaining_to_requeue = claimed_contexts[idx:]
+                    with session_scope(self._session_factory) as req_session:
+                        requeued = requeue_unprocessed_outbox_batch_cas(
+                            req_session,
+                            contexts=remaining_to_requeue,
+                            reason="INSUFFICIENT_LEASE_BUDGET_PRE_DB",
+                            now=pre_db_time,
+                        )
+                    budget_requeued_count += requeued
+                    fencing_aborted_count += (len(remaining_to_requeue) - requeued)
+                    break
+
+                # DB check: verify fencing token in DB and short-circuit if prior wire attempt succeeded
+                with session_scope(self._session_factory) as pre_session:
+                    lease_valid, prior_success = verify_outbox_lease_before_send(
+                        pre_session,
+                        outbox_id=ctx.outbox_id,
+                        expected_generation=ctx.claim_generation,
+                        expected_locked_until=ctx.locked_until,
+                        now=pre_db_time,
+                    )
+
+                if not lease_valid:
+                    logger.warning(
+                        "Fencing token lost for outbox %d (gen=%d) during DB check; skipping external call.",
+                        ctx.outbox_id,
+                        ctx.claim_generation,
+                    )
+                    fencing_aborted_count += 1
+                    continue
+
+                if prior_success is not None:
+                    logger.info(
+                        "Short-circuited duplicate external send for outbox %d using prior SUCCESS delivery %d.",
+                        ctx.outbox_id,
+                        prior_success.id,
+                    )
+                    dedup_short_circuited_count += 1
+                    sent_count += 1
+                    continue
+
+                # Check 2: Post-DB pre-send check using fresh timestamp RIGHT BEFORE HTTP call!
+                pre_send_time = _resolve_now(now)
+                if ctx.locked_until <= pre_send_time:
+                    logger.warning(
+                        "Aborting outbox %d (gen=%d) right before HTTP send: lease expired during DB check "
+                        "(locked_until=%s <= now=%s). Safely requeuing unattempted remaining batch items via CAS.",
+                        ctx.outbox_id,
+                        ctx.claim_generation,
+                        ctx.locked_until,
+                        pre_send_time,
+                    )
+                    remaining_to_requeue = claimed_contexts[idx:]
+                    with session_scope(self._session_factory) as req_session:
+                        requeued = requeue_unprocessed_outbox_batch_cas(
+                            req_session,
+                            contexts=remaining_to_requeue,
+                            reason="EXPIRED_LEASE_PRE_SEND",
+                            now=pre_send_time,
+                        )
+                    budget_requeued_count += requeued
+                    fencing_aborted_count += (len(remaining_to_requeue) - requeued)
+                    break
+
+                remaining_pre_send = (ctx.locked_until - pre_send_time).total_seconds()
+                if remaining_pre_send < required_budget_sec:
+                    logger.warning(
+                        "Aborting outbox %d (gen=%d) right before HTTP send: insufficient remaining lease "
+                        "(%.2fs < required budget %.2fs). Proactively requeuing remaining batch items via CAS.",
+                        ctx.outbox_id,
+                        ctx.claim_generation,
+                        remaining_pre_send,
+                        required_budget_sec,
+                    )
+                    remaining_to_requeue = claimed_contexts[idx:]
+                    with session_scope(self._session_factory) as req_session:
+                        requeued = requeue_unprocessed_outbox_batch_cas(
+                            req_session,
+                            contexts=remaining_to_requeue,
+                            reason="INSUFFICIENT_LEASE_BUDGET_PRE_SEND",
+                            now=pre_send_time,
+                        )
+                    budget_requeued_count += requeued
+                    fencing_aborted_count += (len(remaining_to_requeue) - requeued)
+                    break
+
+                # External HTTP delivery phase (NO database session or row lock held)
+                if adapter is None:
+                    send_result = ChannelSendResult(
+                        result=AlertDeliveryResult.PERMANENT_FAILURE,
+                        http_status=None,
+                        duration_ms=0,
+                        error_message=(
+                            f"[CHANNEL_NOT_CONFIGURED] No notification adapter registered for channel {ctx.channel!r}"
+                        ),
+                    )
+                else:
+                    alert_msg = AlertMessage.from_outbox_context(ctx)
+                    t_send = time.perf_counter()
+                    try:
+                        send_result = adapter.send(alert_msg)
+                    except Exception as exc:
+                        elapsed_ms = max(0, int((time.perf_counter() - t_send) * 1000))
+                        send_result = ChannelSendResult(
+                            result=AlertDeliveryResult.TRANSIENT_FAILURE,
+                            http_status=None,
+                            duration_ms=elapsed_ms,
+                            error_message=sanitize_error_message(
+                                f"Unhandled adapter exception ({adapter.channel_name}): {exc}"
+                            ),
+                        )
+
+                # Post-HTTP short CAS transaction (TX2): atomically persist AlertDelivery + AlertOutbox transition
+                post_time = _resolve_now(now)
+                next_retry_at: datetime | None = None
+                if send_result.result == AlertDeliveryResult.TRANSIENT_FAILURE:
+                    next_retry_at = self._compute_next_retry_at(
+                        attempt_number=ctx.attempt_count + 1,
+                        retry_after_seconds=send_result.retry_after_seconds,
+                        base_time=post_time,
+                        rng=rng,
+                    )
+
+                sanitized_err = sanitize_error_message(send_result.error_message)
+                with session_scope(self._session_factory) as post_session:
+                    cas_applied, updated_outbox, _ = complete_alert_delivery_cas(
+                        post_session,
+                        outbox_id=ctx.outbox_id,
+                        expected_generation=ctx.claim_generation,
+                        expected_locked_until=ctx.locked_until,
+                        result=send_result.result,
+                        max_attempts=self._settings.alert_max_attempts,
+                        next_retry_at=next_retry_at,
+                        external_message_id=send_result.external_message_id,
+                        http_status=send_result.http_status,
+                        duration_ms=send_result.duration_ms,
+                        error_message=sanitized_err,
+                        attempted_at=post_time,
+                    )
+
+                if not cas_applied or updated_outbox is None:
+                    logger.warning(
+                        "Post-HTTP CAS rejected for outbox %d (gen=%d); forensic AlertDelivery recorded without mutating AlertOutbox.",
+                        ctx.outbox_id,
+                        ctx.claim_generation,
+                    )
+                    fencing_aborted_count += 1
+                elif updated_outbox.status == AlertOutboxStatus.SENT:
+                    sent_count += 1
+                elif updated_outbox.status == AlertOutboxStatus.DEAD_LETTER:
+                    dead_letter_count += 1
+                elif updated_outbox.status == AlertOutboxStatus.RETRY_WAIT:
+                    retry_scheduled_count += 1
+
             duration_ms = max(0, int((time.perf_counter() - t_start) * 1000))
+            completion_time = _resolve_now(now)
+            self._record_heartbeat(completion_time, status="healthy", error_code=None)
+
             return NotifierBatchResult(
                 recovered_stale_count=recovered_stale_count,
-                claimed_count=0,
+                claimed_count=len(claimed_contexts),
+                sent_count=sent_count,
+                retry_scheduled_count=retry_scheduled_count,
+                dead_letter_count=dead_letter_count,
+                fencing_aborted_count=fencing_aborted_count,
+                dedup_short_circuited_count=dedup_short_circuited_count,
+                budget_requeued_count=budget_requeued_count,
                 duration_ms=duration_ms,
             )
 
-        sent_count = 0
-        retry_scheduled_count = 0
-        dead_letter_count = 0
-        fencing_aborted_count = 0
-        dedup_short_circuited_count = 0
-        budget_requeued_count = 0
-
-        # Step 2: Process each claimed outbox job without holding DB locks across external HTTP I/O
-        for idx, ctx in enumerate(claimed_contexts):
-            channel_key = ctx.channel.strip().lower()
-            adapter = self._adapters.get(channel_key)
-
-            # Determine worst-case HTTP duration and required lease budget (HTTP duration + safety margin)
-            if adapter is not None and hasattr(adapter, "worst_case_duration_sec"):
-                channel_http_duration = adapter.worst_case_duration_sec
-            else:
-                channel_http_duration = self._settings.worst_case_alert_http_duration_sec
-
-            required_budget_sec = channel_http_duration + self._settings.alert_safety_margin_sec
-
-            # Check 1: Pre-DB check using fresh timestamp
-            pre_db_time = _resolve_now(now)
-            if ctx.locked_until <= pre_db_time:
-                logger.warning(
-                    "Aborting outbox %d (gen=%d) before DB check: lease already expired (locked_until=%s, now=%s). "
-                    "Safely requeuing unattempted remaining batch items via CAS to preserve attempt_count.",
-                    ctx.outbox_id,
-                    ctx.claim_generation,
-                    ctx.locked_until,
-                    pre_db_time,
-                )
-                remaining_to_requeue = claimed_contexts[idx:]
-                with session_scope(self._session_factory) as req_session:
-                    requeued = requeue_unprocessed_outbox_batch_cas(
-                        req_session,
-                        contexts=remaining_to_requeue,
-                        reason="EXPIRED_LEASE_PRE_DB",
-                        now=pre_db_time,
-                    )
-                budget_requeued_count += requeued
-                fencing_aborted_count += (len(remaining_to_requeue) - requeued)
-                break
-
-            remaining_pre_db = (ctx.locked_until - pre_db_time).total_seconds()
-            if remaining_pre_db < required_budget_sec:
-                logger.warning(
-                    "Aborting outbox %d (gen=%d) before DB check: insufficient remaining lease "
-                    "(%.2fs < required budget %.2fs). Proactively requeuing remaining batch items via CAS.",
-                    ctx.outbox_id,
-                    ctx.claim_generation,
-                    remaining_pre_db,
-                    required_budget_sec,
-                )
-                remaining_to_requeue = claimed_contexts[idx:]
-                with session_scope(self._session_factory) as req_session:
-                    requeued = requeue_unprocessed_outbox_batch_cas(
-                        req_session,
-                        contexts=remaining_to_requeue,
-                        reason="INSUFFICIENT_LEASE_BUDGET_PRE_DB",
-                        now=pre_db_time,
-                    )
-                budget_requeued_count += requeued
-                fencing_aborted_count += (len(remaining_to_requeue) - requeued)
-                break
-
-            # DB check: verify fencing token in DB and short-circuit if prior wire attempt succeeded
-            with session_scope(self._session_factory) as pre_session:
-                lease_valid, prior_success = verify_outbox_lease_before_send(
-                    pre_session,
-                    outbox_id=ctx.outbox_id,
-                    expected_generation=ctx.claim_generation,
-                    expected_locked_until=ctx.locked_until,
-                    now=pre_db_time,
-                )
-
-            if not lease_valid:
-                logger.warning(
-                    "Fencing token lost for outbox %d (gen=%d) during DB check; skipping external call.",
-                    ctx.outbox_id,
-                    ctx.claim_generation,
-                )
-                fencing_aborted_count += 1
-                continue
-
-            if prior_success is not None:
-                logger.info(
-                    "Short-circuited duplicate external send for outbox %d using prior SUCCESS delivery %d.",
-                    ctx.outbox_id,
-                    prior_success.id,
-                )
-                dedup_short_circuited_count += 1
-                sent_count += 1
-                continue
-
-            # Check 2: Post-DB pre-send check using fresh timestamp RIGHT BEFORE HTTP call!
-            pre_send_time = _resolve_now(now)
-            if ctx.locked_until <= pre_send_time:
-                logger.warning(
-                    "Aborting outbox %d (gen=%d) right before HTTP send: lease expired during DB check "
-                    "(locked_until=%s <= now=%s). Safely requeuing unattempted remaining batch items via CAS.",
-                    ctx.outbox_id,
-                    ctx.claim_generation,
-                    ctx.locked_until,
-                    pre_send_time,
-                )
-                remaining_to_requeue = claimed_contexts[idx:]
-                with session_scope(self._session_factory) as req_session:
-                    requeued = requeue_unprocessed_outbox_batch_cas(
-                        req_session,
-                        contexts=remaining_to_requeue,
-                        reason="EXPIRED_LEASE_PRE_SEND",
-                        now=pre_send_time,
-                    )
-                budget_requeued_count += requeued
-                fencing_aborted_count += (len(remaining_to_requeue) - requeued)
-                break
-
-            remaining_pre_send = (ctx.locked_until - pre_send_time).total_seconds()
-            if remaining_pre_send < required_budget_sec:
-                logger.warning(
-                    "Aborting outbox %d (gen=%d) right before HTTP send: insufficient remaining lease "
-                    "(%.2fs < required budget %.2fs). Proactively requeuing remaining batch items via CAS.",
-                    ctx.outbox_id,
-                    ctx.claim_generation,
-                    remaining_pre_send,
-                    required_budget_sec,
-                )
-                remaining_to_requeue = claimed_contexts[idx:]
-                with session_scope(self._session_factory) as req_session:
-                    requeued = requeue_unprocessed_outbox_batch_cas(
-                        req_session,
-                        contexts=remaining_to_requeue,
-                        reason="INSUFFICIENT_LEASE_BUDGET_PRE_SEND",
-                        now=pre_send_time,
-                    )
-                budget_requeued_count += requeued
-                fencing_aborted_count += (len(remaining_to_requeue) - requeued)
-                break
-
-            # External HTTP delivery phase (NO database session or row lock held)
-            if adapter is None:
-                send_result = ChannelSendResult(
-                    result=AlertDeliveryResult.PERMANENT_FAILURE,
-                    http_status=None,
-                    duration_ms=0,
-                    error_message=(
-                        f"[CHANNEL_NOT_CONFIGURED] No notification adapter registered for channel {ctx.channel!r}"
-                    ),
-                )
-            else:
-                alert_msg = AlertMessage.from_outbox_context(ctx)
-                t_send = time.perf_counter()
-                try:
-                    send_result = adapter.send(alert_msg)
-                except Exception as exc:
-                    elapsed_ms = max(0, int((time.perf_counter() - t_send) * 1000))
-                    send_result = ChannelSendResult(
-                        result=AlertDeliveryResult.TRANSIENT_FAILURE,
-                        http_status=None,
-                        duration_ms=elapsed_ms,
-                        error_message=sanitize_error_message(
-                            f"Unhandled adapter exception ({adapter.channel_name}): {exc}"
-                        ),
-                    )
-
-            # Post-HTTP short CAS transaction (TX2): atomically persist AlertDelivery + AlertOutbox transition
-            post_time = _resolve_now(now)
-            next_retry_at: datetime | None = None
-            if send_result.result == AlertDeliveryResult.TRANSIENT_FAILURE:
-                next_retry_at = self._compute_next_retry_at(
-                    attempt_number=ctx.attempt_count + 1,
-                    retry_after_seconds=send_result.retry_after_seconds,
-                    base_time=post_time,
-                    rng=rng,
-                )
-
-            sanitized_err = sanitize_error_message(send_result.error_message)
-            with session_scope(self._session_factory) as post_session:
-                cas_applied, updated_outbox, _ = complete_alert_delivery_cas(
-                    post_session,
-                    outbox_id=ctx.outbox_id,
-                    expected_generation=ctx.claim_generation,
-                    expected_locked_until=ctx.locked_until,
-                    result=send_result.result,
-                    max_attempts=self._settings.alert_max_attempts,
-                    next_retry_at=next_retry_at,
-                    external_message_id=send_result.external_message_id,
-                    http_status=send_result.http_status,
-                    duration_ms=send_result.duration_ms,
-                    error_message=sanitized_err,
-                    attempted_at=post_time,
-                )
-
-            if not cas_applied or updated_outbox is None:
-                logger.warning(
-                    "Post-HTTP CAS rejected for outbox %d (gen=%d); forensic AlertDelivery recorded without mutating AlertOutbox.",
-                    ctx.outbox_id,
-                    ctx.claim_generation,
-                )
-                fencing_aborted_count += 1
-            elif updated_outbox.status == AlertOutboxStatus.SENT:
-                sent_count += 1
-            elif updated_outbox.status == AlertOutboxStatus.DEAD_LETTER:
-                dead_letter_count += 1
-            elif updated_outbox.status == AlertOutboxStatus.RETRY_WAIT:
-                retry_scheduled_count += 1
-
-        duration_ms = max(0, int((time.perf_counter() - t_start) * 1000))
-        return NotifierBatchResult(
-            recovered_stale_count=recovered_stale_count,
-            claimed_count=len(claimed_contexts),
-            sent_count=sent_count,
-            retry_scheduled_count=retry_scheduled_count,
-            dead_letter_count=dead_letter_count,
-            fencing_aborted_count=fencing_aborted_count,
-            dedup_short_circuited_count=dedup_short_circuited_count,
-            budget_requeued_count=budget_requeued_count,
-            duration_ms=duration_ms,
-        )
+        except Exception as unhandled_exc:
+            completion_time = _resolve_now(now)
+            self._record_heartbeat(
+                completion_time,
+                status="error",
+                error_code=HeartbeatErrorCode.WORKER_STALLED,
+            )
+            clean_fatal = sanitize_error_message(f"{unhandled_exc.__class__.__name__}: {unhandled_exc}")
+            logger.error("Notifier worker crashed unhandled: %s", clean_fatal)
+            raise

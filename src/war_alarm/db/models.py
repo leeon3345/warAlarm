@@ -590,3 +590,26 @@ class CollectionRun(Base):
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     source: Mapped[Source] = relationship("Source", back_populates="collection_runs")
+
+
+class PipelineStageHeartbeat(Base):
+    """10. `pipeline_stage_heartbeats` — Cross-process watchdog stage telemetry (T08).
+
+    Stores the latest heartbeat timestamp and status for each pipeline stage.
+    Contains strictly zero incident data, raw exceptions, or PII.
+    """
+
+    __tablename__ = "pipeline_stage_heartbeats"
+
+    stage: Mapped[str] = mapped_column(String(64), primary_key=True)
+    last_heartbeat_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+    last_status: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="healthy",
+    )
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)

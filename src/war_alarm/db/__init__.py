@@ -8,18 +8,23 @@ from war_alarm.db.models import (
     EventAssessment,
     Incident,
     IncidentSource,
+    PipelineStageHeartbeat,
     Source,
     SourceRecord,
     SourceState,
 )
 from war_alarm.db.repositories import (
+    ALLOWED_PIPELINE_STAGES,
+    ALLOWED_PIPELINE_STATUSES,
     claim_alert_outbox_batch,
     claim_source_records_for_processing,
     complete_alert_delivery,
     ensure_source_state,
+    get_pipeline_stage_heartbeats,
     persist_records_and_advance_checkpoint,
     record_assessment_and_enqueue_alerts,
     record_collection_failure,
+    record_pipeline_stage_heartbeat,
     should_advance_checkpoint,
 )
 from war_alarm.db.session import (
@@ -29,6 +34,8 @@ from war_alarm.db.session import (
 )
 
 __all__ = [
+    "ALLOWED_PIPELINE_STAGES",
+    "ALLOWED_PIPELINE_STATUSES",
     "AlertDelivery",
     "AlertOutbox",
     "Base",
@@ -37,6 +44,7 @@ __all__ = [
     "Incident",
     "IncidentSource",
     "NAMING_CONVENTION",
+    "PipelineStageHeartbeat",
     "Source",
     "SourceRecord",
     "SourceState",
@@ -47,9 +55,11 @@ __all__ = [
     "create_db_engine",
     "create_session_factory",
     "ensure_source_state",
+    "get_pipeline_stage_heartbeats",
     "persist_records_and_advance_checkpoint",
     "record_assessment_and_enqueue_alerts",
     "record_collection_failure",
+    "record_pipeline_stage_heartbeat",
     "session_scope",
     "should_advance_checkpoint",
 ]

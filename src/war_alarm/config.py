@@ -14,6 +14,8 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from war_alarm.domain.enums import HeartbeatOverflowPolicy, HeartbeatProvider
+
 
 class Settings(BaseSettings):
     """Centralized configuration loaded from environment variables or `.env`."""
@@ -106,6 +108,20 @@ class Settings(BaseSettings):
     link_max_attempts: int = Field(default=5, ge=1, le=20)
     link_config_error_retry_sec: int = Field(default=300, ge=10, le=3600)
 
+    # External Heartbeat and Fault Monitoring settings (T08, Blueprint Section 8.2 & 8.3)
+    heartbeat_enabled: bool = Field(default=False)
+    heartbeat_provider: HeartbeatProvider = Field(default=HeartbeatProvider.DISABLED)
+    heartbeat_url: SecretStr | None = Field(default=None)
+    heartbeat_interval_sec: int = Field(default=60, ge=12, le=3600)
+    heartbeat_timeout_sec: float = Field(default=3.0, gt=0.0, le=10.0)
+    heartbeat_queue_max_size: int = Field(default=50, ge=1, le=1000)
+    heartbeat_max_retries: int = Field(default=2, ge=0, le=5)
+    heartbeat_retry_backoff_base_sec: float = Field(default=12.0, ge=12.0, le=60.0)
+    heartbeat_queue_overflow_policy: HeartbeatOverflowPolicy = Field(
+        default=HeartbeatOverflowPolicy.DROP_OLDEST
+    )
+    heartbeat_allow_insecure_http: bool = Field(default=False)
+
     @property
     def worst_case_alert_http_duration_sec(self) -> float:
         """Worst-case duration of a single HTTP notification request (connect + write + read)."""
@@ -134,6 +150,45 @@ class Settings(BaseSettings):
                 f"minimum lease budget ({min_budget:.1f}s = connect {self.alert_http_connect_timeout_sec}s + "
                 f"write {self.alert_http_write_timeout_sec}s + read {self.alert_http_read_timeout_sec}s + "
                 f"safety margin {self.alert_safety_margin_sec}s)"
+            )
+
+        if self.heartbeat_enabled:
+            from war_alarm.monitoring.security import (
+                BETTERSTACK_ALLOWED_HOSTS,
+                HEALTHCHECKS_ALLOWED_HOSTS,
+                validate_heartbeat_url,
+            )
+            if self.heartbeat_allow_insecure_http and self.environment != "testing":
+                raise ValueError(
+                    "heartbeat_allow_insecure_http can only be enabled in testing environment"
+                )
+            if self.heartbeat_provider == HeartbeatProvider.DISABLED:
+                raise ValueError(
+                    "heartbeat_provider cannot be DISABLED when heartbeat_enabled is True"
+                )
+            if not self.heartbeat_url or not self.heartbeat_url.get_secret_value():
+                raise ValueError(
+                    "heartbeat_url must be provided when heartbeat_enabled is True"
+                )
+            allowed_hosts: frozenset[str] | None = None
+            if self.heartbeat_provider == HeartbeatProvider.HEALTHCHECKS_IO:
+                allowed_hosts = HEALTHCHECKS_ALLOWED_HOSTS
+                if self.heartbeat_interval_sec < 12:
+                    raise ValueError(
+                        "Healthchecks.io rate limit requires heartbeat_interval_sec >= 12"
+                    )
+                if self.heartbeat_retry_backoff_base_sec < 12.0:
+                    raise ValueError(
+                        "Healthchecks.io rate limit requires heartbeat_retry_backoff_base_sec >= 12.0"
+                    )
+            elif self.heartbeat_provider == HeartbeatProvider.BETTER_STACK:
+                allowed_hosts = BETTERSTACK_ALLOWED_HOSTS
+
+            validate_heartbeat_url(
+                self.heartbeat_url.get_secret_value(),
+                allowed_hosts=allowed_hosts,
+                allow_insecure_http=self.heartbeat_allow_insecure_http,
+                provider=self.heartbeat_provider.value,
             )
 
         primary_db = _extract_db_name(self.database_url)

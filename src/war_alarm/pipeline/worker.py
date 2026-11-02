@@ -27,10 +27,13 @@ from war_alarm.db.repositories import (
     complete_source_record_processing,
     fail_source_record_processing,
     recover_stale_record_locks,
+    record_pipeline_stage_heartbeat,
     retry_source_record_processing,
 )
 from war_alarm.db.session import session_scope
 from war_alarm.domain.keys import ensure_utc, utc_now
+from war_alarm.monitoring.security import HeartbeatErrorCode
+from war_alarm.notifier.base import sanitize_error_message
 from war_alarm.pipeline.base import (
     BaseNormalizer,
     NormalizedIncidentCandidate,
@@ -50,10 +53,37 @@ class RecordProcessingWorker:
         session_factory: sessionmaker[Session],
         normalizer: BaseNormalizer | None = None,
         settings: Settings | None = None,
+        *,
+        watchdog: Any = None,
     ) -> None:
         self._session_factory = session_factory
         self._normalizer = normalizer or RecordNormalizer()
         self._settings = settings or get_settings()
+        self._watchdog = watchdog
+
+    def _record_heartbeat(
+        self,
+        now: datetime,
+        *,
+        status: str = "healthy",
+        error_code: HeartbeatErrorCode | None = None,
+    ) -> None:
+        if self._settings.heartbeat_enabled:
+            try:
+                with session_scope(self._session_factory) as hb_session:
+                    record_pipeline_stage_heartbeat(
+                        hb_session,
+                        "normalizer",
+                        status=status,
+                        error_code=error_code,
+                        now=now,
+                    )
+            except Exception as exc:
+                clean_err = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
+                logger.warning("Failed to persist normalizer stage heartbeat: %s", clean_err)
+
+        if self._watchdog is not None:
+            self._watchdog.record_stage_cycle("normalizer", now=now)
 
     def claim_batch(
         self,
@@ -115,92 +145,119 @@ class RecordProcessingWorker:
         assert current_time is not None
         t_start = time.perf_counter()
 
-        claimed_ids: list[int] = []
-        with session_scope(self._session_factory) as claim_session:
-            claimed = self.claim_batch(
-                claim_session,
-                batch_size=batch_size,
-                lock_timeout_sec=lock_timeout_sec,
-                now=current_time,
-            )
-            claimed_ids = [r.id for r in claimed]
+        try:
+            claimed_ids: list[int] = []
+            with session_scope(self._session_factory) as claim_session:
+                claimed = self.claim_batch(
+                    claim_session,
+                    batch_size=batch_size,
+                    lock_timeout_sec=lock_timeout_sec,
+                    now=current_time,
+                )
+                claimed_ids = [r.id for r in claimed]
 
-        if not claimed_ids:
-            return WorkerBatchResult(
-                claimed_count=0,
-                processed_count=0,
-                failed_count=0,
-                retry_count=0,
-                duration_ms=0,
-            )
+            if not claimed_ids:
+                completion_time = ensure_utc(now, field_name="now") if now else utc_now()
+                self._record_heartbeat(completion_time, status="healthy", error_code=None)
+                return WorkerBatchResult(
+                    claimed_count=0,
+                    processed_count=0,
+                    failed_count=0,
+                    retry_count=0,
+                    duration_ms=0,
+                )
 
-        processed_count = 0
-        failed_count = 0
-        retry_count = 0
+            processed_count = 0
+            failed_count = 0
+            retry_count = 0
 
-        for record_id in claimed_ids:
-            try:
-                with session_scope(self._session_factory) as exec_session:
-                    self.process_single_record(
-                        exec_session,
+            for record_id in claimed_ids:
+                try:
+                    with session_scope(self._session_factory) as exec_session:
+                        self.process_single_record(
+                            exec_session,
+                            record_id,
+                            now=current_time,
+                        )
+                        processed_count += 1
+                except PermanentRecordError as exc:
+                    sanitized_perm = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
+                    logger.warning(
+                        "Permanent error normalizing record %s; quarantining as failed: %s",
                         record_id,
-                        now=current_time,
+                        sanitized_perm,
                     )
-                    processed_count += 1
-            except PermanentRecordError as exc:
-                logger.warning(
-                    "Permanent error normalizing record %s; quarantining as failed: %s",
-                    record_id,
-                    exc,
-                )
-                try:
-                    with session_scope(self._session_factory) as fail_session:
-                        fail_source_record_processing(
-                            fail_session,
-                            record_id=record_id,
-                            error_message=str(exc),
-                            now=current_time,
+                    try:
+                        with session_scope(self._session_factory) as fail_session:
+                            fail_source_record_processing(
+                                fail_session,
+                                record_id=record_id,
+                                error_message=sanitized_perm,
+                                now=current_time,
+                            )
+                    except Exception as fail_exc:
+                        clean_fail = sanitize_error_message(
+                            f"{fail_exc.__class__.__name__}: {fail_exc}"
                         )
-                except Exception as fail_exc:
-                    logger.error("Failed to quarantine record %s: %s", record_id, fail_exc)
-                failed_count += 1
-            except Exception as exc:
-                logger.error(
-                    "Transient error processing record %s; scheduling backoff retry: %s",
-                    record_id,
-                    exc,
-                )
-                try:
-                    with session_scope(self._session_factory) as retry_session:
-                        rec = retry_session.get(SourceRecord, record_id)
-                        current_attempts = getattr(rec, "attempt_count", 0) if rec else 0
-                        attempt_number = (current_attempts or 0) + 1
-                        delay = calculate_backoff_delay(
-                            attempt=attempt_number,
-                            base_delay=self._settings.backoff_base_delay_sec,
-                            max_delay=self._settings.backoff_max_delay_sec,
-                            rng=rng,
+                        logger.error("Failed to quarantine record %s: %s", record_id, clean_fail)
+                    failed_count += 1
+                except Exception as exc:
+                    sanitized_trans = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
+                    logger.error(
+                        "Transient error processing record %s; scheduling backoff retry: %s",
+                        record_id,
+                        sanitized_trans,
+                    )
+                    try:
+                        with session_scope(self._session_factory) as retry_session:
+                            rec = retry_session.get(SourceRecord, record_id)
+                            current_attempts = getattr(rec, "attempt_count", 0) if rec else 0
+                            attempt_number = (current_attempts or 0) + 1
+                            delay = calculate_backoff_delay(
+                                attempt=attempt_number,
+                                base_delay=self._settings.backoff_base_delay_sec,
+                                max_delay=self._settings.backoff_max_delay_sec,
+                                rng=rng,
+                            )
+                            next_retry = current_time + timedelta(seconds=delay)
+                            retry_source_record_processing(
+                                retry_session,
+                                record_id=record_id,
+                                error_message=sanitized_trans,
+                                next_retry_at=next_retry,
+                                now=current_time,
+                            )
+                    except Exception as retry_exc:
+                        clean_retry = sanitize_error_message(
+                            f"{retry_exc.__class__.__name__}: {retry_exc}"
                         )
-                        next_retry = current_time + timedelta(seconds=delay)
-                        retry_source_record_processing(
-                            retry_session,
-                            record_id=record_id,
-                            error_message=str(exc),
-                            next_retry_at=next_retry,
-                            now=current_time,
-                        )
-                except Exception as retry_exc:
-                    logger.error("Failed to record retry for record %s: %s", record_id, retry_exc)
-                retry_count += 1
+                        logger.error("Failed to record retry for record %s: %s", record_id, clean_retry)
+                    retry_count += 1
 
-        duration_ms = max(0, int((time.perf_counter() - t_start) * 1000))
-        return WorkerBatchResult(
-            claimed_count=len(claimed_ids),
-            processed_count=processed_count,
-            failed_count=failed_count,
-            retry_count=retry_count,
-            duration_ms=duration_ms,
-        )
+            duration_ms = max(0, int((time.perf_counter() - t_start) * 1000))
+            completion_time = ensure_utc(now, field_name="now") if now else utc_now()
+            self._record_heartbeat(completion_time, status="healthy", error_code=None)
+
+            return WorkerBatchResult(
+                claimed_count=len(claimed_ids),
+                processed_count=processed_count,
+                failed_count=failed_count,
+                retry_count=retry_count,
+                duration_ms=duration_ms,
+            )
+
+        except Exception as unhandled_exc:
+            completion_time = ensure_utc(now, field_name="now") if now else utc_now()
+            self._record_heartbeat(
+                completion_time,
+                status="error",
+                error_code=HeartbeatErrorCode.WORKER_STALLED,
+            )
+            clean_unhandled = sanitize_error_message(
+                f"{unhandled_exc.__class__.__name__}: {unhandled_exc}"
+            )
+            logger.error("Normalizer worker crashed unhandled: %s", clean_unhandled)
+            raise
 
     def recover_stale_locks(self, *, now: datetime | None = None) -> int:
         """Release expired lease locks left behind by crashed worker processes."""

@@ -654,13 +654,14 @@ def test_pg_readonly_session_set_transaction_read_only_blocks_dml(pg_engine):
 
     # 2. Verify query cancellation on exceeding statement_timeout via create_db_engine
     from war_alarm.db.session import create_db_engine
+    real_pg_url = pg_engine.url.render_as_string(hide_password=False)
     short_timeout_settings = Settings(
         environment="testing",
         db_statement_timeout_sec=1,
         database_url="sqlite:///main.db",
-        test_database_url=str(pg_engine.url),
+        test_database_url=real_pg_url,
     )
-    short_engine = create_db_engine(short_timeout_settings, database_url=str(pg_engine.url))
+    short_engine = create_db_engine(short_timeout_settings, database_url=real_pg_url)
     try:
         with short_engine.connect() as short_conn:
             timeout_str = short_conn.execute(text("SHOW statement_timeout")).scalar()

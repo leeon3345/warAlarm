@@ -37,6 +37,7 @@ from war_alarm.db.repositories import (
     fetch_open_incidents_in_window,
     link_record_to_incident,
     record_assessment_and_enqueue_alerts,
+    record_pipeline_stage_heartbeat,
     recover_stale_linking_locks,
     retry_record_linking_cas,
     verify_record_lease_and_lock,
@@ -44,6 +45,8 @@ from war_alarm.db.repositories import (
 from war_alarm.db.session import session_scope
 from war_alarm.domain.enums import AssessmentAction, IncidentStatus, LinkStatus
 from war_alarm.domain.keys import ensure_utc, utc_now
+from war_alarm.monitoring.security import HeartbeatErrorCode
+from war_alarm.notifier.base import sanitize_error_message
 from war_alarm.domain.models import (
     AlertOutboxItemInput,
     AssessmentDecision,
@@ -91,6 +94,8 @@ class IncidentEngineService:
         linker: IncidentLinker | None = None,
         evaluator: RuleEvaluator | None = None,
         settings: Settings | None = None,
+        *,
+        watchdog: Any = None,
     ) -> None:
         self._session_factory = session_factory
         self._settings = settings or get_settings()
@@ -99,6 +104,31 @@ class IncidentEngineService:
             merge_threshold=self._settings.incident_merge_threshold,
         )
         self._evaluator = evaluator or RuleEvaluator()
+        self._watchdog = watchdog
+
+    def _record_heartbeat(
+        self,
+        now: datetime,
+        *,
+        status: str = "healthy",
+        error_code: HeartbeatErrorCode | None = None,
+    ) -> None:
+        if self._settings.heartbeat_enabled:
+            try:
+                with session_scope(self._session_factory) as hb_session:
+                    record_pipeline_stage_heartbeat(
+                        hb_session,
+                        "engine",
+                        status=status,
+                        error_code=error_code,
+                        now=now,
+                    )
+            except Exception as exc:
+                clean_err = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
+                logger.warning("Failed to persist engine stage heartbeat: %s", clean_err)
+
+        if self._watchdog is not None:
+            self._watchdog.record_stage_cycle("engine", now=now)
 
     def claim_batch(
         self,
@@ -410,155 +440,179 @@ class IncidentEngineService:
         claim_time = _resolve_now(now)
         t_start = time.perf_counter()
 
-        # Phase 1: Claim batch in an isolated short transaction
-        claimed_contexts: list[ClaimedRecordContext] = []
-        with session_scope(self._session_factory) as claim_session:
-            claimed_contexts = self.claim_batch(
-                claim_session,
-                batch_size=batch_size,
-                lock_timeout_sec=lock_timeout_sec,
-                now=claim_time,
-            )
-
-        if not claimed_contexts:
-            return EngineBatchResult(
-                claimed_count=0,
-                merged_count=0,
-                created_count=0,
-                failed_count=0,
-                config_blocked_count=0,
-                duration_ms=0,
-            )
-
-        merged_count = 0
-        created_count = 0
-        failed_count = 0
-        config_blocked_count = 0
-
-        # Phase 2: Process each record in its own isolated transaction with fresh timestamps
-        for ctx in claimed_contexts:
-            try:
-                with session_scope(self._session_factory) as exec_session:
-                    incident, decision = self.process_single_record(
-                        exec_session,
-                        ctx,
-                        now=now,
-                    )
-                    if len(incident.source_links) > 1:
-                        merged_count += 1
-                    else:
-                        created_count += 1
-
-            except FencingTokenLostError as exc:
-                logger.warning("Fencing token lost for record %s: %s; aborted cleanly.", ctx.record_id, exc)
-
-            except UnconfiguredAlertChannelError as exc:
-                logger.error("Configuration error on record %s: %s; putting on hold without penalty.", ctx.record_id, exc)
-                try:
-                    tx3_time = _resolve_now(now)
-                    with session_scope(self._session_factory) as hold_session:
-                        retry_at = tx3_time + timedelta(seconds=self._settings.link_config_error_retry_sec)
-                        cas_ok = block_record_linking_config_error_cas(
-                            hold_session,
-                            record_id=ctx.record_id,
-                            expected_generation=ctx.claim_generation,
-                            expected_locked_until=ctx.link_locked_until,
-                            error_message=str(exc),
-                            next_retry_at=retry_at,
-                            now=tx3_time,
-                        )
-                        if not cas_ok:
-                            logger.warning(
-                                "Config error hold CAS failed for record %s; lease likely expired or overtaken",
-                                ctx.record_id,
-                            )
-                except Exception as hold_exc:
-                    logger.error("Failed to apply config error hold for record %s: %s", ctx.record_id, hold_exc)
-                config_blocked_count += 1
-
-            except PermanentLinkingError as exc:
-                logger.error("Permanent linking error on record %s: %s; quarantining as FAILED.", ctx.record_id, exc)
-                try:
-                    tx3_time = _resolve_now(now)
-                    with session_scope(self._session_factory) as fail_session:
-                        cas_ok = fail_record_linking_cas(
-                            fail_session,
-                            record_id=ctx.record_id,
-                            expected_generation=ctx.claim_generation,
-                            expected_locked_until=ctx.link_locked_until,
-                            error_message=str(exc),
-                            now=tx3_time,
-                        )
-                        if not cas_ok:
-                            logger.warning(
-                                "Permanent fail CAS failed for record %s; lease likely expired or overtaken",
-                                ctx.record_id,
-                            )
-                except Exception as fail_exc:
-                    logger.error("Failed to record permanent failure for record %s: %s", ctx.record_id, fail_exc)
-                failed_count += 1
-
-            except Exception as exc:
-                new_attempts = ctx.link_attempt_count + 1
-                logger.warning(
-                    "Transient linking error on record %s (attempt %d/%d): %s",
-                    ctx.record_id,
-                    new_attempts,
-                    self._settings.link_max_attempts,
-                    exc,
+        try:
+            # Phase 1: Claim batch in an isolated short transaction
+            claimed_contexts: list[ClaimedRecordContext] = []
+            with session_scope(self._session_factory) as claim_session:
+                claimed_contexts = self.claim_batch(
+                    claim_session,
+                    batch_size=batch_size,
+                    lock_timeout_sec=lock_timeout_sec,
+                    now=claim_time,
                 )
+
+            if not claimed_contexts:
+                completion_time = _resolve_now(now)
+                self._record_heartbeat(completion_time, status="healthy", error_code=None)
+                return EngineBatchResult(
+                    claimed_count=0,
+                    merged_count=0,
+                    created_count=0,
+                    failed_count=0,
+                    config_blocked_count=0,
+                    duration_ms=0,
+                )
+
+            merged_count = 0
+            created_count = 0
+            failed_count = 0
+            config_blocked_count = 0
+
+            # Phase 2: Process each record in its own isolated transaction with fresh timestamps
+            for ctx in claimed_contexts:
                 try:
-                    tx3_time = _resolve_now(now)
-                    with session_scope(self._session_factory) as retry_session:
-                        if new_attempts >= self._settings.link_max_attempts:
-                            cas_ok = fail_record_linking_cas(
-                                retry_session,
-                                record_id=ctx.record_id,
-                                expected_generation=ctx.claim_generation,
-                                expected_locked_until=ctx.link_locked_until,
-                                error_message=f"[MAX_ATTEMPTS_EXCEEDED] {exc}",
-                                now=tx3_time,
-                            )
-                            if not cas_ok:
-                                logger.warning(
-                                    "Max attempts fail CAS failed for record %s; lease likely expired or overtaken",
-                                    ctx.record_id,
-                                )
-                            failed_count += 1
+                    with session_scope(self._session_factory) as exec_session:
+                        incident, decision = self.process_single_record(
+                            exec_session,
+                            ctx,
+                            now=now,
+                        )
+                        if len(incident.source_links) > 1:
+                            merged_count += 1
                         else:
-                            delay = calculate_backoff_delay(
-                                attempt=new_attempts,
-                                base_delay=self._settings.backoff_base_delay_sec,
-                                max_delay=self._settings.backoff_max_delay_sec,
-                                rng=rng,
-                            )
-                            retry_at = tx3_time + timedelta(seconds=delay)
-                            cas_ok = retry_record_linking_cas(
-                                retry_session,
+                            created_count += 1
+
+                except FencingTokenLostError as exc:
+                    clean_fence = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
+                    logger.warning("Fencing token lost for record %s: %s; aborted cleanly.", ctx.record_id, clean_fence)
+
+                except UnconfiguredAlertChannelError as exc:
+                    clean_cfg = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
+                    logger.error("Configuration error on record %s: %s; putting on hold without penalty.", ctx.record_id, clean_cfg)
+                    try:
+                        tx3_time = _resolve_now(now)
+                        with session_scope(self._session_factory) as hold_session:
+                            retry_at = tx3_time + timedelta(seconds=self._settings.link_config_error_retry_sec)
+                            cas_ok = block_record_linking_config_error_cas(
+                                hold_session,
                                 record_id=ctx.record_id,
                                 expected_generation=ctx.claim_generation,
                                 expected_locked_until=ctx.link_locked_until,
-                                error_message=str(exc),
+                                error_message=clean_cfg,
                                 next_retry_at=retry_at,
                                 now=tx3_time,
                             )
                             if not cas_ok:
                                 logger.warning(
-                                    "Transient retry CAS failed for record %s; lease likely expired or overtaken",
+                                    "Config error hold CAS failed for record %s; lease likely expired or overtaken",
                                     ctx.record_id,
                                 )
-                except Exception as retry_exc:
-                    logger.error("Failed to record transient retry for record %s: %s", ctx.record_id, retry_exc)
+                    except Exception as hold_exc:
+                        clean_hold = sanitize_error_message(f"{hold_exc.__class__.__name__}: {hold_exc}")
+                        logger.error("Failed to apply config error hold for record %s: %s", ctx.record_id, clean_hold)
+                    config_blocked_count += 1
 
-        duration_ms = max(0, int((time.perf_counter() - t_start) * 1000))
-        return EngineBatchResult(
-            claimed_count=len(claimed_contexts),
-            merged_count=merged_count,
-            created_count=created_count,
-            failed_count=failed_count,
-            config_blocked_count=config_blocked_count,
-            duration_ms=duration_ms,
-        )
+                except PermanentLinkingError as exc:
+                    clean_perm = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
+                    logger.error("Permanent linking error on record %s: %s; quarantining as FAILED.", ctx.record_id, clean_perm)
+                    try:
+                        tx3_time = _resolve_now(now)
+                        with session_scope(self._session_factory) as fail_session:
+                            cas_ok = fail_record_linking_cas(
+                                fail_session,
+                                record_id=ctx.record_id,
+                                expected_generation=ctx.claim_generation,
+                                expected_locked_until=ctx.link_locked_until,
+                                error_message=clean_perm,
+                                now=tx3_time,
+                            )
+                            if not cas_ok:
+                                logger.warning(
+                                    "Permanent fail CAS failed for record %s; lease likely expired or overtaken",
+                                    ctx.record_id,
+                                )
+                    except Exception as fail_exc:
+                        clean_fail = sanitize_error_message(f"{fail_exc.__class__.__name__}: {fail_exc}")
+                        logger.error("Failed to record permanent failure for record %s: %s", ctx.record_id, clean_fail)
+                    failed_count += 1
+
+                except Exception as exc:
+                    clean_exc = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
+                    new_attempts = ctx.link_attempt_count + 1
+                    logger.warning(
+                        "Transient linking error on record %s (attempt %d/%d): %s",
+                        ctx.record_id,
+                        new_attempts,
+                        self._settings.link_max_attempts,
+                        clean_exc,
+                    )
+                    try:
+                        tx3_time = _resolve_now(now)
+                        with session_scope(self._session_factory) as retry_session:
+                            if new_attempts >= self._settings.link_max_attempts:
+                                cas_ok = fail_record_linking_cas(
+                                    retry_session,
+                                    record_id=ctx.record_id,
+                                    expected_generation=ctx.claim_generation,
+                                    expected_locked_until=ctx.link_locked_until,
+                                    error_message=f"[MAX_ATTEMPTS_EXCEEDED] {clean_exc}",
+                                    now=tx3_time,
+                                )
+                                if not cas_ok:
+                                    logger.warning(
+                                        "Max attempts fail CAS failed for record %s; lease likely expired or overtaken",
+                                        ctx.record_id,
+                                    )
+                                failed_count += 1
+                            else:
+                                delay = calculate_backoff_delay(
+                                    attempt=new_attempts,
+                                    base_delay=self._settings.backoff_base_delay_sec,
+                                    max_delay=self._settings.backoff_max_delay_sec,
+                                    rng=rng,
+                                )
+                                retry_at = tx3_time + timedelta(seconds=delay)
+                                cas_ok = retry_record_linking_cas(
+                                    retry_session,
+                                    record_id=ctx.record_id,
+                                    expected_generation=ctx.claim_generation,
+                                    expected_locked_until=ctx.link_locked_until,
+                                    error_message=clean_exc,
+                                    next_retry_at=retry_at,
+                                    now=tx3_time,
+                                )
+                                if not cas_ok:
+                                    logger.warning(
+                                        "Transient retry CAS failed for record %s; lease likely expired or overtaken",
+                                        ctx.record_id,
+                                    )
+                    except Exception as retry_exc:
+                        clean_retry = sanitize_error_message(f"{retry_exc.__class__.__name__}: {retry_exc}")
+                        logger.error("Failed to record transient retry for record %s: %s", ctx.record_id, clean_retry)
+
+            duration_ms = max(0, int((time.perf_counter() - t_start) * 1000))
+            completion_time = _resolve_now(now)
+            self._record_heartbeat(completion_time, status="healthy", error_code=None)
+
+            return EngineBatchResult(
+                claimed_count=len(claimed_contexts),
+                merged_count=merged_count,
+                created_count=created_count,
+                failed_count=failed_count,
+                config_blocked_count=config_blocked_count,
+                duration_ms=duration_ms,
+            )
+
+        except Exception as unhandled_exc:
+            completion_time = _resolve_now(now)
+            self._record_heartbeat(
+                completion_time,
+                status="error",
+                error_code=HeartbeatErrorCode.WORKER_STALLED,
+            )
+            clean_fatal = sanitize_error_message(f"{unhandled_exc.__class__.__name__}: {unhandled_exc}")
+            logger.error("Incident engine crashed unhandled: %s", clean_fatal)
+            raise
 
     def recover_stale_locks(self, *, now: datetime | Callable[[], datetime] | None = None) -> int:
         """Recover expired linking leases via atomic CAS without blind overwrites."""

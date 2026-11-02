@@ -17,6 +17,7 @@ import time
 
 from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,7 @@ from war_alarm.db.models import (
     EventAssessment,
     Incident,
     IncidentSource,
+    PipelineStageHeartbeat,
     Source,
     SourceRecord,
     SourceState,
@@ -2154,3 +2156,121 @@ def list_alert_deliveries_records(
             }
         )
     return results
+
+
+# =============================================================================
+# T08: Cross-Process Pipeline Stage Heartbeat Persistence
+# =============================================================================
+
+ALLOWED_PIPELINE_STAGES: frozenset[str] = frozenset(
+    {"collector", "normalizer", "engine", "notifier"}
+)
+ALLOWED_PIPELINE_STATUSES: frozenset[str] = frozenset(
+    {"healthy", "degraded", "unhealthy", "error"}
+)
+
+
+def record_pipeline_stage_heartbeat(
+    session: Session,
+    stage: str,
+    *,
+    status: str = "healthy",
+    error_code: str | Any | None = None,
+    now: datetime | None = None,
+) -> None:
+    """Record or update a pipeline stage heartbeat via atomic single-statement upsert (T08).
+
+    Guarantees cross-process visibility so watchdog can detect stalled workers
+    even when the API server process is running normally.
+    Uses native dialect UPSERT (ON CONFLICT DO UPDATE) preventing first-record race conditions.
+    Contains strictly zero incident data, raw exceptions, or PII.
+    """
+    clean_stage = stage.strip().lower() if isinstance(stage, str) else ""
+    if clean_stage not in ALLOWED_PIPELINE_STAGES:
+        raise ValueError(
+            f"Invalid stage {stage!r}. Must be one of {sorted(ALLOWED_PIPELINE_STAGES)}"
+        )
+
+    clean_status = status.strip().lower() if isinstance(status, str) else ""
+    if clean_status not in ALLOWED_PIPELINE_STATUSES:
+        raise ValueError(
+            f"Invalid status {status!r}. Must be one of {sorted(ALLOWED_PIPELINE_STATUSES)}"
+        )
+
+    error_code_val: str | None = None
+    if error_code is not None:
+        from war_alarm.monitoring.security import HeartbeatErrorCode
+
+        valid_codes = {c.value for c in HeartbeatErrorCode}
+        if isinstance(error_code, HeartbeatErrorCode):
+            error_code_val = error_code.value
+        elif isinstance(error_code, str) and error_code.strip() in valid_codes:
+            error_code_val = error_code.strip()
+        else:
+            raise ValueError(
+                f"Invalid error_code {error_code!r}. Must be one of {sorted(valid_codes)}"
+            )
+
+    ts = ensure_utc(now, field_name="now") if now else utc_now()
+    assert ts is not None
+
+    bind = session.get_bind()
+    dialect_name = bind.dialect.name
+
+    if dialect_name == "postgresql":
+        pg_stmt = (
+            pg_insert(PipelineStageHeartbeat)
+            .values(
+                stage=clean_stage,
+                last_heartbeat_at=ts,
+                last_status=clean_status,
+                error_code=error_code_val,
+            )
+        )
+        stmt = pg_stmt.on_conflict_do_update(
+            index_elements=[PipelineStageHeartbeat.stage],
+            set_={
+                "last_heartbeat_at": pg_stmt.excluded.last_heartbeat_at,
+                "last_status": pg_stmt.excluded.last_status,
+                "error_code": pg_stmt.excluded.error_code,
+            },
+            where=(pg_stmt.excluded.last_heartbeat_at >= PipelineStageHeartbeat.last_heartbeat_at),
+        )
+    else:
+        sqlite_stmt = (
+            sqlite_insert(PipelineStageHeartbeat)
+            .values(
+                stage=clean_stage,
+                last_heartbeat_at=ts,
+                last_status=clean_status,
+                error_code=error_code_val,
+            )
+        )
+        stmt = sqlite_stmt.on_conflict_do_update(
+            index_elements=[PipelineStageHeartbeat.stage],
+            set_={
+                "last_heartbeat_at": sqlite_stmt.excluded.last_heartbeat_at,
+                "last_status": sqlite_stmt.excluded.last_status,
+                "error_code": sqlite_stmt.excluded.error_code,
+            },
+            where=(sqlite_stmt.excluded.last_heartbeat_at >= PipelineStageHeartbeat.last_heartbeat_at),
+        )
+
+    session.execute(stmt)
+    session.flush()
+
+
+def get_pipeline_stage_heartbeats(
+    session: Session,
+) -> dict[str, dict[str, Any]]:
+    """Fetch all recorded stage heartbeats from the database (T08)."""
+    stmt = select(PipelineStageHeartbeat)
+    rows = session.execute(stmt).scalars().all()
+    return {
+        r.stage: {
+            "last_heartbeat_at": r.last_heartbeat_at,
+            "last_status": r.last_status,
+            "error_code": r.error_code,
+        }
+        for r in rows
+    }

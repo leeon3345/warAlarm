@@ -81,6 +81,18 @@ _PG_USER_FAIL_RE = re.compile(
     r"""(?i)\b((?:for\s+user|role)\s+)(?:(["'])([^"'\s]+)\2|([a-zA-Z0-9_.-]+))"""
 )
 _SQL_PARAMETERS_RE = re.compile(r"(?i)(\[parameters:\s*)[^\]]+(\])", re.DOTALL)
+_HEALTHCHECKS_UUID_RE = re.compile(
+    r"""(?i)(https?://(?:[a-zA-Z0-9.-]+\.)?hc-ping\.com/)[0-9a-fA-F-]+(?=[/?#\s'"]|$)"""
+)
+_BETTERSTACK_TOKEN_RE = re.compile(
+    r"""(?i)(https?://(?:uptime|incidents)\.betterstack\.com/api/v1/heartbeat/)[0-9a-zA-Z_-]+(?=[/?#\s'"]|$)"""
+)
+_GENERIC_WEBHOOK_TOKEN_RE = re.compile(
+    r"""(?i)(/(?:api/v\d+/)?(?:heartbeat|telemetry|webhooks?|hooks?)/)[0-9a-zA-Z_-]{8,}(?=[/?#\s'"]|$)"""
+)
+_QUERY_SECRET_RE = re.compile(
+    r"""(?i)([?&](?:token|secret|key|api_key|password)=)[^&\s'"]+"""
+)
 
 
 def sanitize_error_message(
@@ -105,6 +117,10 @@ def sanitize_error_message(
     sanitized = _TELEGRAM_BOT_TOKEN_RE.sub("/bot***REDACTED***", sanitized)
     sanitized = _DISCORD_WEBHOOK_RE.sub(r"\1***REDACTED***", sanitized)
     sanitized = _SLACK_WEBHOOK_RE.sub(r"\1***REDACTED***", sanitized)
+    sanitized = _HEALTHCHECKS_UUID_RE.sub(r"\1***REDACTED_HC_UUID***", sanitized)
+    sanitized = _BETTERSTACK_TOKEN_RE.sub(r"\1***REDACTED_TOKEN***", sanitized)
+    sanitized = _GENERIC_WEBHOOK_TOKEN_RE.sub(r"\1***REDACTED_TOKEN***", sanitized)
+    sanitized = _QUERY_SECRET_RE.sub(r"\1***REDACTED***", sanitized)
     sanitized = _AUTH_HEADER_RE.sub(r"\1\2 ***REDACTED***", sanitized)
     sanitized = _TOKEN_KV_RE.sub(
         lambda m: f"{m.group(1)}{m.group(2) or ''} ***REDACTED***",

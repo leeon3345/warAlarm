@@ -19,11 +19,17 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from war_alarm.collector.retry import classify_retry_decision
 from war_alarm.collector.service import SourceCollectionService
+from war_alarm.config import Settings, get_settings
 from war_alarm.db.models import CollectionRun, Source, SourceState
-from war_alarm.db.repositories import record_collection_failure
+from war_alarm.db.repositories import (
+    record_collection_failure,
+    record_pipeline_stage_heartbeat,
+)
 from war_alarm.db.session import session_scope
 from war_alarm.domain.enums import CollectionFailureType
 from war_alarm.domain.keys import ensure_utc, utc_now
+from war_alarm.monitoring.security import HeartbeatErrorCode
+from war_alarm.notifier.base import sanitize_error_message
 
 logger = logging.getLogger(__name__)
 
@@ -35,9 +41,14 @@ class CollectionScheduler:
         self,
         session_factory: sessionmaker[Session],
         service: SourceCollectionService | None = None,
+        *,
+        watchdog: Any = None,
+        settings: Settings | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._service = service or SourceCollectionService()
+        self._watchdog = watchdog
+        self._settings = settings or get_settings()
 
     def claim_next_due_source(
         self,
@@ -114,78 +125,128 @@ class CollectionScheduler:
         processed_count = 0
         claimed_in_sweep: set[str] = set()
 
-        while processed_count < max_sources:
-            # Step 1: Claim one source in a short lock transaction excluding already seen sources in this sweep
-            claimed_id: str | None = None
-            with session_scope(self._session_factory) as claim_session:
-                claimed_id = self.claim_next_due_source(
-                    claim_session,
-                    now=current_time,
-                    lock_timeout_sec=lock_timeout_sec,
-                    exclude_source_ids=claimed_in_sweep,
-                )
-
-            if claimed_id is None:
-                break
-
-            claimed_in_sweep.add(claimed_id)
-
-            # Step 2: Execute collection in a dedicated transactional scope
-            try:
-                with session_scope(self._session_factory) as exec_session:
-                    self._service.execute_collection(
-                        exec_session,
-                        claimed_id,
+        try:
+            while processed_count < max_sources:
+                # Step 1: Claim one source in a short lock transaction excluding already seen sources in this sweep
+                claimed_id: str | None = None
+                with session_scope(self._session_factory) as claim_session:
+                    claimed_id = self.claim_next_due_source(
+                        claim_session,
                         now=current_time,
-                        rng=rng,
+                        lock_timeout_sec=lock_timeout_sec,
+                        exclude_source_ids=claimed_in_sweep,
                     )
-            except Exception as exc:
-                logger.error(
-                    "Unexpected error executing collection for source %s: %s",
-                    claimed_id,
-                    exc,
-                    exc_info=True,
-                )
-                # Consistently record failure and schedule backoff retry so other due sources are not starved
+
+                if claimed_id is None:
+                    break
+
+                claimed_in_sweep.add(claimed_id)
+
+                # Step 2: Execute collection in a dedicated transactional scope
                 try:
-                    with session_scope(self._session_factory) as release_session:
-                        st = release_session.get(SourceState, claimed_id)
-                        current_failures = st.consecutive_failures if st else 0
-                        decision = classify_retry_decision(
-                            CollectionFailureType.UNKNOWN,
-                            consecutive_failures=current_failures,
+                    with session_scope(self._session_factory) as exec_session:
+                        self._service.execute_collection(
+                            exec_session,
+                            claimed_id,
                             now=current_time,
                             rng=rng,
                         )
-                        record_collection_failure(
-                            release_session,
-                            source_id=claimed_id,
-                            error_message=f"Scheduler unhandled error: {exc}",
-                            next_retry_at=decision.next_retry_at,
-                            health_status=decision.health_status,
-                            attempted_at=current_time,
-                        )
-                        run_record = CollectionRun(
-                            source_id=claimed_id,
-                            started_at=current_time,
-                            finished_at=current_time,
-                            fetched_count=0,
-                            new_records_count=0,
-                            failure_type=CollectionFailureType.UNKNOWN,
-                            error_detail=f"Scheduler unhandled error: {exc}",
-                            duration_ms=0,
-                        )
-                        release_session.add(run_record)
-                except Exception as release_exc:
+                except Exception as exc:
+                    sanitized_err = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
                     logger.error(
-                        "Failed to record failure for source %s: %s",
+                        "Unexpected error executing collection for source %s: %s",
                         claimed_id,
-                        release_exc,
+                        sanitized_err,
+                    )
+                    # Consistently record failure and schedule backoff retry so other due sources are not starved
+                    try:
+                        with session_scope(self._session_factory) as release_session:
+                            st = release_session.get(SourceState, claimed_id)
+                            current_failures = st.consecutive_failures if st else 0
+                            decision = classify_retry_decision(
+                                CollectionFailureType.UNKNOWN,
+                                consecutive_failures=current_failures,
+                                now=current_time,
+                                rng=rng,
+                            )
+                            record_collection_failure(
+                                release_session,
+                                source_id=claimed_id,
+                                error_message=f"Scheduler error: {sanitized_err}",
+                                next_retry_at=decision.next_retry_at,
+                                health_status=decision.health_status,
+                                attempted_at=current_time,
+                            )
+                            run_record = CollectionRun(
+                                source_id=claimed_id,
+                                started_at=current_time,
+                                finished_at=current_time,
+                                fetched_count=0,
+                                new_records_count=0,
+                                failure_type=CollectionFailureType.UNKNOWN,
+                                error_detail=f"Scheduler error: {sanitized_err}",
+                                duration_ms=0,
+                            )
+                            release_session.add(run_record)
+                    except Exception as release_exc:
+                        sanitized_rel = sanitize_error_message(
+                            f"{release_exc.__class__.__name__}: {release_exc}"
+                        )
+                        logger.error(
+                            "Failed to record failure for source %s: %s",
+                            claimed_id,
+                            sanitized_rel,
+                        )
+
+                processed_count += 1
+
+            completion_time = ensure_utc(now, field_name="now") if now else utc_now()
+            assert completion_time is not None
+
+            # Persist completion heartbeat only when heartbeat monitoring is enabled
+            if self._settings.heartbeat_enabled:
+                try:
+                    with session_scope(self._session_factory) as hb_session:
+                        record_pipeline_stage_heartbeat(
+                            hb_session,
+                            "collector",
+                            status="healthy",
+                            error_code=None,
+                            now=completion_time,
+                        )
+                except Exception as exc:
+                    logger.warning(
+                        "Failed to persist collector stage heartbeat: %s",
+                        sanitize_error_message(f"{exc.__class__.__name__}: {exc}"),
                     )
 
-            processed_count += 1
+            if self._watchdog is not None:
+                self._watchdog.record_stage_cycle("collector", now=completion_time)
 
-        return processed_count
+            return processed_count
+
+        except Exception as unhandled_exc:
+            completion_time = ensure_utc(now, field_name="now") if now else utc_now()
+            if self._settings.heartbeat_enabled:
+                try:
+                    with session_scope(self._session_factory) as hb_session:
+                        record_pipeline_stage_heartbeat(
+                            hb_session,
+                            "collector",
+                            status="error",
+                            error_code=HeartbeatErrorCode.WORKER_STALLED,
+                            now=completion_time,
+                        )
+                except Exception as hb_exc:
+                    logger.warning(
+                        "Failed to persist collector failure heartbeat: %s",
+                        sanitize_error_message(f"{hb_exc.__class__.__name__}: {hb_exc}"),
+                    )
+            sanitized_fatal = sanitize_error_message(
+                f"{unhandled_exc.__class__.__name__}: {unhandled_exc}"
+            )
+            logger.error("Collector scheduler crashed unhandled: %s", sanitized_fatal)
+            raise
 
     def recover_stale_locks(self, now: datetime | None = None) -> int:
         """Release expired lease locks left behind by crashed worker processes."""

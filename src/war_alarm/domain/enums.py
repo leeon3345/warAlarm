@@ -131,3 +131,19 @@ class CollectionFailureType(StrEnum):
     DB_ERROR = "db_error"
     EMPTY_ANOMALY = "empty_anomaly"
     UNKNOWN = "unknown"
+
+
+class HeartbeatProvider(StrEnum):
+    """Supported external heartbeat and dead-man's switch providers (T08)."""
+
+    DISABLED = "disabled"
+    HEALTHCHECKS_IO = "healthchecks_io"
+    BETTER_STACK = "better_stack"
+    GENERIC_WEBHOOK = "generic_webhook"
+
+
+class HeartbeatOverflowPolicy(StrEnum):
+    """Queue overflow behavior when heartbeat queue is full (T08)."""
+
+    DROP_OLDEST = "drop_oldest"
+    DROP_NEWEST = "drop_newest"

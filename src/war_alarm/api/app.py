@@ -70,9 +70,27 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             raise
         raise RuntimeError(f"Database initialization failed during lifespan startup: {sanitized}") from None
 
+    # 2. Heartbeat Monitoring Lifecycle startup (if enabled)
+    monitoring_mgr = None
+    if settings.heartbeat_enabled:
+        from war_alarm.monitoring.lifecycle import MonitoringLifecycleManager
+        monitoring_mgr = MonitoringLifecycleManager(settings, app.state.session_factory)
+        monitoring_mgr.start()
+        app.state.monitoring_mgr = monitoring_mgr
+
     yield
 
-    # 2. Shutdown: Delegate pool disposal to worker threadpool
+    # 3. Shutdown: Stop heartbeat monitoring lifecycle first
+    if monitoring_mgr is not None:
+        logger.info("FastAPI lifespan: Stopping heartbeat monitoring lifecycle...")
+        clean = monitoring_mgr.stop(drain_timeout_sec=2.0)
+        if not clean:
+            logger.critical(
+                "FastAPI lifespan: Monitoring lifecycle did not stop cleanly within deadline; skipping DB pool disposal to prevent active thread corruption."
+            )
+            raise RuntimeError("Monitoring lifecycle failed to terminate background threads cleanly within deadline")
+
+    # 4. Shutdown: Delegate pool disposal to worker threadpool
     logger.info("FastAPI lifespan: Disposing database connection pool...")
     try:
         async with asyncio.timeout(5.0):
