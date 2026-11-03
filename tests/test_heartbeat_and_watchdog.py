@@ -1021,6 +1021,7 @@ def test_pg_stage_heartbeat_upsert_and_regression_prevention(pg_session_factory)
                 "notifier",
                 status="healthy",
                 error_code=None,
+                now=datetime(2026, 11, 2, 12, 0, 0, tzinfo=timezone.utc),
             )
             session.commit()
 

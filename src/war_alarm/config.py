@@ -8,6 +8,7 @@ hardcoded constants, in accordance with Section 3.2 and 4.4 of the blueprint.
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -122,6 +123,45 @@ class Settings(BaseSettings):
     )
     heartbeat_allow_insecure_http: bool = Field(default=False)
 
+    # Automated Backup & Recovery settings (T09, Blueprint Section 9)
+    backup_dir: Path = Field(default=Path("./backups"))
+    backup_master_key: SecretStr | None = Field(default=None)
+    backup_keyring: SecretStr | None = Field(default=None)
+    backup_retention_days: int = Field(default=14, ge=1, le=365)
+    backup_retention_min_count: int = Field(default=5, ge=1, le=100)
+    backup_lock_wait_timeout_ms: int = Field(default=5000, ge=100, le=60000)
+    backup_timeout_sec: int = Field(default=300, ge=10, le=3600)
+    backup_max_chunks: int = Field(default=1048576, ge=1, le=16777216)
+    backup_sftp_enabled: bool = Field(default=False)
+    backup_sftp_host: str | None = Field(default=None)
+    backup_sftp_port: int = Field(default=22, ge=1, le=65535)
+    backup_sftp_username: str | None = Field(default=None)
+    backup_sftp_password: SecretStr | None = Field(default=None)
+    backup_sftp_key_path: Path | None = Field(default=None)
+    backup_sftp_remote_root: str = Field(default="/backups/war_alarm")
+    backup_sftp_expected_uid: int | None = Field(default=None)
+    backup_sftp_known_hosts_path: Path | None = Field(default=None)
+    restore_drill_database_url: str = Field(
+        default="postgresql+psycopg://localhost:5433/war_alarm_drill_test",
+        description="Isolated database URL strictly for disaster recovery drill verification (T09).",
+    )
+    restore_drill_admin_url: str | None = Field(
+        default=None,
+        description="Optional administrative database URL for ephemeral drill DB lifecycle.",
+    )
+    restore_drill_required_role: str | None = Field(
+        default="isolated_drill",
+        description="Optional informational GUC marker ('war_alarm.instance_role'). Not used as security ground of trust.",
+    )
+    restore_drill_expected_cluster_id: str | None = Field(
+        default=None,
+        description="Mandatory approved cluster system identifier of isolated drill PostgreSQL instance (pg_control_system).",
+    )
+    operational_cluster_system_identifier: str | None = Field(
+        default=None,
+        description="Mandatory static known system identifier of operational cluster (pg_control_system) to prevent targeting production.",
+    )
+
     @property
     def worst_case_alert_http_duration_sec(self) -> float:
         """Worst-case duration of a single HTTP notification request (connect + write + read)."""
@@ -191,8 +231,8 @@ class Settings(BaseSettings):
                 provider=self.heartbeat_provider.value,
             )
 
-        primary_db = _extract_db_name(self.database_url)
-        test_db = _extract_db_name(self.test_database_url)
+        primary_host, primary_port, primary_db = _canonicalize_server(self.database_url)
+        test_host, test_port, test_db = _canonicalize_server(self.test_database_url)
         if primary_db and test_db and primary_db == test_db:
             raise ValueError(
                 f"test_database_url must not point to the same database name as database_url ({primary_db!r})"
@@ -203,6 +243,42 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"test_database_url database name ({test_db!r}) must explicitly contain 'test' to prevent accidental data loss"
             )
+
+        drill_host, drill_port, drill_db = _canonicalize_server(self.restore_drill_database_url)
+        if primary_host == drill_host and primary_port == drill_port:
+            raise ValueError(
+                f"restore_drill_database_url server ({drill_host}:{drill_port}) must not point to the same "
+                f"PostgreSQL server instance as database_url ({primary_host}:{primary_port}). "
+                f"Disaster recovery drill requires a strictly isolated PostgreSQL instance (e.g. port 5433)."
+            )
+        if test_host == drill_host and test_port == drill_port:
+            raise ValueError(
+                f"restore_drill_database_url server ({drill_host}:{drill_port}) must not point to the same "
+                f"PostgreSQL server instance as test_database_url ({test_host}:{test_port}). "
+                f"Disaster recovery drill requires a strictly isolated PostgreSQL instance (e.g. port 5433)."
+            )
+        if primary_db and drill_db and primary_db == drill_db:
+            raise ValueError(
+                f"restore_drill_database_url must not point to the same database name as database_url ({primary_db!r})"
+            )
+        if drill_db and not (
+            drill_db.startswith("war_alarm_drill_") or drill_db.endswith("_drill") or "_drill_" in drill_db or "drill" in drill_db.lower()
+        ):
+            raise ValueError(
+                f"restore_drill_database_url database name ({drill_db!r}) must explicitly contain 'drill' to prevent accidental data loss"
+            )
+
+        if self.restore_drill_admin_url:
+            admin_host, admin_port, _ = _canonicalize_server(self.restore_drill_admin_url)
+            if admin_host == primary_host and admin_port == primary_port:
+                raise ValueError(
+                    f"restore_drill_admin_url server ({admin_host}:{admin_port}) must not point to operational database server ({primary_host}:{primary_port})"
+                )
+            if admin_host == test_host and admin_port == test_port:
+                raise ValueError(
+                    f"restore_drill_admin_url server ({admin_host}:{admin_port}) must not point to test database server ({test_host}:{test_port})"
+                )
+
         return self
 
     @property
@@ -213,9 +289,34 @@ class Settings(BaseSettings):
         return self.database_url
 
 
-def _extract_db_name(url: str) -> str:
+def _canonicalize_server(url: str) -> tuple[str, int, str]:
+    from urllib.parse import parse_qs, urlsplit
     parsed = urlsplit(url)
-    return parsed.path.lstrip("/")
+    db_name = parsed.path.lstrip("/").strip()
+    query_params = parse_qs(parsed.query)
+
+    raw_host = (parsed.hostname or "").strip().lower()
+    if not raw_host and "host" in query_params:
+        raw_host = query_params["host"][0].strip().lower()
+
+    if raw_host in ("", "localhost", "127.0.0.1", "::1") or raw_host.startswith("/"):
+        canonical_host = "__LOCAL_PG__"
+    else:
+        canonical_host = raw_host
+
+    raw_port = parsed.port
+    if raw_port is None and "port" in query_params:
+        try:
+            raw_port = int(query_params["port"][0])
+        except (ValueError, TypeError):
+            raw_port = None
+
+    port = raw_port or 5432
+    return canonical_host, port, db_name
+
+
+def _extract_db_name(url: str) -> str:
+    return _canonicalize_server(url)[2]
 
 
 @lru_cache(maxsize=1)

@@ -12,7 +12,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+import json
 import logging
+from pathlib import Path
 import threading
 from typing import Literal
 
@@ -54,6 +56,7 @@ class PipelineHealthReport:
     dead_letter_count: int = 0
     stale_lock_count: int = 0
     stalled_stages: tuple[str, ...] = ()
+    backup_age_seconds: float | None = None
     evaluated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -66,11 +69,15 @@ class PipelineWatchdog:
         stage_max_stale_seconds: float = 600.0,  # 10 minutes max without worker cycle
         startup_grace_seconds: float = 300.0,   # 5 minutes startup grace period
         required_stages: tuple[str, ...] = REQUIRED_PIPELINE_STAGES,
+        backup_dir: Path | None = None,
+        backup_max_stale_seconds: float = 86400.0,  # 24 hours max
         now: datetime | None = None,
     ) -> None:
         self.stage_max_stale_seconds = stage_max_stale_seconds
         self.startup_grace_seconds = startup_grace_seconds
         self.required_stages = required_stages
+        self.backup_dir = backup_dir.resolve() if backup_dir is not None else None
+        self.backup_max_stale_seconds = backup_max_stale_seconds
         self._started_at: datetime = ensure_utc(now) or utc_now()
         self._stage_timestamps: dict[str, datetime] = {}
         self._lock = threading.Lock()
@@ -158,6 +165,33 @@ class PipelineWatchdog:
         stale_lock_count = telemetry["alert_pipeline"]["stale_locks_count"]
         sys_status = telemetry["status"]
 
+        # Check backup status and freshness (T09)
+        backup_age_sec: float | None = None
+        backup_unhealthy = False
+        backup_error: HeartbeatErrorCode | None = None
+
+        if self.backup_dir is not None:
+            latest_path = self.backup_dir / "backup_latest.json"
+            if latest_path.exists():
+                try:
+                    with open(latest_path, "r", encoding="utf-8") as f:
+                        latest_meta = json.load(f)
+                    b_status = latest_meta.get("status")
+                    if b_status != "verified":
+                        backup_unhealthy = True
+                        backup_error = HeartbeatErrorCode.BACKUP_FAILED
+                    else:
+                        created_raw = latest_meta.get("created_at_utc")
+                        if created_raw:
+                            created_dt = ensure_utc(datetime.fromisoformat(created_raw))
+                            backup_age_sec = (eval_time - created_dt).total_seconds()
+                            if backup_age_sec > self.backup_max_stale_seconds:
+                                backup_unhealthy = True
+                                backup_error = HeartbeatErrorCode.BACKUP_STALE
+                except Exception as exc:
+                    clean_err = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
+                    logger.warning("Failed to evaluate backup status in watchdog: %s", clean_err)
+
         # Evaluate against health thresholds
         is_unhealthy = False
         error_code: HeartbeatErrorCode | None = None
@@ -174,6 +208,9 @@ class PipelineWatchdog:
         elif stalled_stages:
             is_unhealthy = True
             error_code = HeartbeatErrorCode.WORKER_STALLED
+        elif backup_unhealthy:
+            is_unhealthy = True
+            error_code = backup_error
 
         if is_unhealthy:
             status = "unhealthy"
@@ -192,6 +229,7 @@ class PipelineWatchdog:
             dead_letter_count=dead_letter_count,
             stale_lock_count=stale_lock_count,
             stalled_stages=stalled_stages,
+            backup_age_seconds=backup_age_sec,
             evaluated_at=eval_time,
         )
 
