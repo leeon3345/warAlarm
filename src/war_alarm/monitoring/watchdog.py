@@ -165,10 +165,20 @@ class PipelineWatchdog:
         stale_lock_count = telemetry["alert_pipeline"]["stale_locks_count"]
         sys_status = telemetry["status"]
 
-        # Check backup status and freshness (T09)
+        # Check backup status and freshness (T09, T10)
         backup_age_sec: float | None = None
         backup_unhealthy = False
         backup_error: HeartbeatErrorCode | None = None
+
+        if db_stages and "backup" in db_stages:
+            b_info = db_stages["backup"]
+            if b_info.get("last_status") in ("error", "unhealthy"):
+                backup_unhealthy = True
+                b_code = b_info.get("error_code")
+                if b_code == HeartbeatErrorCode.BACKUP_STALE.value:
+                    backup_error = HeartbeatErrorCode.BACKUP_STALE
+                else:
+                    backup_error = HeartbeatErrorCode.BACKUP_FAILED
 
         if self.backup_dir is not None:
             latest_path = self.backup_dir / "backup_latest.json"

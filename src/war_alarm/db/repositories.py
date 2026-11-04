@@ -2163,7 +2163,7 @@ def list_alert_deliveries_records(
 # =============================================================================
 
 ALLOWED_PIPELINE_STAGES: frozenset[str] = frozenset(
-    {"collector", "normalizer", "engine", "notifier"}
+    {"collector", "normalizer", "engine", "notifier", "backup"}
 )
 ALLOWED_PIPELINE_STATUSES: frozenset[str] = frozenset(
     {"healthy", "degraded", "unhealthy", "error"}

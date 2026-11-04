@@ -162,6 +162,38 @@ class Settings(BaseSettings):
         description="Mandatory static known system identifier of operational cluster (pg_control_system) to prevent targeting production.",
     )
 
+    # Pipeline Orchestrator & Scheduling settings (T10)
+    backup_schedule_interval_sec: int = Field(
+        default=21600,
+        gt=0,
+        le=86400,
+        description="Interval between automatic logical backups (default 6 hours = 21600s, max 24 hours = 86400s).",
+    )
+    restore_drill_schedule_interval_sec: int = Field(
+        default=2592000,
+        gt=0,
+        le=86400 * 365,
+        description="Interval between automatic disaster recovery drills (default 30 days = 2592000s).",
+    )
+    watchdog_schedule_interval_sec: int = Field(
+        default=60,
+        gt=0,
+        le=3600,
+        description="Interval between periodic watchdog health evaluations (default 60s).",
+    )
+    scheduler_tick_interval_sec: float = Field(
+        default=1.0,
+        gt=0.0,
+        le=60.0,
+        description="Main loop tick resolution in seconds for background scheduling thread.",
+    )
+    scheduler_shutdown_timeout_sec: float = Field(
+        default=30.0,
+        gt=0.0,
+        le=300.0,
+        description="Maximum graceful shutdown drain budget in seconds.",
+    )
+
     @property
     def worst_case_alert_http_duration_sec(self) -> float:
         """Worst-case duration of a single HTTP notification request (connect + write + read)."""
@@ -178,6 +210,22 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_database_isolation_and_backoff(self) -> "Settings":
+        if self.backup_schedule_interval_sec <= 0:
+            raise ValueError("backup_schedule_interval_sec must be positive")
+        if self.backup_schedule_interval_sec > 86400:
+            raise ValueError(
+                f"backup_schedule_interval_sec ({self.backup_schedule_interval_sec}s) must not exceed "
+                f"watchdog stale threshold (86400s / 24 hours)"
+            )
+        if self.restore_drill_schedule_interval_sec <= 0:
+            raise ValueError("restore_drill_schedule_interval_sec must be positive")
+        if self.watchdog_schedule_interval_sec <= 0:
+            raise ValueError("watchdog_schedule_interval_sec must be positive")
+        if self.scheduler_tick_interval_sec <= 0:
+            raise ValueError("scheduler_tick_interval_sec must be positive")
+        if self.scheduler_shutdown_timeout_sec <= 0:
+            raise ValueError("scheduler_shutdown_timeout_sec must be positive")
+
         if self.backoff_max_delay_sec < self.backoff_base_delay_sec:
             raise ValueError(
                 "backoff_max_delay_sec must be greater than or equal to backoff_base_delay_sec"
