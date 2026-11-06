@@ -1,0 +1,8 @@
+# Terraform local state, plans and variable files may contain sensitive values.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log

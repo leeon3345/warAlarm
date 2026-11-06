@@ -10,6 +10,8 @@
 # - worker:       1024 MB (Unified Pipeline: Collect, Normalize, Link, Dispatch)
 # - orchestrator:  768 MB (Periodic Backups, DR Drill, Watchdog Monitor)
 # - Host OS/Buffer: ~2048 MB reserved for OS kernel, filesystem cache, SSH
+# - migrate:       256 MB (One-shot `alembic upgrade head`, exits before
+#                  api/worker/orchestrator start; not part of steady state)
 # ==============================================================================
 
 services:
@@ -42,6 +44,32 @@ services:
       - war_alarm_net
 
   # ----------------------------------------------------------------------------
+  # 1-1. One-shot Schema Migration (Alembic) - T12
+  # Runs `alembic upgrade head` once the database is healthy so that a clean VM
+  # gets its schema created automatically on the first `docker compose up -d`.
+  # Idempotent: on an already-migrated database it is a no-op and exits 0.
+  # Not a long-running service (restart: "no"), so it is excluded from the
+  # steady-state 4096 MB memory budget above.
+  # ----------------------------------------------------------------------------
+  migrate:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: war_alarm_migrate
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    env_file:
+      - .env
+    environment:
+      - WAR_ALARM_ENVIRONMENT=production
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 256m
+    networks:
+      - war_alarm_net
+
+  # ----------------------------------------------------------------------------
   # 2. API Server (FastAPI + Uvicorn)
   # Provides /health/live, /health/ready, read-only incident status and telemetry.
   # ----------------------------------------------------------------------------
@@ -62,6 +90,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     mem_limit: 768m
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8000/health/live && curl -f http://localhost:8000/health/ready || exit 1"]
@@ -89,6 +119,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       api:
         condition: service_healthy
     mem_limit: 1024m
@@ -112,6 +144,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       api:
         condition: service_healthy
     mem_limit: 768m

@@ -123,9 +123,11 @@ EOF
    docker compose -f deploy/docker-compose.yml ps db
    ```
 2. HKDF 복호화 파이프라인(`KeyringManager` + `decrypt_stream`)과 `pg_restore`를 사용하여 데이터베이스를 안전하게 복원합니다:
+   > [!IMPORTANT]
+   > `run` 명령에 `--no-deps` 플래그를 반드시 추가하여 `orchestrator`의 의존 서비스(`migrate`, `api`)가 선행 기동되어 빈 DB에 스키마를 먼저 생성하거나 충돌하지 않도록 보장합니다.
    ```bash
    # AES-256-GCM 스트림 복호화 후 pg_restore 표준 입력으로 파이프라인 복원
-   docker compose -f deploy/docker-compose.yml run --rm orchestrator python -c "
+   docker compose -f deploy/docker-compose.yml run --rm --no-deps orchestrator python -c "
    import sys
    from war_alarm.backup.crypto import decrypt_stream
    from war_alarm.backup.service import BackupService
@@ -145,7 +147,7 @@ EOF
 ### [단계 6] 스키마 버전 및 데이터 정합성 실사
 복원된 데이터베이스의 마이그레이션 버전과 핵심 테이블 카탈로그를 검증합니다:
 ```bash
-docker compose -f deploy/docker-compose.yml run --rm api alembic current
+docker compose -f deploy/docker-compose.yml run --rm --no-deps api alembic current
 docker compose -f deploy/docker-compose.yml exec db \
   psql -U war_alarm -d war_alarm -c "SELECT count(*) FROM sources; SELECT count(*) FROM incidents; SELECT count(*) FROM alert_outbox;"
 ```
@@ -181,17 +183,17 @@ docker compose -f deploy/docker-compose.yml logs -f worker
 docker stats war_alarm_db war_alarm_api war_alarm_worker war_alarm_orchestrator
 
 # 2. 파이프라인 통합 워커 단 1회 수동 스위프 실행
-docker compose -f deploy/docker-compose.yml run --rm worker python -m war_alarm.worker --once
+docker compose -f deploy/docker-compose.yml run --rm --no-deps worker python -m war_alarm.worker --once
 
 # 3. 온디맨드 즉시 백업 수행
-docker compose -f deploy/docker-compose.yml run --rm orchestrator python -m war_alarm.orchestrator --once --job backup
+docker compose -f deploy/docker-compose.yml run --rm --no-deps orchestrator python -m war_alarm.orchestrator --once --job backup
 
 # 4. 재해 복구 격리 드릴 즉시 수행
-docker compose -f deploy/docker-compose.yml run --rm orchestrator python -m war_alarm.orchestrator --once --job restore_drill
+docker compose -f deploy/docker-compose.yml run --rm --no-deps orchestrator python -m war_alarm.orchestrator --once --job restore_drill
 
 # 5. 데드 레터(격리) 알림 재인큐 (단일 ID 또는 전체 dead_letter 재개)
 # 5-1. 특정 outbox_id 단건 재인큐:
-docker compose -f deploy/docker-compose.yml run --rm worker python -c "
+docker compose -f deploy/docker-compose.yml run --rm --no-deps worker python -c "
 from war_alarm.config import Settings
 from war_alarm.db.session import create_db_engine, create_session_factory
 from war_alarm.db.repositories import requeue_dead_letter_alert
