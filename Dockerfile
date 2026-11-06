@@ -1,0 +1,63 @@
+# ==============================================================================
+# Multi-stage production Dockerfile for WAR-ALARM OSINT Crisis System (T11)
+# Designed for 1 OCPU / 6 GB RAM single VM deployment (Ubuntu / Oracle A1)
+# Enforces non-root execution, minimal attack surface, and zero secret leakage.
+# ==============================================================================
+
+FROM python:3.12-slim AS builder
+
+WORKDIR /build
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install python dependencies in isolated wheels/prefix
+COPY pyproject.toml .
+RUN pip install --no-cache-dir --upgrade pip build wheel setuptools \
+    && pip wheel --no-cache-dir --wheel-dir /build/wheels -e .
+
+
+# ==============================================================================
+# Final Runtime Stage
+# ==============================================================================
+FROM python:3.12-slim AS runner
+
+WORKDIR /app
+
+# Install runtime utilities:
+# - curl: required for container healthcheck probes (/health/live, /health/ready)
+# - postgresql-client: required for pg_dump and pg_restore in BackupService
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create dedicated non-root user and group (UID/GID 10001)
+RUN groupadd -g 10001 appuser \
+    && useradd -u 10001 -g appuser -m -s /bin/bash appuser
+
+# Copy wheels from builder and install
+COPY --from=builder /build/wheels /tmp/wheels
+COPY pyproject.toml alembic.ini ./
+RUN pip install --no-cache-dir /tmp/wheels/* && rm -rf /tmp/wheels
+
+# Copy application code and migrations
+COPY src ./src
+COPY migrations ./migrations
+RUN pip install --no-cache-dir --no-deps -e .
+
+# Create persistent backup and runtime directories with non-root ownership
+RUN mkdir -p /app/backups /app/data \
+    && chown -R appuser:appuser /app
+
+# Switch to non-root user
+USER 10001:10001
+
+# Expose API port (internal to Compose network or loopback bound)
+EXPOSE 8000
+
+# Default entrypoint (overridden by compose services)
+CMD ["python", "-m", "war_alarm.worker", "--once"]

@@ -29,6 +29,13 @@ router = APIRouter()
     summary="Liveness probe",
     description="Ultra-lightweight process liveness probe. Returns 200 without touching the database.",
 )
+@router.get(
+    "/health/live",
+    response_model=HealthProbeResponse,
+    summary="Liveness probe alias",
+    description="Alias for /healthz. Returns 200 without touching the database.",
+    include_in_schema=True,
+)
 def get_liveness() -> HealthProbeResponse:
     """Return process alive status."""
     return HealthProbeResponse(status="alive", timestamp=utc_now().isoformat())
@@ -39,6 +46,13 @@ def get_liveness() -> HealthProbeResponse:
     response_model=ReadyProbeResponse,
     summary="Readiness probe",
     description="Database connectivity readiness probe. Returns 200 on success or 503 on database failure.",
+)
+@router.get(
+    "/health/ready",
+    response_model=ReadyProbeResponse,
+    summary="Readiness probe alias",
+    description="Alias for /readyz. Returns 200 on success or 503 on database failure.",
+    include_in_schema=True,
 )
 def get_readiness(session: Session = Depends(get_readonly_db_session)) -> ReadyProbeResponse:
     """Check database connectivity."""

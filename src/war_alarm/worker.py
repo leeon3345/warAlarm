@@ -1,0 +1,239 @@
+"""Unified pipeline worker orchestrating collection, normalization, linking, and alerts (T11).
+
+Provides an operational worker daemon combining:
+1. `CollectionScheduler`: Pulls external OSINT sources according to schedule and lease locks
+2. `RecordProcessingWorker`: Normalizes pending raw records into structured incident candidates
+3. `IncidentEngineService`: Evaluates rules, links events, and enqueues alert outbox jobs
+4. `NotificationWorker`: Dispatches outbound alerts to configured channels (Telegram, Webhook, Mock)
+
+Supports both continuous daemon mode (`run_forever`) and single-pass execution (`run_tick`).
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import logging
+import signal
+import sys
+import threading
+import time
+from typing import Any
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from war_alarm.collector.scheduler import CollectionScheduler
+from war_alarm.config import Settings, get_settings
+from war_alarm.db.session import create_db_engine, create_session_factory
+from war_alarm.engine.service import IncidentEngineService
+from war_alarm.notifier.base import sanitize_error_message
+from war_alarm.notifier.worker import NotificationWorker, build_adapters_from_settings
+from war_alarm.pipeline.worker import RecordProcessingWorker
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class PipelineTickResult:
+    """Telemetry returned by a single pass across all 4 pipeline stages."""
+
+    collection_executed: int = 0
+    records_normalized: int = 0
+    incidents_created: int = 0
+    incidents_merged: int = 0
+    alerts_sent: int = 0
+    duration_ms: int = 0
+
+
+class UnifiedPipelineWorker:
+    """Worker coordinating all 4 core pipeline stages in a single cooperative loop."""
+
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        *,
+        settings: Settings | None = None,
+        scheduler: CollectionScheduler | None = None,
+        normalizer: RecordProcessingWorker | None = None,
+        engine_svc: IncidentEngineService | None = None,
+        notifier: NotificationWorker | None = None,
+    ) -> None:
+        self.session_factory = session_factory
+        self.settings = settings or get_settings()
+
+        self.scheduler = scheduler or CollectionScheduler(
+            session_factory=self.session_factory,
+            settings=self.settings,
+        )
+        self.normalizer = normalizer or RecordProcessingWorker(
+            session_factory=self.session_factory,
+            settings=self.settings,
+        )
+        self.engine_svc = engine_svc or IncidentEngineService(
+            session_factory=self.session_factory,
+            settings=self.settings,
+        )
+        self.notifier = notifier or NotificationWorker(
+            session_factory=self.session_factory,
+            settings=self.settings,
+            adapters=build_adapters_from_settings(self.settings),
+        )
+
+        self._stop_event = threading.Event()
+
+    def run_tick(
+        self,
+        *,
+        batch_size: int = 50,
+        now_fn: Callable[[], datetime] | None = None,
+    ) -> PipelineTickResult:
+        """Execute one sequential sweep across all 4 pipeline stages."""
+        t_start = time.perf_counter()
+
+        now = now_fn() if now_fn else datetime.now(timezone.utc)
+
+        # 1. Recover stale locks across workers
+        try:
+            self.scheduler.recover_stale_locks(now=now)
+            self.normalizer.recover_stale_locks(now=now)
+            self.engine_svc.recover_stale_locks(now=now)
+            self.notifier.recover_stale_locks(now=now)
+        except Exception as exc:
+            logger.warning("Pipeline lock recovery encountered error: %s", sanitize_error_message(str(exc)))
+
+        # 2. Stage 1: OSINT Source Collection
+        coll_executed = 0
+        try:
+            coll_res = self.scheduler.run_once(now=now)
+            if coll_res is not None:
+                coll_executed = 1
+        except Exception as exc:
+            logger.error("Collection stage error: %s", sanitize_error_message(str(exc)))
+
+        # 3. Stage 2: Normalization Persistent Queue
+        norm_count = 0
+        try:
+            norm_res = self.normalizer.run_once(batch_size=batch_size, now=now)
+            norm_count = norm_res.processed_count
+        except Exception as exc:
+            logger.error("Normalization stage error: %s", sanitize_error_message(str(exc)))
+
+        # 4. Stage 3: Incident Linking & Rule Assessment
+        created_count = 0
+        merged_count = 0
+        try:
+            eng_res = self.engine_svc.run_once(batch_size=batch_size, now=now)
+            created_count = eng_res.created_count
+            merged_count = eng_res.merged_count
+        except Exception as exc:
+            logger.error("Incident engine stage error: %s", sanitize_error_message(str(exc)))
+
+        # 5. Stage 4: Alert Outbox Dispatch
+        alerts_sent = 0
+        try:
+            notif_res = self.notifier.run_once(batch_size=batch_size, now=now)
+            alerts_sent = notif_res.sent_count
+        except Exception as exc:
+            logger.error("Alert dispatch stage error: %s", sanitize_error_message(str(exc)))
+
+        elapsed_ms = int((time.perf_counter() - t_start) * 1000)
+        return PipelineTickResult(
+            collection_executed=coll_executed,
+            records_normalized=norm_count,
+            incidents_created=created_count,
+            incidents_merged=merged_count,
+            alerts_sent=alerts_sent,
+            duration_ms=elapsed_ms,
+        )
+
+    def stop(self) -> None:
+        """Signal the worker loop to stop cooperatively."""
+        self._stop_event.set()
+
+    def run_forever(
+        self,
+        *,
+        poll_interval_sec: float = 2.0,
+        batch_size: int = 50,
+    ) -> None:
+        """Run the continuous worker loop until stopped."""
+        logger.info("Starting UnifiedPipelineWorker daemon loop (poll_interval=%.1fs)", poll_interval_sec)
+        while not self._stop_event.is_set():
+            try:
+                self.run_tick(batch_size=batch_size)
+            except Exception as exc:
+                logger.error("Unhandled error in worker loop tick: %s", sanitize_error_message(str(exc)))
+
+            self._stop_event.wait(poll_interval_sec)
+
+        logger.info("UnifiedPipelineWorker daemon stopped gracefully.")
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point for running the unified pipeline worker."""
+    parser = argparse.ArgumentParser(
+        prog="war-alarm-worker",
+        description="OSINT Crisis Pipeline Unified Worker Daemon",
+    )
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="Run exactly one pipeline sweep across all 4 stages and exit.",
+    )
+    parser.add_argument(
+        "--interval",
+        type=float,
+        default=2.0,
+        help="Polling interval in seconds between sweeps in daemon mode (default: 2.0s).",
+    )
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=50,
+        help="Maximum batch size for normalization, engine, and notification (default: 50).",
+    )
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+
+    settings = get_settings()
+    engine = create_db_engine(settings)
+    session_factory = create_session_factory(engine)
+
+    worker = UnifiedPipelineWorker(session_factory=session_factory, settings=settings)
+
+    if args.once:
+        logger.info("Executing single pipeline sweep (--once)...")
+        res = worker.run_tick(batch_size=args.batch_size)
+        logger.info(
+            "Sweep completed in %d ms: coll=%d, norm=%d, created=%d, merged=%d, sent=%d",
+            res.duration_ms,
+            res.collection_executed,
+            res.records_normalized,
+            res.incidents_created,
+            res.incidents_merged,
+            res.alerts_sent,
+        )
+        return 0
+
+    def _handle_signal(sig: int, _frame: Any) -> None:
+        logger.info("Received termination signal (%d), initiating graceful shutdown...", sig)
+        worker.stop()
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            signal.signal(sig, _handle_signal)
+        except (ValueError, AttributeError):
+            pass
+
+    worker.run_forever(poll_interval_sec=args.interval, batch_size=args.batch_size)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

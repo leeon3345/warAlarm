@@ -1483,6 +1483,7 @@ def create_incident_with_link(
         linked_at=current_time,
     )
     session.add(link)
+    incident.source_links.append(link)
     session.flush()
 
     return incident, link
@@ -1544,6 +1545,7 @@ def link_record_to_incident(
         linked_at=current_time,
     )
     session.add(link)
+    incident.source_links.append(link)
     session.flush()
 
     return incident, link

@@ -1,0 +1,136 @@
+# ==============================================================================
+# WAR-ALARM OSINT Crisis & Alerting System - Production Docker Compose (T11)
+#
+# Target Environment: Single VM (1 OCPU / 6 GB RAM) - Ubuntu / Oracle Cloud A1
+# Reference: wiki/PROJECT_GUIDELINE.md (Sections 2.1, 8.1~8.3, 9.1~9.3, 10)
+#
+# Memory Allocation Budget (Total: 4096 MB / Host RAM: ~6144 MB):
+# - db:           1536 MB (PostgreSQL 16 Engine + Shared Buffers)
+# - api:           768 MB (FastAPI Uvicorn Async Web + Probes)
+# - worker:       1024 MB (Unified Pipeline: Collect, Normalize, Link, Dispatch)
+# - orchestrator:  768 MB (Periodic Backups, DR Drill, Watchdog Monitor)
+# - Host OS/Buffer: ~2048 MB reserved for OS kernel, filesystem cache, SSH
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. Database (PostgreSQL 16 Alpine)
+  # Strictly internal: Bound to 127.0.0.1, never exposed to public internet.
+  # ----------------------------------------------------------------------------
+  db:
+    image: postgres:16-alpine
+    container_name: war_alarm_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-war_alarm}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      # Strictly loopback binding to prevent external internet exposure (Section 8.2)
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    mem_limit: 1536m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB:-war_alarm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - war_alarm_net
+
+  # ----------------------------------------------------------------------------
+  # 2. API Server (FastAPI + Uvicorn)
+  # Provides /health/live, /health/ready, read-only incident status and telemetry.
+  # ----------------------------------------------------------------------------
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: war_alarm_api
+    restart: unless-stopped
+    command: ["uvicorn", "war_alarm.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    ports:
+      # Bound to loopback; exposed via host reverse proxy (Nginx/Caddy) with TLS
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      - WAR_ALARM_ENVIRONMENT=production
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/live && curl -f http://localhost:8000/health/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - war_alarm_net
+
+  # ----------------------------------------------------------------------------
+  # 3. Pipeline Worker (Unified Collection, Normalization, Linking & Notifier)
+  # ----------------------------------------------------------------------------
+  worker:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: war_alarm_worker
+    restart: unless-stopped
+    command: ["python", "-m", "war_alarm.worker", "--interval", "2.0", "--batch-size", "50"]
+    env_file:
+      - .env
+    environment:
+      - WAR_ALARM_ENVIRONMENT=production
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    mem_limit: 1024m
+    networks:
+      - war_alarm_net
+
+  # ----------------------------------------------------------------------------
+  # 4. Pipeline Orchestrator (Periodic Backup, DR Drill, Watchdog Dead Man's Switch)
+  # ----------------------------------------------------------------------------
+  orchestrator:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: war_alarm_orchestrator
+    restart: unless-stopped
+    command: ["python", "-m", "war_alarm.orchestrator", "--daemon"]
+    env_file:
+      - .env
+    environment:
+      - WAR_ALARM_ENVIRONMENT=production
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    mem_limit: 768m
+    volumes:
+      # Persistent volume for encrypted logical dumps and manifests
+      - backups_data:/app/backups
+    networks:
+      - war_alarm_net
+
+# ==============================================================================
+# Persistent Volumes and Internal Network
+# ==============================================================================
+volumes:
+  postgres_data:
+    name: war_alarm_postgres_data
+  backups_data:
+    name: war_alarm_backups_data
+
+networks:
+  war_alarm_net:
+    name: war_alarm_internal_net
+    driver: bridge
