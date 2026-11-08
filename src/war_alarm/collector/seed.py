@@ -8,7 +8,11 @@ Guarantees:
 - No network access and no commit: the caller owns the transaction boundary (e.g. `session_scope`),
   so sources and their states are persisted together or not at all.
 - Operator decisions are respected on re-seed: an existing source's `is_enabled` flag is never
-  overwritten, so a deliberately disabled feed stays disabled.
+  flipped back to enabled, so a deliberately disabled feed stays disabled.
+- Retired feeds (`is_enabled: False` in the spec) are the one exception and ARE disabled on
+  re-seed. The flip is strictly one-directional (enabled -> disabled, never the reverse), so an
+  upstream feed that has been shut down stops being polled on existing deployments too, instead
+  of only on fresh installs.
 """
 
 from __future__ import annotations
@@ -30,6 +34,9 @@ _RSS_DEFAULTS: dict[str, Any] = {
     "is_enabled": True,
 }
 
+# 상류 피드가 폐기되어 더 이상 폴링하지 않는 출처 (행은 감사용으로 남기고 비활성화만 한다).
+_RETIRED_RSS_DEFAULTS: dict[str, Any] = {**_RSS_DEFAULTS, "is_enabled": False}
+
 DEFAULT_OSINT_SOURCES: tuple[dict[str, Any], ...] = (
     {
         **_RSS_DEFAULTS,
@@ -50,9 +57,12 @@ DEFAULT_OSINT_SOURCES: tuple[dict[str, Any], ...] = (
         "default_region": None,
     },
     {
-        **_RSS_DEFAULTS,
+        # RETIRED 2026-11-08 (T13 보정 3): 이 URL은 404를 반환한다. www.osan.af.mil 자체는
+        # 살아 있으나 RSS.ashx(DNN ArticleCS) 핸들러가 사라졌고, 페이지 HTML에도 RSS/Atom
+        # 링크가 없다. 검증된 대체 피드를 찾지 못했으므로 비활성화만 한다.
+        **_RETIRED_RSS_DEFAULTS,
         "id": "us-osan-ab-news-rss",
-        "name": "Osan Air Base (U.S. 7th Air Force / 51st FW)",
+        "name": "Osan Air Base (U.S. 7th Air Force / 51st FW) [retired: upstream 404]",
         "url": "https://www.osan.af.mil/DesktopModules/ArticleCS/RSS.ashx",
         "poll_interval_seconds": 180,
         "is_official": True,
@@ -104,9 +114,12 @@ DEFAULT_OSINT_SOURCES: tuple[dict[str, Any], ...] = (
         "default_region": None,
     },
     {
-        **_RSS_DEFAULTS,
+        # RETIRED 2026-11-08 (T13 보정 3): 404. korea.kr 공지사항에
+        # '정책브리핑 RSS 서비스 제공 중단 안내'가 올라와 있어 상류에서 서비스가 종료됐다.
+        # 대체 후보(연합뉴스 정치 RSS)는 보고서에서 제안만 하고 seed에는 넣지 않는다.
+        **_RETIRED_RSS_DEFAULTS,
         "id": "kr-korea-policy-briefing-rss",
-        "name": "대한민국 정책브리핑 (정부 통합 보도자료)",
+        "name": "대한민국 정책브리핑 (정부 통합 보도자료) [retired: RSS 서비스 종료]",
         "url": "https://www.korea.kr/rss/pressrelease.xml",
         "poll_interval_seconds": 180,
         "is_official": True,
@@ -155,6 +168,15 @@ def seed_default_sources(session: Session) -> list[str]:
             for field in _UPDATABLE_FIELDS:
                 if getattr(source, field) != spec[field]:
                     setattr(source, field, spec[field])
+
+            # 폐기된 피드는 재시드에서 실제로 비활성화한다.
+            # 단방향 규칙: 활성 -> 비활성만 적용하고, 운영자가 끈 출처를 다시 켜지는 않는다.
+            if spec["is_enabled"] is False and source.is_enabled:
+                source.is_enabled = False
+                logger.warning(
+                    "Disabling retired OSINT source on re-seed (upstream feed no longer served): %s",
+                    source_id,
+                )
 
         # Source row must exist before the FK-dependent state row is inserted
         session.flush()

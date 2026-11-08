@@ -80,7 +80,7 @@ def test_seed_default_sources_idempotent_and_immediately_claimable(
             assert src is not None
             assert src.source_type == SourceType.RSS
             assert src.parser_type == ParserType.RSS_ATOM
-            assert src.is_enabled is True
+            assert src.is_enabled is spec["is_enabled"]
             assert src.url == spec["url"]
             assert src.poll_interval_seconds == spec["poll_interval_seconds"]
             assert src.is_official == spec["is_official"]
@@ -88,6 +88,10 @@ def test_seed_default_sources_idempotent_and_immediately_claimable(
             assert session.get(SourceState, spec["id"]) is not None
 
         assert session.get(Source, "us-osan-ab-news-rss").default_region == "경기"  # type: ignore[union-attr]
+
+        # T13 보정 3: 상류가 404/서비스 종료로 폐기된 피드는 행을 남기고 비활성 상태로 시드된다.
+        retired_ids = {spec["id"] for spec in DEFAULT_OSINT_SOURCES if spec["is_enabled"] is False}
+        assert retired_ids == {"us-osan-ab-news-rss", "kr-korea-policy-briefing-rss"}
 
     # Every seeded source is reachable through the Source ⋈ SourceState INNER JOIN claim path
     scheduler = CollectionScheduler(session_factory=sqlite_session_factory)
@@ -102,7 +106,40 @@ def test_seed_default_sources_idempotent_and_immediately_claimable(
             if nxt is None:
                 break
             claimed.add(nxt)
-    assert claimed == set(expected_ids)
+    # 비활성 폐기 피드는 폴링 대상에서 제외된다
+    assert claimed == set(expected_ids) - retired_ids
+
+
+def test_reseed_disables_retired_source_but_never_re_enables_operator_disabled_source(
+    sqlite_session_factory: sessionmaker[Session],
+) -> None:
+    """T13 보정 3: 폐기 플래그는 단방향(활성 -> 비활성)으로만 적용된다."""
+    with session_scope(sqlite_session_factory) as session:
+        seed_default_sources(session)
+
+    # 기존 배포본처럼 폐기된 피드가 아직 활성 상태로 남아 있는 상황을 재현
+    with session_scope(sqlite_session_factory) as session:
+        retired = session.get(Source, "kr-korea-policy-briefing-rss")
+        assert retired is not None
+        retired.is_enabled = True
+        # 운영자가 직접 끈 활성 출처
+        operator_off = session.get(Source, "kr-yonhap-nk-rss")
+        assert operator_off is not None
+        operator_off.is_enabled = False
+
+    with session_scope(sqlite_session_factory) as session:
+        seed_default_sources(session)
+
+    with session_scope(sqlite_session_factory) as session:
+        retired = session.get(Source, "kr-korea-policy-briefing-rss")
+        assert retired is not None
+        assert retired.is_enabled is False, "폐기 피드는 재시드에서 비활성화돼야 한다"
+        # 행 자체는 삭제하지 않는다
+        assert session.get(SourceState, "kr-korea-policy-briefing-rss") is not None
+
+        operator_off = session.get(Source, "kr-yonhap-nk-rss")
+        assert operator_off is not None
+        assert operator_off.is_enabled is False, "운영자가 끈 출처를 재시드가 다시 켜면 안 된다"
 
 
 def test_reseed_preserves_operator_disabled_flag_and_refreshes_config(
