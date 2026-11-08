@@ -300,6 +300,7 @@ class Incident(Base):
     __table_args__ = (
         Index("ix_incidents_status_severity", "status", "severity"),
         Index("ix_incidents_region_last_observed", "region", "last_observed_at"),
+        Index("ix_incidents_event_time", "event_time"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -396,6 +397,7 @@ class Incident(Base):
                 primary_region=region,
                 report_kind=rep_kind,
                 is_digest=is_digest_article(title),
+                check_age_gate=False,
             )
             kwargs["map_eligible"] = eligible
             kwargs["map_exclusion_reason"] = reason

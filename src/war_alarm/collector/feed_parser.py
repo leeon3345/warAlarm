@@ -10,6 +10,7 @@ Implements Blueprint Section 3.1, 3.4, and 3.5:
 
 from __future__ import annotations
 
+import email.utils
 import html
 import re
 import time
@@ -52,16 +53,57 @@ def clean_html_to_text(raw_html: str | None) -> str | None:
     return collapsed or None
 
 
+def parse_date_string_to_utc(date_str: str | None) -> datetime | None:
+    """Attempt robust fallback parsing for raw date strings (RFC 2822, ISO 8601) (A-2)."""
+    if not date_str or not isinstance(date_str, str):
+        return None
+    cleaned = date_str.strip()
+    if not cleaned:
+        return None
+
+    # 1. RFC 2822 / 822 via email.utils
+    try:
+        dt = email.utils.parsedate_to_datetime(cleaned)
+        if dt is not None:
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            else:
+                dt = dt.astimezone(timezone.utc)
+            if dt.year <= 1970:
+                return None
+            return dt
+    except Exception:
+        pass
+
+    # 2. ISO 8601
+    try:
+        dt = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        else:
+            dt = dt.astimezone(timezone.utc)
+        if dt.year <= 1970:
+            return None
+        return dt
+    except Exception:
+        pass
+
+    return None
+
+
 def struct_time_to_utc(st: time.struct_time | None) -> datetime | None:
     """Convert feedparser UTC time.struct_time tuple to timezone-aware UTC datetime.
 
     Note: feedparser's published_parsed and updated_parsed are already normalized
-    to UTC (GMT). We construct the UTC datetime directly from the struct_time fields,
-    avoiding time.mktime() which would incorrectly apply the host's local timezone.
+    to UTC (GMT). We construct the UTC datetime directly from the struct_time fields.
+    If the struct_time represents Unix Epoch (<= 1970) or is invalid, returns None
+    so it routes to 'published_at_missing' (A-2).
     """
     if st is None:
         return None
     try:
+        if st.tm_year <= 1970:
+            return None
         return datetime(
             year=st.tm_year,
             month=st.tm_mon,
@@ -133,9 +175,12 @@ class RSSFeedParser:
             if not summary:
                 summary = clean_html_to_text(entry.get("summary") or entry.get("description"))
 
-            # 5. Timestamp extraction (published_parsed or updated_parsed)
+            # 5. Timestamp extraction (published_parsed or updated_parsed with raw string fallback)
             time_struct = entry.get("published_parsed") or entry.get("updated_parsed")
             published_at = struct_time_to_utc(time_struct)
+            if published_at is None:
+                raw_date = entry.get("published") or entry.get("pubDate") or entry.get("updated")
+                published_at = parse_date_string_to_utc(raw_date)
 
             # 6. Deduplication key computation (follows Blueprint Section 3.4)
             dedupe_key = compute_dedupe_key(

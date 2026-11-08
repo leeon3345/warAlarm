@@ -944,21 +944,40 @@ def evaluate_map_eligibility(
     report_kind: str = "event",
     is_digest: bool = False,
     eligible_types: frozenset[str] | set[str] | None = None,
+    published_at: datetime | None = None,
+    event_time: datetime | None = None,
+    observed_at: datetime | None = None,
+    max_article_age_hours: int | None = None,
+    check_age_gate: bool = True,
 ) -> tuple[bool, str | None]:
-    """Evaluate whether a normalized record/incident passes the crisis map marking gate (B-3, B'-3, B'-5, B'-6).
+    """Evaluate whether a normalized record/incident passes the crisis map marking gate (B-3, B'-3, B'-5, B'-6, T13).
 
     Gate conditions (ALL must hold):
     1. Not a multi-topic digest/headline roundup ('digest_article').
-    2. `incident_type` is an allowed security event type (`MAP_ELIGIBLE_INCIDENT_TYPES`).
+    2. Article age gate (T13):
+       - Reference time: `published_at` if present, else extracted `event_time`.
+       - If both are missing: returns (False, 'published_at_missing').
+       - If reference time is older than observed_at - max_article_age_hours: returns (False, 'stale_article').
+    3. `incident_type` is an allowed security event type (`MAP_ELIGIBLE_INCIDENT_TYPES`).
        Excludes `general_alert` and `military_talks` ('non_security_type').
-    3. `report_kind == "event"`. Excludes 'reaction' and 'analysis' ('non_event_report').
-    4. A valid `primary_region` was extracted from body/title after dateline stripping.
+    4. `report_kind == "event"`. Excludes 'reaction' and 'analysis' ('non_event_report').
+    5. A valid `primary_region` was extracted from body/title after dateline stripping.
        When `incident_type` is an allowed security type and `report_kind == "event"` but `primary_region` is None,
        returns `(False, "location_unknown")` so the event cluster can be surfaced in `unlocated_events` (B'-6).
-    5. (C단계) `location_role` is not 'mentioned' ('mentioned_only').
+    6. (C단계) `location_role` is not 'mentioned' ('mentioned_only').
     """
     if is_digest:
         return False, "digest_article"
+
+    if check_age_gate:
+        reference_time = published_at if published_at is not None else event_time
+        if reference_time is None:
+            return False, "published_at_missing"
+
+        if observed_at is not None and max_article_age_hours is not None:
+            cutoff = observed_at - timedelta(hours=max_article_age_hours)
+            if reference_time < cutoff:
+                return False, "stale_article"
 
     allowed = eligible_types if eligible_types is not None else MAP_ELIGIBLE_INCIDENT_TYPES
     if incident_type not in allowed:
@@ -986,8 +1005,22 @@ class RecordNormalizer(BaseNormalizer):
     classify_report_kind = staticmethod(classify_report_kind)
     is_digest_article = staticmethod(is_digest_article)
 
-    def __init__(self, *, fulltext_fetcher: Any | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        fulltext_fetcher: Any | None = None,
+        max_article_age_hours: int | None = None,
+    ) -> None:
         self._fulltext_fetcher = fulltext_fetcher
+        if max_article_age_hours is None:
+            try:
+                from war_alarm.config import get_settings
+
+                self._max_article_age_hours = get_settings().max_article_age_hours
+            except Exception:
+                self._max_article_age_hours = 72
+        else:
+            self._max_article_age_hours = max_article_age_hours
 
     def normalize(
         self,
@@ -1109,6 +1142,10 @@ class RecordNormalizer(BaseNormalizer):
             dateline_location=dateline_location,
             report_kind=report_kind,
             is_digest=digest_flag,
+            published_at=published_at,
+            event_time=event_time,
+            observed_at=observed_at,
+            max_article_age_hours=self._max_article_age_hours,
         )
 
         return NormalizedIncidentCandidate(
@@ -1361,14 +1398,18 @@ class RecordNormalizer(BaseNormalizer):
         raw_event_time: datetime | None,
         published_at: datetime | None,
         observed_at: datetime,
-    ) -> datetime:
-        """Resolve event occurrence timestamp with sanity bounds against future dates."""
+    ) -> datetime | None:
+        """Resolve event occurrence timestamp with sanity bounds against future dates (T13).
+
+        If both raw_event_time and published_at are missing, returns None so that
+        observed_at is NOT conflated with actual event time.
+        """
         if raw_event_time is not None:
             candidate = raw_event_time
         elif published_at is not None:
             candidate = published_at
         else:
-            candidate = observed_at
+            return None
 
         # Sanity check: if publication timestamp is more than 24h into the future, clamp to observed_at
         if candidate > observed_at + timedelta(hours=24):

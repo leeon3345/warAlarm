@@ -79,6 +79,7 @@ class NormalizedIncidentCandidate(BaseModel):
                 dateline_location=dateline_loc,
                 report_kind=rep_kind,
                 is_digest=digest_flag,
+                check_age_gate=False,
             )
             data = dict(data)
             data["map_eligible"] = eligible

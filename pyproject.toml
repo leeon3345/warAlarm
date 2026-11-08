@@ -30,6 +30,9 @@ dev = [
     "pytest>=8.2.0,<9.0.0",
 ]
 
+[project.scripts]
+war-alarm = "war_alarm.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
