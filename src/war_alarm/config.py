@@ -239,7 +239,13 @@ class Settings(BaseSettings):
         description="Optional contact URL or email appended to User-Agent when configured (WAR_ALARM_USER_AGENT_CONTACT).",
     )
 
-    # Crisis map eligibility gate settings (B-3)
+    # Crisis map eligibility gate settings (B-3, T13)
+    max_article_age_hours: int = Field(
+        default=72,
+        ge=1,
+        le=8760,
+        description="Maximum age of articles in hours from observation time; older articles or missing publication dates are excluded from map/alerts (WAR_ALARM_MAX_ARTICLE_AGE_HOURS).",
+    )
     map_eligible_incident_types: list[str] = Field(
         default_factory=lambda: [
             "air_raid",
@@ -272,6 +278,12 @@ class Settings(BaseSettings):
         ge=1,
         le=72,
         description="Maximum time window in hours to merge same-region, same-incident_type reports (WAR_ALARM_CLUSTER_REGION_WINDOW_HOURS).",
+    )
+    cluster_cross_source_window_hours: int = Field(
+        default=3,
+        ge=1,
+        le=24,
+        description="Maximum time difference in hours to merge cross-source same-event reports with matching region and incident_type (WAR_ALARM_CLUSTER_CROSS_SOURCE_WINDOW_HOURS).",
     )
     cluster_title_ngram_threshold: float = Field(
         default=0.60,

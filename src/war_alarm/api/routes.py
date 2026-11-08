@@ -24,6 +24,20 @@ from war_alarm.repositories import (
 )
 
 
+class GeoIncidentArticleItem(BaseModel):
+    """Article metadata within a crisis incident cluster for multi-source attribution (B-2)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    source_id: str
+    source_name: str
+    title: str
+    url: str | None = None
+    published_at: str | None = None
+    severity: str | None = None
+    report_kind: str = "event"
+
+
 class GeoIncidentFeature(BaseModel):
     """Geo-spatial crisis incident feature for map marker and popup rendering (T13, B'-3, B''-4)."""
 
@@ -48,6 +62,7 @@ class GeoIncidentFeature(BaseModel):
     source_count: int = Field(ge=0, default=1)
     article_url: str | None = None
     report_kind: str = "event"
+    articles: list[GeoIncidentArticleItem] = Field(default_factory=list)
 
 
 class UnlocatedEventFeature(BaseModel):
@@ -71,6 +86,7 @@ class UnlocatedEventFeature(BaseModel):
     source_count: int = Field(ge=0, default=1)
     article_url: str | None = None
     report_kind: str = "event"
+    articles: list[GeoIncidentArticleItem] = Field(default_factory=list)
 
 
 class MapIncidentsResponse(BaseModel):

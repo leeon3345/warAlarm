@@ -1558,14 +1558,19 @@ def link_record_to_incident(
 
     from war_alarm.pipeline.normalizer import evaluate_map_eligibility, is_digest_article
 
-    eligible, reason = evaluate_map_eligibility(
-        incident_type=incident.incident_type,
-        primary_region=incident.region,
-        report_kind=getattr(incident, "report_kind", "event"),
-        is_digest=is_digest_article(incident.representative_title),
-    )
-    incident.map_eligible = eligible
-    incident.map_exclusion_reason = reason
+    if getattr(candidate, "map_exclusion_reason", None) in ("stale_article", "published_at_missing") and not incident.map_eligible:
+        incident.map_eligible = False
+        incident.map_exclusion_reason = candidate.map_exclusion_reason
+    else:
+        eligible, reason = evaluate_map_eligibility(
+            incident_type=incident.incident_type,
+            primary_region=incident.region,
+            report_kind=getattr(incident, "report_kind", "event"),
+            is_digest=is_digest_article(incident.representative_title),
+            check_age_gate=False,
+        )
+        incident.map_eligible = eligible
+        incident.map_exclusion_reason = reason
 
     # Incident remains ACTIVE throughout lifecycle (Blueprint Section 5.1 & T05_TASK.md)
     incident.status = IncidentStatus.ACTIVE
@@ -2427,6 +2432,32 @@ def _incident_to_cluster_member(incident: Incident) -> Any:
         or is_digest_article(incident.representative_title)
     )
 
+    member_articles: list[dict[str, Any]] = []
+    for link in incident.source_links:
+        sr = link.source_record
+        if sr is not None:
+            s_name = getattr(getattr(sr, "source", None), "name", None) or sr.source_id
+            pub_str = _format_utc_z(sr.published_at) if sr.published_at else None
+            member_articles.append({
+                "source_id": sr.source_id,
+                "source_name": s_name,
+                "title": sr.title,
+                "url": sr.url,
+                "published_at": pub_str,
+                "severity": sev_enum.value,
+                "report_kind": rep_kind,
+            })
+    if not member_articles:
+        member_articles.append({
+            "source_id": list(source_ids)[0] if source_ids else "unknown",
+            "source_name": list(source_ids)[0] if source_ids else "unknown",
+            "title": incident.representative_title,
+            "url": _resolve_incident_first_article_url(incident),
+            "published_at": _format_utc_z(unified_ts),
+            "severity": sev_enum.value,
+            "report_kind": rep_kind,
+        })
+
     return ClusterMember(
         item_id=incident.id,
         title=incident.representative_title,
@@ -2447,6 +2478,8 @@ def _incident_to_cluster_member(incident: Incident) -> Any:
         raw_obj=incident,
         bigrams=extract_event_title_bigrams(incident.representative_title),
         weapons=extract_weapon_categories(incident.representative_title),
+        map_exclusion_reason=getattr(incident, "map_exclusion_reason", None),
+        articles=member_articles,
     )
 
 
@@ -2481,7 +2514,8 @@ def query_clustered_map_incidents_and_unlocated(
         return [], []
 
     filters = [
-        Incident.last_observed_at >= cutoff_utc,
+        Incident.event_time.is_not(None),
+        Incident.event_time >= cutoff_utc,
         Incident.severity.in_(resolved_severities),
     ]
     if not include_resolved:
@@ -2493,9 +2527,11 @@ def query_clustered_map_incidents_and_unlocated(
         select(Incident)
         .where(and_(*filters))
         .options(
-            joinedload(Incident.source_links).joinedload(IncidentSource.source_record),
+            joinedload(Incident.source_links)
+            .joinedload(IncidentSource.source_record)
+            .joinedload(SourceRecord.source),
         )
-        .order_by(Incident.last_observed_at.desc(), Incident.id.desc())
+        .order_by(Incident.event_time.desc(), Incident.id.desc())
     )
 
     incidents = list(session.scalars(stmt).unique().all())
@@ -2507,6 +2543,7 @@ def query_clustered_map_incidents_and_unlocated(
         anchor_window_hours=settings.cluster_anchor_window_hours,
         title_window_hours=settings.cluster_title_window_hours,
         region_window_hours=settings.cluster_region_window_hours,
+        cross_source_window_hours=settings.cluster_cross_source_window_hours,
         title_ngram_threshold=settings.cluster_title_ngram_threshold,
         near_miss_threshold=settings.cluster_near_miss_threshold,
         eligible_types=frozenset(settings.map_eligible_incident_types),
@@ -2514,8 +2551,8 @@ def query_clustered_map_incidents_and_unlocated(
 
     members = [_incident_to_cluster_member(inc) for inc in incidents]
     clusters = clusterer.cluster_members(members)
-    # Sort clusters by last_observed_at DESC, cluster_id DESC
-    clusters.sort(key=lambda c: (c.last_observed_at, c.cluster_id), reverse=True)
+    # Sort clusters by anchor_timestamp / event_time DESC, cluster_id DESC
+    clusters.sort(key=lambda c: (c.anchor_timestamp or c.last_observed_at, c.cluster_id), reverse=True)
 
     seen_coords: set[tuple[float, float]] = set()
     located_results: list[MapIncidentRecord] = []
@@ -2567,6 +2604,7 @@ def query_clustered_map_incidents_and_unlocated(
                     source_count=cl.source_count,
                     article_url=cl.article_url,
                     report_kind=cl.report_kind,
+                    articles=cl.articles,
                 )
             )
         elif cl.map_exclusion_reason == "location_unknown":
@@ -2588,6 +2626,7 @@ def query_clustered_map_incidents_and_unlocated(
                     source_count=cl.source_count,
                     article_url=cl.article_url,
                     report_kind=cl.report_kind,
+                    articles=cl.articles,
                 )
             )
 
@@ -2743,6 +2782,7 @@ def recalculate_map_eligibility(session: Session) -> dict[str, int]:
             dateline_location=dl_loc,
             report_kind=rep_kind,
             is_digest=digest_flag,
+            check_age_gate=False,
         )
         inc.map_eligible = eligible
         inc.map_exclusion_reason = reason

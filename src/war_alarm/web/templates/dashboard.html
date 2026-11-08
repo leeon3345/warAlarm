@@ -117,7 +117,7 @@
 
   .map-popup-card {
     min-width: 240px;
-    max-width: 300px;
+    max-width: 320px;
     font-family: inherit;
     line-height: 1.45;
   }
@@ -130,6 +130,49 @@
     border-radius: 4px;
     margin-bottom: 0.45rem;
     text-transform: uppercase;
+  }
+
+  .popup-multi-source-badge {
+    display: inline-block;
+    padding: 0.15rem 0.45rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    border-radius: 4px;
+    background-color: rgba(59, 130, 246, 0.22);
+    color: #93c5fd;
+    border: 1px solid #3b82f6;
+    margin-left: 0.35rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .popup-articles-list {
+    margin: 0.5rem 0 0.35rem 0;
+    padding-top: 0.4rem;
+    border-top: 1px solid #334155;
+    max-height: 140px;
+    overflow-y: auto;
+  }
+
+  .popup-article-item {
+    font-size: 0.75rem;
+    margin-bottom: 0.3rem;
+    line-height: 1.35;
+  }
+
+  .popup-article-source {
+    font-weight: 700;
+    color: #38bdf8;
+    margin-right: 0.25rem;
+  }
+
+  .popup-article-link {
+    color: #cbd5e1;
+    text-decoration: none;
+  }
+
+  .popup-article-link:hover {
+    color: #60a5fa;
+    text-decoration: underline;
   }
 
   .popup-badge.severity-critical {
@@ -381,15 +424,39 @@
       const coordReviewBadge = inc.needs_review
         ? '<span class="popup-coord-review-badge" title="좌표 미검증 (근사 또는 임시 대표점)">좌표 미검증</span>'
         : "";
-      const linkHref = inc.article_url ? escapeHtml(inc.article_url) : ("/incidents/" + encodeURIComponent(inc.incident_id));
+      const multiSourceBadge = (inc.source_count && inc.source_count >= 2)
+        ? '<span class="popup-multi-source-badge" title="교차 검증된 복수 출처 보도">복수 출처 ' + escapeHtml(inc.source_count) + '곳</span>'
+        : "";
+
+      let articlesHtml = "";
+      if (Array.isArray(inc.articles) && inc.articles.length > 0) {
+        articlesHtml += '<div class="popup-articles-list">';
+        articlesHtml += '<div style="font-size:0.7rem;font-weight:700;color:#94a3b8;margin-bottom:0.25rem;">관련 보도 (' + inc.articles.length + '건):</div>';
+        inc.articles.forEach(function (art) {
+          const sName = escapeHtml(art.source_name || art.source_id || "출처");
+          const aTitle = escapeHtml(art.title || "기사 제목 없음");
+          const aHref = art.url ? escapeHtml(art.url) : ("/incidents/" + encodeURIComponent(inc.incident_id));
+          articlesHtml += '<div class="popup-article-item">' +
+            '<span class="popup-article-source">[' + sName + ']</span>' +
+            '<a href="' + aHref + '" target="_blank" rel="noopener noreferrer" class="popup-article-link">' + aTitle + '</a>' +
+            '</div>';
+        });
+        articlesHtml += '</div>';
+      } else {
+        const linkHref = inc.article_url ? escapeHtml(inc.article_url) : ("/incidents/" + encodeURIComponent(inc.incident_id));
+        articlesHtml = '<a href="' + linkHref + '" target="_blank" rel="noopener noreferrer" class="popup-link">원문 기사 바로보기 →</a>';
+      }
 
       return (
         '<div class="map-popup-card">' +
-          '<div class="popup-badge ' + sevClass + '">' + sevLabel + ' | ' + verLabel + coordReviewBadge + '</div>' +
+          '<div style="margin-bottom:0.45rem;">' +
+            '<span class="popup-badge ' + sevClass + '">' + sevLabel + ' | ' + verLabel + '</span>' +
+            multiSourceBadge + coordReviewBadge +
+          '</div>' +
           '<h4 class="popup-title">' + title + '</h4>' +
           (summary ? '<p class="popup-summary">' + summary + '</p>' : '') +
           '<div class="popup-meta">관측: ' + observedAt + ' | 지역: ' + region + (inc.needs_review ? ' (좌표 미검증)' : '') + '</div>' +
-          '<a href="' + linkHref + '" target="_blank" rel="noopener noreferrer" class="popup-link">원문 기사 바로보기 →</a>' +
+          articlesHtml +
         '</div>'
       );
     }

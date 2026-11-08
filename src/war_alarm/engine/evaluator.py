@@ -61,11 +61,15 @@ class RuleEvaluator(BaseRuleEvaluator):
         if not records:
             raise ValueError(f"Cannot evaluate incident {incident_id} with empty records list")
 
-        event_records = [r for r in records if getattr(r, "report_kind", "event") == "event"]
+        # T13 / A-1: Identify fresh records. Exclude stale articles and missing publication dates.
+        stale_reasons = ("stale_article", "published_at_missing")
+        fresh_records = [
+            r for r in records if getattr(r, "map_exclusion_reason", None) not in stale_reasons
+        ]
 
-        # B''-6: When an Incident has zero 'event' records (only 'reaction' / 'analysis' records),
-        # never dispatch URGENT_ALERT or STANDARD_ALERT.
-        if not event_records:
+        # When ALL linked records are stale or missing publication timestamp (including when
+        # incident only has reaction/analysis records), suppress crisis alerting entirely (LOG_ONLY).
+        if not fresh_records:
             raw_sev, matched_terms, max_reason = self._resolve_high_water_severity(
                 records,
                 prev_severity=prev_severity,
@@ -73,6 +77,53 @@ class RuleEvaluator(BaseRuleEvaluator):
             )
             verification, verification_reasons = self._resolve_verification_status(
                 records,
+                sources,
+                include_non_event_fallback=True,
+            )
+            reasons = {getattr(r, "map_exclusion_reason", None) for r in records}
+            rule_id = "PUBLISHED_AT_MISSING" if reasons == {"published_at_missing"} else "STALE_ARTICLE"
+            action = AssessmentAction.LOG_ONLY
+            decision_reason = (
+                f"[{rule_id}] Article age gate excluded all linked records "
+                f"({', '.join(sorted(filter(None, reasons)))}); alerts suppressed without entering R001~R008"
+            )
+            matched_conditions = {
+                "policy_version": POLICY_VERSION,
+                "verification_status": verification.value,
+                "severity": raw_sev.value,
+                "linked_records_count": len(records),
+                "fresh_records_count": 0,
+                "event_records_count": 0,
+                "fresh_event_records_count": 0,
+                "age_gate_suppression": True,
+                "exclusion_reasons": sorted(filter(None, reasons)),
+                "matched_terms": matched_terms,
+                "verification_notes": verification_reasons,
+            }
+            return AssessmentDecision(
+                incident_id=incident_id,
+                rule_id=rule_id,
+                rule_version=POLICY_VERSION,
+                verification_status=verification,
+                severity=raw_sev,
+                action=action,
+                decision_reason=decision_reason,
+                matched_conditions=matched_conditions,
+                assessed_at=current_time,
+            )
+
+        fresh_event_records = [r for r in fresh_records if getattr(r, "report_kind", "event") == "event"]
+
+        # B''-6: When an Incident has zero fresh 'event' records (only fresh 'reaction' / 'analysis' records),
+        # never dispatch URGENT_ALERT or STANDARD_ALERT.
+        if not fresh_event_records:
+            raw_sev, matched_terms, max_reason = self._resolve_high_water_severity(
+                fresh_records,
+                prev_severity=prev_severity,
+                include_non_event_fallback=True,
+            )
+            verification, verification_reasons = self._resolve_verification_status(
+                fresh_records,
                 sources,
                 include_non_event_fallback=True,
             )
@@ -96,6 +147,7 @@ class RuleEvaluator(BaseRuleEvaluator):
                 "verification_status": verification.value,
                 "severity": raw_sev.value,
                 "linked_records_count": len(records),
+                "fresh_records_count": len(fresh_records),
                 "event_records_count": 0,
                 "uncollected_event_check_required": raw_sev in (SeverityLevel.CRITICAL, SeverityLevel.HIGH),
                 "matched_terms": matched_terms,
@@ -113,12 +165,12 @@ class RuleEvaluator(BaseRuleEvaluator):
                 assessed_at=current_time,
             )
 
-        # 1. Axis 1: Verification Status strictly over 'event' records (B''-6 Proposal 2)
-        verification, verification_reasons = self._resolve_verification_status(event_records, sources)
+        # 1. Axis 1: Verification Status strictly over fresh 'event' records (B''-6, T13)
+        verification, verification_reasons = self._resolve_verification_status(fresh_event_records, sources)
 
-        # 2. Axis 2: High-water mark severity strictly over 'event' records (B''-6 Proposal 2)
+        # 2. Axis 2: High-water mark severity strictly over fresh 'event' records (B''-6, T13)
         severity, matched_terms, max_reason = self._resolve_high_water_severity(
-            event_records,
+            fresh_event_records,
             prev_severity=prev_severity,
         )
 
@@ -133,7 +185,9 @@ class RuleEvaluator(BaseRuleEvaluator):
             "verification_status": verification.value,
             "severity": severity.value,
             "linked_records_count": len(records),
-            "event_records_count": len(event_records),
+            "fresh_records_count": len(fresh_records),
+            "event_records_count": len(fresh_event_records),
+            "fresh_event_records_count": len(fresh_event_records),
             "matched_terms": matched_terms,
             "verification_notes": verification_reasons,
         }

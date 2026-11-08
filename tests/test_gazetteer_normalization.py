@@ -24,6 +24,7 @@ from war_alarm.domain.coordinates import (
     get_gazetteer_entry,
     resolve_coordinates,
 )
+from war_alarm.domain.keys import utc_now
 from war_alarm.pipeline.normalizer import RecordNormalizer
 
 
@@ -726,14 +727,15 @@ def test_b4_incident_type_and_map_eligibility_gate_matrix(
     expected_exclusion_reason: str | None,
 ) -> None:
     """B-2, B-3, B-4: Verify refined incident_type taxonomy, exclusion blacklists, and map_eligible gate."""
+    now = utc_now()
     record = SimpleNamespace(
         id=4001,
         source_id="kr-yonhap-nk-rss",
         title=text,
         body_or_summary=None,
-        published_at=None,
-        observed_at=None,
-        event_time=None,
+        published_at=now,
+        observed_at=now,
+        event_time=now,
         url="https://example.com/b4-matrix",
     )
     cand = RecordNormalizer().normalize(record)
@@ -759,14 +761,15 @@ def test_b_prime_4_provocation_keyword_narrowing(
     expected_map_eligible: bool,
 ) -> None:
     """B'-4: Standalone '도발' must not trigger border_clash; concrete border act keywords are required."""
+    now = utc_now()
     rec = SimpleNamespace(
         id=5001,
         source_id="kr-yonhap-nk-rss",
         title=title,
         body_or_summary=None,
-        published_at=None,
-        observed_at=None,
-        event_time=None,
+        published_at=now,
+        observed_at=now,
+        event_time=now,
         url="https://example.com/b-prime-4",
     )
     cand = RecordNormalizer().normalize(rec)
@@ -815,14 +818,15 @@ def test_b_prime_5_report_kind_classification_and_map_gate(
     expected_exclusion_reason: str | None,
 ) -> None:
     """B'-5: Separate 'event' occurrence reports from 'reaction' and 'analysis' reports; only 'event' is map_eligible."""
+    now = utc_now()
     rec = SimpleNamespace(
         id=5002,
         source_id="kr-yonhap-nk-rss",
         title=title,
         body_or_summary=body,
-        published_at=None,
-        observed_at=None,
-        event_time=None,
+        published_at=now,
+        observed_at=now,
+        event_time=now,
         url="https://example.com/b-prime-5",
     )
     cand = RecordNormalizer().normalize(rec)

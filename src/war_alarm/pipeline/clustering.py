@@ -317,6 +317,8 @@ class ClusterMember:
     raw_obj: Any = None
     bigrams: set[str] = field(default_factory=set)
     weapons: set[str] = field(default_factory=set)
+    map_exclusion_reason: str | None = None
+    articles: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not self.bigrams and self.title:
@@ -348,6 +350,7 @@ class EventCluster:
     weapons: set[str] = field(default_factory=set)
     members: list[ClusterMember] = field(default_factory=list)
     supplementary_members: list[ClusterMember] = field(default_factory=list)
+    articles: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.anchor_timestamp is None:
@@ -358,6 +361,11 @@ class EventCluster:
         if not self.weapons and self.members:
             for m in self.members:
                 self.weapons.update(m.weapons)
+        if not self.articles and self.members:
+            for m in self.members:
+                for art in m.articles:
+                    if art not in self.articles:
+                        self.articles.append(art)
 
 
 _SEVERITY_ORDER: dict[str, int] = {
@@ -384,6 +392,7 @@ class EventClusterer:
         anchor_window_hours: int | None = None,
         title_window_hours: int | None = None,
         region_window_hours: int | None = None,
+        cross_source_window_hours: int | None = None,
         title_ngram_threshold: float | None = None,
         near_miss_threshold: float | None = None,
         eligible_types: frozenset[str] | set[str] | None = None,
@@ -405,6 +414,11 @@ class EventClusterer:
             region_window_hours
             if region_window_hours is not None
             else settings.cluster_region_window_hours
+        )
+        self.cross_source_window_hours = (
+            cross_source_window_hours
+            if cross_source_window_hours is not None
+            else getattr(settings, "cluster_cross_source_window_hours", 3)
         )
         self.title_ngram_threshold = (
             title_ngram_threshold
@@ -486,6 +500,65 @@ class EventClusterer:
 
         return False
 
+    def _is_cross_source_same_event_signal(
+        self,
+        member: ClusterMember,
+        cluster: EventCluster,
+        anchor_dt: timedelta,
+    ) -> bool:
+        """Step 2-b (Cross-Source Same-Event Signal, B-1):
+        Check if `member` represents the same real-world event reported by another source.
+
+        Conditions (B-1):
+        1. Both reports must be 'event' (report_kind == 'event').
+        2. Same incident_type.
+        3. Same non-null region (member.region == cluster.region != None).
+        4. Time difference <= cluster_cross_source_window_hours (default 3h) from anchor & existing event members.
+        5. No weapon conflict.
+        6. Age gate passed (neither member nor cluster is stale / missing published timestamp).
+        """
+        # 1. Both must be 'event'
+        if member.report_kind != "event" or cluster.report_kind != "event":
+            return False
+
+        # 2. Same incident_type
+        if member.incident_type != cluster.incident_type:
+            return False
+
+        # 3. Same region != None (strict: if either region is None or they differ, split)
+        if not member.region or not cluster.region or member.region != cluster.region:
+            return False
+
+        for existing in cluster.members:
+            if not existing.region or existing.region != member.region:
+                return False
+
+        # 4. Time difference <= cross_source_window_hours against anchor and all existing event members
+        max_dt = timedelta(hours=self.cross_source_window_hours)
+        if anchor_dt > max_dt:
+            return False
+
+        for existing in cluster.members:
+            if existing.report_kind == "event":
+                if abs(member.timestamp - existing.timestamp) > max_dt:
+                    return False
+
+        # 5. No weapon conflict
+        if has_weapon_conflict(member.weapons, cluster.weapons):
+            return False
+        for existing in cluster.members:
+            if has_weapon_conflict(member.weapons, existing.weapons):
+                return False
+
+        # 6. Age gate passed (exclude stale or missing publication date)
+        stale_reasons = ("stale_article", "published_at_missing")
+        if getattr(member, "map_exclusion_reason", None) in stale_reasons:
+            return False
+        if getattr(cluster, "map_exclusion_reason", None) in stale_reasons:
+            return False
+
+        return True
+
     def _score_cluster_match(self, member: ClusterMember, cluster: EventCluster) -> float | None:
         """Evaluate whether `member` matches `cluster` following the strict 4-step order of B''-1.
 
@@ -530,6 +603,18 @@ class EventClusterer:
                     if u > 0:
                         max_j = max(max_j, len(member.bigrams & existing.bigrams) / u)
             return 1.0 + max_j
+
+        # =====================================================================
+        # Step 2-b: Cross-Source Same-Event Signal (B-1: different sources, same region, <= 3h)
+        # =====================================================================
+        if self._is_cross_source_same_event_signal(member, cluster, anchor_dt):
+            max_j = 0.0
+            for existing in cluster.members:
+                if member.bigrams and existing.bigrams:
+                    u = len(member.bigrams | existing.bigrams)
+                    if u > 0:
+                        max_j = max(max_j, len(member.bigrams & existing.bigrams) / u)
+            return 0.8 + (0.19 * max_j)
 
         # =====================================================================
         # Step 3: Similarity (Jaccard >= title_ngram_threshold, default 0.40)
@@ -602,14 +687,18 @@ class EventClusterer:
                         best_cluster = cl
 
             if best_cluster is None:
-                eligible, reason = evaluate_map_eligibility(
-                    incident_type=m.incident_type,
-                    primary_region=m.region,
-                    dateline_location=m.dateline_location,
-                    report_kind="event",
-                    is_digest=False,
-                    eligible_types=self.eligible_types,
-                )
+                if getattr(m, "map_exclusion_reason", None) in ("stale_article", "published_at_missing"):
+                    eligible, reason = False, m.map_exclusion_reason
+                else:
+                    eligible, reason = evaluate_map_eligibility(
+                        incident_type=m.incident_type,
+                        primary_region=m.region,
+                        dateline_location=m.dateline_location,
+                        report_kind="event",
+                        is_digest=False,
+                        eligible_types=self.eligible_types,
+                        check_age_gate=False,
+                    )
                 new_cluster = EventCluster(
                     cluster_id=m.item_id,
                     incident_type=m.incident_type,
@@ -629,6 +718,7 @@ class EventClusterer:
                     anchor_timestamp=m.timestamp,
                     weapons=set(m.weapons),
                     members=[m],
+                    articles=list(m.articles),
                 )
                 event_clusters.append(new_cluster)
             else:
@@ -679,6 +769,26 @@ class EventClusterer:
             all_sources.update(x.source_ids)
         cluster.source_count = max(1, len(all_sources))
 
+        # Merge and deduplicate articles across all members (B-2)
+        existing_keys = {
+            (a.get("url") or a.get("title"))
+            for a in cluster.articles
+        }
+        for art in member.articles:
+            key = art.get("url") or art.get("title")
+            if key not in existing_keys:
+                cluster.articles.append(art)
+                existing_keys.add(key)
+
+        # Chronological sort: published_at ASC (None sorted last)
+        cluster.articles.sort(
+            key=lambda a: (
+                a.get("published_at") is None,
+                a.get("published_at") or "",
+                a.get("title") or "",
+            )
+        )
+
         if not is_supplementary:
             # Propagate location across event members (prefer specific regions over None)
             if member.region and not cluster.region:
@@ -703,24 +813,65 @@ class EventClusterer:
             elif member.article_url and not cluster.article_url:
                 cluster.article_url = member.article_url
 
-            # High-water severity and verification status (event members only)
-            if _SEVERITY_ORDER.get(member.severity, 0) > _SEVERITY_ORDER.get(cluster.severity, 0):
-                cluster.severity = member.severity
-            if _VERIFICATION_ORDER.get(member.verification_status, 0) > _VERIFICATION_ORDER.get(
-                cluster.verification_status, 0
-            ):
-                cluster.verification_status = member.verification_status
+            # High-water severity (B-2: fresh event members only)
+            stale_reasons = ("stale_article", "published_at_missing")
+            fresh_event_members = [
+                m for m in cluster.members
+                if getattr(m, "map_exclusion_reason", None) not in stale_reasons
+            ]
+            if fresh_event_members:
+                max_sev_member = max(
+                    fresh_event_members,
+                    key=lambda x: _SEVERITY_ORDER.get(x.severity, 0),
+                )
+                cluster.severity = max_sev_member.severity
+            else:
+                if _SEVERITY_ORDER.get(member.severity, 0) > _SEVERITY_ORDER.get(cluster.severity, 0):
+                    cluster.severity = member.severity
+
+            # Verification status resolution (B-2):
+            # 1. Any official source confirmed -> 'official_confirmed'
+            # 2. Multiple distinct sources (source_count >= 2) -> 'multi_source_confirmed'
+            # 3. Otherwise highest verification status among members
+            has_official = any(
+                m.verification_status == "official_confirmed"
+                for m in all_members
+            )
+            if has_official:
+                cluster.verification_status = "official_confirmed"
+            elif cluster.source_count >= 2:
+                cluster.verification_status = "multi_source_confirmed"
+            else:
+                best_ver = max(
+                    all_members,
+                    key=lambda x: _VERIFICATION_ORDER.get(x.verification_status, 0),
+                )
+                cluster.verification_status = best_ver.verification_status
 
             # Re-evaluate map eligibility after region propagation
-            eligible, reason = evaluate_map_eligibility(
-                incident_type=cluster.incident_type,
-                primary_region=cluster.region,
-                report_kind="event",
-                is_digest=False,
-                eligible_types=self.eligible_types,
-            )
-            cluster.map_eligible = eligible
-            cluster.map_exclusion_reason = reason
+            if getattr(cluster, "map_exclusion_reason", None) in ("stale_article", "published_at_missing"):
+                if getattr(member, "map_exclusion_reason", None) not in ("stale_article", "published_at_missing"):
+                    eligible, reason = evaluate_map_eligibility(
+                        incident_type=cluster.incident_type,
+                        primary_region=cluster.region,
+                        report_kind="event",
+                        is_digest=False,
+                        eligible_types=self.eligible_types,
+                        check_age_gate=False,
+                    )
+                    cluster.map_eligible = eligible
+                    cluster.map_exclusion_reason = reason
+            else:
+                eligible, reason = evaluate_map_eligibility(
+                    incident_type=cluster.incident_type,
+                    primary_region=cluster.region,
+                    report_kind="event",
+                    is_digest=False,
+                    eligible_types=self.eligible_types,
+                    check_age_gate=False,
+                )
+                cluster.map_eligible = eligible
+                cluster.map_exclusion_reason = reason
 
 
 def candidate_to_cluster_member(
@@ -741,6 +892,17 @@ def candidate_to_cluster_member(
     rep_kind = getattr(candidate, "report_kind", None) or classify_report_kind(title, summary)
     digest_flag = bool(getattr(candidate, "is_digest", False)) or is_digest_article(title)
     src_id = getattr(candidate, "source_id", "unknown") or "unknown"
+    excl_reason = getattr(candidate, "map_exclusion_reason", None)
+
+    art_item = {
+        "source_id": src_id,
+        "source_name": getattr(candidate, "source_name", src_id) or src_id,
+        "title": title,
+        "url": getattr(candidate, "url", None),
+        "published_at": pub_dt.strftime("%Y-%m-%dT%H:%M:%SZ") if pub_dt else None,
+        "severity": severity,
+        "report_kind": rep_kind,
+    }
 
     return ClusterMember(
         item_id=int(getattr(candidate, "record_id", 0) or 0),
@@ -762,4 +924,6 @@ def candidate_to_cluster_member(
         raw_obj=candidate,
         bigrams=extract_event_title_bigrams(title),
         weapons=extract_weapon_categories(title),
+        map_exclusion_reason=excl_reason,
+        articles=[art_item],
     )

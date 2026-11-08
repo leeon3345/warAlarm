@@ -242,6 +242,7 @@ def test_repository_list_active_map_incidents_7day_ttl_and_severity_filters(
             status=IncidentStatus.ACTIVE,
             first_observed_at=now - timedelta(hours=3),
             last_observed_at=now - timedelta(hours=2),
+            event_time=now - timedelta(hours=2),
             created_at=now - timedelta(hours=3),
             updated_at=now - timedelta(hours=2),
         )
@@ -256,6 +257,7 @@ def test_repository_list_active_map_incidents_7day_ttl_and_severity_filters(
             status=IncidentStatus.UPDATED,
             first_observed_at=now - timedelta(days=5, hours=2),
             last_observed_at=now - timedelta(days=5),
+            event_time=now - timedelta(days=5),
             created_at=now - timedelta(days=5),
             updated_at=now - timedelta(days=5),
         )
@@ -270,6 +272,7 @@ def test_repository_list_active_map_incidents_7day_ttl_and_severity_filters(
             status=IncidentStatus.ACTIVE,
             first_observed_at=now - timedelta(days=8, hours=1),
             last_observed_at=now - timedelta(days=8),
+            event_time=now - timedelta(days=8),
             created_at=now - timedelta(days=8),
             updated_at=now - timedelta(days=8),
         )
@@ -284,6 +287,7 @@ def test_repository_list_active_map_incidents_7day_ttl_and_severity_filters(
             status=IncidentStatus.ACTIVE,
             first_observed_at=now - timedelta(hours=1),
             last_observed_at=now - timedelta(hours=1),
+            event_time=now - timedelta(hours=1),
             created_at=now - timedelta(hours=1),
             updated_at=now - timedelta(hours=1),
         )
@@ -298,6 +302,7 @@ def test_repository_list_active_map_incidents_7day_ttl_and_severity_filters(
             status=IncidentStatus.RESOLVED,
             first_observed_at=now - timedelta(hours=6),
             last_observed_at=now - timedelta(hours=4),
+            event_time=now - timedelta(hours=4),
             created_at=now - timedelta(hours=6),
             updated_at=now - timedelta(hours=4),
         )
@@ -313,6 +318,7 @@ def test_repository_list_active_map_incidents_7day_ttl_and_severity_filters(
             status=IncidentStatus.ACTIVE,
             first_observed_at=now - timedelta(hours=1),
             last_observed_at=now - timedelta(hours=1),
+            event_time=now - timedelta(hours=1),
             created_at=now - timedelta(hours=1),
             updated_at=now - timedelta(hours=1),
         )
@@ -327,6 +333,7 @@ def test_repository_list_active_map_incidents_7day_ttl_and_severity_filters(
             status=IncidentStatus.ACTIVE,
             first_observed_at=now - timedelta(hours=1),
             last_observed_at=now - timedelta(hours=1),
+            event_time=now - timedelta(hours=1),
             created_at=now - timedelta(hours=1),
             updated_at=now - timedelta(hours=1),
         )
@@ -437,6 +444,7 @@ async def test_get_map_incidents_api_schema_and_latency(
             status=IncidentStatus.ACTIVE,
             first_observed_at=now - timedelta(hours=1),
             last_observed_at=now - timedelta(hours=1),
+            event_time=now - timedelta(hours=1),
             created_at=now - timedelta(hours=1),
             updated_at=now - timedelta(hours=1),
         )
@@ -478,6 +486,8 @@ async def test_get_map_incidents_api_schema_and_latency(
     assert feature.article_url == "https://www.dvidshub.net/news/550826/usfk-statement"
     assert feature.first_observed_at.endswith("Z")
     assert feature.last_observed_at.endswith("Z")
+    assert len(feature.articles) == 1
+    assert feature.articles[0].source_id == "us-dvidshub-rss"
 
     # Invalid severity query param returns 400 Bad Request
     bad_resp = await client.get("/api/v1/map/incidents?severity=not_a_severity")
@@ -499,6 +509,8 @@ async def test_dashboard_renders_leaflet_dark_map_and_popup_template(client: Asy
     assert "/api/v1/map/incidents" in html
     assert "pulse-red" in html
     assert "map-popup-card" in html
+    assert "popup-multi-source-badge" in html
+    assert "popup-articles-list" in html
     assert "원문 기사 바로보기 →" in html
 
 
@@ -648,6 +660,7 @@ async def test_map_incidents_api_clusters_followups_and_returns_unlocated_events
                 status=IncidentStatus.ACTIVE,
                 first_observed_at=ts,
                 last_observed_at=ts,
+                event_time=ts,
                 created_at=ts,
                 updated_at=ts,
             )
@@ -671,6 +684,7 @@ async def test_map_incidents_api_clusters_followups_and_returns_unlocated_events
                 status=IncidentStatus.ACTIVE,
                 first_observed_at=ts,
                 last_observed_at=ts,
+                event_time=ts,
                 created_at=ts,
                 updated_at=ts,
             )
@@ -738,6 +752,7 @@ async def test_b_double_prime_4_map_api_exposes_precision_needs_review_and_coord
                     status=IncidentStatus.ACTIVE,
                     first_observed_at=ts,
                     last_observed_at=ts,
+                    event_time=ts,
                     created_at=ts,
                     updated_at=ts,
                 )
