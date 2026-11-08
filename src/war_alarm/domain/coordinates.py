@@ -40,6 +40,15 @@ class GazetteerEntry:
         description: Brief tactical description.
         source: Coordinate provenance (e.g. 'official_gazetteer', 'wikidata/...', 'csis_missile_threat').
         needs_review: True if the launch/facility coordinate is an area approximation requiring operator review.
+        approved_en_labels: Operator-approved Wikidata English label(s) for this place, recorded verbatim.
+            `scripts/verify_gazetteer_wikidata.py` accepts a Q-ID whose ko label is missing ONLY when the
+            queried English label is an exact member of this tuple - no case folding, no whitespace
+            normalization, and never a romanization the script derived on its own.
+
+            Operator approval is required before adding an entry here. Approved so far (B'''-1):
+              - 연포 -> 'Yonpo Airfield'  (Q17055735, 0.105 km from the recorded coordinate)
+              - 온천 -> 'Onchon Air Base' (Q7092029,  0.878 km from the recorded coordinate)
+            Any further entry needs the same explicit approval, recorded in the commit that adds it.
     """
 
     name: str
@@ -50,6 +59,7 @@ class GazetteerEntry:
     description: str = ""
     source: str = "official_gazetteer"
     needs_review: bool = False
+    approved_en_labels: tuple[str, ...] = ()
 
 
 # 한반도 전구 전략 거점 가제티어 레지스트리 (WGS84)
@@ -200,10 +210,12 @@ KOREA_THEATER_GAZETTEER: dict[str, GazetteerEntry] = {
     "연포": GazetteerEntry(
         "연포", 39.7897, 127.5358, "military_site", "exact",
         "함남 함주군 연포 일대(구 연포비행장)", source="wikidata/Q17055735", needs_review=False,
+        approved_en_labels=("Yonpo Airfield",),
     ),
     "온천": GazetteerEntry(
         "온천", 38.9022, 125.2361, "military_site", "representative",
         "평남 온천군·온천비행장 일대", source="wikidata/Q7092029", needs_review=False,
+        approved_en_labels=("Onchon Air Base",),
     ),
     "장연": GazetteerEntry(
         "장연", 38.2508, 125.0961, "military_site", "representative",

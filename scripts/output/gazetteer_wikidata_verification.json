@@ -1,0 +1,764 @@
+{
+  "queried_at_utc": "2026-11-08T02:40:24+00:00",
+  "api": "https://www.wikidata.org/w/api.php",
+  "tolerance_km": {
+    "exact": 2.0,
+    "representative": 5.0
+  },
+  "results": [
+    {
+      "name": "군사분계선",
+      "recorded_qid": "Q331990",
+      "type": "military_site",
+      "precision": "area",
+      "recorded_coord": [
+        38.05,
+        127.0
+      ],
+      "wikidata_label_ko": "한반도 비무장 지대",
+      "wikidata_label_en": "Korean Demilitarized Zone",
+      "wikidata_coord": [
+        38.32,
+        127.2
+      ],
+      "distance_km": 34.741,
+      "tolerance_km": null,
+      "label_match": false,
+      "label_match_via": "none",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "REVIEW",
+      "reason": "area precision: a single P625 point cannot verify an area representative point"
+    },
+    {
+      "name": "평양",
+      "recorded_qid": "Q18808",
+      "type": "admin_north",
+      "precision": "representative",
+      "recorded_coord": [
+        39.0194,
+        125.7381
+      ],
+      "wikidata_label_ko": "평양시",
+      "wikidata_label_en": "Pyongyang",
+      "wikidata_coord": [
+        39.016666666666666,
+        125.7475
+      ],
+      "distance_km": 0.867,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.87km <= 5.0km"
+    },
+    {
+      "name": "평안북도",
+      "recorded_qid": "Q109348",
+      "type": "admin_north",
+      "precision": "representative",
+      "recorded_coord": [
+        40.1006,
+        124.3981
+      ],
+      "wikidata_label_ko": "평안북도",
+      "wikidata_label_en": "North Pyongan Province",
+      "wikidata_coord": [
+        40.1,
+        124.4
+      ],
+      "distance_km": 0.175,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.17km <= 5.0km"
+    },
+    {
+      "name": "황해남도",
+      "recorded_qid": "Q626052",
+      "type": "admin_north",
+      "precision": "representative",
+      "recorded_coord": [
+        38.0406,
+        125.7147
+      ],
+      "wikidata_label_ko": "황해남도",
+      "wikidata_label_en": "South Hwanghae Province",
+      "wikidata_coord": [
+        38.033333,
+        125.716667
+      ],
+      "distance_km": 0.826,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.83km <= 5.0km"
+    },
+    {
+      "name": "황해북도",
+      "recorded_qid": "Q109342",
+      "type": "admin_north",
+      "precision": "representative",
+      "recorded_coord": [
+        38.5072,
+        125.7558
+      ],
+      "wikidata_label_ko": "황해북도",
+      "wikidata_label_en": "North Hwanghae Province",
+      "wikidata_coord": [
+        38.506389,
+        125.759722
+      ],
+      "distance_km": 0.353,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.35km <= 5.0km"
+    },
+    {
+      "name": "자강도",
+      "recorded_qid": "Q272406",
+      "type": "admin_north",
+      "precision": "representative",
+      "recorded_coord": [
+        40.9695,
+        126.5852
+      ],
+      "wikidata_label_ko": "자강도",
+      "wikidata_label_en": "Chagang Province",
+      "wikidata_coord": [
+        40.970556,
+        126.5925
+      ],
+      "distance_km": 0.624,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.62km <= 5.0km"
+    },
+    {
+      "name": "라선",
+      "recorded_qid": "Q221734",
+      "type": "admin_north",
+      "precision": "representative",
+      "recorded_coord": [
+        42.345,
+        130.3844
+      ],
+      "wikidata_label_ko": "라선시",
+      "wikidata_label_en": "Rason",
+      "wikidata_coord": [
+        42.344444444444,
+        130.38444444444
+      ],
+      "distance_km": 0.062,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 2,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.06km <= 5.0km"
+    },
+    {
+      "name": "순안",
+      "recorded_qid": "Q491767",
+      "type": "military_site",
+      "precision": "exact",
+      "recorded_coord": [
+        39.2241,
+        125.6702
+      ],
+      "wikidata_label_ko": "평양 순안 국제공항",
+      "wikidata_label_en": "Pyongyang International Airport",
+      "wikidata_coord": [
+        39.223888888889,
+        125.67
+      ],
+      "distance_km": 0.029,
+      "tolerance_km": 2.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 2,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.03km <= 2.0km"
+    },
+    {
+      "name": "동창리",
+      "recorded_qid": "Q377158",
+      "type": "military_site",
+      "precision": "exact",
+      "recorded_coord": [
+        39.6601,
+        124.7053
+      ],
+      "wikidata_label_ko": "서해 위성 발사장",
+      "wikidata_label_en": "Sohae Satellite Launching Station",
+      "wikidata_coord": [
+        39.660075,
+        124.705294
+      ],
+      "distance_km": 0.003,
+      "tolerance_km": 2.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": null,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.00km <= 2.0km"
+    },
+    {
+      "name": "풍계리",
+      "recorded_qid": "Q16256499",
+      "type": "military_site",
+      "precision": "exact",
+      "recorded_coord": [
+        41.2797,
+        129.0869
+      ],
+      "wikidata_label_ko": "풍계리",
+      "wikidata_label_en": "Punggye-ri",
+      "wikidata_coord": [
+        41.278347,
+        129.087027
+      ],
+      "distance_km": 0.151,
+      "tolerance_km": 2.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.15km <= 2.0km"
+    },
+    {
+      "name": "영변",
+      "recorded_qid": "Q499004",
+      "type": "military_site",
+      "precision": "exact",
+      "recorded_coord": [
+        39.7958,
+        125.7547
+      ],
+      "wikidata_label_ko": "녕변 원자력 연구소",
+      "wikidata_label_en": "Yongbyon Nuclear Scientific Research Center",
+      "wikidata_coord": [
+        39.8,
+        125.75
+      ],
+      "distance_km": 0.616,
+      "tolerance_km": 2.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": null,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.62km <= 2.0km"
+    },
+    {
+      "name": "원산",
+      "recorded_qid": "Q109374",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        39.1672,
+        127.4856
+      ],
+      "wikidata_label_ko": "원산시",
+      "wikidata_label_en": "Wonsan",
+      "wikidata_coord": [
+        39.1475,
+        127.44611111111
+      ],
+      "distance_km": 4.049,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 4.05km <= 5.0km"
+    },
+    {
+      "name": "선덕",
+      "recorded_qid": "Q708499",
+      "type": "military_site",
+      "precision": "exact",
+      "recorded_coord": [
+        39.7475,
+        127.4739
+      ],
+      "wikidata_label_ko": "선덕비행장",
+      "wikidata_label_en": "Sondok Airport",
+      "wikidata_coord": [
+        39.747333333333,
+        127.47461111111
+      ],
+      "distance_km": 0.064,
+      "tolerance_km": 2.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 8,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.06km <= 2.0km"
+    },
+    {
+      "name": "연포",
+      "recorded_qid": "Q17055735",
+      "type": "military_site",
+      "precision": "exact",
+      "recorded_coord": [
+        39.7897,
+        127.5358
+      ],
+      "wikidata_label_ko": null,
+      "wikidata_label_en": "Yonpo Airfield",
+      "wikidata_coord": [
+        39.790555555556,
+        127.53527777778
+      ],
+      "distance_km": 0.105,
+      "tolerance_km": 2.0,
+      "label_match": true,
+      "label_match_via": "approved_en_label",
+      "approved_en_labels": [
+        "Yonpo Airfield"
+      ],
+      "search_rank_ko": null,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via approved_en_label, 0.11km <= 2.0km"
+    },
+    {
+      "name": "온천",
+      "recorded_qid": "Q7092029",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        38.9022,
+        125.2361
+      ],
+      "wikidata_label_ko": null,
+      "wikidata_label_en": "Onchon Air Base",
+      "wikidata_coord": [
+        38.9095,
+        125.23222222
+      ],
+      "distance_km": 0.878,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "approved_en_label",
+      "approved_en_labels": [
+        "Onchon Air Base"
+      ],
+      "search_rank_ko": null,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via approved_en_label, 0.88km <= 5.0km"
+    },
+    {
+      "name": "삭주",
+      "recorded_qid": "Q225068",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        40.3917,
+        125.0489
+      ],
+      "wikidata_label_ko": "삭주군",
+      "wikidata_label_en": "Sakchu County",
+      "wikidata_coord": [
+        40.388135,
+        125.044756
+      ],
+      "distance_km": 0.529,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 2,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.53km <= 5.0km"
+    },
+    {
+      "name": "구성",
+      "recorded_qid": "Q431845",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        39.9814,
+        125.25
+      ],
+      "wikidata_label_ko": "구성시",
+      "wikidata_label_en": "Kusong",
+      "wikidata_coord": [
+        39.97919,
+        125.25206
+      ],
+      "distance_km": 0.302,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 9,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.30km <= 5.0km"
+    },
+    {
+      "name": "태천",
+      "recorded_qid": "Q706060",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        39.9261,
+        125.4831
+      ],
+      "wikidata_label_ko": "태천군",
+      "wikidata_label_en": "Taechon County",
+      "wikidata_coord": [
+        39.921,
+        125.494
+      ],
+      "distance_km": 1.089,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 1.09km <= 5.0km"
+    },
+    {
+      "name": "무수단리",
+      "recorded_qid": "Q136547814",
+      "type": "military_site",
+      "precision": "exact",
+      "recorded_coord": [
+        40.8556,
+        129.6658
+      ],
+      "wikidata_label_ko": "동해위성발사장",
+      "wikidata_label_en": "Tonghae Satellite Launching Ground",
+      "wikidata_coord": [
+        40.85583333333334,
+        129.66583333333332
+      ],
+      "distance_km": 0.026,
+      "tolerance_km": 2.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 2,
+      "search_rank_en": 2,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.03km <= 2.0km"
+    },
+    {
+      "name": "강계",
+      "recorded_qid": "Q489825",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        40.9695,
+        126.5852
+      ],
+      "wikidata_label_ko": "강계시",
+      "wikidata_label_en": "Kanggye",
+      "wikidata_coord": [
+        40.966666666667,
+        126.6
+      ],
+      "distance_km": 1.282,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 1.28km <= 5.0km"
+    },
+    {
+      "name": "삼지연",
+      "recorded_qid": "Q700618",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        41.8058,
+        128.3136
+      ],
+      "wikidata_label_ko": "삼지연시",
+      "wikidata_label_en": "Samjiyon",
+      "wikidata_coord": [
+        41.8,
+        128.31666666667
+      ],
+      "distance_km": 0.693,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 2,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.69km <= 5.0km"
+    },
+    {
+      "name": "김책",
+      "recorded_qid": "Q714873",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        40.6689,
+        129.1897
+      ],
+      "wikidata_label_ko": "김책시",
+      "wikidata_label_en": "Kimchaek",
+      "wikidata_coord": [
+        40.667777777778,
+        129.1975
+      ],
+      "distance_km": 0.67,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 2,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.67km <= 5.0km"
+    },
+    {
+      "name": "청진",
+      "recorded_qid": "Q109336",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        41.7956,
+        129.7758
+      ],
+      "wikidata_label_ko": "청진시",
+      "wikidata_label_en": "Chongjin",
+      "wikidata_coord": [
+        41.78333333333333,
+        129.78333333333333
+      ],
+      "distance_km": 1.5,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 3,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 1.50km <= 5.0km"
+    },
+    {
+      "name": "곡산",
+      "recorded_qid": "Q213406",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        38.7819,
+        126.6664
+      ],
+      "wikidata_label_ko": "곡산군",
+      "wikidata_label_en": "Koksan County",
+      "wikidata_coord": [
+        38.785,
+        126.668
+      ],
+      "distance_km": 0.372,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.37km <= 5.0km"
+    },
+    {
+      "name": "중화",
+      "recorded_qid": "Q704949",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        38.8644,
+        125.8031
+      ],
+      "wikidata_label_ko": "중화군",
+      "wikidata_label_en": "Chunghwa County",
+      "wikidata_coord": [
+        38.85917,
+        125.82889
+      ],
+      "distance_km": 2.307,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": null,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 2.31km <= 5.0km"
+    },
+    {
+      "name": "통천",
+      "recorded_qid": "Q487587",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        38.9536,
+        127.8917
+      ],
+      "wikidata_label_ko": "통천군",
+      "wikidata_label_en": "Tongchon County",
+      "wikidata_coord": [
+        38.95397,
+        127.89096
+      ],
+      "distance_km": 0.076,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 2,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.08km <= 5.0km"
+    },
+    {
+      "name": "개성",
+      "recorded_qid": "Q109079",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        37.9708,
+        126.5519
+      ],
+      "wikidata_label_ko": "개성시",
+      "wikidata_label_en": "Kaesong",
+      "wikidata_coord": [
+        37.971666666666664,
+        126.55277777777778
+      ],
+      "distance_km": 0.123,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.12km <= 5.0km"
+    },
+    {
+      "name": "남포",
+      "recorded_qid": "Q109386",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        38.7375,
+        125.4078
+      ],
+      "wikidata_label_ko": "남포시",
+      "wikidata_label_en": "Nampo",
+      "wikidata_coord": [
+        38.733333333333,
+        125.4
+      ],
+      "distance_km": 0.82,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.82km <= 5.0km"
+    },
+    {
+      "name": "해주",
+      "recorded_qid": "Q714865",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        38.0406,
+        125.7147
+      ],
+      "wikidata_label_ko": "해주시",
+      "wikidata_label_en": "Haeju",
+      "wikidata_coord": [
+        38.033333333333,
+        125.71666666667
+      ],
+      "distance_km": 0.826,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 0.83km <= 5.0km"
+    },
+    {
+      "name": "장산곶",
+      "recorded_qid": "Q5046800",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        38.1333,
+        124.6667
+      ],
+      "wikidata_label_ko": "장산곶",
+      "wikidata_label_en": "Changsan Got",
+      "wikidata_coord": [
+        38.130555555556,
+        124.65
+      ],
+      "distance_km": 1.492,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
+      "search_rank_ko": 1,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via ko_label, 1.49km <= 5.0km"
+    }
+  ]
+}

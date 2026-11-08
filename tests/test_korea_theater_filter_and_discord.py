@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import BigInteger, Integer, create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -58,6 +58,34 @@ def sqlite_session_factory() -> Iterator[sessionmaker[Session]]:
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
     yield factory
     engine.dispose()
+
+
+@pytest.fixture()
+def sqlite_autoincrement_session_factory() -> Iterator[sessionmaker[Session]]:
+    """Like `sqlite_session_factory`, but with BigInteger PKs mapped to Integer.
+
+    SQLite only autoincrements INTEGER PRIMARY KEY columns, so repository helpers that insert
+    rows without an explicit id (event_assessments, alert_outbox) need this variant.
+    """
+    modified: list[tuple[Any, Any]] = []
+    for table in Base.metadata.tables.values():
+        for col in table.columns:
+            if isinstance(col.type, BigInteger) and "sqlite" not in getattr(col.type, "_variant_mapping", {}):
+                modified.append((col, col.type))
+                col.type = col.type.with_variant(Integer, "sqlite")
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    try:
+        yield factory
+    finally:
+        engine.dispose()
+        for col, original in modified:
+            col.type = original
 
 
 def _make_candidate(
@@ -397,3 +425,329 @@ def test_resolve_first_article_url_orders_by_earliest_link(
 
         resolved_url = _resolve_first_article_url(inc, fallback="https://fallback.com")
         assert resolved_url == "https://news.example.com/original-article-1"
+
+
+# ---------------------------------------------------------------------------
+# B'''-2: OPERATOR_REVIEW is dispatched over the existing Discord webhook
+# ---------------------------------------------------------------------------
+R008_REASON = (
+    "[R008] 사건 기사 미수집 가능성, 확인 필요 "
+    "(reaction/analysis 단독 수신, URGENT/STANDARD 발송 보류; Max Severity: critical due to Record 1: 탄도미사일)"
+)
+
+
+def _bt2_decision(
+    incident_id: int,
+    *,
+    rule_id: str,
+    action: AssessmentAction,
+    severity: SeverityLevel = SeverityLevel.CRITICAL,
+    verification: VerificationStatus = VerificationStatus.OFFICIAL_CONFIRMED,
+    reason: str = R008_REASON,
+    event_records: int = 0,
+) -> AssessmentDecision:
+    return AssessmentDecision(
+        incident_id=incident_id,
+        rule_id=rule_id,
+        rule_version="T05-matrix:v1",
+        verification_status=verification,
+        severity=severity,
+        action=action,
+        decision_reason=reason,
+        matched_conditions={"event_records_count": event_records},
+        assessed_at=NOW,
+    )
+
+
+def _bt2_seed_incident(session: Session, *, title: str, record_id: int = 201) -> Incident:
+    """Create one Source + SourceRecord + Incident + link so outbox rows have real FK targets.
+
+    Ids are explicit because the in-memory SQLite engine does not autoincrement the
+    BigInteger primary keys.
+    """
+    if session.get(Source, "kr-yonhap-nk-rss") is None:
+        session.add(
+            Source(
+                id="kr-yonhap-nk-rss",
+                name="연합뉴스 북한",
+                url="https://www.yna.co.kr/rss/northkorea.xml",
+                source_type=SourceType.OFFICIAL_FEED,
+                parser_type=ParserType.RSS_ATOM,
+                poll_interval_seconds=300,
+                is_enabled=True,
+                is_official=True,
+                created_at=NOW,
+            )
+        )
+        ensure_source_state(session, "kr-yonhap-nk-rss")
+        session.flush()
+
+    record = SourceRecord(
+        id=record_id,
+        source_id="kr-yonhap-nk-rss",
+        external_id=f"bt2-{record_id}",
+        url=f"https://www.yna.co.kr/view/bt2-{record_id}",
+        title=title,
+        body_or_summary="국방부는 북한의 탄도미사일 발사를 강력히 규탄한다고 밝혔다.",
+        published_at=NOW - timedelta(minutes=10),
+        observed_at=NOW,
+        dedupe_key=f"dedupe-bt2-{record_id}",
+    )
+    session.add(record)
+
+    incident = Incident(
+        id=record_id,
+        representative_title=title,
+        summary="국방부는 북한의 탄도미사일 발사를 강력히 규탄한다고 밝혔다.",
+        incident_type="missile",
+        region=None,
+        report_kind="reaction",
+        severity=SeverityLevel.CRITICAL,
+        verification_status=VerificationStatus.OFFICIAL_CONFIRMED,
+        status=IncidentStatus.ACTIVE,
+        first_observed_at=NOW,
+        last_observed_at=NOW,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+    session.add(incident)
+    session.flush()
+
+    link = IncidentSource(
+        id=record_id,
+        incident_id=incident.id,
+        source_record_id=record.id,
+        link_reason="{}",
+        linked_at=NOW,
+    )
+    session.add(link)
+    incident.source_links.append(link)
+    session.flush()
+    return incident
+
+
+def test_b_triple_prime_2_reaction_only_r008_enqueues_one_operator_review_row(
+    sqlite_autoincrement_session_factory: sessionmaker[Session],
+) -> None:
+    """B'''-2 #1: a reaction-only R008 incident enqueues exactly one AlertOutbox row,
+    with action=operator_review, over the configured Discord channel.
+    """
+    from war_alarm.engine.service import build_alert_inputs
+
+    with sqlite_autoincrement_session_factory() as session:
+        incident = _bt2_seed_incident(session, title='국방부 "北 도발 강력 규탄"…단호 대응 천명')
+        decision = _bt2_decision(incident.id, rule_id="R008", action=AssessmentAction.OPERATOR_REVIEW)
+
+        token = compute_escalation_identifier(None, None, None, decision)
+        assert token == "review:R008:critical"
+
+        alert_inputs = build_alert_inputs(
+            decision=decision,
+            incident=incident,
+            escalation_token=token,
+            alert_channels=["discord"],
+            candidate_url=None,
+            candidate_summary=None,
+            record_id=1,
+        )
+        assert len(alert_inputs) == 1
+        assert alert_inputs[0].channel == "discord"
+        assert alert_inputs[0].action == AssessmentAction.OPERATOR_REVIEW
+        assert alert_inputs[0].change_identifier == "review:R008:critical"
+
+        _assessment, outbox_rows = record_assessment_and_enqueue_alerts(
+            session, decision=decision, alert_inputs=alert_inputs, now=NOW
+        )
+        session.commit()
+
+        assert len(outbox_rows) == 1
+        persisted = list(session.scalars(select(AlertOutbox)).all())
+        assert len(persisted) == 1
+        assert persisted[0].channel == "discord"
+        # AlertOutbox stores the action inside the payload and the idempotency key.
+        assert persisted[0].payload["action"] == "operator_review"
+        assert persisted[0].payload["change_identifier"] == "review:R008:critical"
+        assert "review:R008:critical" in persisted[0].idempotency_key
+        assert "사건 기사 미수집 가능성, 확인 필요" in persisted[0].payload["decision_reason"]
+
+
+def test_b_triple_prime_2_further_reaction_articles_add_no_second_review_row(
+    sqlite_autoincrement_session_factory: sessionmaker[Session],
+) -> None:
+    """B'''-2 #2: re-assessing the same incident while it is already under operator review
+    produces no additional outbox row.
+    """
+    from war_alarm.engine.service import build_alert_inputs
+
+    with sqlite_autoincrement_session_factory() as session:
+        incident = _bt2_seed_incident(session, title='국방부 "北 도발 강력 규탄"…단호 대응 천명')
+        first = _bt2_decision(incident.id, rule_id="R008", action=AssessmentAction.OPERATOR_REVIEW)
+        first_token = compute_escalation_identifier(None, None, None, first)
+        record_assessment_and_enqueue_alerts(
+            session,
+            decision=first,
+            alert_inputs=build_alert_inputs(
+                decision=first,
+                incident=incident,
+                escalation_token=first_token,
+                alert_channels=["discord"],
+            ),
+            now=NOW,
+        )
+        session.commit()
+        assert len(list(session.scalars(select(AlertOutbox)).all())) == 1
+
+        # Two more reaction articles arrive; the decision is unchanged and the previous
+        # action was already OPERATOR_REVIEW, so the gate suppresses the notification.
+        second = _bt2_decision(incident.id, rule_id="R008", action=AssessmentAction.OPERATOR_REVIEW)
+        second_token = compute_escalation_identifier(
+            first.severity, first.verification_status, AssessmentAction.OPERATOR_REVIEW, second
+        )
+        assert second_token is None
+        second_inputs = build_alert_inputs(
+            decision=second,
+            incident=incident,
+            escalation_token=second_token,
+            alert_channels=["discord"],
+        )
+        assert second_inputs == []
+
+        record_assessment_and_enqueue_alerts(
+            session, decision=second, alert_inputs=second_inputs, now=NOW + timedelta(minutes=5)
+        )
+        session.commit()
+        assert len(list(session.scalars(select(AlertOutbox)).all())) == 1, "review ping must fire once"
+
+
+def test_b_triple_prime_2_promotion_to_r001_adds_one_urgent_row(
+    sqlite_autoincrement_session_factory: sessionmaker[Session],
+) -> None:
+    """B'''-2 #3: once an event article links in and the incident is promoted to R001,
+    one urgent_alert row is added on top of the earlier operator_review row.
+    """
+    from war_alarm.engine.service import build_alert_inputs
+
+    with sqlite_autoincrement_session_factory() as session:
+        incident = _bt2_seed_incident(session, title='국방부 "北 도발 강력 규탄"…단호 대응 천명')
+        review = _bt2_decision(incident.id, rule_id="R008", action=AssessmentAction.OPERATOR_REVIEW)
+        record_assessment_and_enqueue_alerts(
+            session,
+            decision=review,
+            alert_inputs=build_alert_inputs(
+                decision=review,
+                incident=incident,
+                escalation_token=compute_escalation_identifier(None, None, None, review),
+                alert_channels=["discord"],
+            ),
+            now=NOW,
+        )
+        session.commit()
+
+        promoted = _bt2_decision(
+            incident.id,
+            rule_id="R001",
+            action=AssessmentAction.URGENT_ALERT,
+            reason="[R001] Official confirmed critical crisis: urgent alert dispatched.",
+            event_records=1,
+        )
+        # Escalation condition 0 in compute_escalation_identifier: OPERATOR_REVIEW -> URGENT_ALERT.
+        promo_token = compute_escalation_identifier(
+            review.severity, review.verification_status, AssessmentAction.OPERATOR_REVIEW, promoted
+        )
+        assert promo_token == "escalation:operator_review->urgent_alert:critical/official_confirmed"
+
+        record_assessment_and_enqueue_alerts(
+            session,
+            decision=promoted,
+            alert_inputs=build_alert_inputs(
+                decision=promoted,
+                incident=incident,
+                escalation_token=promo_token,
+                alert_channels=["discord"],
+            ),
+            now=NOW + timedelta(minutes=30),
+        )
+        session.commit()
+
+        rows = sorted(session.scalars(select(AlertOutbox)).all(), key=lambda r: r.id)
+        assert [r.payload["action"] for r in rows] == ["operator_review", "urgent_alert"]
+        assert len(rows) == 2
+        assert rows[1].payload["change_identifier"] == promo_token
+
+
+def test_b_triple_prime_2_discord_payload_renders_review_label_and_reason() -> None:
+    """B'''-2 #4: the Discord webhook body carries the '운영자 검토 요청' label and '확인 필요'."""
+    msg = AlertMessage(
+        outbox_id=11,
+        incident_id=77,
+        channel="discord",
+        idempotency_key="outbox-77-review",
+        title='국방부 "北 도발 강력 규탄"…단호 대응 천명',
+        severity="critical",
+        verification="official_confirmed",
+        action="operator_review",
+        region=None,
+        change_identifier="review:R008:critical",
+        decision_reason=R008_REASON,
+        url="https://www.yna.co.kr/view/bt2-1",
+        summary="국방부는 북한의 탄도미사일 발사를 강력히 규탄한다고 밝혔다.",
+    )
+    assert msg.action_label == "운영자 검토 요청"
+
+    payload = DiscordWebhookAdapter(
+        webhook_url="https://discord.com/api/webhooks/999/dummy_token"
+    )._build_payload(msg)
+
+    assert payload["content"].startswith(f"[운영자 검토 요청 | {msg.verification_label}]")
+    assert payload["content"].startswith("[운영자 검토 요청 | ")
+    embed = payload["embeds"][0]
+    assert embed["title"].startswith("[운영자 검토 요청]")
+    reason_fields = [f for f in embed.get("fields", []) if f.get("name") == "판정 근거"]
+    assert len(reason_fields) == 1
+    assert "사건 기사 미수집 가능성, 확인 필요" in reason_fields[0]["value"]
+    assert "확인 필요" in embed["footer"]["text"]
+
+    # The plain-text renderer used by the non-embed channels carries the same wording.
+    plain = msg.format_plain_text()
+    assert plain.startswith(f"[운영자 검토 요청 | {msg.verification_label}]")
+    assert "확인 필요" in plain
+
+
+def test_b_triple_prime_2_unconfigured_channel_raises_for_operator_review(
+    sqlite_autoincrement_session_factory: sessionmaker[Session],
+) -> None:
+    """B'''-2 #5: an R008 review notification with no configured channel raises, exactly like
+    an urgent alert would. A review ping is never silently dropped.
+    """
+    from war_alarm.engine.base import UnconfiguredAlertChannelError
+    from war_alarm.engine.service import build_alert_inputs
+
+    with sqlite_autoincrement_session_factory() as session:
+        incident = _bt2_seed_incident(session, title='국방부 "北 도발 강력 규탄"…단호 대응 천명')
+        decision = _bt2_decision(incident.id, rule_id="R008", action=AssessmentAction.OPERATOR_REVIEW)
+        token = compute_escalation_identifier(None, None, None, decision)
+
+        with pytest.raises(UnconfiguredAlertChannelError) as exc_info:
+            build_alert_inputs(
+                decision=decision,
+                incident=incident,
+                escalation_token=token,
+                alert_channels=[],
+                record_id=42,
+            )
+        assert "operator_review" in str(exc_info.value)
+        assert exc_info.value.record_id == 42
+
+        # LOG_ONLY still produces no rows and therefore never raises.
+        log_only = _bt2_decision(
+            incident.id,
+            rule_id="R005",
+            action=AssessmentAction.LOG_ONLY,
+            severity=SeverityLevel.CAUTION,
+            verification=VerificationStatus.SINGLE_SOURCE,
+            reason="[R005] Non-event reaction/analysis record logged only",
+        )
+        assert compute_escalation_identifier(None, None, None, log_only) is None
+        assert build_alert_inputs(
+            decision=log_only, incident=incident, escalation_token=None, alert_channels=[]
+        ) == []

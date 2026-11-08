@@ -1,0 +1,41 @@
+================================================================================================
+1. Write-time grouping: IncidentLinker on the 83-article fixture
+================================================================================================
+  - SQLite DB: /var/folders/lt/ylxzfyn53rzcwb91hmktm0b00000gn/T/warAlarm-b5-l5uu983d/b_double_prime_5.sqlite3
+  - source_records: 83   incidents: 80
+  - Incidents holding more than one article: 3
+    * Incident 34: items=['#49', '#50'] | type=general_alert | region=평양 | map_eligible=False | "北김성남 비서 방중"…中5중전회 후 고위급 교류 속도 주목(종합)
+    * Incident 48: items=['#34', '#35'] | type=missile | region=동해 | map_eligible=True | 北, 美중간선거 당일 '대화 선택지' 언급하더니 '미사일 도발'(종합2보)
+    * Incident 58: items=['#23', '#24'] | type=missile | region=동해 | map_eligible=True | 北 "신형 대공미사일 시험…장거리순항미사일 비행장 타격훈련"(종합2보)
+
+================================================================================================
+2. Read-time grouping: EventClusterer via query_clustered_map_incidents_and_unlocated
+================================================================================================
+  - located map clusters: 2   unlocated event clusters: 4
+    * [located] cluster anchored on Incident 58: region=동해 | article_count=3 | 北 "신형 대공미사일 시험…장거리순항미사일 비행장 타격훈련"(종합2보)
+    * [located] cluster anchored on Incident 48: region=동해 | article_count=3 | 北, 美중간선거 당일 '대화 선택지' 언급하더니 '미사일 도발'(종합2보)
+    * [unlocated] cluster anchored on Incident 31: region=위치 미상 | article_count=2 | 北, 또 집속탄 시험…이번엔 순항미사일 '수직타격' 능력도 과시(종합)
+    * [unlocated] cluster anchored on Incident 18: region=위치 미상 | article_count=1 | [영상] 北, 이번엔 '강철비' 집속탄두 시험…대남 위협 강화
+    * [unlocated] cluster anchored on Incident 11: region=위치 미상 | article_count=1 | '축구장 18개 면적' 초토화…北, 집속탄두 위력 과시(종합2보)
+    * [unlocated] cluster anchored on Incident 7: region=위치 미상 | article_count=2 | 北, 전술탄도미사일 집속탄두 위력시험…"13㏊ 초토화"(종합)
+
+================================================================================================
+3. Divergence between the two units
+================================================================================================
+  (A) Map clusters that merge SEVERAL linker Incidents: 4
+    * [located] cluster 58: cluster article_count=3 but anchor Incident holds only 2 (['#23', '#24']) | 北 "신형 대공미사일 시험…장거리순항미사일 비행장 타격훈련"(종합2보)
+    * [located] cluster 48: cluster article_count=3 but anchor Incident holds only 2 (['#34', '#35']) | 北, 美중간선거 당일 '대화 선택지' 언급하더니 '미사일 도발'(종합2보)
+    * [unlocated] cluster 31: cluster article_count=2 but anchor Incident holds only 1 (['#53']) | 北, 또 집속탄 시험…이번엔 순항미사일 '수직타격' 능력도 과시(종합)
+    * [unlocated] cluster 7: cluster article_count=2 but anchor Incident holds only 1 (['#77']) | 北, 전술탄도미사일 집속탄두 위력시험…"13㏊ 초토화"(종합)
+
+  (B) Map-relevant Incidents that are NOT a cluster anchor (absorbed into another cluster, so they have no marker of their own): 4
+    * Incident 5: items=['#79'] | region=None | 北, 전술탄도미사일 집속탄두 위력시험…"13ha 초토화"
+    * Incident 26: items=['#58'] | region=None | 北, 순항미사일 집속탄두 위력·수직타격 시험…"5∼6㏊ 초토화"
+    * Incident 44: items=['#39'] | region=동해 | 軍 "北, 동해상으로 미상발사체 발사"…탄도미사일이면 나흘만
+    * Incident 55: items=['#27'] | region=None | 北 "어제 신형 대공미사일 시험발사…장거리순항미사일 훈련도"
+
+  (C) Counting summary: linker Incidents=80, map-relevant Incidents=10, map clusters=6
+      Every read of the map recomputes the clustering; nothing about it is stored, so a
+      cluster has no id, no history, and cannot be referenced by an alert or an operator.
+
+  (temporary database removed; pass --keep-db to retain it)

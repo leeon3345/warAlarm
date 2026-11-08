@@ -259,9 +259,18 @@ def compute_escalation_identifier(
 
     Returns:
         - "initial" if this is the first alertable assessment for the incident
+        - "review:<rule_id>:<severity>" for the first OPERATOR_REVIEW assessment (B'''-2)
         - "escalation:..." if severity increased, verification upgraded, or action escalated
         - None if no significant escalation occurred (suppressing duplicate alert per R007)
     """
+    # B'''-2: OPERATOR_REVIEW is dispatched as a "확인 필요" notification, exactly once per
+    # incident. An incident that is already under operator review never notifies again, so
+    # further reaction/analysis articles cannot produce a second review ping.
+    if new_decision.action == AssessmentAction.OPERATOR_REVIEW:
+        if prev_action == AssessmentAction.OPERATOR_REVIEW:
+            return None
+        return f"review:{new_decision.rule_id}:{new_decision.severity.value}"
+
     if new_decision.action not in (AssessmentAction.URGENT_ALERT, AssessmentAction.STANDARD_ALERT):
         return None
 

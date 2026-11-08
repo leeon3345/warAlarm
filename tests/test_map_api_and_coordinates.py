@@ -621,17 +621,23 @@ async def test_map_incidents_api_clusters_followups_and_returns_unlocated_events
         session.add(src)
         session.flush()
 
-        # 1. Six cluster-munitions test articles (no specific location -> 1 cluster in unlocated_events)
+        # 1. The 6 cluster-munition articles from the Yonhap-83 fixture.
+        #    Measured ground truth (B''-2): these are TWO different events, not one.
+        #      - 11/1 tactical BALLISTIC missile cluster warhead ("13ha"): #79, #77, #73, #66
+        #      - 11/3 CRUISE missile cluster warhead / vertical strike ("5~6ha"): #58, #53
+        #    Real titles and real pubDate offsets (from #79) are used so the API-level
+        #    expectation matches the measured pipeline behaviour.
+        munition_base = now - timedelta(hours=80)
         cluster_titles = [
-            "북한 미사일총국 중요 무장장비 시험 진행…집속탄 시험발사",
-            "북한 미사일총국 중요 무장장비 시험…집속탄두 위력 확인(종합)",
-            "[영상] 북한, 1천ｍ 상공서 자탄 200발 우르르…집속탄두 시험 공개",
-            "합참 北 집속탄두 미사일 지난 주말 시험발사…추적감시 중",
-            "합참 北 집속탄두 미사일 지난 주말 시험발사…러 기술이전 가능성(종합)",
-            "[영상] 러에 배웠나…북한, 이번엔 한국 전역 사정권 집속탄 시험발사",
+            (79, timedelta(0), '北, 전술탄도미사일 집속탄두 위력시험…"13ha 초토화"'),
+            (77, timedelta(hours=2, minutes=20, seconds=55), '北, 전술탄도미사일 집속탄두 위력시험…"13㏊ 초토화"(종합)'),
+            (73, timedelta(hours=14, minutes=1, seconds=15), "'축구장 18개 면적' 초토화…北, 집속탄두 위력 과시(종합2보)"),
+            (66, timedelta(hours=29, minutes=36, seconds=19), "[영상] 北, 이번엔 '강철비' 집속탄두 시험…대남 위협 강화"),
+            (58, timedelta(hours=48, minutes=21, seconds=40), '北, 순항미사일 집속탄두 위력·수직타격 시험…"5∼6㏊ 초토화"'),
+            (53, timedelta(hours=53, minutes=3, seconds=45), "北, 또 집속탄 시험…이번엔 순항미사일 '수직타격' 능력도 과시(종합)"),
         ]
-        for idx, t in enumerate(cluster_titles):
-            ts = now - timedelta(hours=30) + timedelta(minutes=idx * 25)
+        for _item_no, offset, t in cluster_titles:
+            ts = munition_base + offset
             inc = Incident(
                 representative_title=t,
                 summary=t,
@@ -685,14 +691,82 @@ async def test_map_incidents_api_clusters_followups_and_returns_unlocated_events
     assert marker.source_count == 1
     assert "종합2보" in marker.title
 
-    # 6 cluster-munitions articles collapsed into 1 item in unlocated_events
-    assert len(payload.unlocated_events) == 1
-    unloc = payload.unlocated_events[0]
-    assert unloc.map_exclusion_reason == "location_unknown"
-    assert unloc.region == "위치 미상"
-    assert unloc.article_count == 6
-    assert unloc.source_count == 1
-    assert "종합" in unloc.title
+    # The 6 cluster-munition articles are two different events, so they must NOT collapse into
+    # one unlocated item. Measured result: 4 unlocated clusters -> {#79,#77}, {#73}, {#66}, {#58,#53}.
+    assert len(payload.unlocated_events) == 4
+    assert all(u.map_exclusion_reason == "location_unknown" for u in payload.unlocated_events)
+    assert all(u.region == "위치 미상" for u in payload.unlocated_events)
+    assert sorted(u.article_count for u in payload.unlocated_events) == [1, 1, 2, 2]
+    assert all(u.source_count == 1 for u in payload.unlocated_events)
+    # The 11/1 ballistic test and the 11/3 cruise test each keep their own representative headline.
+    unloc_titles = [u.title for u in payload.unlocated_events]
+    assert any("전술탄도미사일 집속탄두 위력시험" in t and "(종합)" in t for t in unloc_titles), unloc_titles
+    assert any("순항미사일" in t and "수직타격" in t for t in unloc_titles), unloc_titles
 
 
 
+
+
+@pytest.mark.anyio
+async def test_b_double_prime_4_map_api_exposes_precision_needs_review_and_coord_source(
+    client: AsyncClient,
+    session_factory: sessionmaker[Session],
+) -> None:
+    """B''-4: every incidents[] item carries precision / needs_review / coord_source,
+    and an incident resolved to an unverified gazetteer coordinate comes down with
+    needs_review=True so the dashboard can mark the marker as unverified.
+    """
+    now = utc_now()
+    # ('신포' has no verified provenance (source='unverified', needs_review=True);
+    #  '오산 공군기지' is an exact official_gazetteer point; '평양' is a PASS-verified Wikidata point.)
+    regions = [
+        ("함남 신포 잠수함 기지 활동 징후", "신포", "representative", True, "unverified"),
+        ("오산기지 경보 발령", "오산 공군기지", "exact", False, "official_gazetteer"),
+        ("평양 일대 미사일 발사", "평양", "representative", False, "wikidata/Q18808"),
+    ]
+    with session_factory() as session:
+        for idx, (title, region, _prec, _review, _src) in enumerate(regions):
+            ts = now - timedelta(hours=idx + 1)
+            session.add(
+                Incident(
+                    representative_title=title,
+                    summary=title,
+                    incident_type="missile",
+                    region=region,
+                    severity=SeverityLevel.CRITICAL,
+                    verification_status=VerificationStatus.SINGLE_SOURCE,
+                    status=IncidentStatus.ACTIVE,
+                    first_observed_at=ts,
+                    last_observed_at=ts,
+                    created_at=ts,
+                    updated_at=ts,
+                )
+            )
+        session.commit()
+
+    resp = await client.get("/api/v1/map/incidents")
+    assert resp.status_code == 200
+    raw = resp.json()
+
+    # 1. The three B''-4 fields are present on the wire for every marker (not just defaulted
+    #    in by the pydantic model after validation).
+    assert raw["incidents"], raw
+    for item in raw["incidents"]:
+        for field in ("precision", "needs_review", "coord_source"):
+            assert field in item, f"{field} missing from map API incident payload: {sorted(item)}"
+
+    payload = MapIncidentsResponse.model_validate(raw)
+    by_region = {feature.region: feature for feature in payload.incidents}
+    assert set(by_region) == {"신포", "오산 공군기지", "평양"}, sorted(by_region)
+
+    for _title, region, precision, needs_review, coord_source in regions:
+        feature: GeoIncidentFeature = by_region[region]
+        assert feature.precision == precision, f"{region}: precision={feature.precision}"
+        assert feature.needs_review is needs_review, f"{region}: needs_review={feature.needs_review}"
+        assert feature.coord_source == coord_source, f"{region}: coord_source={feature.coord_source}"
+
+    # 2. The unverified-coordinate marker is still delivered (it is not silently dropped) and
+    #    is the only one flagged for operator review.
+    assert [f.region for f in payload.incidents if f.needs_review] == ["신포"]
+    # 3. An unverified coordinate is never advertised as 'exact'.
+    assert all(not (f.needs_review and f.precision == "exact") for f in payload.incidents)

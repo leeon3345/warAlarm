@@ -13,8 +13,9 @@
      (`(속보)`, `(1보)`, `(2보)`, `(종합)`, `(종합2보)`, `[속보]`, `[영상]`, etc.).
 3. Title n-gram similarity:
    - Word-internal Korean character bigrams + whole-word English acronyms (`icbm`, `srbm`, `slbm`, `mdl`, `gps`).
-   - Merges only when `Jaccard >= cluster_title_ngram_threshold` (default `0.40`).
-   - Logs near-miss without merging when `cluster_near_miss_threshold <= Jaccard < cluster_title_ngram_threshold` (`0.25..0.40`).
+   - Merges only when `Jaccard >= cluster_title_ngram_threshold` (default `0.60`, raised from `0.40` in B''-3
+     because the highest measured "different event" pair on the Yonhap-83 fixture scored `0.545` (#77 vs #58)).
+   - Logs near-miss without merging when `cluster_near_miss_threshold <= Jaccard < cluster_title_ngram_threshold` (`0.25..0.60`).
 4. Best-score cluster assignment & order independence:
    - Attaches to the candidate cluster with the highest similarity score under canonical chronological ordering.
 """

@@ -203,3 +203,39 @@ def test_alert_idempotency_key_is_deterministic_and_distinguishes_escalations() 
         matched_conditions={"is_official": True, "directive": "evacuate"},
     )
     assert decision.assessed_at.tzinfo == timezone.utc
+
+
+# ===========================================================================
+# B''-3: Event clustering thresholds are config-driven and kept in sync
+# ===========================================================================
+def test_b_double_prime_cluster_threshold_defaults_and_env_example_sync() -> None:
+    """B''-3: cluster thresholds live in config/.env only, and both .env.example files agree.
+
+    The title n-gram threshold was raised 0.40 -> 0.60 because the highest measured
+    "different event" pair on tests/fixtures/yonhap_northkorea_83.xml scored 0.545
+    (#77 tactical ballistic cluster warhead vs #58 cruise cluster warhead), while real
+    follow-up merges are carried by the strong same-source signal (measured minimum
+    "same event" Jaccard: 0.000). The near-miss log threshold stays at 0.25.
+    """
+    from pathlib import Path
+
+    settings = Settings(war_alarm_database_url="postgresql+psycopg://u:p@localhost/war_alarm_test")
+    assert settings.cluster_anchor_window_hours == 12
+    assert settings.cluster_title_ngram_threshold == 0.60
+    assert settings.cluster_near_miss_threshold == 0.25
+
+    expected = {
+        "WAR_ALARM_CLUSTER_ANCHOR_WINDOW_HOURS": "12",
+        "WAR_ALARM_CLUSTER_TITLE_NGRAM_THRESHOLD": "0.60",
+        "WAR_ALARM_CLUSTER_NEAR_MISS_THRESHOLD": "0.25",
+    }
+    repo_root = Path(__file__).resolve().parent.parent
+    for rel in (".env.example", "deploy/.env.example"):
+        text = (repo_root / rel).read_text(encoding="utf-8")
+        declared = dict(
+            line.split("=", 1)
+            for line in text.splitlines()
+            if line.startswith("WAR_ALARM_CLUSTER_") and "=" in line
+        )
+        for key, value in expected.items():
+            assert declared.get(key) == value, f"{rel}: {key}={declared.get(key)!r}, expected {value!r}"

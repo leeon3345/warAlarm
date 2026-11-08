@@ -12,6 +12,8 @@ Covers:
 from __future__ import annotations
 
 import logging
+import re
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 import pytest
 
@@ -196,6 +198,8 @@ def test_gazetteer_data_structure_types_and_precision() -> None:
 
     valid_types = {"sea_area", "admin", "admin_north", "island", "facility", "military_site"}
     valid_precisions = {"exact", "representative", "area"}
+    # '연포' has no Wikidata ko label; it is verified through its operator-approved English
+    # label ('Yonpo Airfield', 0.105 km) and is therefore 'exact' again.
     exact_nk_facilities = {
         "순안",
         "동창리",
@@ -256,6 +260,57 @@ def test_gazetteer_data_structure_types_and_precision() -> None:
         entry = get_gazetteer_entry(exact_loc)
         assert entry is not None, f"Missing gazetteer entry for {exact_loc}"
         assert entry.precision == "exact"
+
+
+def test_b_double_prime_4_wikidata_sources_are_pass_verified_in_report() -> None:
+    """B''-4: a verified (needs_review=False) coordinate must be backed by a PASS in the report file.
+
+    The report is produced by `scripts/verify_gazetteer_wikidata.py`, which queries
+    wbsearchentities / wbgetentities and compares the recorded coordinate with P625.
+    """
+    import json
+    from pathlib import Path
+
+    report_path = (
+        Path(__file__).resolve().parent.parent / "scripts" / "output" / "gazetteer_wikidata_verification.json"
+    )
+    assert report_path.exists(), (
+        f"missing Wikidata verification evidence: {report_path}. "
+        "Run: .venv/bin/python scripts/verify_gazetteer_wikidata.py"
+    )
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    verdicts = {row["name"]: row for row in report["results"]}
+
+    for name, entry in KOREA_THEATER_GAZETTEER.items():
+        if entry.needs_review:
+            # Entries still under review may carry any provenance, verified or not.
+            continue
+
+        # 1. A trusted coordinate is never left with an 'unverified' provenance.
+        assert entry.source != "unverified", f"{name}: needs_review=False but source='unverified'"
+
+        # 2. If the provenance is a Wikidata Q-ID, it must have the documented shape ...
+        if entry.source.startswith("wikidata/"):
+            qid = entry.source.split("/", 1)[1]
+            assert re.fullmatch(r"Q[1-9][0-9]*", qid), f"{name}: malformed Wikidata id {entry.source!r}"
+
+            # ... and it must be recorded as PASS in the verification report.
+            row = verdicts.get(name)
+            assert row is not None, f"{name}: {entry.source} is not present in {report_path.name}"
+            assert row["recorded_qid"] == qid, f"{name}: report checked {row['recorded_qid']}, gazetteer has {qid}"
+            assert row["verdict"] == "PASS", f"{name} ({entry.source}): verdict={row['verdict']} — {row['reason']}"
+
+    # Every row the report marks as not PASS must be reverted in the gazetteer.
+    for row in report["results"]:
+        if row["verdict"] == "PASS":
+            continue
+        entry = KOREA_THEATER_GAZETTEER[row["name"]]
+        assert entry.needs_review is True, (
+            f"{row['name']}: report verdict is {row['verdict']} ({row['reason']}) but needs_review=False"
+        )
+        assert entry.precision != "exact", (
+            f"{row['name']}: report verdict is {row['verdict']} but precision is still 'exact'"
+        )
 
 
 def test_resolve_coordinates_unresolved_handling() -> None:
@@ -776,9 +831,37 @@ def test_b_prime_5_report_kind_classification_and_map_gate(
     assert cand.map_exclusion_reason == expected_exclusion_reason
 
 
+def _yonhap_83_fixture_records() -> dict[int, SimpleNamespace]:
+    """Parse tests/fixtures/yonhap_northkorea_83.xml into source-record-like namespaces keyed by 1-based item index.
+
+    The fixture is the same input the reproducible measurement script
+    (scripts/verify_b_prime_stage.py) consumes, so regression expectations stated in
+    terms of #NN item numbers match the measured pipeline behaviour exactly.
+    """
+    from email.utils import parsedate_to_datetime
+    from pathlib import Path
+    import xml.etree.ElementTree as ET
+
+    fixture_path = Path(__file__).resolve().parent / "fixtures" / "yonhap_northkorea_83.xml"
+    root = ET.fromstring(fixture_path.read_text(encoding="utf-8"))
+    records: dict[int, SimpleNamespace] = {}
+    for idx, item in enumerate(root.findall(".//item"), start=1):
+        pub_dt = parsedate_to_datetime((item.findtext("pubDate") or "").strip()).astimezone(timezone.utc)
+        records[idx] = SimpleNamespace(
+            id=idx,
+            source_id="kr-yonhap-nk-rss",
+            title=(item.findtext("title") or "").strip(),
+            body_or_summary=(item.findtext("description") or "").strip(),
+            published_at=pub_dt,
+            observed_at=pub_dt,
+            event_time=pub_dt,
+            url=(item.findtext("link") or "").strip(),
+        )
+    return records
+
+
 def test_b_prime_3_and_6_event_clustering_and_unlocated_events() -> None:
-    """B'-3 & B'-6: Verify digest exclusion, 48h follow-up clustering, region propagation, and 6 cluster-munitions articles -> 1 unlocated cluster."""
-    from datetime import datetime, timedelta, timezone
+    """B'-3 & B'-6: Verify digest exclusion, follow-up clustering within the anchor window, and region propagation."""
     from war_alarm.pipeline.clustering import EventClusterer, candidate_to_cluster_member
 
     normalizer = RecordNormalizer()
@@ -800,25 +883,15 @@ def test_b_prime_3_and_6_event_clustering_and_unlocated_events() -> None:
     assert digest_cand.map_eligible is False
     assert digest_cand.map_exclusion_reason == "digest_article"
 
-    # 2. The 6 North Korean cluster-munitions test articles (#79, #77, #73, #66, #58, #53) -> 1 unlocated cluster
-    cluster_munition_items = [
-        (79, 0, "북한 미사일총국 중요 무장장비 시험 진행…집속탄 시험발사", "북한 미사일총국이 중요 무장장비 시험을 진행해 집속탄두를 시험발사했다."),
-        (77, 11, "북한 미사일총국 중요 무장장비 시험…집속탄두 위력 확인(종합)", "북한 미사일총국이 집속탄두 위력을 확인했다고 밝혔다."),
-        (73, 46, "[영상] 북한, 1천ｍ 상공서 자탄 200발 우르르…집속탄두 시험 공개", "북한이 집속탄두 시험 영상을 공개했다."),
-        (66, 200, "합참 北 집속탄두 미사일 지난 주말 시험발사…추적감시 중", "합참은 북한이 집속탄두 미사일을 시험발사했다고 밝혔다."),
-        (58, 300, "합참 北 집속탄두 미사일 지난 주말 시험발사…러 기술이전 가능성(종합)", "합참은 북한이 집속탄두 미사일을 지난 주말 시험발사했다고 밝혔다."),
-        (53, 570, "[영상] 러에 배웠나…북한, 이번엔 한국 전역 사정권 집속탄 시험발사", "북한이 한국 전역 사정권 집속탄을 시험발사했다."),
-    ]
-
-    # 3. The 3 Nov 6 anti-aircraft & cruise missile articles (#27 no region, #24 & #23 have '동해') -> 1 located cluster ('동해')
+    # 2. The 3 Nov 6 anti-aircraft & cruise missile articles (#27 no region, #24 & #23 have '동해') -> 1 located cluster ('동해')
     cruise_items = [
-        (27, 7000, "北 신형 반항공미사일·장거리전략순항미사일 시험발사", "북한이 신형 반항공미사일과 장거리전략순항미사일을 시험발사했다."),
-        (24, 7025, "北 신형 반항공미사일·장거리전략순항미사일 시험발사(종합)", "북한이 동해상에서 신형 반항공미사일과 장거리전략순항미사일을 시험발사했다."),
-        (23, 7120, "北, 신형 반항공미사일·장거리전략순항미사일 시험발사(종합2보)", "북한이 동해상에서 신형 반항공미사일과 장거리전략순항미사일을 시험발사했다."),
+        (27, 0, "北 신형 반항공미사일·장거리전략순항미사일 시험발사", "북한이 신형 반항공미사일과 장거리전략순항미사일을 시험발사했다."),
+        (24, 25, "北 신형 반항공미사일·장거리전략순항미사일 시험발사(종합)", "북한이 동해상에서 신형 반항공미사일과 장거리전략순항미사일을 시험발사했다."),
+        (23, 120, "北, 신형 반항공미사일·장거리전략순항미사일 시험발사(종합2보)", "북한이 동해상에서 신형 반항공미사일과 장거리전략순항미사일을 시험발사했다."),
     ]
 
     members = [candidate_to_cluster_member(digest_cand)]
-    for item_id, offset_min, title, body in cluster_munition_items + cruise_items:
+    for item_id, offset_min, title, body in cruise_items:
         ts = t0 + timedelta(minutes=offset_min)
         rec = SimpleNamespace(
             id=item_id,
@@ -836,22 +909,66 @@ def test_b_prime_3_and_6_event_clustering_and_unlocated_events() -> None:
     clusterer = EventClusterer()
     clusters = clusterer.cluster_members(members)
     located = [c for c in clusters if c.map_eligible]
-    unlocated = [c for c in clusters if c.map_exclusion_reason == "location_unknown"]
 
-    # Exactly 1 located cluster (Nov 6 cruise missile, 3 articles, region propagated to '동해', representative is (종합2보))
+    # Exactly 1 located cluster (3 articles, region propagated to '동해', representative is (종합2보))
     assert len(located) == 1
     assert located[0].region == "동해"
     assert located[0].article_count == 3
     assert located[0].source_count == 1
     assert "종합2보" in located[0].representative_title
+    # The digest article never forms or joins a map cluster.
+    assert all(not m.is_digest for c in clusters for m in c.members)
 
-    # Exactly 1 unlocated cluster (6 cluster-munitions articles merged into 1 item in unlocated_events)
-    assert len(unlocated) == 1
-    assert unlocated[0].region is None
-    assert unlocated[0].map_exclusion_reason == "location_unknown"
-    assert unlocated[0].article_count == 6
-    assert unlocated[0].source_count == 1
-    assert "종합" in unlocated[0].representative_title
+
+def test_b_double_prime_2_cluster_munition_articles_are_two_distinct_events() -> None:
+    """B''-2: the 6 cluster-munition articles are TWO different events, so they must never merge across groups.
+
+    Measured ground truth on tests/fixtures/yonhap_northkorea_83.xml:
+      - 11/1 tactical BALLISTIC missile cluster-warhead test ("13ha"): #79, #77, #73, #66
+      - 11/3 CRUISE missile cluster-warhead / vertical-strike test ("5~6ha"): #58, #53
+    The earlier B'-3 expectation of "6 articles -> 1 merged cluster" was wrong: merging the two
+    groups would erase the second event's marker and alert.
+
+    Accepted (documented, not changed in B''): the 11/1 follow-ups #73 (+14.0h) and #66 (+29.6h)
+    fall outside the fixed 12h anchor window and therefore form their own clusters.
+    """
+    from war_alarm.pipeline.clustering import EventClusterer, candidate_to_cluster_member
+
+    records = _yonhap_83_fixture_records()
+    ballistic_group = {79, 77, 73, 66}
+    cruise_group = {58, 53}
+
+    normalizer = RecordNormalizer()
+    members = []
+    for item_id in sorted(ballistic_group | cruise_group):
+        rec = records[item_id]
+        cand = normalizer.normalize(rec, now=rec.published_at)
+        members.append(candidate_to_cluster_member(cand))
+
+    clusterer = EventClusterer()
+    clusters = clusterer.cluster_members(members)
+    cluster_id_sets = [frozenset(m.item_id for m in c.members) for c in clusters]
+
+    # 1. No cluster may ever mix the two events.
+    for ids in cluster_id_sets:
+        assert not (ids & ballistic_group and ids & cruise_group), (
+            f"cross-event merge between 11/1 ballistic and 11/3 cruise cluster-munition tests: {sorted(ids)}"
+        )
+
+    # 2. #79 + #77 (1보 + 종합, +2.35h, same source) merge into one cluster.
+    assert frozenset({79, 77}) in cluster_id_sets, cluster_id_sets
+
+    # 3. #58 + #53 (1보 + 종합, +4.70h, same source) merge into one cluster.
+    assert frozenset({58, 53}) in cluster_id_sets, cluster_id_sets
+
+    # 4. Documented current behaviour: the out-of-anchor follow-ups stay separate.
+    assert frozenset({73}) in cluster_id_sets, cluster_id_sets
+    assert frozenset({66}) in cluster_id_sets, cluster_id_sets
+    assert len(clusters) == 4
+
+    # 5. All six are location-unknown events (no region in title or lead).
+    assert all(c.map_exclusion_reason == "location_unknown" for c in clusters)
+    assert all(c.region is None for c in clusters)
 
 
 # ===========================================================================
@@ -1097,3 +1214,113 @@ def test_b_double_prime_3_classify_report_kind_main_clause_occurrence(
 
 
 
+
+
+# ===========================================================================
+# 12. B'''-1: operator-approved English labels for Q-IDs without a ko label
+# ===========================================================================
+def _load_wikidata_verify_module():
+    """Import scripts/verify_gazetteer_wikidata.py as a module (it is not an installed package)."""
+    import importlib.util
+    from pathlib import Path
+    import sys
+
+    name = "verify_gazetteer_wikidata"
+    if name in sys.modules:
+        return sys.modules[name]
+    script_path = Path(__file__).resolve().parent.parent / "scripts" / "verify_gazetteer_wikidata.py"
+    assert script_path.exists(), f"missing verification script: {script_path}"
+    spec = importlib.util.spec_from_file_location(name, script_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    # Registered before exec so the script's own @dataclass can resolve its __module__.
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_b_triple_prime_1_approved_en_labels_roster_is_exactly_two_entries() -> None:
+    """B'''-1: only '연포' and '온천' may be verified through an approved English label.
+
+    `approved_en_labels` is an operator approval recorded in the source tree, not something the
+    verification script may infer. Adding a third entry REQUIRES explicit operator approval
+    (see the GazetteerEntry docstring) - this test is the gate that forces that conversation.
+    """
+    approved = {
+        name: entry.approved_en_labels
+        for name, entry in KOREA_THEATER_GAZETTEER.items()
+        if entry.approved_en_labels
+    }
+    assert approved == {
+        "연포": ("Yonpo Airfield",),
+        "온천": ("Onchon Air Base",),
+    }, f"approved_en_labels roster changed without approval: {approved}"
+
+    # Both are backed by a Wikidata Q-ID and are trusted coordinates.
+    for name, qid in (("연포", "wikidata/Q17055735"), ("온천", "wikidata/Q7092029")):
+        entry = KOREA_THEATER_GAZETTEER[name]
+        assert entry.source == qid
+        assert entry.needs_review is False
+    # The approved precisions decided in B''-4 / B'''-1.
+    assert KOREA_THEATER_GAZETTEER["연포"].precision == "exact"
+    assert KOREA_THEATER_GAZETTEER["온천"].precision == "representative"
+
+    # Every other entry has an empty tuple, i.e. no English-label escape hatch.
+    for name, entry in KOREA_THEATER_GAZETTEER.items():
+        if name not in approved:
+            assert entry.approved_en_labels == (), f"{name} carries unapproved en labels"
+
+
+def test_b_triple_prime_1_en_label_match_requires_exact_approved_literal() -> None:
+    """B'''-1: an en label can only satisfy the verifier via an exact `approved_en_labels` member."""
+    verify = _load_wikidata_verify_module()
+
+    # 1. An entry with an EMPTY approved_en_labels can never pass on its English label,
+    #    even when that label is obviously the right place.
+    dongchangri = KOREA_THEATER_GAZETTEER["동창리"]
+    assert dongchangri.approved_en_labels == ()
+    matched, via = verify.labels_match(dongchangri, "동창리", None, "Sohae Satellite Launching Station")
+    assert matched is False
+    assert via == "none"
+
+    # 2. The approved entries pass only on the exact literal.
+    yonpo = KOREA_THEATER_GAZETTEER["연포"]
+    assert verify.labels_match(yonpo, "연포", None, "Yonpo Airfield") == (True, "approved_en_label")
+
+    # 3. No case folding, no whitespace normalization, no partial match.
+    for variant in ("yonpo airfield", "YONPO AIRFIELD", " Yonpo Airfield", "Yonpo Airfield ", "Yonpo", "Yonpo  Airfield"):
+        assert verify.labels_match(yonpo, "연포", None, variant) == (False, "none"), variant
+
+    # 4. A missing en label is not a match either.
+    assert verify.labels_match(yonpo, "연포", None, None) == (False, "none")
+
+    # 5. A ko label still wins on its own, independently of approved_en_labels.
+    pyongyang = KOREA_THEATER_GAZETTEER["평양"]
+    assert pyongyang.approved_en_labels == ()
+    assert verify.labels_match(pyongyang, "평양", "평양시", "Pyongyang") == (True, "ko_label")
+
+
+def test_b_triple_prime_1_report_records_how_each_entry_matched() -> None:
+    """B'''-1: the committed report must show which evidence passed each entry."""
+    import json
+    from pathlib import Path
+
+    report_path = (
+        Path(__file__).resolve().parent.parent / "scripts" / "output" / "gazetteer_wikidata_verification.json"
+    )
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    rows = {row["name"]: row for row in report["results"]}
+
+    # The two approved entries passed via their approved English label, with no ko label at all.
+    for name, label in (("연포", "Yonpo Airfield"), ("온천", "Onchon Air Base")):
+        row = rows[name]
+        assert row["verdict"] == "PASS", row
+        assert row["label_match_via"] == "approved_en_label", row
+        assert row["wikidata_label_ko"] is None, row
+        assert row["wikidata_label_en"] == label, row
+        assert row["approved_en_labels"] == [label], row
+        assert row["distance_km"] <= row["tolerance_km"], row
+
+    # Nothing else in the report leaned on an approved English label.
+    via_en = sorted(name for name, row in rows.items() if row["label_match_via"] == "approved_en_label")
+    assert via_en == ["연포", "온천"], via_en
