@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 import base64
 import logging
 import time
+from typing import Any
 
 from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -52,7 +53,7 @@ from war_alarm.domain.models import (
     AssessmentDecision,
     RawRecordCandidate,
 )
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from war_alarm.pipeline.base import NormalizedIncidentCandidate
@@ -1411,12 +1412,27 @@ def _should_update_representative_info(
 ) -> bool:
     """Determine deterministically whether candidate should update incident's representative title and summary.
 
-    - If candidate.observed_at > incident.last_observed_at: strictly newer observation wins.
-    - If candidate.observed_at < incident.last_observed_at: older/delayed observation is discarded.
-    - If candidate.observed_at == incident.last_observed_at: deterministic tie-breaker using
-      (len(title), title, len(summary), summary) total ordering so that processing order
-      (A then B vs B then A) yields identical representative title and summary even when titles match.
+    - Prefers comprehensive follow-up reports (`(종합2보)` > `(종합)` > `(상보)`) over breaking 1-line reports,
+      and prefers `report_kind == "event"` over `reaction`/`analysis` reports (B'-3, B'-5).
+    - Within the same priority tier:
+      - If candidate.observed_at > incident.last_observed_at: strictly newer observation wins.
+      - If candidate.observed_at < incident.last_observed_at: older/delayed observation is discarded.
+      - If candidate.observed_at == incident.last_observed_at: deterministic tie-breaker using
+        (len(title), title, len(summary), summary) total ordering so that processing order
+        (A then B vs B then A) yields identical representative title and summary even when titles match.
     """
+    from war_alarm.pipeline.clustering import representative_title_priority
+
+    cand_prio = representative_title_priority(candidate.title, getattr(candidate, "report_kind", "event"))
+    inc_prio = representative_title_priority(
+        incident.representative_title,
+        getattr(incident, "report_kind", "event"),
+    )
+    if cand_prio > inc_prio:
+        return True
+    if cand_prio < inc_prio:
+        return False
+
     if candidate.observed_at > incident.last_observed_at:
         return True
     if candidate.observed_at < incident.last_observed_at:
@@ -1466,6 +1482,9 @@ def create_incident_with_link(
         summary=candidate.summary,
         incident_type=candidate.incident_type,
         region=candidate.primary_region,
+        report_kind=getattr(candidate, "report_kind", "event"),
+        map_eligible=candidate.map_eligible,
+        map_exclusion_reason=candidate.map_exclusion_reason,
         first_observed_at=candidate.observed_at,
         last_observed_at=candidate.observed_at,
         event_time=candidate.event_time,
@@ -1530,9 +1549,23 @@ def link_record_to_incident(
         if incident.event_time is None or candidate.event_time < incident.event_time:
             incident.event_time = candidate.event_time
 
-    # Specialize region if candidate is more specific (e.g. sub-region under parent)
+    # Specialize region if candidate is more specific or propagates region to an unlocated cluster (B'-3)
     if candidate.primary_region and not incident.region:
         incident.region = candidate.primary_region
+
+    if getattr(candidate, "report_kind", "event") == "event" and getattr(incident, "report_kind", "event") != "event":
+        incident.report_kind = "event"
+
+    from war_alarm.pipeline.normalizer import evaluate_map_eligibility, is_digest_article
+
+    eligible, reason = evaluate_map_eligibility(
+        incident_type=incident.incident_type,
+        primary_region=incident.region,
+        report_kind=getattr(incident, "report_kind", "event"),
+        is_digest=is_digest_article(incident.representative_title),
+    )
+    incident.map_eligible = eligible
+    incident.map_exclusion_reason = reason
 
     # Incident remains ACTIVE throughout lifecycle (Blueprint Section 5.1 & T05_TASK.md)
     incident.status = IncidentStatus.ACTIVE
@@ -2276,3 +2309,453 @@ def get_pipeline_stage_heartbeats(
         }
         for r in rows
     }
+
+
+# =============================================================================
+# T13: Korean Peninsula Crisis Map & 7-Day Geo-Spatial Intelligence Queries
+# =============================================================================
+
+DEFAULT_MAP_RETENTION_DAYS: int = 7
+
+DEFAULT_MAP_SEVERITIES: tuple[SeverityLevel, ...] = (
+    SeverityLevel.CRITICAL,
+    SeverityLevel.HIGH,
+    SeverityLevel.CAUTION,
+)
+
+VERIFICATION_LABELS_KO: dict[VerificationStatus, str] = {
+    VerificationStatus.OFFICIAL_CONFIRMED: "공식확인",
+    VerificationStatus.MULTI_SOURCE_CONFIRMED: "다중출처",
+    VerificationStatus.SINGLE_SOURCE: "단일출처",
+    VerificationStatus.UNVERIFIED: "미검증",
+}
+
+
+class MapIncidentRecord(dict[str, Any]):
+    """Hybrid dictionary and attribute-accessible DTO for map incident features (T13)."""
+
+    def __getattr__(self, name: str) -> Any:
+        if name in self:
+            return self[name]
+        if name == "id" and "incident_id" in self:
+            return self["incident_id"]
+        if name == "representative_title" and "title" in self:
+            return self["title"]
+        raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
+
+
+def _format_utc_z(dt: datetime | None) -> str:
+    """Format a datetime as an ISO-8601 UTC string with trailing 'Z'."""
+    utc_dt = ensure_utc(dt) or utc_now()
+    return utc_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _normalize_severity_filter(
+    severities: Sequence[SeverityLevel | str] | None,
+) -> list[SeverityLevel]:
+    """Normalize severity filter values (accepting SeverityLevel enums or case-insensitive strings)."""
+    if severities is None:
+        return list(DEFAULT_MAP_SEVERITIES)
+    resolved: list[SeverityLevel] = []
+    for item in severities:
+        if isinstance(item, SeverityLevel):
+            resolved.append(item)
+        elif isinstance(item, str) and item.strip():
+            resolved.append(SeverityLevel(item.strip().lower()))
+    return resolved
+
+
+def _resolve_incident_first_article_url(incident: Incident) -> str | None:
+    """Resolve the original article URL from the earliest linked source record."""
+    def _order_key(link: IncidentSource) -> tuple[datetime, int]:
+        linked_at = ensure_utc(link.linked_at) or datetime.max.replace(tzinfo=timezone.utc)
+        return linked_at, link.id or 0
+
+    for link in sorted(incident.source_links, key=_order_key):
+        sr = link.source_record
+        url = (sr.url or "").strip() if sr is not None else ""
+        if url:
+            return url
+    return None
+
+
+def _incident_to_cluster_member(incident: Incident) -> Any:
+    """Convert an `Incident` ORM instance into a `ClusterMember` for B'-3 / B''-1 event clustering."""
+    from war_alarm.pipeline.clustering import (
+        ClusterMember,
+        extract_event_title_bigrams,
+        extract_weapon_categories,
+    )
+    from war_alarm.pipeline.normalizer import classify_report_kind, is_digest_article
+
+    sev_enum = (
+        incident.severity
+        if isinstance(incident.severity, SeverityLevel)
+        else SeverityLevel(str(incident.severity).lower())
+    )
+    ver_enum = (
+        incident.verification_status
+        if isinstance(incident.verification_status, VerificationStatus)
+        else VerificationStatus(str(incident.verification_status).lower())
+    )
+
+    source_ids: set[str] = set()
+    published_candidates: list[datetime] = []
+    for link in incident.source_links:
+        sr = link.source_record
+        if sr is not None:
+            if sr.source_id:
+                source_ids.add(sr.source_id)
+            pub_dt = ensure_utc(getattr(sr, "published_at", None))
+            if pub_dt is not None:
+                published_candidates.append(pub_dt)
+    if not source_ids:
+        source_ids.add("default")
+
+    article_cnt = max(1, len(incident.source_links))
+    first_obs = ensure_utc(incident.first_observed_at) or utc_now()
+    last_obs = ensure_utc(incident.last_observed_at) or first_obs
+    # B''-1 unified clock: published_at when available, falling back to first_observed_at
+    unified_ts = min(published_candidates) if published_candidates else first_obs
+
+    rep_kind = getattr(incident, "report_kind", None) or classify_report_kind(
+        incident.representative_title,
+        incident.summary,
+    )
+    digest_flag = (
+        getattr(incident, "map_exclusion_reason", None) == "digest_article"
+        or is_digest_article(incident.representative_title)
+    )
+
+    return ClusterMember(
+        item_id=incident.id,
+        title=incident.representative_title,
+        summary=incident.summary or "",
+        incident_type=incident.incident_type,
+        region=incident.region,
+        dateline_location=None,
+        report_kind=rep_kind,
+        is_digest=digest_flag,
+        timestamp=unified_ts,
+        first_observed_at=first_obs,
+        last_observed_at=last_obs,
+        source_ids=source_ids,
+        article_count=article_cnt,
+        article_url=_resolve_incident_first_article_url(incident),
+        severity=sev_enum.value,
+        verification_status=ver_enum.value,
+        raw_obj=incident,
+        bigrams=extract_event_title_bigrams(incident.representative_title),
+        weapons=extract_weapon_categories(incident.representative_title),
+    )
+
+
+def query_clustered_map_incidents_and_unlocated(
+    session: Session,
+    since_utc: datetime | None = None,
+    severities: Sequence[SeverityLevel | str] | None = None,
+    *,
+    include_resolved: bool = False,
+    now: datetime | None = None,
+) -> tuple[list[MapIncidentRecord], list[MapIncidentRecord]]:
+    """Query active incidents within the 7-day retention window, apply B'-3 / B''-1 event clustering,
+    and return `(located_map_incidents, unlocated_event_clusters)` (B'-3, B'-5, B'-6, B''-4).
+    """
+    from war_alarm.config import get_settings
+    from war_alarm.domain.coordinates import resolve_coordinate_details
+    from war_alarm.pipeline.clustering import EventClusterer
+    from war_alarm.pipeline.normalizer import truncate_summary
+
+    now_utc = ensure_utc(now) if now else utc_now()
+    assert now_utc is not None
+
+    cutoff_utc = (
+        ensure_utc(since_utc)
+        if since_utc is not None
+        else now_utc - timedelta(days=DEFAULT_MAP_RETENTION_DAYS)
+    )
+    assert cutoff_utc is not None
+
+    resolved_severities = _normalize_severity_filter(severities)
+    if not resolved_severities:
+        return [], []
+
+    filters = [
+        Incident.last_observed_at >= cutoff_utc,
+        Incident.severity.in_(resolved_severities),
+    ]
+    if not include_resolved:
+        filters.append(
+            Incident.status.notin_([IncidentStatus.RESOLVED, IncidentStatus.SUPERSEDED])
+        )
+
+    stmt = (
+        select(Incident)
+        .where(and_(*filters))
+        .options(
+            joinedload(Incident.source_links).joinedload(IncidentSource.source_record),
+        )
+        .order_by(Incident.last_observed_at.desc(), Incident.id.desc())
+    )
+
+    incidents = list(session.scalars(stmt).unique().all())
+    if not incidents:
+        return [], []
+
+    settings = get_settings()
+    clusterer = EventClusterer(
+        anchor_window_hours=settings.cluster_anchor_window_hours,
+        title_window_hours=settings.cluster_title_window_hours,
+        region_window_hours=settings.cluster_region_window_hours,
+        title_ngram_threshold=settings.cluster_title_ngram_threshold,
+        near_miss_threshold=settings.cluster_near_miss_threshold,
+        eligible_types=frozenset(settings.map_eligible_incident_types),
+    )
+
+    members = [_incident_to_cluster_member(inc) for inc in incidents]
+    clusters = clusterer.cluster_members(members)
+    # Sort clusters by last_observed_at DESC, cluster_id DESC
+    clusters.sort(key=lambda c: (c.last_observed_at, c.cluster_id), reverse=True)
+
+    seen_coords: set[tuple[float, float]] = set()
+    located_results: list[MapIncidentRecord] = []
+    unlocated_results: list[MapIncidentRecord] = []
+
+    for cl in clusters:
+        sev_enum = SeverityLevel(cl.severity.lower())
+        ver_enum = VerificationStatus(cl.verification_status.lower())
+
+        if cl.map_eligible and cl.region:
+            text_hint = f"{cl.representative_title} {cl.summary}".strip()
+            details = resolve_coordinate_details(
+                cl.region,
+                text_hint=text_hint,
+                fallback_to_default=False,
+            )
+            if details is None:
+                continue
+            lat, lon, precision, needs_review, coord_source = details
+            if (lat, lon) in seen_coords:
+                jittered = resolve_coordinate_details(
+                    cl.region,
+                    text_hint=text_hint,
+                    jitter_seed=cl.cluster_id,
+                    fallback_to_default=False,
+                )
+                if jittered is not None:
+                    lat, lon, precision, needs_review, coord_source = jittered
+            seen_coords.add((lat, lon))
+
+            located_results.append(
+                MapIncidentRecord(
+                    incident_id=cl.cluster_id,
+                    title=cl.representative_title,
+                    severity=sev_enum.value,
+                    severity_label=sev_enum.value.upper(),
+                    verification_status=ver_enum.value,
+                    verification_label=VERIFICATION_LABELS_KO.get(ver_enum, "미검증"),
+                    region=cl.region,
+                    latitude=lat,
+                    longitude=lon,
+                    precision=precision,
+                    needs_review=needs_review,
+                    coord_source=coord_source,
+                    summary=truncate_summary(cl.summary),
+                    first_observed_at=_format_utc_z(cl.first_observed_at),
+                    last_observed_at=_format_utc_z(cl.last_observed_at),
+                    article_count=cl.article_count,
+                    source_count=cl.source_count,
+                    article_url=cl.article_url,
+                    report_kind=cl.report_kind,
+                )
+            )
+        elif cl.map_exclusion_reason == "location_unknown":
+            unlocated_results.append(
+                MapIncidentRecord(
+                    incident_id=cl.cluster_id,
+                    title=cl.representative_title,
+                    incident_type=cl.incident_type,
+                    severity=sev_enum.value,
+                    severity_label=sev_enum.value.upper(),
+                    verification_status=ver_enum.value,
+                    verification_label=VERIFICATION_LABELS_KO.get(ver_enum, "미검증"),
+                    region="위치 미상",
+                    map_exclusion_reason="location_unknown",
+                    summary=truncate_summary(cl.summary),
+                    first_observed_at=_format_utc_z(cl.first_observed_at),
+                    last_observed_at=_format_utc_z(cl.last_observed_at),
+                    article_count=cl.article_count,
+                    source_count=cl.source_count,
+                    article_url=cl.article_url,
+                    report_kind=cl.report_kind,
+                )
+            )
+
+    return located_results, unlocated_results
+
+
+def list_active_map_incidents(
+    session: Session,
+    since_utc: datetime | None = None,
+    severities: Sequence[SeverityLevel | str] | None = None,
+    *,
+    include_resolved: bool = False,
+    now: datetime | None = None,
+) -> list[MapIncidentRecord]:
+    """Query active alert-grade incidents within the 7-day retention window for map visualization (T13, B'-3)."""
+    located, _ = query_clustered_map_incidents_and_unlocated(
+        session,
+        since_utc=since_utc,
+        severities=severities,
+        include_resolved=include_resolved,
+        now=now,
+    )
+    return located
+
+
+def list_unlocated_map_events(
+    session: Session,
+    since_utc: datetime | None = None,
+    severities: Sequence[SeverityLevel | str] | None = None,
+    *,
+    include_resolved: bool = False,
+    now: datetime | None = None,
+) -> list[MapIncidentRecord]:
+    """Query active security event clusters lacking a specific location ('location_unknown', B'-6)."""
+    _, unlocated = query_clustered_map_incidents_and_unlocated(
+        session,
+        since_utc=since_utc,
+        severities=severities,
+        include_resolved=include_resolved,
+        now=now,
+    )
+    return unlocated
+
+
+class _DualSessionMapMethod:
+    """Descriptor allowing `IncidentRepository.list_active_map_incidents` to be called
+    either on an instance (`IncidentRepository(session).list_active_map_incidents(...)`)
+    or on the class (`IncidentRepository.list_active_map_incidents(session, ...)`).
+    """
+
+    def __get__(self, instance: IncidentRepository | None, owner: type[IncidentRepository]) -> Any:
+        if instance is not None and instance.session is not None:
+            def _bound(
+                since_utc: datetime | None = None,
+                severities: Sequence[SeverityLevel | str] | None = None,
+                *,
+                include_resolved: bool = False,
+                now: datetime | None = None,
+            ) -> list[MapIncidentRecord]:
+                assert instance.session is not None
+                return list_active_map_incidents(
+                    instance.session,
+                    since_utc=since_utc,
+                    severities=severities,
+                    include_resolved=include_resolved,
+                    now=now,
+                )
+
+            return _bound
+
+        def _unbound(
+            session: Session,
+            since_utc: datetime | None = None,
+            severities: Sequence[SeverityLevel | str] | None = None,
+            *,
+            include_resolved: bool = False,
+            now: datetime | None = None,
+        ) -> list[MapIncidentRecord]:
+            return list_active_map_incidents(
+                session,
+                since_utc=since_utc,
+                severities=severities,
+                include_resolved=include_resolved,
+                now=now,
+            )
+
+        return _unbound
+
+
+class IncidentRepository:
+    """Repository facade for crisis incident queries including 7-day geo-spatial map intelligence (T13)."""
+
+    def __init__(self, session: Session | None = None) -> None:
+        self.session = session
+
+    list_active_map_incidents = _DualSessionMapMethod()
+
+    def list_active_map_incidents_and_unlocated(
+        self,
+        since_utc: datetime | None = None,
+        severities: Sequence[SeverityLevel | str] | None = None,
+        *,
+        include_resolved: bool = False,
+        now: datetime | None = None,
+    ) -> tuple[list[MapIncidentRecord], list[MapIncidentRecord]]:
+        assert self.session is not None
+        return query_clustered_map_incidents_and_unlocated(
+            self.session,
+            since_utc=since_utc,
+            severities=severities,
+            include_resolved=include_resolved,
+            now=now,
+        )
+
+
+def recalculate_map_eligibility(session: Session) -> dict[str, int]:
+    """Re-evaluate `incident_type`, `region`, `report_kind`, `map_eligible`, and `map_exclusion_reason` for existing DB records (B-3, B'-5, B'-6).
+
+    Re-runs `RecordNormalizer` classification/region extraction on existing `Incident` rows
+    and persists updated values.
+    """
+    from war_alarm.pipeline.normalizer import (
+        RecordNormalizer,
+        classify_report_kind,
+        evaluate_map_eligibility,
+        is_digest_article,
+        strip_dateline,
+    )
+
+    normalizer = RecordNormalizer()
+    incidents = list(session.scalars(select(Incident)).all())
+    eligible_count = 0
+    excluded_count = 0
+
+    for inc in incidents:
+        raw_text = f"{inc.representative_title}\n\n{inc.summary or ''}".strip()
+        cleaned_text, dl_loc = strip_dateline(raw_text)
+        digest_flag = is_digest_article(inc.representative_title)
+        if digest_flag:
+            inc_type = "general_alert"
+            primary_reg = None
+            rep_kind = "event"
+        else:
+            inc_type, _ = normalizer._classify_incident_and_keywords(cleaned_text or raw_text)
+            primary_reg, _ = normalizer._extract_regions(cleaned_text or raw_text)
+            rep_kind = classify_report_kind(inc.representative_title, inc.summary)
+        inc.incident_type = inc_type
+        inc.region = primary_reg
+        inc.report_kind = rep_kind
+        eligible, reason = evaluate_map_eligibility(
+            incident_type=inc_type,
+            primary_region=primary_reg,
+            dateline_location=dl_loc,
+            report_kind=rep_kind,
+            is_digest=digest_flag,
+        )
+        inc.map_eligible = eligible
+        inc.map_exclusion_reason = reason
+        if eligible:
+            eligible_count += 1
+        else:
+            excluded_count += 1
+
+    session.flush()
+    return {
+        "total": len(incidents),
+        "map_eligible": eligible_count,
+        "map_excluded": excluded_count,
+    }
+
+

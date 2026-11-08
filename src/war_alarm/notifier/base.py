@@ -59,6 +59,16 @@ _ACTION_LABELS: dict[str, str] = {
     "log_only": "기록 보관",
 }
 
+
+def _sanitize_article_url(url: Any) -> str | None:
+    """Validate and sanitize an article URL for notification delivery."""
+    if not url or not isinstance(url, str):
+        return None
+    val = url.strip()
+    if val.startswith(("http://", "https://")):
+        return val
+    return None
+
 _TELEGRAM_BOT_TOKEN_RE = re.compile(r"/bot[^/\s'\"]+")
 _DISCORD_WEBHOOK_RE = re.compile(r"(/api/(?:v\d+/)?webhooks/\d+/)[^/?#\s'\"]+")
 _SLACK_WEBHOOK_RE = re.compile(r"(/services/)[^/\s'\"]+/[^/\s'\"]+/[^/?#\s'\"]+")
@@ -213,6 +223,8 @@ class AlertMessage(BaseModel):
     region: str | None = None
     change_identifier: str = Field(default="initial")
     decision_reason: str = Field(default="")
+    url: str | None = None
+    summary: str | None = None
     raw_payload: dict[str, Any] = Field(default_factory=dict)
 
     @classmethod
@@ -221,6 +233,7 @@ class AlertMessage(BaseModel):
         raw_title = str(data.get("title") or "").strip() or f"Incident #{ctx.incident_id} Alert"
         raw_region = data.get("region")
         region_str = str(raw_region).strip() if raw_region else None
+        raw_summary = str(data.get("summary") or "").strip()
         return cls(
             outbox_id=ctx.outbox_id,
             incident_id=ctx.incident_id,
@@ -233,6 +246,8 @@ class AlertMessage(BaseModel):
             region=region_str or None,
             change_identifier=str(data.get("change_identifier") or "initial").strip(),
             decision_reason=str(data.get("decision_reason") or "").strip(),
+            url=_sanitize_article_url(data.get("url")),
+            summary=raw_summary or None,
             raw_payload=dict(data),
         )
 
@@ -410,9 +425,15 @@ def execute_http_request_with_deadline(
             finally:
                 await resp.aclose()
 
+            clean_headers = [
+                (k, v)
+                for k, v in resp.headers.raw
+                if k.lower() not in (b"content-encoding", b"content-length")
+            ]
+
             return httpx.Response(
                 status_code=resp.status_code,
-                headers=resp.headers,
+                headers=clean_headers,
                 content=b"".join(chunks),
                 request=req,
                 extensions=resp.extensions,

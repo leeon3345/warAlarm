@@ -61,12 +61,64 @@ class RuleEvaluator(BaseRuleEvaluator):
         if not records:
             raise ValueError(f"Cannot evaluate incident {incident_id} with empty records list")
 
-        # 1. Axis 1: Verification Status with syndication deduplication (Section 6.1)
-        verification, verification_reasons = self._resolve_verification_status(records, sources)
+        event_records = [r for r in records if getattr(r, "report_kind", "event") == "event"]
 
-        # 2. Axis 2: High-water mark severity across all linked records
+        # B''-6: When an Incident has zero 'event' records (only 'reaction' / 'analysis' records),
+        # never dispatch URGENT_ALERT or STANDARD_ALERT.
+        if not event_records:
+            raw_sev, matched_terms, max_reason = self._resolve_high_water_severity(
+                records,
+                prev_severity=prev_severity,
+                include_non_event_fallback=True,
+            )
+            verification, verification_reasons = self._resolve_verification_status(
+                records,
+                sources,
+                include_non_event_fallback=True,
+            )
+            if raw_sev in (SeverityLevel.CRITICAL, SeverityLevel.HIGH):
+                rule_id = "R008"
+                action = AssessmentAction.OPERATOR_REVIEW
+                decision_reason = (
+                    f"[{rule_id}] 사건 기사 미수집 가능성, 확인 필요 "
+                    f"(reaction/analysis 단독 수신, URGENT/STANDARD 발송 보류; Max Severity: {raw_sev.value} due to {max_reason})"
+                )
+            else:
+                rule_id = "R005"
+                action = AssessmentAction.LOG_ONLY
+                decision_reason = (
+                    f"[{rule_id}] Non-event reaction/analysis record logged only "
+                    f"(Max Severity: {raw_sev.value} due to {max_reason})"
+                )
+
+            matched_conditions: dict[str, Any] = {
+                "policy_version": POLICY_VERSION,
+                "verification_status": verification.value,
+                "severity": raw_sev.value,
+                "linked_records_count": len(records),
+                "event_records_count": 0,
+                "uncollected_event_check_required": raw_sev in (SeverityLevel.CRITICAL, SeverityLevel.HIGH),
+                "matched_terms": matched_terms,
+                "verification_notes": verification_reasons,
+            }
+            return AssessmentDecision(
+                incident_id=incident_id,
+                rule_id=rule_id,
+                rule_version=POLICY_VERSION,
+                verification_status=verification,
+                severity=raw_sev,
+                action=action,
+                decision_reason=decision_reason,
+                matched_conditions=matched_conditions,
+                assessed_at=current_time,
+            )
+
+        # 1. Axis 1: Verification Status strictly over 'event' records (B''-6 Proposal 2)
+        verification, verification_reasons = self._resolve_verification_status(event_records, sources)
+
+        # 2. Axis 2: High-water mark severity strictly over 'event' records (B''-6 Proposal 2)
         severity, matched_terms, max_reason = self._resolve_high_water_severity(
-            records,
+            event_records,
             prev_severity=prev_severity,
         )
 
@@ -76,11 +128,12 @@ class RuleEvaluator(BaseRuleEvaluator):
         # 4. Check for duplicate reporting suppression (R007)
         decision_reason = f"[{rule_id}] {matrix_reason} (Max Severity: {severity.value} due to {max_reason})"
 
-        matched_conditions: dict[str, Any] = {
+        matched_conditions = {
             "policy_version": POLICY_VERSION,
             "verification_status": verification.value,
             "severity": severity.value,
             "linked_records_count": len(records),
+            "event_records_count": len(event_records),
             "matched_terms": matched_terms,
             "verification_notes": verification_reasons,
         }
@@ -101,16 +154,20 @@ class RuleEvaluator(BaseRuleEvaluator):
     def _resolve_verification_status(
         records: list[NormalizedIncidentCandidate],
         sources: dict[str, Any],
+        *,
+        include_non_event_fallback: bool = False,
     ) -> tuple[VerificationStatus, list[str]]:
-        """Determine verification status using strict independent source accounting (Section 6.1)."""
+        """Determine verification status using strict independent source accounting over 'event' records (Section 6.1, B''-6)."""
         reasons: list[str] = []
+        event_only = [r for r in records if getattr(r, "report_kind", "event") == "event"]
+        target_records = event_only if event_only else (records if include_non_event_fallback else [])
+        if not target_records:
+            reasons.append("No event records present; reaction/analysis excluded from corroboration")
+            return VerificationStatus.UNVERIFIED, reasons
 
         # Check for any verified official source (Blueprint Section 6.1)
-        # Note: The existing schema (Source, SourceRecord, NormalizedIncidentCandidate) does not
-        # carry explicit expiration/revocation metadata (e.g. valid_until, expires_at).
-        # Official verification strictly confirms provenance from a verified official Source in DB.
         has_official = False
-        for rec in records:
+        for rec in target_records:
             src = sources.get(rec.source_id)
             db_official = bool(getattr(src, "is_official", False)) if src else False
             if rec.is_official and db_official:
@@ -124,13 +181,13 @@ class RuleEvaluator(BaseRuleEvaluator):
         # Deduplicate syndicated/re-posted items:
         # Items with identical normalized_url or identical title fingerprints are collapsed
         independent_clusters: dict[str, set[str]] = {}
-        for rec in records:
+        for rec in target_records:
             cluster_key = rec.normalized_url or rec.title.lower().strip()
             if cluster_key not in independent_clusters:
                 independent_clusters[cluster_key] = set()
             independent_clusters[cluster_key].add(rec.source_id)
 
-        distinct_sources: set[str] = {rec.source_id for rec in records}
+        distinct_sources: set[str] = {rec.source_id for rec in target_records}
 
         # Multi-source requires at least 2 independent source IDs across clusters
         if len(independent_clusters) >= 2 and len(distinct_sources) >= 2:
@@ -157,17 +214,23 @@ class RuleEvaluator(BaseRuleEvaluator):
         records: list[NormalizedIncidentCandidate],
         *,
         prev_severity: SeverityLevel | None = None,
+        include_non_event_fallback: bool = False,
     ) -> tuple[SeverityLevel, list[str], str]:
-        """Determine highest severity across all records, preserving high-water mark."""
+        """Determine highest severity across 'event' records, preserving high-water mark (B''-6)."""
         current_max_rank = _SEVERITY_RANK[prev_severity] if prev_severity else 1
         current_max_sev = prev_severity or SeverityLevel.INFO
         current_max_terms: list[str] = []
         current_max_reason = "Initial baseline"
 
-        for rec in records:
+        event_only = [r for r in records if getattr(r, "report_kind", "event") == "event"]
+        target_records = event_only if event_only else (records if include_non_event_fallback else [])
+
+        for rec in target_records:
             sev, terms, reason = evaluate_record_severity(
                 rec.content_text,
                 base_incident_type=rec.incident_type,
+                source_id=rec.source_id,
+                regions=rec.regions,
             )
             rank = _SEVERITY_RANK[sev]
             if rank > current_max_rank:
@@ -176,6 +239,9 @@ class RuleEvaluator(BaseRuleEvaluator):
                 current_max_terms = terms
                 current_max_reason = f"Record {rec.record_id}: {reason}"
             elif rank == current_max_rank and terms:
+                # Surface the first explanatory reason at baseline (e.g. Korea Theater Filter downgrade)
+                if current_max_reason == "Initial baseline":
+                    current_max_reason = f"Record {rec.record_id}: {reason}"
                 for t in terms:
                     if t not in current_max_terms:
                         current_max_terms.append(t)

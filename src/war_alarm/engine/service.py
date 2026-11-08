@@ -11,7 +11,7 @@ Implements Blueprint Section 5.1, 5.2, 6.1, 6.3 and Section 14 requirements:
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import logging
 import time
 from typing import Any
@@ -67,8 +67,28 @@ from war_alarm.engine.rules import (
     resolve_canonical_root,
 )
 from war_alarm.pipeline.base import NormalizedIncidentCandidate
+from war_alarm.pipeline.normalizer import truncate_summary
 
 logger = logging.getLogger(__name__)
+
+
+def _resolve_first_article_url(incident: Incident, *, fallback: str | None = None) -> str | None:
+    """Return the URL of the earliest-linked source article of an incident.
+
+    Links are ordered deterministically by (`linked_at`, `id`); links lacking a URL are skipped.
+    Falls back to `fallback` (typically the current candidate's URL) if none is available.
+    """
+
+    def _order_key(link: IncidentSource) -> tuple[datetime, int]:
+        linked_at = ensure_utc(link.linked_at, field_name="linked_at") or datetime.max.replace(tzinfo=timezone.utc)
+        return linked_at, link.id or 0
+
+    for link in sorted(incident.source_links, key=_order_key):
+        sr = link.source_record
+        url = (sr.url or "").strip() if sr is not None else ""
+        if url:
+            return url
+    return (fallback or "").strip() or None
 
 
 def _resolve_now(now: datetime | Callable[[], datetime] | None) -> datetime:
@@ -381,6 +401,9 @@ class IncidentEngineService:
                     record_id=ctx.record_id,
                 )
 
+            article_url = _resolve_first_article_url(incident, fallback=candidate.url)
+            article_summary = truncate_summary(incident.summary or candidate.summary) or None
+
             for channel_name in active_channels:
                 payload: dict[str, Any] = {
                     "incident_id": incident.id,
@@ -391,6 +414,8 @@ class IncidentEngineService:
                     "region": incident.region,
                     "change_identifier": escalation_token,
                     "decision_reason": decision.decision_reason,
+                    "url": article_url,
+                    "summary": article_summary,
                 }
                 alert_inputs.append(
                     AlertOutboxItemInput(

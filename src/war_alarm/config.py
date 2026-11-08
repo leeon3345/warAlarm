@@ -194,6 +194,98 @@ class Settings(BaseSettings):
         description="Maximum graceful shutdown drain budget in seconds.",
     )
 
+    # Public-domain full-text enrichment settings (A''-2)
+    fulltext_fetch_enabled: bool = Field(
+        default=True,
+        description="Enable selective full-text fetching for allowed public-domain sources when region/role is unresolved.",
+    )
+    fulltext_allowed_source_ids: list[str] = Field(
+        default_factory=lambda: [
+            "us-indopacom-news-rss",
+            "us-dod-releases-rss",
+            "us-dvids-news-rss",
+        ],
+        description="Whitelisted source IDs eligible for full-text HTML extraction (public-domain sources only).",
+    )
+    fulltext_min_domain_interval_sec: float = Field(
+        default=2.5,
+        ge=0.0,
+        le=60.0,
+        description="Minimum delay in seconds between HTTP requests to the same domain (2~3s).",
+    )
+    fulltext_timeout_sec: float = Field(
+        default=5.0,
+        gt=0.0,
+        le=30.0,
+        description="HTTP timeout in seconds for full-text article fetching.",
+    )
+    fulltext_cache_ttl_days: int = Field(
+        default=7,
+        ge=1,
+        le=90,
+        description="Cache retention TTL in days for fetched full-text articles keyed by SHA-256(normalized_url).",
+    )
+    fulltext_cache_dir: Path = Field(
+        default=Path("./.cache/fulltext"),
+        description="Directory for SHA-256 URL-keyed full-text cache.",
+    )
+    fulltext_user_agent: str = Field(
+        default="WarAlarm/0.1 (crisis-monitor)",
+        min_length=3,
+        description="Honest project User-Agent header for full-text and robots.txt requests.",
+    )
+    user_agent_contact: str | None = Field(
+        default=None,
+        description="Optional contact URL or email appended to User-Agent when configured (WAR_ALARM_USER_AGENT_CONTACT).",
+    )
+
+    # Crisis map eligibility gate settings (B-3)
+    map_eligible_incident_types: list[str] = Field(
+        default_factory=lambda: [
+            "air_raid",
+            "missile",
+            "satellite_launch",
+            "evacuation",
+            "border_clash",
+            "nuclear_cbrn",
+            "force_protection",
+            "military_exercise",
+        ],
+        description="Incident types eligible for crisis map marking (WAR_ALARM_MAP_ELIGIBLE_INCIDENT_TYPES).",
+    )
+
+    # Event clustering settings for crisis map deduplication (B'-3, B''-1)
+    cluster_anchor_window_hours: int = Field(
+        default=12,
+        ge=1,
+        le=168,
+        description="Maximum time window in hours from the cluster's first event anchor timestamp (WAR_ALARM_CLUSTER_ANCHOR_WINDOW_HOURS).",
+    )
+    cluster_title_window_hours: int = Field(
+        default=48,
+        ge=1,
+        le=168,
+        description="Maximum candidate comparison window in hours for threshold measurement and follow-up scan (WAR_ALARM_CLUSTER_TITLE_WINDOW_HOURS).",
+    )
+    cluster_region_window_hours: int = Field(
+        default=6,
+        ge=1,
+        le=72,
+        description="Maximum time window in hours to merge same-region, same-incident_type reports (WAR_ALARM_CLUSTER_REGION_WINDOW_HOURS).",
+    )
+    cluster_title_ngram_threshold: float = Field(
+        default=0.40,
+        ge=0.0,
+        le=1.0,
+        description="Normalized title bigram Jaccard threshold for follow-up clustering (WAR_ALARM_CLUSTER_TITLE_NGRAM_THRESHOLD).",
+    )
+    cluster_near_miss_threshold: float = Field(
+        default=0.25,
+        ge=0.0,
+        le=1.0,
+        description="Lower bound for logging near-miss title similarity without merging (WAR_ALARM_CLUSTER_NEAR_MISS_THRESHOLD).",
+    )
+
     @property
     def worst_case_alert_http_duration_sec(self) -> float:
         """Worst-case duration of a single HTTP notification request (connect + write + read)."""
