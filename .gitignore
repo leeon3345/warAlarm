@@ -31,3 +31,5 @@ htmlcov/
 # Local DB backups / dumps
 *.dump
 *.sql.gpg
+
+demo.db
