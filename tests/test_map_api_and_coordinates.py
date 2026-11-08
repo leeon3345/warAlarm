@@ -717,10 +717,10 @@ async def test_b_double_prime_4_map_api_exposes_precision_needs_review_and_coord
     needs_review=True so the dashboard can mark the marker as unverified.
     """
     now = utc_now()
-    # ('온천' is source='unverified', needs_review=True after the B''-4 Wikidata audit;
+    # ('신포' has no verified provenance (source='unverified', needs_review=True);
     #  '오산 공군기지' is an exact official_gazetteer point; '평양' is a PASS-verified Wikidata point.)
     regions = [
-        ("평남 온천비행장 일대 발사 징후", "온천", "representative", True, "unverified"),
+        ("함남 신포 잠수함 기지 활동 징후", "신포", "representative", True, "unverified"),
         ("오산기지 경보 발령", "오산 공군기지", "exact", False, "official_gazetteer"),
         ("평양 일대 미사일 발사", "평양", "representative", False, "wikidata/Q18808"),
     ]
@@ -757,7 +757,7 @@ async def test_b_double_prime_4_map_api_exposes_precision_needs_review_and_coord
 
     payload = MapIncidentsResponse.model_validate(raw)
     by_region = {feature.region: feature for feature in payload.incidents}
-    assert set(by_region) == {"온천", "오산 공군기지", "평양"}, sorted(by_region)
+    assert set(by_region) == {"신포", "오산 공군기지", "평양"}, sorted(by_region)
 
     for _title, region, precision, needs_review, coord_source in regions:
         feature: GeoIncidentFeature = by_region[region]
@@ -767,6 +767,6 @@ async def test_b_double_prime_4_map_api_exposes_precision_needs_review_and_coord
 
     # 2. The unverified-coordinate marker is still delivered (it is not silently dropped) and
     #    is the only one flagged for operator review.
-    assert [f.region for f in payload.incidents if f.needs_review] == ["온천"]
+    assert [f.region for f in payload.incidents if f.needs_review] == ["신포"]
     # 3. An unverified coordinate is never advertised as 'exact'.
     assert all(not (f.needs_review and f.precision == "exact") for f in payload.incidents)

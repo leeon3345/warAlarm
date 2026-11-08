@@ -1,5 +1,5 @@
 {
-  "queried_at_utc": "2026-11-08T01:50:27+00:00",
+  "queried_at_utc": "2026-11-08T02:40:24+00:00",
   "api": "https://www.wikidata.org/w/api.php",
   "tolerance_km": {
     "exact": 2.0,
@@ -24,6 +24,8 @@
       "distance_km": 34.741,
       "tolerance_km": null,
       "label_match": false,
+      "label_match_via": "none",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "REVIEW",
@@ -47,10 +49,12 @@
       "distance_km": 0.867,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.87km <= 5.0km"
+      "reason": "label match via ko_label, 0.87km <= 5.0km"
     },
     {
       "name": "평안북도",
@@ -70,10 +74,12 @@
       "distance_km": 0.175,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.17km <= 5.0km"
+      "reason": "label match via ko_label, 0.17km <= 5.0km"
     },
     {
       "name": "황해남도",
@@ -93,10 +99,12 @@
       "distance_km": 0.826,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.83km <= 5.0km"
+      "reason": "label match via ko_label, 0.83km <= 5.0km"
     },
     {
       "name": "황해북도",
@@ -116,10 +124,12 @@
       "distance_km": 0.353,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.35km <= 5.0km"
+      "reason": "label match via ko_label, 0.35km <= 5.0km"
     },
     {
       "name": "자강도",
@@ -139,10 +149,12 @@
       "distance_km": 0.624,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.62km <= 5.0km"
+      "reason": "label match via ko_label, 0.62km <= 5.0km"
     },
     {
       "name": "라선",
@@ -162,10 +174,12 @@
       "distance_km": 0.062,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 2,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.06km <= 5.0km"
+      "reason": "label match via ko_label, 0.06km <= 5.0km"
     },
     {
       "name": "순안",
@@ -185,10 +199,12 @@
       "distance_km": 0.029,
       "tolerance_km": 2.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 2,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.03km <= 2.0km"
+      "reason": "label match via ko_label, 0.03km <= 2.0km"
     },
     {
       "name": "동창리",
@@ -208,10 +224,12 @@
       "distance_km": 0.003,
       "tolerance_km": 2.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": null,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.00km <= 2.0km"
+      "reason": "label match via ko_label, 0.00km <= 2.0km"
     },
     {
       "name": "풍계리",
@@ -231,10 +249,12 @@
       "distance_km": 0.151,
       "tolerance_km": 2.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.15km <= 2.0km"
+      "reason": "label match via ko_label, 0.15km <= 2.0km"
     },
     {
       "name": "영변",
@@ -254,10 +274,12 @@
       "distance_km": 0.616,
       "tolerance_km": 2.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": null,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.62km <= 2.0km"
+      "reason": "label match via ko_label, 0.62km <= 2.0km"
     },
     {
       "name": "원산",
@@ -277,10 +299,12 @@
       "distance_km": 4.049,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 4.05km <= 5.0km"
+      "reason": "label match via ko_label, 4.05km <= 5.0km"
     },
     {
       "name": "선덕",
@@ -300,10 +324,66 @@
       "distance_km": 0.064,
       "tolerance_km": 2.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 8,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.06km <= 2.0km"
+      "reason": "label match via ko_label, 0.06km <= 2.0km"
+    },
+    {
+      "name": "연포",
+      "recorded_qid": "Q17055735",
+      "type": "military_site",
+      "precision": "exact",
+      "recorded_coord": [
+        39.7897,
+        127.5358
+      ],
+      "wikidata_label_ko": null,
+      "wikidata_label_en": "Yonpo Airfield",
+      "wikidata_coord": [
+        39.790555555556,
+        127.53527777778
+      ],
+      "distance_km": 0.105,
+      "tolerance_km": 2.0,
+      "label_match": true,
+      "label_match_via": "approved_en_label",
+      "approved_en_labels": [
+        "Yonpo Airfield"
+      ],
+      "search_rank_ko": null,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via approved_en_label, 0.11km <= 2.0km"
+    },
+    {
+      "name": "온천",
+      "recorded_qid": "Q7092029",
+      "type": "military_site",
+      "precision": "representative",
+      "recorded_coord": [
+        38.9022,
+        125.2361
+      ],
+      "wikidata_label_ko": null,
+      "wikidata_label_en": "Onchon Air Base",
+      "wikidata_coord": [
+        38.9095,
+        125.23222222
+      ],
+      "distance_km": 0.878,
+      "tolerance_km": 5.0,
+      "label_match": true,
+      "label_match_via": "approved_en_label",
+      "approved_en_labels": [
+        "Onchon Air Base"
+      ],
+      "search_rank_ko": null,
+      "search_rank_en": 1,
+      "verdict": "PASS",
+      "reason": "label match via approved_en_label, 0.88km <= 5.0km"
     },
     {
       "name": "삭주",
@@ -323,10 +403,12 @@
       "distance_km": 0.529,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 2,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.53km <= 5.0km"
+      "reason": "label match via ko_label, 0.53km <= 5.0km"
     },
     {
       "name": "구성",
@@ -346,10 +428,12 @@
       "distance_km": 0.302,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 9,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.30km <= 5.0km"
+      "reason": "label match via ko_label, 0.30km <= 5.0km"
     },
     {
       "name": "태천",
@@ -369,10 +453,12 @@
       "distance_km": 1.089,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 1.09km <= 5.0km"
+      "reason": "label match via ko_label, 1.09km <= 5.0km"
     },
     {
       "name": "무수단리",
@@ -392,10 +478,12 @@
       "distance_km": 0.026,
       "tolerance_km": 2.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 2,
       "search_rank_en": 2,
       "verdict": "PASS",
-      "reason": "label match, 0.03km <= 2.0km"
+      "reason": "label match via ko_label, 0.03km <= 2.0km"
     },
     {
       "name": "강계",
@@ -415,10 +503,12 @@
       "distance_km": 1.282,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 1.28km <= 5.0km"
+      "reason": "label match via ko_label, 1.28km <= 5.0km"
     },
     {
       "name": "삼지연",
@@ -438,10 +528,12 @@
       "distance_km": 0.693,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 2,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.69km <= 5.0km"
+      "reason": "label match via ko_label, 0.69km <= 5.0km"
     },
     {
       "name": "김책",
@@ -461,10 +553,12 @@
       "distance_km": 0.67,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 2,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.67km <= 5.0km"
+      "reason": "label match via ko_label, 0.67km <= 5.0km"
     },
     {
       "name": "청진",
@@ -484,10 +578,12 @@
       "distance_km": 1.5,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 3,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 1.50km <= 5.0km"
+      "reason": "label match via ko_label, 1.50km <= 5.0km"
     },
     {
       "name": "곡산",
@@ -507,10 +603,12 @@
       "distance_km": 0.372,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.37km <= 5.0km"
+      "reason": "label match via ko_label, 0.37km <= 5.0km"
     },
     {
       "name": "중화",
@@ -530,10 +628,12 @@
       "distance_km": 2.307,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": null,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 2.31km <= 5.0km"
+      "reason": "label match via ko_label, 2.31km <= 5.0km"
     },
     {
       "name": "통천",
@@ -553,10 +653,12 @@
       "distance_km": 0.076,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 2,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.08km <= 5.0km"
+      "reason": "label match via ko_label, 0.08km <= 5.0km"
     },
     {
       "name": "개성",
@@ -576,10 +678,12 @@
       "distance_km": 0.123,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.12km <= 5.0km"
+      "reason": "label match via ko_label, 0.12km <= 5.0km"
     },
     {
       "name": "남포",
@@ -599,10 +703,12 @@
       "distance_km": 0.82,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.82km <= 5.0km"
+      "reason": "label match via ko_label, 0.82km <= 5.0km"
     },
     {
       "name": "해주",
@@ -622,10 +728,12 @@
       "distance_km": 0.826,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 0.83km <= 5.0km"
+      "reason": "label match via ko_label, 0.83km <= 5.0km"
     },
     {
       "name": "장산곶",
@@ -645,10 +753,12 @@
       "distance_km": 1.492,
       "tolerance_km": 5.0,
       "label_match": true,
+      "label_match_via": "ko_label",
+      "approved_en_labels": [],
       "search_rank_ko": 1,
       "search_rank_en": 1,
       "verdict": "PASS",
-      "reason": "label match, 1.49km <= 5.0km"
+      "reason": "label match via ko_label, 1.49km <= 5.0km"
     }
   ]
 }

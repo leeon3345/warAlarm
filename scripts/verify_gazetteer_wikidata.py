@@ -184,25 +184,35 @@ def _squash(text: str) -> str:
     return "".join(ch for ch in text if not ch.isspace() and ch not in "·()[]{}<>'\"“”‘’,.…-–—/|")
 
 
-def labels_match(entry: GazetteerEntry, key: str, label_ko: str | None, label_en: str | None) -> bool:
-    """Whether the Wikidata ko label denotes the same place as the gazetteer entry.
+def labels_match(entry: GazetteerEntry, key: str, label_ko: str | None, label_en: str | None) -> tuple[bool, str]:
+    """Whether a Wikidata label denotes the same place as the gazetteer entry.
 
-    Matching is Korean-label only and purely textual (substring on the squashed forms).
-    An entity with no ko label cannot be matched here and is therefore reported as FAIL,
-    even if its en label looks right - romanized English labels are not evidence a script
-    can check without an alias table, and B''-4 requires no guessing.
+    Two accepted forms of evidence, in this order:
+
+    1. ko label: purely textual substring match on the squashed forms (spacing and separator
+       punctuation removed), because Wikidata and the gazetteer differ only in spacing for
+       several entries.
+    2. en label: accepted ONLY when the queried English label is an exact member of the
+       entry's `approved_en_labels` - an operator-approved, committed literal. No case
+       folding, no whitespace normalization, and the script never derives a romanization
+       itself. An entry with an empty `approved_en_labels` can never pass on its en label.
+
+    Returns:
+        (matched, how) where `how` is 'ko_label', 'approved_en_label' or 'none'.
     """
-    if not label_ko:
-        return False
-    haystack = _squash(f"{key} {entry.name} {entry.description}")
-    needle = _squash(label_ko)
-    if not needle:
-        return False
-    if needle in haystack:
-        return True
-    if _squash(key) in needle or _squash(entry.name) in needle:
-        return True
-    return False
+    if label_ko:
+        haystack = _squash(f"{key} {entry.name} {entry.description}")
+        needle = _squash(label_ko)
+        if needle and needle in haystack:
+            return True, "ko_label"
+        if needle and (_squash(key) in needle or _squash(entry.name) in needle):
+            return True, "ko_label"
+
+    approved = tuple(getattr(entry, "approved_en_labels", ()) or ())
+    if approved and label_en is not None and label_en in approved:
+        return True, "approved_en_label"
+
+    return False, "none"
 
 
 @dataclass
@@ -220,6 +230,8 @@ class Row:
     distance_km: float | None
     tolerance_km: float | None
     label_ok: bool
+    label_match_via: str
+    approved_en_labels: tuple[str, ...]
     search_rank_ko: int | None
     search_rank_en: int | None
     verdict: str
@@ -238,6 +250,8 @@ class Row:
             "distance_km": self.distance_km,
             "tolerance_km": self.tolerance_km,
             "label_match": self.label_ok,
+            "label_match_via": self.label_match_via,
+            "approved_en_labels": list(self.approved_en_labels),
             "search_rank_ko": self.search_rank_ko,
             "search_rank_en": self.search_rank_en,
             "verdict": self.verdict,
@@ -265,7 +279,7 @@ def build_rows() -> list[Row]:
         rank_ko = search_rank(key, "ko", qid)
         rank_en = search_rank(label_en or "", "en", qid) if label_en else None
 
-        label_ok = labels_match(entry, key, label_ko, label_en)
+        label_ok, label_via = labels_match(entry, key, label_ko, label_en)
         tolerance = TOLERANCE_KM.get(entry.precision)
         distance = None
         if coord is not None:
@@ -278,13 +292,16 @@ def build_rows() -> list[Row]:
         elif coord is None:
             verdict, reason = "FAIL", "entity has no P625 coordinate claim"
         elif not label_ok:
-            verdict, reason = "FAIL", f"label mismatch (ko={label_ko!r}, en={label_en!r})"
+            approved = tuple(getattr(entry, "approved_en_labels", ()) or ())
+            verdict, reason = "FAIL", (
+                f"label mismatch (ko={label_ko!r}, en={label_en!r}, approved_en_labels={approved!r})"
+            )
         elif tolerance is None:
             verdict, reason = "FAIL", f"no distance tolerance defined for precision={entry.precision!r}"
         elif distance is not None and distance > tolerance:
             verdict, reason = "FAIL", f"distance {distance:.2f}km exceeds {tolerance:.1f}km tolerance"
         else:
-            verdict, reason = "PASS", f"label match, {distance:.2f}km <= {tolerance:.1f}km"
+            verdict, reason = "PASS", f"label match via {label_via}, {distance:.2f}km <= {tolerance:.1f}km"
 
         rows.append(
             Row(
@@ -301,6 +318,8 @@ def build_rows() -> list[Row]:
                 distance_km=round(distance, 3) if distance is not None else None,
                 tolerance_km=tolerance,
                 label_ok=label_ok,
+                label_match_via=label_via,
+                approved_en_labels=tuple(getattr(entry, "approved_en_labels", ()) or ()),
                 search_rank_ko=rank_ko,
                 search_rank_en=rank_en,
                 verdict=verdict,
@@ -326,17 +345,18 @@ def render_markdown(rows: list[Row], queried_at: str) -> str:
         "- Tolerance: `precision=exact` → 2.0 km, `precision=representative` → 5.0 km,"
         " `precision=area` → not distance-verifiable (REVIEW).",
         "",
-        "| 지명 | 기록된 Q-ID | 조회 라벨(ko) | 조회 라벨(en) | 조회 좌표 | 기록 좌표 | 거리(km) | 허용(km) | 라벨일치 | ko검색순위 | en검색순위 | 판정 | 근거 |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| 지명 | 기록된 Q-ID | 조회 라벨(ko) | 조회 라벨(en) | 승인 en라벨 | 조회 좌표 | 기록 좌표 | 거리(km) | 허용(km) | 라벨일치 | ko검색순위 | en검색순위 | 판정 | 근거 |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in rows:
         wd_coord = f"{row.wd_lat:.4f}, {row.wd_lon:.4f}" if row.wd_lat is not None else "-"
         dist = f"{row.distance_km:.3f}" if row.distance_km is not None else "-"
         tol = f"{row.tolerance_km:.1f}" if row.tolerance_km is not None else "-"
         lines.append(
-            f"| {row.key} | {row.qid} | {row.label_ko or '-'} | {row.label_en or '-'} | {wd_coord} | "
+            f"| {row.key} | {row.qid} | {row.label_ko or '-'} | {row.label_en or '-'} | "
+            f"{', '.join(row.approved_en_labels) or '-'} | {wd_coord} | "
             f"{row.recorded_lat:.4f}, {row.recorded_lon:.4f} | {dist} | {tol} | "
-            f"{'O' if row.label_ok else 'X'} | {row.search_rank_ko or '-'} | {row.search_rank_en or '-'} | "
+            f"{('O(' + row.label_match_via + ')') if row.label_ok else 'X'} | {row.search_rank_ko or '-'} | {row.search_rank_en or '-'} | "
             f"**{row.verdict}** | {row.reason} |"
         )
     lines.append("")

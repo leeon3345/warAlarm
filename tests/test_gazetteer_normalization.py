@@ -198,14 +198,15 @@ def test_gazetteer_data_structure_types_and_precision() -> None:
 
     valid_types = {"sea_area", "admin", "admin_north", "island", "facility", "military_site"}
     valid_precisions = {"exact", "representative", "area"}
-    # B''-4: '연포' was demoted to 'representative' because its Q-ID (Q17055735) carries no
-    # ko label and therefore cannot be label-verified against Wikidata.
+    # '연포' has no Wikidata ko label; it is verified through its operator-approved English
+    # label ('Yonpo Airfield', 0.105 km) and is therefore 'exact' again.
     exact_nk_facilities = {
         "순안",
         "동창리",
         "풍계리",
         "영변",
         "선덕",
+        "연포",
         "무수단리",
     }
 
@@ -1213,3 +1214,113 @@ def test_b_double_prime_3_classify_report_kind_main_clause_occurrence(
 
 
 
+
+
+# ===========================================================================
+# 12. B'''-1: operator-approved English labels for Q-IDs without a ko label
+# ===========================================================================
+def _load_wikidata_verify_module():
+    """Import scripts/verify_gazetteer_wikidata.py as a module (it is not an installed package)."""
+    import importlib.util
+    from pathlib import Path
+    import sys
+
+    name = "verify_gazetteer_wikidata"
+    if name in sys.modules:
+        return sys.modules[name]
+    script_path = Path(__file__).resolve().parent.parent / "scripts" / "verify_gazetteer_wikidata.py"
+    assert script_path.exists(), f"missing verification script: {script_path}"
+    spec = importlib.util.spec_from_file_location(name, script_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    # Registered before exec so the script's own @dataclass can resolve its __module__.
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_b_triple_prime_1_approved_en_labels_roster_is_exactly_two_entries() -> None:
+    """B'''-1: only '연포' and '온천' may be verified through an approved English label.
+
+    `approved_en_labels` is an operator approval recorded in the source tree, not something the
+    verification script may infer. Adding a third entry REQUIRES explicit operator approval
+    (see the GazetteerEntry docstring) - this test is the gate that forces that conversation.
+    """
+    approved = {
+        name: entry.approved_en_labels
+        for name, entry in KOREA_THEATER_GAZETTEER.items()
+        if entry.approved_en_labels
+    }
+    assert approved == {
+        "연포": ("Yonpo Airfield",),
+        "온천": ("Onchon Air Base",),
+    }, f"approved_en_labels roster changed without approval: {approved}"
+
+    # Both are backed by a Wikidata Q-ID and are trusted coordinates.
+    for name, qid in (("연포", "wikidata/Q17055735"), ("온천", "wikidata/Q7092029")):
+        entry = KOREA_THEATER_GAZETTEER[name]
+        assert entry.source == qid
+        assert entry.needs_review is False
+    # The approved precisions decided in B''-4 / B'''-1.
+    assert KOREA_THEATER_GAZETTEER["연포"].precision == "exact"
+    assert KOREA_THEATER_GAZETTEER["온천"].precision == "representative"
+
+    # Every other entry has an empty tuple, i.e. no English-label escape hatch.
+    for name, entry in KOREA_THEATER_GAZETTEER.items():
+        if name not in approved:
+            assert entry.approved_en_labels == (), f"{name} carries unapproved en labels"
+
+
+def test_b_triple_prime_1_en_label_match_requires_exact_approved_literal() -> None:
+    """B'''-1: an en label can only satisfy the verifier via an exact `approved_en_labels` member."""
+    verify = _load_wikidata_verify_module()
+
+    # 1. An entry with an EMPTY approved_en_labels can never pass on its English label,
+    #    even when that label is obviously the right place.
+    dongchangri = KOREA_THEATER_GAZETTEER["동창리"]
+    assert dongchangri.approved_en_labels == ()
+    matched, via = verify.labels_match(dongchangri, "동창리", None, "Sohae Satellite Launching Station")
+    assert matched is False
+    assert via == "none"
+
+    # 2. The approved entries pass only on the exact literal.
+    yonpo = KOREA_THEATER_GAZETTEER["연포"]
+    assert verify.labels_match(yonpo, "연포", None, "Yonpo Airfield") == (True, "approved_en_label")
+
+    # 3. No case folding, no whitespace normalization, no partial match.
+    for variant in ("yonpo airfield", "YONPO AIRFIELD", " Yonpo Airfield", "Yonpo Airfield ", "Yonpo", "Yonpo  Airfield"):
+        assert verify.labels_match(yonpo, "연포", None, variant) == (False, "none"), variant
+
+    # 4. A missing en label is not a match either.
+    assert verify.labels_match(yonpo, "연포", None, None) == (False, "none")
+
+    # 5. A ko label still wins on its own, independently of approved_en_labels.
+    pyongyang = KOREA_THEATER_GAZETTEER["평양"]
+    assert pyongyang.approved_en_labels == ()
+    assert verify.labels_match(pyongyang, "평양", "평양시", "Pyongyang") == (True, "ko_label")
+
+
+def test_b_triple_prime_1_report_records_how_each_entry_matched() -> None:
+    """B'''-1: the committed report must show which evidence passed each entry."""
+    import json
+    from pathlib import Path
+
+    report_path = (
+        Path(__file__).resolve().parent.parent / "scripts" / "output" / "gazetteer_wikidata_verification.json"
+    )
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    rows = {row["name"]: row for row in report["results"]}
+
+    # The two approved entries passed via their approved English label, with no ko label at all.
+    for name, label in (("연포", "Yonpo Airfield"), ("온천", "Onchon Air Base")):
+        row = rows[name]
+        assert row["verdict"] == "PASS", row
+        assert row["label_match_via"] == "approved_en_label", row
+        assert row["wikidata_label_ko"] is None, row
+        assert row["wikidata_label_en"] == label, row
+        assert row["approved_en_labels"] == [label], row
+        assert row["distance_km"] <= row["tolerance_km"], row
+
+    # Nothing else in the report leaned on an approved English label.
+    via_en = sorted(name for name, row in rows.items() if row["label_match_via"] == "approved_en_label")
+    assert via_en == ["연포", "온천"], via_en
