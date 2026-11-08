@@ -1,0 +1,81 @@
+====================================================================================================
+1. Alert dispatch count: current per-Incident gate vs proposed per-cluster suppression
+====================================================================================================
+   (the Yonhap feed is seeded is_official=False, so a Yonhap-only replay reaches only
+    SINGLE_SOURCE -> R005/LOG_ONLY and dispatches nothing. The is_official=True run is the
+    counterfactual that makes the per-Incident duplication observable.)
+
+  --- source is_official=False ---
+  per-Incident dispatches (current): 1
+  per-cluster dispatches (proposed): 1   suppressed: 0
+  dispatch stream (current gate):
+    #68 | Incident  16 | cluster   - | R008 operator_review critical | token=review:R008:critical | 합참 "北발사체 모두 공지하진 않아…보안 등 고려 군사적 판단"
+  suppressed by per-cluster grade high-water mark:
+  watch groups (how many dispatches each real-world event produces):
+    11/1 집속탄두 전술탄도 (#79,#77)           Incidents=[5, 7] clusters=[5] -> current 0 dispatch(es), proposed 0
+    11/4 동해 발사 (#39,#35,#34)           Incidents=[44, 48] clusters=[31] -> current 0 dispatch(es), proposed 0
+    11/5 대공/순항 (#27,#24,#23)           Incidents=[55, 58] clusters=[38] -> current 0 dispatch(es), proposed 0
+
+  --- source is_official=True ---
+  per-Incident dispatches (current): 12
+  per-cluster dispatches (proposed): 8   suppressed: 4
+  dispatch stream (current gate):
+    #79 | Incident   5 | cluster   5 | R003 standard_alert caution  | token=initial | 北, 전술탄도미사일 집속탄두 위력시험…"13ha 초토화"
+    #77 | Incident   7 | cluster   5 | R003 standard_alert caution  | token=initial | 北, 전술탄도미사일 집속탄두 위력시험…"13㏊ 초토화"(종합)
+    #73 | Incident  11 | cluster   9 | R003 standard_alert caution  | token=initial | '축구장 18개 면적' 초토화…北, 집속탄두 위력 과시(종합2보)
+    #68 | Incident  16 | cluster   - | R008 operator_review critical | token=review:R008:critical | 합참 "北발사체 모두 공지하진 않아…보안 등 고려 군사적 판단"
+    #66 | Incident  18 | cluster  13 | R003 standard_alert caution  | token=initial | [영상] 北, 이번엔 '강철비' 집속탄두 시험…대남 위협 강화
+    #58 | Incident  26 | cluster  18 | R003 standard_alert caution  | token=initial | 北, 순항미사일 집속탄두 위력·수직타격 시험…"5∼6㏊ 초토화"
+    #53 | Incident  31 | cluster  18 | R003 standard_alert caution  | token=initial | 北, 또 집속탄 시험…이번엔 순항미사일 '수직타격' 능력도 과시(종합)
+    #39 | Incident  44 | cluster  31 | R001 urgent_alert   critical | token=initial | 軍 "北, 동해상으로 미상발사체 발사"…탄도미사일이면 나흘만
+    #38 | Incident  45 | cluster   - | R001 urgent_alert   critical | token=initial | [연합뉴스 이 시각 헤드라인] - 10:30
+    #35 | Incident  48 | cluster  31 | R003 standard_alert caution  | token=initial | 北, 美중간선거 당일 '대화 선택지' 언급하더니 '미사일 도발'(종합)
+    #27 | Incident  55 | cluster  38 | R003 standard_alert caution  | token=initial | 北 "어제 신형 대공미사일 시험발사…장거리순항미사일 훈련도"
+    #24 | Incident  58 | cluster  38 | R003 standard_alert caution  | token=initial | 北 "신형 대공미사일 시험…장거리순항미사일 비행장 타격훈련"(종합)
+  suppressed by per-cluster grade high-water mark:
+    #77 | Incident   7 | cluster   5 | R003 standard_alert caution 
+    #53 | Incident  31 | cluster  18 | R003 standard_alert caution 
+    #35 | Incident  48 | cluster  31 | R003 standard_alert caution 
+    #24 | Incident  58 | cluster  38 | R003 standard_alert caution 
+  watch groups (how many dispatches each real-world event produces):
+    11/1 집속탄두 전술탄도 (#79,#77)           Incidents=[5, 7] clusters=[5] -> current 2 dispatch(es), proposed 1
+    11/4 동해 발사 (#39,#35,#34)           Incidents=[44, 48] clusters=[31] -> current 2 dispatch(es), proposed 1
+    11/5 대공/순항 (#27,#24,#23)           Incidents=[55, 58] clusters=[38] -> current 2 dispatch(es), proposed 1
+
+  [summary]
+  | is_official | current per-Incident | proposed per-cluster | suppressed |
+  | --- | --- | --- | --- |
+  | False | 1 | 1 | 0 |
+  | True | 12 | 8 | 4 |
+
+====================================================================================================
+2. Order sensitivity: published order vs shuffled arrival order
+====================================================================================================
+  (a) batch clusterer (map API today): 10 shuffles, 0 differ -> order independent
+  (b) incremental write-time assignment, published order -> 56 clusters
+      multi-article clusters: [[18, 20], [23, 24, 27], [34, 35, 39], [49, 50], [53, 58], [77, 79]]
+  (c) linker Incidents, published order -> 80 incidents
+      multi-article Incidents: [[23, 24], [34, 35], [49, 50]]
+  (b) incremental assignment: seed 4 DIFFERS
+      only in published order: [[48], [49, 50]]
+      only in shuffled order : [[48, 49, 50]]
+  (c) linker Incidents: seed 4 DIFFERS
+      only in published order: [[48], [49, 50]]
+      only in shuffled order : [[48, 49, 50]]
+  (b) incremental assignment: seed 7 DIFFERS
+      only in published order: [[73], [77, 79]]
+      only in shuffled order : [[73, 77, 79]]
+  (b) incremental assignment: seed 8 DIFFERS
+      only in published order: [[73], [77, 79]]
+      only in shuffled order : [[73, 77, 79]]
+  (b) incremental assignment: seed 9 DIFFERS
+      only in published order: [[73], [77, 79]]
+      only in shuffled order : [[79], [73, 77]]
+  (b) incremental assignment: seed 10 DIFFERS
+      only in published order: [[48], [49, 50]]
+      only in shuffled order : [[48, 49, 50]]
+  (c) linker Incidents: seed 10 DIFFERS
+      only in published order: [[48], [49, 50]]
+      only in shuffled order : [[48, 49, 50]]
+  (b) incremental assignment: 10 shuffles, 5 differ -> ORDER DEPENDENT
+  (c) linker Incident grouping: 10 shuffles, 2 differ -> ORDER DEPENDENT
