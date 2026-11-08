@@ -51,3 +51,39 @@
 - 장점: 긴 작업이 감시를 막지 않음, 재시작·지연 시 스킵 폭주 없음, 백업 간격 ≤ 24h 검증으로 `BACKUP_STALE` 임계와 정합.
 - 단점 및 위험: 단일 프로세스 내 스레드 모델이라 프로세스 크래시 시 진행 중 작업은 다음 주기에 재시도된다. 누락 주기를 소급 실행하지 않으므로 RPO는 최대 1주기(6시간) + 지연이다.
 - 승인자: 프로젝트 사용자 (T10 구현 승인 및 커밋 `a1727b4`)
+
+## ADR-0005: 이벤트 클러스터 영속화와 클러스터 단위 알림 중복 억제 (B'''-3)
+
+- 상태: **Proposed** — 사용자 승인 대기. 구현하지 않았다.
+- 날짜: 2026-11-08 (B''' 설계 세션)
+- 맥락:
+  - 현재 사건 단위는 두 계층으로 갈라져 있다. 저장 시점에는 `IncidentLinker`(기본 창 2h, 병합 임계 0.55)가 `incidents` 행을 만들고, 읽기 시점에는 지도 API가 호출마다 `EventClusterer`(앵커창 12h, 제목 n-gram 0.60)로 전부 재계산한다.
+  - 측정(`scripts/analyze_linker_vs_cluster.py`, Yonhap 83건 fixture): source_records 83 → linker Incident 80개 → 지도 클러스터 6개. 지도 클러스터 4개가 각각 복수 Incident를 흡수하고, 지도 관련 Incident 4개(#79, #58, #39, #27)는 자기 마커를 갖지 못한다.
+  - 클러스터는 호출마다 재계산되므로 ID도, 이력도, 운영자 검토 상태를 저장할 자리도 없다. 임계값을 바꾸면 과거 마커가 소급 재편되고 감사 추적이 불가능하다.
+  - 알림도 Incident 단위로 나간다. 측정(`scripts/analyze_cluster_alert_suppression.py`, 출처를 공식으로 가정한 반사실 재생): 같은 사건인 #79/#77, #39/#35, #27/#24가 각각 Incident 2개로 갈라져 디스코드 알림이 2번씩 나간다(총 12회).
+- 선택한 결정:
+  1. **스키마**: `event_clusters` 테이블 1개와 `incidents.cluster_id`(nullable FK) 컬럼만 추가한다. `event_cluster_members` 테이블과 `reviewed_by` 컬럼은 만들지 않는다.
+     - `event_clusters`: `id`(surrogate PK, 대표 기사가 바뀌어도 불변), `incident_type`, `representative_incident_id`, `representative_title`, `summary`, `region`, `anchor_timestamp`(불변), `first_observed_at`, `last_observed_at`, `weapons`(JSON), `map_eligible`, `map_exclusion_reason`, `article_count`, `source_count`, `dispatched_action`, `dispatched_severity`, `dispatched_verification`(발송 등급 high-water mark), `policy_version`, `status`(`open` / `closed`), `reviewed_at`, `created_at`, `updated_at`.
+  2. **배정은 한 번 하면 고정**: Incident를 저장한 직후 같은 트랜잭션에서 `cluster_id`를 배정한다. 이미 배정된 Incident는 다른 클러스터로 옮기지 않는다(`cluster_id`는 한 번 설정되면 재계산 명령 외에는 변경 금지).
+  3. **앵커 시각은 옮기지 않는다**: 늦게 도착한 기사가 기존 클러스터에 붙을 때 `anchor_timestamp`는 그대로 둔다. 표시용 `first_observed_at`/`last_observed_at`만 넓힌다. 근거: 앵커를 옮기면 12h 창이 연쇄 확장되어 B''-1이 금지한 체인 확장이 되살아난다.
+  4. **재계산은 명시적 관리 명령으로만**: `policy_version`이 바뀔 때만 `war-alarm clusters recompute` 형태의 명령으로 실행한다. 기존 클러스터는 `status='closed'`로 닫고 새 `id`를 발급하며, 기존 `id`를 재사용하지 않는다. 재계산은 `incidents.cluster_id`를 새 ID로 다시 쓴다.
+  5. **클러스터 단위 알림 중복 억제**: 발송 등급을 `(action_rank, severity_rank, verification_rank)` 튜플로 정의하고(`log_only`<`operator_review`<`standard_alert`<`urgent_alert`), 클러스터의 high-water mark보다 **엄격히 클 때만** 발송한다. `OPERATOR_REVIEW`도 이 규칙으로 클러스터당 1회만 나간다. 기존 Incident 단위 `compute_escalation_identifier`는 그대로 두고, 그 뒤에 클러스터 게이트를 한 단 더 둔다.
+- 고려한 대안:
+  - (a) 클러스터링을 linker(저장 시점)로 이전하고 `incident_link_window_hours`를 2→12로 확대: B''-1의 최고 점수 선택·순서 독립성이 깨지고, T05 전체 회귀 범위가 측정 불가.
+  - `event_cluster_members` 조인 테이블 유지: 한 Incident가 한 클러스터에만 속하므로 `incidents.cluster_id` 하나로 충분하다.
+  - 앵커 시각을 가장 이른 기사로 소급 이동: 체인 확장 위험(위 3번).
+  - 알림 억제를 action 등급만으로 판정: `standard_alert@caution` → `standard_alert@high` 상향을 놓친다.
+- 선택 이유: linker와 기존 T05 테스트를 건드리지 않으면서 클러스터에 영속 ID·검토 상태·발송 이력을 부여하고, 같은 사건의 중복 알림을 차단한다.
+- 장점:
+  - linker 미변경 → 기존 398개 테스트(PostgreSQL 포함) 영향 없음.
+  - 클러스터가 영속 ID를 가져 알림 payload가 참조할 수 있고 `reviewed_at`을 저장할 수 있다.
+  - 측정상 알림 12회 → 8회, 감시 대상 3개 사건이 각각 2회 → 1회.
+  - 지도 API가 O(n²) 재계산 → 단순 조회.
+  - `policy_version`으로 임계값 변경 전후를 구분하고 소급 재편을 막는다.
+- 단점 및 위험:
+  - **순서 의존성(가장 큰 위험)**: 측정 결과 현재 읽기 시점 배치 클러스터링은 10회 셔플에서 결과가 바뀌지 않지만(순서 독립), 본 설계의 증분 배정은 **10회 중 5회에서 결과가 달라진다**. 어느 기사가 먼저 도착하느냐가 12h 앵커를 고정하기 때문이다. 예: #73이 #79/#77보다 먼저 도착하면 `{73},{77,79}` → `{73,77,79}` 또는 `{79},{73,77}`로 바뀐다. 즉 "배정 1회 고정 + 앵커 불변"은 결정론을 포기하는 대가를 치른다.
+  - linker 자체도 순서 의존적이다(10회 중 2회 변동: `{48},{49,50}` → `{48,49,50}`), 따라서 증분 배정은 그 위에 2차 순서 의존을 더한다.
+  - Incident와 Cluster 두 계층을 계속 유지해야 한다(단, 이제 명시적).
+  - 디제스트(헤드라인 모음) 기사는 클러스터를 갖지 않는다. 측정에서 #38 디제스트가 Incident 단위로 `urgent_alert`를 발송했고, 클러스터 게이트는 이를 억제하지 못한다. 별도 처리 필요.
+  - 테이블 1개 + 컬럼 1개 마이그레이션, 그리고 배정 시점과 Incident 생성 시점 사이의 경합 처리(권고: 같은 트랜잭션 + `canonical_root` advisory lock 재사용)가 필요하다.
+- 승인자: (미승인 — 사용자 승인 대기)
