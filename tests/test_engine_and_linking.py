@@ -1597,9 +1597,12 @@ _BDP6_JCS_EVENT_TITLE = '합참 "北, 동해상으로 탄도미사일 발사"'
 _BDP6_JCS_EVENT_BODY = "합참은 북한이 동해상으로 탄도미사일을 발사했다고 밝혔다."
 
 
-def test_b_double_prime_6_official_reaction_only_incident_never_alerts() -> None:
+def test_b_double_prime_6_official_reaction_only_incident_never_urgent_or_standard() -> None:
     """B''-6 #1: a lone official-feed *reaction* article whose body mentions '탄도미사일 발사'
     must produce R008 / OPERATOR_REVIEW and dispatch neither URGENT nor STANDARD alert.
+
+    B'''-2 update: it DOES dispatch a one-off operator-review notification, keyed on a
+    `review:...` token rather than an escalation token.
     """
     evaluator = RuleEvaluator()
     reaction = _bdp6_candidate(
@@ -1624,8 +1627,8 @@ def test_b_double_prime_6_official_reaction_only_incident_never_alerts() -> None
     # which is exactly why the operator must be asked to check for an uncollected event article.
     assert decision.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH)
 
-    # No alert is enqueued for OPERATOR_REVIEW: there is no escalation token to key an outbox row on.
-    assert compute_escalation_identifier(None, None, None, decision) is None
+    # B'-2: a one-off operator-review notification is dispatched, keyed on a review token.
+    assert compute_escalation_identifier(None, None, None, decision) == "review:R008:critical"
 
 
 def test_b_double_prime_6_reaction_records_excluded_from_multi_source_verification() -> None:
@@ -1712,41 +1715,3 @@ def test_b_double_prime_6_event_headline_with_trailing_condemnation_still_alerts
     assert decision.severity == SeverityLevel.CRITICAL
     assert decision.verification_status == VerificationStatus.OFFICIAL_CONFIRMED
     assert compute_escalation_identifier(None, None, None, decision) == "initial"
-
-
-def test_b_double_prime_6_operator_review_has_no_outbox_dispatch_path() -> None:
-    """B''-6: document the current dispatch reality — OPERATOR_REVIEW reaches no outbox row.
-
-    `IncidentEngineService` only builds `AlertOutboxItemInput`s when
-    `compute_escalation_identifier` returns a token, and that function returns None for every
-    action other than URGENT_ALERT / STANDARD_ALERT. The notifier layer itself is ready
-    (`operator_review` has a rendered label), so the gap is purely in the escalation gate.
-    """
-    decision = AssessmentDecision(
-        incident_id=99,
-        rule_id="R008",
-        rule_version="T05-matrix:v1",
-        verification_status=VerificationStatus.OFFICIAL_CONFIRMED,
-        severity=SeverityLevel.CRITICAL,
-        action=AssessmentAction.OPERATOR_REVIEW,
-        decision_reason="[R008] 사건 기사 미수집 가능성, 확인 필요",
-        matched_conditions={"event_records_count": 0},
-        assessed_at=_BDP6_NOW,
-    )
-
-    # No prior assessment, and every prior-state combination: still no token, so no outbox row.
-    assert compute_escalation_identifier(None, None, None, decision) is None
-    assert compute_escalation_identifier(
-        SeverityLevel.CAUTION, VerificationStatus.SINGLE_SOURCE, AssessmentAction.LOG_ONLY, decision
-    ) is None
-    assert compute_escalation_identifier(
-        SeverityLevel.CRITICAL,
-        VerificationStatus.OFFICIAL_CONFIRMED,
-        AssessmentAction.URGENT_ALERT,
-        decision,
-    ) is None
-
-    # The notifier can already render this action, which is why only the gate needs changing.
-    from war_alarm.notifier.base import _ACTION_LABELS
-
-    assert _ACTION_LABELS[AssessmentAction.OPERATOR_REVIEW.value] == "운영자 검토 요청"

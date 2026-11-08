@@ -10,7 +10,7 @@ Implements Blueprint Section 5.1, 5.2, 6.1, 6.3 and Section 14 requirements:
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta, timezone
 import logging
 import time
@@ -103,6 +103,70 @@ def _resolve_now(now: datetime | Callable[[], datetime] | None) -> datetime:
         assert res is not None
         return res
     return utc_now()
+
+
+def build_alert_inputs(
+    *,
+    decision: AssessmentDecision,
+    incident: Incident,
+    escalation_token: str | None,
+    alert_channels: Sequence[str],
+    candidate_url: str | None = None,
+    candidate_summary: str | None = None,
+    record_id: int | None = None,
+) -> list[AlertOutboxItemInput]:
+    """Build the AlertOutbox rows a decision requires, one per configured channel.
+
+    `escalation_token is None` means the decision is not dispatchable (R007 duplicate
+    suppression, LOG_ONLY, or an incident already under operator review), and no row is
+    produced. Otherwise every configured channel gets one row - including
+    OPERATOR_REVIEW, which B'''-2 dispatches as a one-off "확인 필요" notification over
+    the same webhooks as the crisis alerts.
+
+    Raises:
+        UnconfiguredAlertChannelError: a dispatchable decision with no configured channel.
+            This applies to OPERATOR_REVIEW exactly as it does to URGENT/STANDARD alerts;
+            a review notification is never silently dropped.
+    """
+    if escalation_token is None:
+        return []
+
+    active_channels = list(alert_channels)
+    if not active_channels:
+        raise UnconfiguredAlertChannelError(
+            f"Alert action '{decision.action.value}' triggered for incident {incident.id}, "
+            "but Settings.alert_channels is empty",
+            record_id=record_id,
+        )
+
+    article_url = _resolve_first_article_url(incident, fallback=candidate_url)
+    article_summary = truncate_summary(incident.summary or candidate_summary) or None
+
+    alert_inputs: list[AlertOutboxItemInput] = []
+    for channel_name in active_channels:
+        payload: dict[str, Any] = {
+            "incident_id": incident.id,
+            "title": incident.representative_title,
+            "severity": decision.severity.value,
+            "verification": decision.verification_status.value,
+            "action": decision.action.value,
+            "region": incident.region,
+            "change_identifier": escalation_token,
+            "decision_reason": decision.decision_reason,
+            "url": article_url,
+            "summary": article_summary,
+        }
+        alert_inputs.append(
+            AlertOutboxItemInput(
+                incident_id=incident.id,
+                channel=channel_name,
+                action=decision.action,
+                policy_version=decision.rule_version,
+                change_identifier=escalation_token,
+                payload=payload,
+            )
+        )
+    return alert_inputs
 
 
 class IncidentEngineService:
@@ -390,43 +454,15 @@ class IncidentEngineService:
             new_decision=decision,
         )
 
-        alert_inputs: list[AlertOutboxItemInput] = []
-        if escalation_token is not None:
-            # Alert is required: check configured alert channels
-            active_channels = self._settings.alert_channels
-            if not active_channels:
-                raise UnconfiguredAlertChannelError(
-                    f"Alert action '{decision.action.value}' triggered for incident {incident.id}, "
-                    "but Settings.alert_channels is empty",
-                    record_id=ctx.record_id,
-                )
-
-            article_url = _resolve_first_article_url(incident, fallback=candidate.url)
-            article_summary = truncate_summary(incident.summary or candidate.summary) or None
-
-            for channel_name in active_channels:
-                payload: dict[str, Any] = {
-                    "incident_id": incident.id,
-                    "title": incident.representative_title,
-                    "severity": decision.severity.value,
-                    "verification": decision.verification_status.value,
-                    "action": decision.action.value,
-                    "region": incident.region,
-                    "change_identifier": escalation_token,
-                    "decision_reason": decision.decision_reason,
-                    "url": article_url,
-                    "summary": article_summary,
-                }
-                alert_inputs.append(
-                    AlertOutboxItemInput(
-                        incident_id=incident.id,
-                        channel=channel_name,
-                        action=decision.action,
-                        policy_version=decision.rule_version,
-                        change_identifier=escalation_token,
-                        payload=payload,
-                    )
-                )
+        alert_inputs = build_alert_inputs(
+            decision=decision,
+            incident=incident,
+            escalation_token=escalation_token,
+            alert_channels=self._settings.alert_channels,
+            candidate_url=candidate.url,
+            candidate_summary=candidate.summary,
+            record_id=ctx.record_id,
+        )
 
         # 10. Persist assessment and enqueue alerts atomically in the same transaction
         record_assessment_and_enqueue_alerts(
