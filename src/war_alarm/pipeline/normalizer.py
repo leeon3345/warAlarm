@@ -392,9 +392,22 @@ _RECOGNIZED_REGIONS: list[tuple[str, list[str]]] = [
     ("왜관", ["왜관읍", "칠곡 왜관", "왜관", "waegwan"]),
 
     # 3. 해역 (sea_area)
-    ("동해", ["동해상", "동해안", "동해 해역", "동해 방향", "동해로", "east sea", "sea of japan"]),
-    ("서해", ["서해상", "서해안", "서해 해역", "서해 방향", "서해로", "서해 nll", "서해 NLL", "서해 완충구역", "서해 바다", "서해 북방한계선", "yellow sea"]),
-    ("남해", ["남해상", "남해안", "남해 해역", "남해 방향", "남해로"]),
+    # 해역 별칭은 '동해상/동해안'처럼 접미가 붙은 형태만 인정한다(맨 '동해'는 '동해고속도로/동해남부선' 등
+    # 비지리 복합어까지 삼키므로 제외). 대신 미사일 기사에서 실제로 쓰이는 조사·수식 형태를 명시 등록한다.
+    ("동해", [
+        "동해상", "동해안", "동해 해역", "동해 해상", "동해 공해상", "동해 상공",
+        "동해 방향", "동해 쪽", "동해로", "동해에", "동해를",
+        "east sea", "sea of japan",
+    ]),
+    ("서해", [
+        "서해상", "서해안", "서해 해역", "서해 해상", "서해 공해상", "서해 상공",
+        "서해 방향", "서해 쪽", "서해로", "서해에", "서해를",
+        "서해 nll", "서해 NLL", "서해 완충구역", "서해 바다", "서해 북방한계선", "yellow sea",
+    ]),
+    ("남해", [
+        "남해상", "남해안", "남해 해역", "남해 해상", "남해 공해상", "남해 상공",
+        "남해 방향", "남해 쪽", "남해로", "남해에", "남해를",
+    ]),
 
     # 4. 남한 광역 시·도 (admin, Tier 2)
     ("서울", ["서울", "서울특별시", "yongsan", "seoul"]),
@@ -446,6 +459,34 @@ _REGION_MATCHERS: list[tuple[str, list[tuple[str, re.Pattern[str] | None]]]] = [
     (canonical, [(variant, _compile_latin_variant(variant)) for variant in variants])
     for canonical, variants in _RECOGNIZED_REGIONS
 ]
+
+# 해역과 이름이 겹치는 지자체 (T13 보정 3)
+# '동해시'(강원 지자체)와 '동해'(해역)는 canonical root가 각각 '강원'/'동해'로 갈라지므로,
+# 같은 해상 발사 사건을 다룬 기사들이 서로 다른 지역으로 매핑되면 IncidentLinker의 G3
+# (Root 불변식)에서 영구히 분리되고 지도에 중복 마커가 남는다. 해상 군사 사건에서는
+# 해역이 1순위가 되도록 매핑 자체를 보정한다(기사 병합 규칙은 추가하지 않는다).
+_SEA_AREA_HOMONYM_MUNICIPALITIES: dict[str, str] = {
+    "동해시": "동해",
+    "남해군": "남해",
+}
+
+# 해역 동음이의 지자체가 '항·포구' 별칭만으로 탐지된 경우: 투사체 낙하 지점은 지자체가 아니라 해역이다.
+# ('동해시'/'동해시청'처럼 행정구역을 직접 지칭한 별칭은 보정 대상에서 제외한다.)
+_MUNICIPAL_MARITIME_ALIASES: dict[str, frozenset[str]] = {
+    "동해시": frozenset({"동해항", "묵호항", "묵호"}),
+    "남해군": frozenset(),
+}
+
+# 해상으로 투사체가 날아가는 사건 유형만 보정한다.
+# military_exercise/evacuation은 실제로 항만·시내에서 일어날 수 있어 제외한다.
+_MARITIME_PROJECTILE_TYPES: frozenset[str] = frozenset(
+    {
+        "missile",
+        "satellite_launch",
+        "air_raid",
+        "border_clash",
+    }
+)
 
 _HOST_MUNICIPAL_ENTITIES: frozenset[str] = frozenset(
     {
@@ -1086,7 +1127,9 @@ class RecordNormalizer(BaseNormalizer):
             report_kind: ReportKind = "event"
         else:
             incident_type, matched_keywords = self._classify_incident_and_keywords(content_text)
-            primary_region, detected_regions = self._extract_regions(content_text, source=source)
+            primary_region, detected_regions = self._extract_regions(
+                content_text, source=source, incident_type=incident_type
+            )
             report_kind = classify_report_kind(cleaned_title, cleaned_body)
 
         source_id = getattr(record, "source_id", "unknown")
@@ -1122,7 +1165,9 @@ class RecordNormalizer(BaseNormalizer):
                         if not final_summary:
                             final_summary = truncate_summary(clean_full)
                         incident_type, matched_keywords = self._classify_incident_and_keywords(content_text)
-                        primary_region, detected_regions = self._extract_regions(content_text, source=source)
+                        primary_region, detected_regions = self._extract_regions(
+                            content_text, source=source, incident_type=incident_type
+                        )
                         report_kind = classify_report_kind(cleaned_title, clean_full)
 
         # Timestamp validation & synchronization
@@ -1275,12 +1320,21 @@ class RecordNormalizer(BaseNormalizer):
         return primary_incident_type, matched_keywords
 
     @staticmethod
-    def _extract_regions(text: str, source: Any | None = None) -> tuple[str | None, list[str]]:
+    def _extract_regions(
+        text: str,
+        source: Any | None = None,
+        *,
+        incident_type: str | None = None,
+    ) -> tuple[str | None, list[str]]:
         """Extract geographic regions grounded in text content and source default region.
 
         Strips press datelines first (A'-1), employs Longest Match First, suppresses non-geographic
         homonyms / weapons / transport corridors, and prioritizes specific tactical localities over
         broad provincial umbrellas.
+
+        When `incident_type` is a maritime projectile event (T13 보정 3), a sea-area homonym
+        municipality ('동해시') is demoted below its sea area ('동해') so that articles about one
+        offshore launch do not split across two canonical roots ('강원' vs '동해').
         """
         text, _ = strip_dateline(text)
         detected_regions: list[str] = []
@@ -1300,8 +1354,8 @@ class RecordNormalizer(BaseNormalizer):
                 )
 
         # 2. Collect all valid candidate matches with character spans
-        # Tuple: (start, end, match_length, canonical_name, raw_text, rule_name)
-        raw_matches: list[tuple[int, int, int, str, str, str]] = []
+        # Tuple: (start, end, match_length, canonical_name, raw_text, rule_name, variant)
+        raw_matches: list[tuple[int, int, int, str, str, str, str]] = []
         for canonical_name, matchers in _REGION_MATCHERS:
             for variant, latin_pattern in matchers:
                 if latin_pattern is not None:
@@ -1316,6 +1370,7 @@ class RecordNormalizer(BaseNormalizer):
                                     canonical_name,
                                     text[st:en],
                                     f"latin_word_boundary:{variant}",
+                                    variant,
                                 )
                             )
                 else:
@@ -1335,19 +1390,20 @@ class RecordNormalizer(BaseNormalizer):
                                     canonical_name,
                                     text[st:en],
                                     f"hangul_longest_match:{variant}",
+                                    variant,
                                 )
                             )
 
         # 3. Longest Match First: eliminate matches that are strict sub-spans of longer matches
         # (e.g., "동해" at [0:2] is subsumed by "동해시" at [0:3]; "오산" inside "오산 공군기지")
-        filtered_matches: list[tuple[int, int, int, str, str, str]] = []
-        for st, en, length, can_name, raw_sub, rule_name in raw_matches:
+        filtered_matches: list[tuple[int, int, int, str, str, str, str]] = []
+        for st, en, length, can_name, raw_sub, rule_name, variant in raw_matches:
             is_subsumed = any(
                 other_st <= st and en <= other_en and (other_en - other_st) > length
-                for other_st, other_en, _, _, _, _ in raw_matches
+                for other_st, other_en, _, _, _, _, _ in raw_matches
             )
             if not is_subsumed:
-                filtered_matches.append((st, en, length, can_name, raw_sub, rule_name))
+                filtered_matches.append((st, en, length, can_name, raw_sub, rule_name, variant))
 
         # 4. Specificity ordering:
         # Tier 0: tactical facilities / islands / frontier counties / sea areas
@@ -1360,10 +1416,12 @@ class RecordNormalizer(BaseNormalizer):
                 return 1
             return 0
 
-        for st, en, _, can_name, raw_sub, rule_name in sorted(
+        matched_variants: dict[str, set[str]] = {}
+        for st, en, _, can_name, raw_sub, rule_name, variant in sorted(
             filtered_matches,
             key=lambda m: (_tier(m[3]), m[0], -m[2]),
         ):
+            matched_variants.setdefault(can_name, set()).add(variant)
             if can_name not in detected_regions:
                 detected_regions.append(can_name)
                 logger.info(
@@ -1374,6 +1432,13 @@ class RecordNormalizer(BaseNormalizer):
                     rule_name,
                     can_name,
                 )
+
+        if detected_regions and incident_type in _MARITIME_PROJECTILE_TYPES:
+            detected_regions = RecordNormalizer._apply_maritime_sea_area_priority(
+                detected_regions,
+                matched_variants,
+                incident_type=incident_type,
+            )
 
         default_region = getattr(source, "default_region", None) if source else None
         if detected_regions:
@@ -1391,6 +1456,61 @@ class RecordNormalizer(BaseNormalizer):
             primary_region = None
 
         return primary_region, detected_regions
+
+    @staticmethod
+    def _apply_maritime_sea_area_priority(
+        detected_regions: list[str],
+        matched_variants: dict[str, set[str]],
+        *,
+        incident_type: str | None,
+    ) -> list[str]:
+        """Promote a sea area above its homonym municipality for maritime projectile events (T13 보정 3).
+
+        Two deterministic corrections, both position-independent:
+
+        1. Sea area and its homonym municipality both detected ('동해상' + '동해항')
+           -> the sea area becomes the primary region.
+        2. Only the municipality detected, and every matched alias is a harbour/port alias
+           ('동해항', '묵호항', '묵호') -> the sea area is inserted as the primary region and the
+           municipality is kept as corroborating evidence.
+
+        An explicit administrative mention ('동해시', '동해시청') is deliberately NOT rewritten:
+        the article genuinely names the municipality, and silently relocating it to the sea would
+        be a worse error than leaving the two markers separate.
+        """
+        result = list(detected_regions)
+        for municipality, sea_area in _SEA_AREA_HOMONYM_MUNICIPALITIES.items():
+            if municipality not in result:
+                continue
+
+            if sea_area in result:
+                if result.index(sea_area) > result.index(municipality):
+                    result.remove(sea_area)
+                    result.insert(0, sea_area)
+                    logger.info(
+                        "Maritime sea-area priority: incident_type=%r promoted=%r over=%r rule=%r",
+                        incident_type,
+                        sea_area,
+                        municipality,
+                        "sea_area_over_homonym_municipality",
+                    )
+                continue
+
+            variants = matched_variants.get(municipality, set())
+            maritime_aliases = _MUNICIPAL_MARITIME_ALIASES.get(municipality, frozenset())
+            if variants and variants <= maritime_aliases:
+                result.insert(0, sea_area)
+                logger.info(
+                    "Maritime sea-area priority: incident_type=%r promoted=%r over=%r "
+                    "matched_aliases=%r rule=%r",
+                    incident_type,
+                    sea_area,
+                    municipality,
+                    sorted(variants),
+                    "port_alias_only_resolves_to_sea_area",
+                )
+
+        return result
 
     @staticmethod
     def _resolve_event_time(
