@@ -98,7 +98,7 @@ def test_canonical_roots_completeness() -> None:
         ("소청도", "인천"),
         ("연평도", "인천"),
         ("서해5도", "인천"),
-        ("강화", "인천"),
+        ("강화군", "인천"),
         ("강화도", "인천"),
         ("김포", "경기"),
         ("파주", "경기"),
@@ -1546,3 +1546,207 @@ def test_batch_processing_delay_causes_lease_expiration_rejection() -> None:
     with pytest.raises(FencingTokenLostError, match="lease overtaken or expired"):
         with session_factory() as session:
             service.process_single_record(session, claimed2[0], now=intra_delay_clock)
+
+
+# =============================================================================
+# B''-6: report_kind-aware severity / verification and alert dispatch regression
+# =============================================================================
+def _bdp6_source(source_id: str, *, is_official: bool = False) -> Source:
+    return Source(
+        id=source_id,
+        name=source_id,
+        url=f"http://{source_id}.example.com",
+        source_type=SourceType.RSS,
+        parser_type=ParserType.RSS_ATOM,
+        is_official=is_official,
+    )
+
+
+def _bdp6_candidate(
+    record_id: int,
+    source_id: str,
+    title: str,
+    body: str,
+    *,
+    minutes: int = 0,
+    is_official: bool = False,
+) -> NormalizedIncidentCandidate:
+    """Build a candidate through the real normalizer so report_kind classification is exercised."""
+    from types import SimpleNamespace
+
+    from war_alarm.pipeline.normalizer import RecordNormalizer
+
+    base = datetime(2026, 11, 1, 12, 0, tzinfo=timezone.utc)
+    ts = base + timedelta(minutes=minutes)
+    raw = SimpleNamespace(
+        id=record_id,
+        source_id=source_id,
+        title=title,
+        body_or_summary=body,
+        published_at=ts,
+        observed_at=ts,
+        event_time=ts,
+        url=f"https://example.com/{record_id}",
+    )
+    candidate = RecordNormalizer().normalize(raw, now=ts)
+    return candidate.model_copy(update={"is_official": is_official})
+
+
+_BDP6_NOW = datetime(2026, 11, 1, 12, 0, tzinfo=timezone.utc)
+_BDP6_JCS_EVENT_TITLE = '합참 "北, 동해상으로 탄도미사일 발사"'
+_BDP6_JCS_EVENT_BODY = "합참은 북한이 동해상으로 탄도미사일을 발사했다고 밝혔다."
+
+
+def test_b_double_prime_6_official_reaction_only_incident_never_alerts() -> None:
+    """B''-6 #1: a lone official-feed *reaction* article whose body mentions '탄도미사일 발사'
+    must produce R008 / OPERATOR_REVIEW and dispatch neither URGENT nor STANDARD alert.
+    """
+    evaluator = RuleEvaluator()
+    reaction = _bdp6_candidate(
+        1,
+        "src_mnd",
+        '국방부 "北 도발 강력 규탄"…단호 대응 천명',
+        "국방부는 북한의 탄도미사일 발사를 강력히 규탄한다고 밝혔다.",
+        is_official=True,
+    )
+    assert reaction.report_kind == "reaction"
+
+    decision = evaluator.evaluate(
+        1, [reaction], {"src_mnd": _bdp6_source("src_mnd", is_official=True)}, now=_BDP6_NOW
+    )
+
+    assert decision.rule_id == "R008"
+    assert decision.action == AssessmentAction.OPERATOR_REVIEW
+    assert decision.action not in (AssessmentAction.URGENT_ALERT, AssessmentAction.STANDARD_ALERT)
+    assert decision.matched_conditions["event_records_count"] == 0
+    assert decision.matched_conditions["uncollected_event_check_required"] is True
+    # The '탄도미사일 발사' wording in the body still drives the severity high-water mark,
+    # which is exactly why the operator must be asked to check for an uncollected event article.
+    assert decision.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH)
+
+    # No alert is enqueued for OPERATOR_REVIEW: there is no escalation token to key an outbox row on.
+    assert compute_escalation_identifier(None, None, None, decision) is None
+
+
+def test_b_double_prime_6_reaction_records_excluded_from_multi_source_verification() -> None:
+    """B''-6 #2: one event article plus three same-incident reaction articles from three other
+    sources alerts once, and the reaction articles never count toward multi-source verification.
+    """
+    evaluator = RuleEvaluator()
+    sources = {
+        "src_a": _bdp6_source("src_a"),
+        "src_b": _bdp6_source("src_b"),
+        "src_c": _bdp6_source("src_c"),
+        "src_jcs": _bdp6_source("src_jcs", is_official=True),
+    }
+    reactions = [
+        _bdp6_candidate(11, "src_b", '美국무부 "北 탄도미사일 발사 규탄"', "미 국무부는 규탄했다.", minutes=10),
+        _bdp6_candidate(12, "src_c", '日방위상 "北 탄도미사일 발사 비난"', "일본 방위상은 비난했다.", minutes=20),
+        _bdp6_candidate(13, "src_jcs", '국방부 "北 도발 강력 규탄"…단호 대응 천명', "국방부는 규탄한다고 밝혔다.", minutes=30),
+    ]
+    assert [r.report_kind for r in reactions] == ["reaction", "reaction", "reaction"]
+
+    # (a) 1 non-official event record + 3 reaction records from 3 DISTINCT other sources.
+    #     Verification is computed over event records only -> SINGLE_SOURCE, so R005 / LOG_ONLY.
+    event_unofficial = _bdp6_candidate(10, "src_a", _BDP6_JCS_EVENT_TITLE, _BDP6_JCS_EVENT_BODY)
+    assert event_unofficial.report_kind == "event"
+    mixed = evaluator.evaluate(2, [event_unofficial, *reactions], sources, now=_BDP6_NOW)
+    assert mixed.matched_conditions["linked_records_count"] == 4
+    assert mixed.matched_conditions["event_records_count"] == 1
+    assert mixed.verification_status == VerificationStatus.SINGLE_SOURCE
+    assert mixed.verification_status != VerificationStatus.MULTI_SOURCE_CONFIRMED
+    assert mixed.rule_id == "R005"
+    assert mixed.action == AssessmentAction.LOG_ONLY
+
+    # (b) Control: if the same three reaction records were counted as events, the 4 distinct
+    #     sources WOULD have reached multi-source confirmation. This is what B''-6 prevents.
+    all_as_event = [c.model_copy(update={"report_kind": "event"}) for c in [event_unofficial, *reactions]]
+    control = evaluator.evaluate(2, all_as_event, sources, now=_BDP6_NOW)
+    assert control.verification_status == VerificationStatus.MULTI_SOURCE_CONFIRMED
+    assert control.action == AssessmentAction.URGENT_ALERT
+
+    # (c) Alert-once: the official event article alerts on its first assessment, and re-assessing
+    #     the same incident after the three reaction articles arrive adds no second alert.
+    event_official = _bdp6_candidate(
+        20, "src_jcs", _BDP6_JCS_EVENT_TITLE, _BDP6_JCS_EVENT_BODY, is_official=True
+    )
+    first = evaluator.evaluate(3, [event_official], sources, now=_BDP6_NOW)
+    assert first.action == AssessmentAction.URGENT_ALERT
+    assert first.verification_status == VerificationStatus.OFFICIAL_CONFIRMED
+    assert compute_escalation_identifier(None, None, None, first) == "initial"
+
+    second = evaluator.evaluate(3, [event_official, *reactions], sources, now=_BDP6_NOW)
+    assert second.matched_conditions["event_records_count"] == 1
+    assert second.severity == first.severity
+    assert second.verification_status == first.verification_status
+    assert second.action == first.action
+    assert (
+        compute_escalation_identifier(
+            first.severity, first.verification_status, first.action, second
+        )
+        is None
+    ), "reaction follow-ups must not re-trigger an alert"
+
+
+def test_b_double_prime_6_event_headline_with_trailing_condemnation_still_alerts() -> None:
+    """B''-6 #3: '北, 동해상으로 탄도미사일 발사…정부 "강력 규탄"' is an EVENT article
+    (the main clause reports the launch), so it alerts normally instead of falling to R008.
+    """
+    evaluator = RuleEvaluator()
+    candidate = _bdp6_candidate(
+        30,
+        "src_jcs",
+        '北, 동해상으로 탄도미사일 발사…정부 "강력 규탄"',
+        "북한이 동해상으로 탄도미사일을 발사했다. 정부는 강력히 규탄했다.",
+        is_official=True,
+    )
+    assert candidate.report_kind == "event", "trailing reaction clause must not override the main clause"
+    assert candidate.primary_region == "동해"
+
+    decision = evaluator.evaluate(
+        4, [candidate], {"src_jcs": _bdp6_source("src_jcs", is_official=True)}, now=_BDP6_NOW
+    )
+    assert decision.matched_conditions["event_records_count"] == 1
+    assert decision.rule_id == "R001"
+    assert decision.action == AssessmentAction.URGENT_ALERT
+    assert decision.severity == SeverityLevel.CRITICAL
+    assert decision.verification_status == VerificationStatus.OFFICIAL_CONFIRMED
+    assert compute_escalation_identifier(None, None, None, decision) == "initial"
+
+
+def test_b_double_prime_6_operator_review_has_no_outbox_dispatch_path() -> None:
+    """B''-6: document the current dispatch reality — OPERATOR_REVIEW reaches no outbox row.
+
+    `IncidentEngineService` only builds `AlertOutboxItemInput`s when
+    `compute_escalation_identifier` returns a token, and that function returns None for every
+    action other than URGENT_ALERT / STANDARD_ALERT. The notifier layer itself is ready
+    (`operator_review` has a rendered label), so the gap is purely in the escalation gate.
+    """
+    decision = AssessmentDecision(
+        incident_id=99,
+        rule_id="R008",
+        rule_version="T05-matrix:v1",
+        verification_status=VerificationStatus.OFFICIAL_CONFIRMED,
+        severity=SeverityLevel.CRITICAL,
+        action=AssessmentAction.OPERATOR_REVIEW,
+        decision_reason="[R008] 사건 기사 미수집 가능성, 확인 필요",
+        matched_conditions={"event_records_count": 0},
+        assessed_at=_BDP6_NOW,
+    )
+
+    # No prior assessment, and every prior-state combination: still no token, so no outbox row.
+    assert compute_escalation_identifier(None, None, None, decision) is None
+    assert compute_escalation_identifier(
+        SeverityLevel.CAUTION, VerificationStatus.SINGLE_SOURCE, AssessmentAction.LOG_ONLY, decision
+    ) is None
+    assert compute_escalation_identifier(
+        SeverityLevel.CRITICAL,
+        VerificationStatus.OFFICIAL_CONFIRMED,
+        AssessmentAction.URGENT_ALERT,
+        decision,
+    ) is None
+
+    # The notifier can already render this action, which is why only the gate needs changing.
+    from war_alarm.notifier.base import _ACTION_LABELS
+
+    assert _ACTION_LABELS[AssessmentAction.OPERATOR_REVIEW.value] == "운영자 검토 요청"

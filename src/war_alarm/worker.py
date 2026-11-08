@@ -25,8 +25,9 @@ from typing import Any
 from sqlalchemy.orm import Session, sessionmaker
 
 from war_alarm.collector.scheduler import CollectionScheduler
+from war_alarm.collector.seed import seed_default_sources
 from war_alarm.config import Settings, get_settings
-from war_alarm.db.session import create_db_engine, create_session_factory
+from war_alarm.db.session import create_db_engine, create_session_factory, session_scope
 from war_alarm.engine.service import IncidentEngineService
 from war_alarm.notifier.base import sanitize_error_message
 from war_alarm.notifier.worker import NotificationWorker, build_adapters_from_settings
@@ -194,6 +195,16 @@ def main(argv: list[str] | None = None) -> int:
         default=50,
         help="Maximum batch size for normalization, engine, and notification (default: 50).",
     )
+    parser.add_argument(
+        "--seed-sources",
+        action="store_true",
+        help="Upsert default OSINT sources (with source_state rows) before starting the worker.",
+    )
+    parser.add_argument(
+        "--seed-only",
+        action="store_true",
+        help="Upsert default OSINT sources (with source_state rows) and exit without running the worker.",
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -204,6 +215,14 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     engine = create_db_engine(settings)
     session_factory = create_session_factory(engine)
+
+    if args.seed_sources or args.seed_only:
+        # Sources and their source_state rows are committed together in a single transaction
+        with session_scope(session_factory) as session:
+            seeded_ids = seed_default_sources(session)
+        logger.info("Seeded %d default OSINT sources: %s", len(seeded_ids), ", ".join(seeded_ids))
+        if args.seed_only:
+            return 0
 
     worker = UnifiedPipelineWorker(session_factory=session_factory, settings=settings)
 

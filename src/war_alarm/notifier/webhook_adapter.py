@@ -162,6 +162,7 @@ class _BaseWebhookAdapter(NotificationChannelAdapter):
             "Content-Type": "application/json",
             "User-Agent": DEFAULT_NOTIFIER_USER_AGENT,
             "X-Idempotency-Key": message.idempotency_key,
+            "Accept-Encoding": "identity",
         }
         timeout = httpx.Timeout(
             connect=self._connect_timeout_sec,
@@ -249,8 +250,8 @@ class DiscordWebhookAdapter(_BaseWebhookAdapter):
         *,
         webhook_url: str | SecretStr | None,
         channel_name: str = "discord",
-        connect_timeout_sec: float = 3.0,
-        read_timeout_sec: float = 10.0,
+        connect_timeout_sec: float = 10.0,
+        read_timeout_sec: float = 15.0,
         write_timeout_sec: float | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
@@ -274,6 +275,22 @@ class DiscordWebhookAdapter(_BaseWebhookAdapter):
             {"name": "지역", "value": message.region or "미지정", "inline": True},
             {"name": "구분", "value": message.change_identifier, "inline": True},
         ]
+        if message.decision_reason:
+            fields.append(
+                {
+                    "name": "판정 근거",
+                    "value": message.decision_reason[:1024],
+                    "inline": False,
+                }
+            )
+        if message.url:
+            fields.append(
+                {
+                    "name": "원문 기사",
+                    "value": f"[기사 원문 바로가기 ↗]({message.url})",
+                    "inline": False,
+                }
+            )
         embed: dict[str, Any] = {
             "title": f"[{message.action_label}] {message.title}",
             "color": color,
@@ -285,6 +302,10 @@ class DiscordWebhookAdapter(_BaseWebhookAdapter):
                 )[:2048]
             },
         }
+        if message.url:
+            embed["url"] = message.url
+        if message.summary:
+            embed["description"] = message.summary
         return {
             "content": f"[{message.action_label} | {message.verification_label}] {message.title}",
             "embeds": [embed],

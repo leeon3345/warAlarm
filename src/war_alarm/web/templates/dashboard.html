@@ -3,6 +3,201 @@
 {% block title %}종합 상황판 — WAR-ALARM{% endblock %}
 
 {% block content %}
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+  crossorigin=""
+/>
+<style>
+  /* T13: Korean Peninsula Crisis Map & Pulsing Marker Styles */
+  #situation-map {
+    width: 100%;
+    height: 460px;
+    background-color: #0f172a;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    z-index: 1;
+  }
+
+  /* Zero-API-Key Tactical Military Dark Theme for Standard OpenStreetMap Tiles */
+  #situation-map .leaflet-tile {
+    filter: brightness(0.65) invert(1) contrast(2) hue-rotate(200deg) saturate(0.3) brightness(0.7);
+  }
+
+  .map-header-meta {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    flex-wrap: wrap;
+  }
+
+  .map-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .map-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .crisis-marker-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    display: inline-block;
+    position: relative;
+  }
+
+  .crisis-marker-critical {
+    background-color: #ef4444;
+    border: 2px solid #fecaca;
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+    animation: pulse-red 2s infinite;
+  }
+
+  .crisis-marker-high {
+    background-color: #f97316;
+    border: 2px solid #fed7aa;
+    box-shadow: 0 0 10px 3px rgba(249, 115, 22, 0.65);
+  }
+
+  .crisis-marker-caution {
+    background-color: #eab308;
+    border: 2px solid #fef08a;
+    box-shadow: 0 0 8px 2px rgba(234, 179, 8, 0.55);
+  }
+
+  /* B''-4: Visually distinguish unverified coordinate markers (needs_review=True) */
+  .crisis-marker-unverified {
+    border-style: dashed !important;
+    border-width: 2px !important;
+    opacity: 0.68;
+  }
+
+  .popup-coord-review-badge {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.1rem 0.4rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #fde047;
+    background-color: rgba(234, 179, 8, 0.18);
+    border: 1px dashed #eab308;
+    border-radius: 3px;
+  }
+
+  @keyframes pulse-red {
+    0% {
+      transform: scale(0.95);
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.85);
+    }
+    70% {
+      transform: scale(1.1);
+      box-shadow: 0 0 0 12px rgba(239, 68, 68, 0);
+    }
+    100% {
+      transform: scale(0.95);
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+    }
+  }
+
+  .leaflet-popup-content-wrapper,
+  .leaflet-popup-tip {
+    background-color: #1e293b;
+    color: #e6edf3;
+    border: 1px solid #334155;
+    border-radius: 8px;
+  }
+
+  .map-popup-card {
+    min-width: 240px;
+    max-width: 300px;
+    font-family: inherit;
+    line-height: 1.45;
+  }
+
+  .popup-badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    border-radius: 4px;
+    margin-bottom: 0.45rem;
+    text-transform: uppercase;
+  }
+
+  .popup-badge.severity-critical {
+    background-color: rgba(239, 68, 68, 0.22);
+    color: #fca5a5;
+    border: 1px solid #ef4444;
+  }
+
+  .popup-badge.severity-high {
+    background-color: rgba(249, 115, 22, 0.22);
+    color: #fdba74;
+    border: 1px solid #f97316;
+  }
+
+  .popup-badge.severity-caution {
+    background-color: rgba(234, 179, 8, 0.22);
+    color: #fde047;
+    border: 1px solid #eab308;
+  }
+
+  .popup-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0 0 0.4rem 0;
+  }
+
+  .popup-summary {
+    font-size: 0.82rem;
+    color: #cbd5e1;
+    margin: 0 0 0.5rem 0;
+  }
+
+  .popup-meta {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    margin-bottom: 0.45rem;
+  }
+
+  .popup-link {
+    display: inline-block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #60a5fa;
+    text-decoration: none;
+  }
+
+  .popup-link:hover {
+    text-decoration: underline;
+  }
+</style>
+
+<!-- Korean Peninsula Interactive Crisis Map (7-Day Geo-Spatial Intelligence) -->
+<section class="card" aria-label="한반도 전구 7일 위기 지도">
+  <div class="card-header">
+    <h2 class="card-title">한반도 전구 실시간 위기 지도 (7-Day Crisis Map)</h2>
+    <div class="map-header-meta">
+      <div class="map-legend">
+        <span class="map-legend-item"><span class="crisis-marker-dot crisis-marker-critical"></span> CRITICAL</span>
+        <span class="map-legend-item"><span class="crisis-marker-dot crisis-marker-high"></span> HIGH</span>
+        <span class="map-legend-item"><span class="crisis-marker-dot crisis-marker-caution"></span> CAUTION</span>
+      </div>
+      <span id="map-incident-counter">7일 내 경보 마커 로딩 중...</span>
+    </div>
+  </div>
+  <div id="situation-map"></div>
+</section>
+
 <div class="grid-dashboard">
   <!-- Left Column: Live Incidents Feed -->
   <section>
@@ -157,4 +352,116 @@
     </div>
   </aside>
 </div>
+
+<script
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+  crossorigin=""
+></script>
+<script>
+  (function initKoreanPeninsulaCrisisMap() {
+    function escapeHtml(raw) {
+      if (!raw) return "";
+      return String(raw)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function buildPopupCardHtml(inc) {
+      const sevClass = "severity-" + escapeHtml(inc.severity || "caution");
+      const sevLabel = escapeHtml(inc.severity_label || (inc.severity || "CAUTION").toUpperCase());
+      const verLabel = escapeHtml(inc.verification_label || "미검증");
+      const title = escapeHtml(inc.title || "Untitled Incident");
+      const summary = escapeHtml(inc.summary || "");
+      const observedAt = escapeHtml((inc.last_observed_at || "").replace("T", " ").replace("Z", " UTC"));
+      const region = escapeHtml(inc.region || "미지정");
+      const coordReviewBadge = inc.needs_review
+        ? '<span class="popup-coord-review-badge" title="좌표 미검증 (근사 또는 임시 대표점)">좌표 미검증</span>'
+        : "";
+      const linkHref = inc.article_url ? escapeHtml(inc.article_url) : ("/incidents/" + encodeURIComponent(inc.incident_id));
+
+      return (
+        '<div class="map-popup-card">' +
+          '<div class="popup-badge ' + sevClass + '">' + sevLabel + ' | ' + verLabel + coordReviewBadge + '</div>' +
+          '<h4 class="popup-title">' + title + '</h4>' +
+          (summary ? '<p class="popup-summary">' + summary + '</p>' : '') +
+          '<div class="popup-meta">관측: ' + observedAt + ' | 지역: ' + region + (inc.needs_review ? ' (좌표 미검증)' : '') + '</div>' +
+          '<a href="' + linkHref + '" target="_blank" rel="noopener noreferrer" class="popup-link">원문 기사 바로보기 →</a>' +
+        '</div>'
+      );
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const mapEl = document.getElementById("situation-map");
+      const counterEl = document.getElementById("map-incident-counter");
+      if (!mapEl || typeof L === "undefined") return;
+
+      const map = L.map("situation-map", {
+        center: [38.0, 127.5],
+        zoom: 7,
+        minZoom: 5,
+        maxZoom: 14,
+      });
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        subdomains: "abc",
+        maxZoom: 19,
+      }).addTo(map);
+
+      const markerLayer = L.layerGroup().addTo(map);
+
+      async function refreshMapMarkers() {
+        try {
+          const resp = await fetch("/api/v1/map/incidents");
+          if (!resp.ok) return;
+          const payload = await resp.json();
+          const items = Array.isArray(payload.incidents) ? payload.incidents : [];
+
+          markerLayer.clearLayers();
+          items.forEach((inc) => {
+            if (typeof inc.latitude !== "number" || typeof inc.longitude !== "number") return;
+            const sev = (inc.severity || "caution").toLowerCase();
+            const baseDotClass =
+              sev === "critical"
+                ? "crisis-marker-critical"
+                : sev === "high"
+                ? "crisis-marker-high"
+                : "crisis-marker-caution";
+            const reviewClass = inc.needs_review ? " crisis-marker-unverified" : "";
+            const dotClass = baseDotClass + reviewClass;
+            const tooltipAttr = inc.needs_review ? ' title="좌표 미검증"' : "";
+
+            const icon = L.divIcon({
+              className: "crisis-map-div-icon",
+              html: '<span class="crisis-marker-dot ' + dotClass + '"' + tooltipAttr + '></span>',
+              iconSize: [16, 16],
+              iconAnchor: [8, 8],
+              popupAnchor: [0, -8],
+            });
+
+            const marker = L.marker([inc.latitude, inc.longitude], { icon });
+            if (inc.needs_review) {
+              marker.bindTooltip("좌표 미검증 (" + escapeHtml(inc.region || "") + ")", { direction: "top", offset: [0, -8] });
+            }
+            marker.bindPopup(buildPopupCardHtml(inc));
+            marker.addTo(markerLayer);
+          });
+
+          if (counterEl) {
+            counterEl.textContent = `최근 ${payload.retention_days || 7}일 경보 사건 ${items.length}건 표시`;
+          }
+        } catch (err) {
+          console.warn("Failed to load crisis map incidents:", err);
+        }
+      }
+
+      await refreshMapMarkers();
+      setInterval(refreshMapMarkers, 30000);
+    });
+  })();
+</script>
 {% endblock %}

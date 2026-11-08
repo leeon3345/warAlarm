@@ -89,3 +89,64 @@ class IncidentDetailResponse(BaseModel):
     updated_at: str
     provenance: list[IncidentProvenanceItem] = Field(default_factory=list)
     assessments: list[IncidentAssessmentItem] = Field(default_factory=list)
+
+
+class GeoIncidentFeature(BaseModel):
+    """Geo-spatial crisis incident feature for map marker and popup rendering (T13, B'-3, B''-4)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    incident_id: int
+    title: str
+    severity: str
+    severity_label: str
+    verification_status: str
+    verification_label: str
+    region: str
+    latitude: float
+    longitude: float
+    precision: str = "representative"
+    needs_review: bool = False
+    coord_source: str = "official_gazetteer"
+    summary: str = ""
+    first_observed_at: str
+    last_observed_at: str
+    article_count: int = Field(ge=0, default=0)
+    source_count: int = Field(ge=0, default=1)
+    article_url: str | None = None
+    report_kind: str = "event"
+
+
+class UnlocatedEventFeature(BaseModel):
+    """Security event cluster whose specific geographic location is unknown ('location_unknown', B'-6)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    incident_id: int
+    title: str
+    incident_type: str = "general_alert"
+    severity: str
+    severity_label: str
+    verification_status: str
+    verification_label: str
+    region: str = "위치 미상"
+    map_exclusion_reason: str = "location_unknown"
+    summary: str = ""
+    first_observed_at: str
+    last_observed_at: str
+    article_count: int = Field(ge=0, default=0)
+    source_count: int = Field(ge=0, default=1)
+    article_url: str | None = None
+    report_kind: str = "event"
+
+
+class MapIncidentsResponse(BaseModel):
+    """Envelope response for `GET /api/v1/map/incidents` (T13, B'-6)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    status: str = "success"
+    count: int = Field(ge=0)
+    retention_days: int = 7
+    incidents: list[GeoIncidentFeature] = Field(default_factory=list)
+    unlocated_events: list[UnlocatedEventFeature] = Field(default_factory=list)

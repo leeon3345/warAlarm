@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from war_alarm.domain.enums import AssessmentAction, SeverityLevel, VerificationStatus
@@ -57,27 +58,40 @@ CANONICAL_ROOT_MAP: dict[str, str] = {
     "소연평도": "인천",
     "서해5도": "인천",
     "서해 5도": "인천",
-    "강화": "인천",
     "강화도": "인천",
     "강화군": "인천",
+    "강화읍": "인천",
+    "인천 강화도": "인천",
+    "인천 강화군": "인천",
+    "인천 강화읍": "인천",
+    "교동도": "인천",
     "옹진": "인천",
     "옹진군": "인천",
-    # 경기 북부 및 접경
+    # 경기 북부·남부 및 주한미군 거점
     "경기": "경기",
     "경기도": "경기",
     "김포": "경기",
     "김포시": "경기",
     "파주": "경기",
     "파주시": "경기",
+    "판문점": "경기",
     "연천": "경기",
     "연천군": "경기",
     "고양": "경기",
     "고양시": "경기",
     "동두천": "경기",
     "동두천시": "경기",
+    "캠프 케이시": "경기",
     "포천": "경기",
     "포천시": "경기",
-    # 강원 접경
+    "평택": "경기",
+    "평택시": "경기",
+    "캠프 험프리스": "경기",
+    "오산": "경기",
+    "오산시": "경기",
+    "오산 공군기지": "경기",
+    "화성시": "경기",
+    # 강원 접경 및 동해안
     "강원": "강원",
     "강원도": "강원",
     "강원특별자치도": "강원",
@@ -92,9 +106,18 @@ CANONICAL_ROOT_MAP: dict[str, str] = {
     "강원 고성": "강원",
     "강원도 고성": "강원",
     "고성(강원)": "강원",
+    "동해시": "강원",
     "경남 고성": "경남",
     "경상남도 고성": "경남",
     "고성(경남)": "경남",
+    "남해군": "경남",
+    # 전북·경북 거점
+    "군산": "전북",
+    "군산시": "전북",
+    "군산 공군기지": "전북",
+    "왜관": "경북",
+    "왜관읍": "경북",
+    "캠프 캐롤": "경북",
     # 기타 광역 시·도
     "서울": "서울",
     "서울특별시": "서울",
@@ -127,11 +150,60 @@ CANONICAL_ROOT_MAP: dict[str, str] = {
     "제주특별자치도": "제주",
     "독도": "경북",
     "울릉도": "경북",
+    # 해역 및 군사분계선 대표 루트
+    "동해": "동해",
+    "서해": "서해",
+    "남해": "남해",
+    "군사분계선": "군사분계선",
+    # 북한 도 단위·직할시·특별시 및 군사 거점 루트 매핑 (B-1)
+    "평양": "평양",
+    "순안": "평양",
+    "중화": "평양",
+    "평안남도": "평안남도",
+    "온천": "평안남도",
+    "북창": "평안남도",
+    "회창": "평안남도",
+    "남포": "평안남도",
+    "평안북도": "평안북도",
+    "동창리": "평안북도",
+    "영변": "평안북도",
+    "삭주": "평안북도",
+    "구성": "평안북도",
+    "태천": "평안북도",
+    "황해남도": "황해남도",
+    "장연": "황해남도",
+    "해주": "황해남도",
+    "장산곶": "황해남도",
+    "황해북도": "황해북도",
+    "수안": "황해북도",
+    "곡산": "황해북도",
+    "황주": "황해북도",
+    "개성": "황해북도",
+    "강원도(북)": "강원도(북)",
+    "원산": "강원도(북)",
+    "통천": "강원도(북)",
+    "장전": "강원도(북)",
+    "함경남도": "함경남도",
+    "신포": "함경남도",
+    "선덕": "함경남도",
+    "연포": "함경남도",
+    "함경북도": "함경북도",
+    "풍계리": "함경북도",
+    "무수단리": "함경북도",
+    "김책": "함경북도",
+    "청진": "함경북도",
+    "자강도": "자강도",
+    "강계": "자강도",
+    "무평리": "자강도",
+    "중강": "자강도",
+    "양강도": "양강도",
+    "삼지연": "양강도",
+    "라선": "라선",
 }
 
 # Incident type compatibility groups (e.g. missile launch -> air raid siren -> evacuation)
 RELATED_TYPE_GROUPS: list[frozenset[str]] = [
-    frozenset({"air_raid", "missile", "evacuation"}),
+    frozenset({"air_raid", "missile", "satellite_launch", "evacuation"}),
 ]
 
 # High-precision crisis keywords
@@ -149,6 +221,13 @@ CRITICAL_KEYWORDS: tuple[str, ...] = (
     "air raid",
     "missile launch",
     "evacuation order",
+    # U.S. military / international wire critical terms
+    "ballistic missile",
+    "cruise missile",
+    "icbm",
+    "shelter in place",
+    "noncombatant evacuation",
+    "fpcon delta",
 )
 
 HIGH_KEYWORDS: tuple[str, ...] = (
@@ -163,6 +242,10 @@ HIGH_KEYWORDS: tuple[str, ...] = (
     "artillery",
     "shelling",
     "border clash",
+    "fpcon charlie",
+    "drone incursion",
+    "live fire",
+    "military provocation",
 )
 
 CAUTION_KEYWORDS: tuple[str, ...] = (
@@ -175,6 +258,10 @@ CAUTION_KEYWORDS: tuple[str, ...] = (
     "연습",
     "drill",
     "exercise",
+    "fpcon bravo",
+    "curfew",
+    "travel restriction",
+    "courageous channel",  # USFK noncombatant evacuation operation (NEO) exercise
 )
 
 # Contextual modifiers that adjust severity downwards
@@ -186,6 +273,10 @@ MODIFIERS_DOWNGRADE_TO_CAUTION: tuple[str, ...] = (
     "drill",
     "exercise",
     "test",
+    # Recurring ROK-U.S. combined exercises / evacuation drills
+    "courageous channel",
+    "ulchi freedom shield",
+    "freedom shield",
 )
 
 MODIFIERS_DOWNGRADE_TO_INFO: tuple[str, ...] = (
@@ -201,6 +292,67 @@ MODIFIERS_DOWNGRADE_TO_INFO: tuple[str, ...] = (
 
 
 AMBIGUOUS_REGIONS: frozenset[str] = frozenset({"고성", "고성군"})
+
+# Korean peninsula security context identifiers (Korea Theater Filter).
+# Foreign-wire articles must mention at least one of these for crisis keywords to raise severity.
+KOREA_THEATER_ENTITIES: tuple[str, ...] = (
+    "korea", "south korea", "north korea", "dprk", "rok", "pyongyang", "seoul",
+    "usfk", "eighth army", "camp humphreys", "osan", "kunsan", "camp casey",
+    "dmz", "panmunjom", "joint security area", "jsa", "kim jong", "east sea",
+    "yellow sea", "northern limit line", "nll", "대한민국", "한국", "북한", "남북",
+    "한반도", "평양", "서울", "합참", "국방부", "주한미군", "서해5도", "동해", "서해",
+)
+
+# Source id prefix designating international (foreign) wire services
+INTERNATIONAL_SOURCE_PREFIX = "intl-"
+
+OUT_OF_THEATER_REASON = "Out-of-theater crisis keywords without Korean peninsula context: downgraded to INFO"
+
+# Latin entities use a left word boundary only, so inflections still match ("korean", "koreas",
+# "pyongyang's") while embedded fragments do not ("broke" must not match "rok").
+_KOREA_THEATER_LATIN_RE = re.compile(
+    r"(?<![a-z0-9])(?:"
+    + "|".join(re.escape(e) for e in sorted(KOREA_THEATER_ENTITIES, key=len, reverse=True) if e.isascii())
+    + r")"
+)
+_KOREA_THEATER_HANGUL: tuple[str, ...] = tuple(e for e in KOREA_THEATER_ENTITIES if not e.isascii())
+_HANGUL_RE = re.compile(r"[\uac00-\ud7a3]")
+
+
+def has_korea_theater_context(content_text: str) -> bool:
+    """Return True if the text mentions at least one Korean peninsula security identifier."""
+    if any(e in content_text for e in _KOREA_THEATER_HANGUL):
+        return True
+    return _KOREA_THEATER_LATIN_RE.search(content_text.lower()) is not None
+
+
+def is_theater_filter_applicable(
+    content_text: str,
+    *,
+    source_id: str | None = None,
+    regions: Sequence[str] | None = None,
+    is_foreign_wire: bool | None = None,
+) -> bool:
+    """Decide whether the Korea Theater Filter applies to a record.
+
+    Applies to:
+    1. International wire sources (`intl-*`), always.
+    2. Other foreign-language articles (no Hangul) whose record carries no mapped domestic region
+       (neither detected in the text nor provided by the source's `default_region`).
+
+    Domestic Korean-language reporting and region-anchored feeds (e.g. Osan AB -> 경기) are exempt.
+    """
+    if is_foreign_wire is True:
+        return True
+    if is_foreign_wire is False:
+        return False
+    if not source_id:
+        return False
+    if source_id.startswith(INTERNATIONAL_SOURCE_PREFIX):
+        return True
+    if regions:
+        return False
+    return _HANGUL_RE.search(content_text) is None
 
 SEOHAE_5_ISLANDS: frozenset[str] = frozenset(
     {
@@ -324,6 +476,41 @@ def evaluate_record_severity(
     content_text: str,
     *,
     base_incident_type: str = "general_alert",
+    source_id: str | None = None,
+    regions: Sequence[str] | None = None,
+    is_foreign_wire: bool | None = None,
+) -> tuple[SeverityLevel, list[str], str]:
+    """Determine single-record severity, then apply the Korea Theater Filter.
+
+    When provenance (`source_id`, `regions`) indicates a foreign-wire article (see
+    `is_theater_filter_applicable`) and the text carries no `KOREA_THEATER_ENTITIES` mention,
+    any non-INFO keyword severity is forcibly downgraded to INFO (LOG_ONLY, no notification):
+    Israeli Iron Dome, Ukrainian drone strikes, or U.S. congressional missile-aid debates must
+    never page operators merely because they contain "missile".
+    """
+    severity, terms, reason = _evaluate_keyword_severity(content_text, base_incident_type=base_incident_type)
+    if (
+        severity != SeverityLevel.INFO
+        and is_theater_filter_applicable(
+            content_text,
+            source_id=source_id,
+            regions=regions,
+            is_foreign_wire=is_foreign_wire,
+        )
+        and not has_korea_theater_context(content_text)
+    ):
+        return (
+            SeverityLevel.INFO,
+            terms,
+            OUT_OF_THEATER_REASON,
+        )
+    return severity, terms, reason
+
+
+def _evaluate_keyword_severity(
+    content_text: str,
+    *,
+    base_incident_type: str = "general_alert",
 ) -> tuple[SeverityLevel, list[str], str]:
     """Determine single-record severity considering crisis vocabulary and deterministic contextual modifiers.
 
@@ -345,6 +532,9 @@ def evaluate_record_severity(
         or "실제 발령" in content_text
         or "실제 공습" in content_text
         or "실제 경보" in content_text
+        or "real-world" in lower
+        or "real world" in lower
+        or "not a drill" in lower
     )
 
     has_negated_clearance = bool(
@@ -460,11 +650,28 @@ def evaluate_record_severity(
             f"Matched caution keyword: '{matched_caution[0]}'",
         )
 
-    # Fallback based on base_incident_type
-    if base_incident_type in ("air_raid", "nuclear_cbrn"):
-        return SeverityLevel.HIGH, [base_incident_type], f"Fallback severity for '{base_incident_type}'"
-    if base_incident_type in ("missile", "border_clash", "evacuation"):
-        return SeverityLevel.CAUTION, [base_incident_type], f"Fallback severity for '{base_incident_type}'"
+    # Fallback based on base_incident_type (or crisis keywords detected in content)
+    eff_incident_type = base_incident_type
+    fallback_terms: list[str] = [eff_incident_type]
+    if eff_incident_type == "general_alert":
+        from war_alarm.pipeline.normalizer import CIVILIAN_DRONE_EXCLUSION_KEYWORDS
+
+        if "missile" in lower or "미사일" in content_text:
+            eff_incident_type = "missile"
+            fallback_terms = ["missile"]
+        elif "air raid" in lower or "공습" in content_text:
+            eff_incident_type = "air_raid"
+            fallback_terms = ["air raid"]
+        elif ("drone" in lower or "무인기" in content_text or "드론" in content_text) and not any(
+            ex in content_text or ex in lower for ex in CIVILIAN_DRONE_EXCLUSION_KEYWORDS
+        ):
+            eff_incident_type = "border_clash"
+            fallback_terms = ["drone"]
+
+    if eff_incident_type in ("air_raid", "nuclear_cbrn"):
+        return SeverityLevel.HIGH, fallback_terms, f"Fallback severity for '{eff_incident_type}'"
+    if eff_incident_type in ("missile", "satellite_launch", "border_clash", "evacuation", "military_exercise"):
+        return SeverityLevel.CAUTION, fallback_terms, f"Fallback severity for '{eff_incident_type}'"
 
     return SeverityLevel.INFO, [], "Default informational severity"
 

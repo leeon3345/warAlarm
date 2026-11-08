@@ -13,9 +13,9 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from war_alarm.domain.keys import ensure_utc, utc_now
 
@@ -44,8 +44,46 @@ class NormalizedIncidentCandidate(BaseModel):
     incident_type: str = Field(default="general_alert", min_length=1, max_length=64, description="Heuristic incident type classification")
     primary_region: str | None = Field(default=None, max_length=128, description="Primary detected geographic region")
     regions: list[str] = Field(default_factory=list, description="All detected geographic regions")
+    dateline_location: str | None = Field(default=None, max_length=128, description="Extracted press dateline location (excluded from crisis map marking)")
+    report_kind: Literal["event", "reaction", "analysis"] = Field(
+        default="event",
+        description="Article reporting kind ('event' occurrence vs 'reaction' commentary vs 'analysis' outlook, B'-5)",
+    )
+    is_digest: bool = Field(
+        default=False,
+        description="Whether this article is a multi-topic news digest/headline roundup (B'-3)",
+    )
+    map_eligible: bool = Field(default=False, description="Whether this candidate passes the crisis map marking gate (B-3)")
+    map_exclusion_reason: str | None = Field(
+        default=None,
+        max_length=64,
+        description="Exclusion reason when map_eligible is False ('digest_article', 'non_security_type', 'non_event_report', 'location_unknown', 'mentioned_only')",
+    )
     keywords: list[str] = Field(default_factory=list, description="Extracted crisis keywords")
     normalized_at: datetime = Field(default_factory=utc_now, description="UTC timestamp when normalization occurred")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _populate_map_eligibility_defaults(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "map_eligible" not in data and "map_exclusion_reason" not in data:
+            from war_alarm.pipeline.normalizer import evaluate_map_eligibility
+
+            inc_type = str(data.get("incident_type") or "general_alert")
+            primary_reg = data.get("primary_region")
+            dateline_loc = data.get("dateline_location")
+            rep_kind = str(data.get("report_kind") or "event")
+            digest_flag = bool(data.get("is_digest") or False)
+            eligible, reason = evaluate_map_eligibility(
+                incident_type=inc_type,
+                primary_region=primary_reg,
+                dateline_location=dateline_loc,
+                report_kind=rep_kind,
+                is_digest=digest_flag,
+            )
+            data = dict(data)
+            data["map_eligible"] = eligible
+            data["map_exclusion_reason"] = reason
+        return data
 
     @field_validator("published_at", "observed_at", "event_time", "normalized_at", mode="before")
     @classmethod

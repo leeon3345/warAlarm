@@ -15,7 +15,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install python dependencies in isolated wheels/prefix
-COPY pyproject.toml .
+COPY pyproject.toml README.md LICENSE ./
+COPY src ./src
 RUN pip install --no-cache-dir --upgrade pip build wheel setuptools \
     && pip wheel --no-cache-dir --wheel-dir /build/wheels -e .
 

@@ -307,6 +307,22 @@ class Incident(Base):
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     incident_type: Mapped[str] = mapped_column(String(64), nullable=False)
     region: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    report_kind: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="event",
+        server_default=text("'event'"),
+    )
+    map_eligible: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )
+    map_exclusion_reason: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
+    )
     first_observed_at: Mapped[datetime] = mapped_column(
         UTCDateTime,
         nullable=False,
@@ -359,6 +375,31 @@ class Incident(Base):
         "AlertOutbox",
         back_populates="incident",
     )
+
+    def __init__(self, **kwargs: Any) -> None:
+        if "report_kind" not in kwargs:
+            from war_alarm.pipeline.normalizer import classify_report_kind
+
+            title = str(kwargs.get("representative_title") or "")
+            summary = kwargs.get("summary")
+            kwargs["report_kind"] = classify_report_kind(title, summary)
+
+        if "map_eligible" not in kwargs and "map_exclusion_reason" not in kwargs:
+            from war_alarm.pipeline.normalizer import evaluate_map_eligibility, is_digest_article
+
+            inc_type = str(kwargs.get("incident_type") or "general_alert")
+            region = kwargs.get("region")
+            rep_kind = str(kwargs.get("report_kind") or "event")
+            title = str(kwargs.get("representative_title") or "")
+            eligible, reason = evaluate_map_eligibility(
+                incident_type=inc_type,
+                primary_region=region,
+                report_kind=rep_kind,
+                is_digest=is_digest_article(title),
+            )
+            kwargs["map_eligible"] = eligible
+            kwargs["map_exclusion_reason"] = reason
+        super().__init__(**kwargs)
 
 
 class IncidentSource(Base):

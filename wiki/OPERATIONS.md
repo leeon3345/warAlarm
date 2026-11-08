@@ -185,6 +185,14 @@ docker stats war_alarm_db war_alarm_api war_alarm_worker war_alarm_orchestrator
 # 2. 파이프라인 통합 워커 단 1회 수동 스위프 실행
 docker compose -f deploy/docker-compose.yml run --rm --no-deps worker python -m war_alarm.worker --once
 
+# 2-1. 기본 OSINT 출처 시딩만 수행 후 즉시 종료 (멱등, sources + source_state 단일 트랜잭션)
+#      대상 10종: USINDOPACOM, 미 국방부, 오산 공군기지, DVIDS, 성조지, Fox News(World/Politics), BBC Asia, 정책브리핑, 연합뉴스 북한
+#      재실행 시 URL/주기/공식여부/기본지역은 갱신되며, 운영자가 비활성화(is_enabled=false)한 출처는 그대로 유지됩니다.
+docker compose -f deploy/docker-compose.yml run --rm --no-deps worker python -m war_alarm.worker --seed-only
+
+# 2-2. 시딩 후 곧바로 워커 데몬 구동 (또는 --once 와 조합해 단 1회 스위프)
+docker compose -f deploy/docker-compose.yml run --rm --no-deps worker python -m war_alarm.worker --seed-sources --once
+
 # 3. 온디맨드 즉시 백업 수행
 docker compose -f deploy/docker-compose.yml run --rm --no-deps orchestrator python -m war_alarm.orchestrator --once --job backup
 
