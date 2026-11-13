@@ -1,0 +1,114 @@
+name: WarAlarm Infra & Application CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+# Serialize CI executions on the same branch/workflow to prevent overlapping infra runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-and-pac:
+    name: Terraform Validate, TFLint & Checkov PaC
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.4"
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive terraform
+
+      - name: Terraform Init & Validate (NCP 3-VM)
+        working-directory: terraform
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.54.0
+
+      - name: Run TFLint
+        run: tflint --chdir=terraform --recursive
+
+      - name: Run Checkov Policy-as-Code
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform
+          framework: terraform
+          external_checks_dir: terraform/policies
+          soft_fail: false
+
+  secrets-scan:
+    name: Gitleaks Secret Detection
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install and Run Gitleaks
+        run: |
+          GITLEAKS_VERSION="8.21.2"
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --verbose --redact
+
+  pytest-suite:
+    name: Application & Governance Pytest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install package and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Validate shell scripts syntax
+        run: |
+          for f in deploy/ncp/*/scripts/*.sh; do
+            bash -n "$f"
+          done
+
+      - name: Validate NCP Docker Compose configs
+        run: |
+          created_envs=""
+          cleanup() {
+            for env_file in $created_envs; do
+              rm -f "$env_file"
+            done
+          }
+          trap cleanup EXIT
+          for host in lb-mon web01 web02-data; do
+            dir="deploy/ncp/${host}"
+            if [ ! -f "${dir}/.env" ]; then
+              cp "${dir}/.env.example" "${dir}/.env"
+              created_envs="${created_envs} ${dir}/.env"
+            fi
+            docker compose -f "${dir}/docker-compose.yml" --env-file "${dir}/.env" config -q
+          done
+
+      - name: Run pytest test suite
+        run: pytest -v

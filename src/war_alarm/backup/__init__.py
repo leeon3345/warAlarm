@@ -46,13 +46,18 @@ from war_alarm.backup.service import (
     BackupServiceError,
 )
 from war_alarm.backup.sftp import (
+    STRICT_BACKUP_ID_RE,
+    RemoteCapacityError,
     RemoteChecksumMismatchError,
+    RemoteHostKeyError,
     RemotePathTraversalError,
+    SFTPFetchResult,
     SFTPOffsiteUploader,
     SFTPUploadError,
     SFTPUploadResult,
     SymlinkSecurityError,
     UnverifiedRemoteStorageError,
+    open_paramiko_sftp_client,
 )
 
 __all__ = [
@@ -79,15 +84,19 @@ __all__ = [
     "KeyringManager",
     "LockWaitTimeoutError",
     "PgDumper",
+    "RemoteCapacityError",
     "RemoteChecksumMismatchError",
+    "RemoteHostKeyError",
     "RemotePathTraversalError",
     "RestoreError",
     "RetentionLockError",
     "RetentionManager",
     "RetentionReport",
+    "SFTPFetchResult",
     "SFTPOffsiteUploader",
     "SFTPUploadError",
     "SFTPUploadResult",
+    "STRICT_BACKUP_ID_RE",
     "SymlinkSecurityError",
     "UnverifiedRemoteStorageError",
     "canonicalize_endpoint",
@@ -96,4 +105,5 @@ __all__ = [
     "encrypt_stream",
     "generate_backup_id",
     "isolated_pgpassfile",
+    "open_paramiko_sftp_client",
 ]

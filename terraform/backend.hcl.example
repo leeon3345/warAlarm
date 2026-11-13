@@ -1,0 +1,27 @@
+# Copy to backend.hcl (git-ignored) and initialize encrypted remote state on NCP Object Storage:
+#   terraform init -backend-config=backend.hcl
+#
+# Access Control, Locking & Security Procedure (Terraform >= 1.11.0 required for GA use_lockfile):
+# 1. Pre-create a private NCP Object Storage bucket (Public Access OFF, Object Versioning ON).
+# 2. Restrict bucket ACL/policy strictly to the authorized Terraform Sub Account / operator role,
+#    granting ListBucket, GetObject, PutObject, and DeleteObject (needed to create/release .tflock).
+# 3. `encrypt = true` enables server-side AES-256 encryption at rest (do NOT set AWS-only `kms_key_id`).
+# 4. `use_lockfile = true` enables S3-native `.tflock` remote state locking on NCP Object Storage
+#    via conditional writes without DynamoDB (retained alongside CI `concurrency` serialization).
+# 5. Supply NCP Object Storage Sub Account S3 keys via AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY env vars.
+# 6. Verify live `.tflock` acquire/conflict/release compatibility before first apply (see wiki/OPERATIONS.md §6.3).
+
+bucket                      = "waralarm-terraform-state"
+key                         = "ncp/prod/terraform.tfstate"
+region                      = "kr-standard"
+endpoints = {
+  s3 = "https://kr.object.ncloudstorage.com"
+}
+encrypt                     = true
+use_lockfile                = true
+use_path_style              = true
+skip_requesting_account_id  = true
+skip_credentials_validation = true
+skip_metadata_api_check     = true
+skip_region_validation      = true
+skip_s3_checksum            = true

@@ -1,0 +1,203 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: waralarm_web02_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-war_alarm}
+    ports:
+      - "10.30.2.12:5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - web02_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-war_alarm}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2048m
+
+  migrate:
+    image: ${WAR_ALARM_IMAGE:-war-alarm:latest}
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+    container_name: waralarm_web02_migrate
+    user: "10001:10001"
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    env_file:
+      - .env
+    environment:
+      WAR_ALARM_ENVIRONMENT: production
+      HTTP_PROXY: http://10.30.1.10:8888
+      HTTPS_PROXY: http://10.30.1.10:8888
+      http_proxy: http://10.30.1.10:8888
+      https_proxy: http://10.30.1.10:8888
+      NO_PROXY: 127.0.0.1,localhost,10.30.1.10,10.30.2.11,10.30.2.12,169.254.169.254,169.254.169.53,169.254.169.54,169.254.1.5,169.254.80.160,db,redis,api,repo.ncloud.com
+      no_proxy: 127.0.0.1,localhost,10.30.1.10,10.30.2.11,10.30.2.12,169.254.169.254,169.254.169.53,169.254.169.54,169.254.1.5,169.254.80.160,db,redis,api,repo.ncloud.com
+    depends_on:
+      db:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - web02_internal
+    mem_limit: 512m
+
+  api:
+    image: ${WAR_ALARM_IMAGE:-war-alarm:latest}
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+    container_name: waralarm_web02_api
+    user: "10001:10001"
+    restart: unless-stopped
+    command:
+      - "uvicorn"
+      - "war_alarm.api.app:create_app"
+      - "--factory"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8000"
+      - "--workers"
+      - "2"
+    ports:
+      - "10.30.2.12:8000:8000"
+    env_file:
+      - .env
+    environment:
+      WAR_ALARM_ENVIRONMENT: production
+      WAR_ALARM_REDIS_CACHE_ENABLED: "true"
+      WAR_ALARM_MAP_CACHE_TTL_SEC: "30"
+      WAR_ALARM_REDIS_SOCKET_CONNECT_TIMEOUT_SEC: "0.5"
+      WAR_ALARM_REDIS_SOCKET_TIMEOUT_SEC: "0.5"
+      HTTP_PROXY: http://10.30.1.10:8888
+      HTTPS_PROXY: http://10.30.1.10:8888
+      http_proxy: http://10.30.1.10:8888
+      https_proxy: http://10.30.1.10:8888
+      NO_PROXY: 127.0.0.1,localhost,10.30.1.10,10.30.2.11,10.30.2.12,169.254.169.254,169.254.169.53,169.254.169.54,169.254.1.5,169.254.80.160,db,redis,api,repo.ncloud.com
+      no_proxy: 127.0.0.1,localhost,10.30.1.10,10.30.2.11,10.30.2.12,169.254.169.254,169.254.169.53,169.254.169.54,169.254.1.5,169.254.80.160,db,redis,api,repo.ncloud.com
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    networks:
+      - web02_internal
+    mem_limit: 1200m
+
+  worker:
+    image: ${WAR_ALARM_IMAGE:-war-alarm:latest}
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+    container_name: waralarm_web02_worker
+    user: "10001:10001"
+    restart: unless-stopped
+    command: ["python", "-m", "war_alarm.worker"]
+    env_file:
+      - .env
+    environment:
+      WAR_ALARM_ENVIRONMENT: production
+      HTTP_PROXY: http://10.30.1.10:8888
+      HTTPS_PROXY: http://10.30.1.10:8888
+      http_proxy: http://10.30.1.10:8888
+      https_proxy: http://10.30.1.10:8888
+      NO_PROXY: 127.0.0.1,localhost,10.30.1.10,10.30.2.11,10.30.2.12,169.254.169.254,169.254.169.53,169.254.169.54,169.254.1.5,169.254.80.160,db,redis,api,repo.ncloud.com
+      no_proxy: 127.0.0.1,localhost,10.30.1.10,10.30.2.11,10.30.2.12,169.254.169.254,169.254.169.53,169.254.169.54,169.254.1.5,169.254.80.160,db,redis,api,repo.ncloud.com
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - fulltext_cache:/app/data/fulltext_cache
+    networks:
+      - web02_internal
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 768m
+
+  orchestrator:
+    image: ${WAR_ALARM_IMAGE:-war-alarm:latest}
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+    container_name: waralarm_web02_orchestrator
+    user: "10001:10001"
+    restart: unless-stopped
+    command: ["python", "-m", "war_alarm.orchestrator.cli"]
+    env_file:
+      - .env
+    environment:
+      WAR_ALARM_ENVIRONMENT: production
+      HTTP_PROXY: http://10.30.1.10:8888
+      HTTPS_PROXY: http://10.30.1.10:8888
+      http_proxy: http://10.30.1.10:8888
+      https_proxy: http://10.30.1.10:8888
+      NO_PROXY: 127.0.0.1,localhost,10.30.1.10,10.30.2.11,10.30.2.12,169.254.169.254,169.254.169.53,169.254.169.54,169.254.1.5,169.254.80.160,db,redis,api,repo.ncloud.com
+      no_proxy: 127.0.0.1,localhost,10.30.1.10,10.30.2.11,10.30.2.12,169.254.169.254,169.254.169.53,169.254.169.54,169.254.1.5,169.254.80.160,db,redis,api,repo.ncloud.com
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - backup_data:/app/backups
+      - ${SFTP_KEYS_DIR:-/etc/waralarm/sftp}:/app/data/sftp:ro
+    networks:
+      - web02_internal
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1024m
+
+  node_exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: waralarm_web02_node_exporter
+    restart: unless-stopped
+    command:
+      - "--path.rootfs=/host"
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
+    ports:
+      - "10.30.2.12:9100:9100"
+    volumes:
+      - /:/host:ro,rslave
+    networks:
+      - web02_internal
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+
+networks:
+  web02_internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.22.0/24
+
+volumes:
+  pg_data:
+  backup_data:
+  fulltext_cache:

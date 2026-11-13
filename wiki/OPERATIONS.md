@@ -221,3 +221,74 @@ docker compose -f deploy/docker-compose.yml exec db psql -U war_alarm -d war_ala
 # 6. 전체 서비스 안전 중지 (Graceful Stop)
 docker compose -f deploy/docker-compose.yml stop
 ```
+
+---
+
+## 6. NCP 3-VM (Stage 3) 인프라 운영 제한, 결정 대기 항목 및 원격 상태 잠금 검증
+
+본 절은 [`terraform/`](../terraform/main.tf) 및 [`deploy/ncp/`](../deploy/ncp/) 기반 NCP 3-VM(`vm-lb-mon`, `vm-web01`, `vm-web02-data`) 배포 전 반드시 확인해야 하는 플랫폼 제약, 결정 대기 항목, 그리고 실제 버킷 상태 잠금 호환성 검증 절차를 정의합니다.
+
+### 6.1 KVM `g3` + `CB1` 스토리지 비암호화 제한
+
+1. **플랫폼 디스크 암호화 미적용 범위**:
+   - 현재 확정된 KVM(`g3` 스펙 `c2-g3`/`s2-g3`) + `CB1` 총 100 GB 구성에서는 **VM 루트 디스크 3개(`vm-lb-mon` 30 GB, `vm-web01` 20 GB, `vm-web02-data` 40 GB)**와 **추가 블록 볼륨 1개(`vm-lb-mon` `/var/backups/waralarm_jail/incoming` 10 GB `ncloud_block_storage`) 모두에 NCP 플랫폼 계층 암호화가 적용되지 않습니다.**
+   - `ncloud_server`의 `is_encrypted_base_block_storage_volume` 옵션은 **RHV(Red Hat Virtualization) 서버 이미지 전용**이므로 KVM 구성에 설정하면 서버 생성 API(`createServerInstances`)가 실패합니다. 따라서 `terraform/main.tf`에서는 해당 옵션을 의도적으로 사용하지 않습니다.
+   - `ncloud_block_storage` 리소스 역시 KVM 볼륨 생성 시 플랫폼 암호화 입력 인자를 제공하지 않습니다(`encrypted_volume`은 조회 전용 속성).
+2. **백업 암호화와의 책임 구분 (대체 불가 명시)**:
+   - `orchestrator`가 생성하는 오프사이트 백업 아카이브(`*.enc`)의 애플리케이션 계층 암호화(HKDF/AES-256-GCM)와 TLS/SFTP 전송 구간 암호화는 **VM 블록 디스크의 저장 데이터(At-Rest) 암호화를 대신하지 않습니다.**
+   - 서비스 기동 중 VM 내부의 PostgreSQL 데이터 파일, Redis 영속화/스냅샷, Nginx 캐시, OS/컨테이너 로그 및 백업 스테이징 파일은 모두 비암호화 블록 볼륨에 저장됩니다.
+
+### 6.2 결정 대기 항목 — 저장 데이터(At-Rest) 암호화 필수 여부 및 디스크별 대안
+
+> [!CAUTION]
+> 현재 **저장 데이터(At-Rest) 암호화 필수 여부가 결정 대기 상태**입니다. 필수 여부가 확정되기 전이나, 보안·컴플라이언스 요구사항상 VM 루트 디스크 또는 추가 블록 볼륨의 **저장 데이터 암호화가 필수**로 정해진 경우에는 현재 Terraform 구성으로 `terraform apply`를 **진행하지 말고 보류하십시오.** 아래 대안 중 하나(비암호화 공식 수용 또는 암호화 대안 적용)를 확정한 뒤에만 배포를 진행합니다. (호스트 부트스트랩 스크립트에는 `cryptsetup`/LUKS를 자동 도입하지 않았습니다.)
+
+| 대상 볼륨 | 현행 구성 | 결정 대기 대안 | 비고 및 제약 |
+| :--- | :--- | :--- | :--- |
+| **VM 루트 디스크**<br>(`vm-lb-mon` 30 GB,<br>`vm-web01` 20 GB,<br>`vm-web02-data` 40 GB `CB1`) | KVM `g3` + `CB1`<br>(NCP 플랫폼 암호화 미적용) | **대안 A (비암호화 수용)**: KVM `g3` + `CB1` 유지, 호스트 디스크 비암호화 리스크를 운영·컴플라이언스 차원에서 공식 수용<br>**대안 B (하이퍼바이저/스펙 재선정)**: NCP `is_encrypted_base_block_storage_volume = true`가 지원되는 RHV 기반 이미지·스펙으로 아키텍처 재설계<br>**대안 C (OS 계층 LUKS 커스텀 이미지)**: 사전 LUKS 암호화 커스텀 서버 이미지 제작 + 부팅 시 initramfs/콘솔/원격 잠금 해제(예: Dropbear SSH) 체계 구축 | 퍼블릭 기본 이미지(`ubuntu-24.04-base`)에 cloud-init만으로 루트 파티션을 사후 LUKS 암호화하는 방식은 부팅 불능 위험이 높아 표준 지원하지 않음. 대안 B는 확정된 `g3`/`CB1` 100 GB 예산 변경 수반. |
+| **추가 블록 볼륨**<br>(`vm-lb-mon` 10 GB `CB1`,<br>`/var/backups/waralarm_jail/incoming`) | KVM `ncloud_block_storage`<br>(플랫폼 암호화 미적용,<br>`nodev,nosuid,noexec` 마운트) | **대안 A (비암호화 수용)**: SFTP Chroot 권한 격리 + 보존/아카이브 타이머 정리로 평문/임시 노출 시간 최소화<br>**대안 B (별도 승인 후 호스트 dm-crypt/LUKS 적용)**: 비부팅 데이터 볼륨이므로 OS 부팅 차단 없이 호스트 부트스트랩 단계에서 LUKS 포맷·마운트 구성 가능 | 대안 B 채택 시 **재부팅 잠금 해제 방식**(운영자 수동 입력 vs 키 파일 보호 위치·권한 정책)을 먼저 확정한 뒤 스크립트에 별도 반영 필요. |
+
+### 6.3 NCP Object Storage 원격 상태 잠금(`.tflock`) 사전 호환성 확인 절차
+
+[`terraform/backend.hcl.example`](../terraform/backend.hcl.example)은 NCP 공식 `terraform-provider-ncloud` 가이드에 따라 S3 네이티브 조건부 쓰기(`If-None-Match`) 기반 `.tflock` 상태 잠금(`use_lockfile = true`)을 유지합니다. (CI [`infra-ci.yml`](../.github/workflows/infra-ci.yml)의 `concurrency` 제어는 보조 직렬화 수단이며 `use_lockfile = true`를 대체하지 않습니다.)
+
+로컬/CI 정적 검증(`terraform init -backend=false` + `validate`)만으로는 실제 버킷의 `.tflock` 생성·삭제를 확인할 수 없으므로, **최초 `terraform apply` 실행 전** 실제 NCP 계정 및 버킷을 대상으로 아래 비파괴 잠금 검증을 1회 수행하십시오.
+
+1. **버킷 및 Sub Account 권한 준비**:
+   - NCP 콘솔에서 상태 전용 프라이빗 Object Storage 버킷 생성(`Public Access OFF`, `Object Versioning ON`).
+   - Terraform 실행용 Sub Account에 `ListBucket`, `GetObject`, `PutObject`, `DeleteObject`(`.tflock` 생성 및 해제에 필수) 권한 부여.
+2. **로컬 `backend.hcl` 구성 (`use_lockfile = true` 유지)**:
+   ```bash
+   cp terraform/backend.hcl.example terraform/backend.hcl
+   # bucket, key, region, endpoints.s3 값을 실제 생성한 버킷 환경에 맞게 검토하고 use_lockfile = true 유지
+   ```
+3. **자격 증명 환경 변수 주입 (파일 커밋·기록 금지)**:
+   ```bash
+   export AWS_ACCESS_KEY_ID="<NCP_SUBACCOUNT_ACCESS_KEY>"
+   export AWS_SECRET_ACCESS_KEY="<NCP_SUBACCOUNT_SECRET_KEY>"
+   ```
+4. **원격 백엔드 초기화**:
+   ```bash
+   terraform -chdir=terraform init -backend-config=backend.hcl
+   ```
+5. **잠금 획득 확인 (터미널 1 — 비파괴 상태 잠금 유지)**:
+   ```bash
+   terraform -chdir=terraform console -var-file=terraform.tfvars
+   ```
+   - 프롬프트가 열린 상태에서 NCP Object Storage 콘솔 또는 S3 호환 CLI(`--endpoint-url=https://kr.object.ncloudstorage.com`)로 `ncp/prod/terraform.tfstate.tflock` 객체(현재 버전)가 생성되었는지 확인합니다.
+6. **동시 실행 차단 확인 (터미널 2)**:
+   ```bash
+   terraform -chdir=terraform plan -var-file=terraform.tfvars
+   ```
+   - `Error acquiring the state lock` 오류와 함께 터미널 1의 Lock ID 정보가 출력되며 실행이 차단되면 조건부 쓰기(`If-None-Match`) 기반 잠금이 정상 동작하는 것입니다.
+7. **잠금 해제 확인 (터미널 1 종료)**:
+   - 터미널 1에서 `exit`(또는 `Ctrl+D`)로 `terraform console`을 종료한 뒤 `.tflock` 객체의 **현재 버전**이 자동 삭제(`DeleteObject`)되어 활성 객체 목록에서 사라졌는지 확인합니다. (버킷 버저닝이 켜져 있으므로 이전 버전은 버전 기록에 남을 수 있습니다.) 이어서 터미널 2에서 `terraform plan -var-file=terraform.tfvars`가 정상 수행되는지 검증합니다.
+   - 네트워크 끊김 등으로 고아 잠금이 남은 경우에만 오류 메시지의 `Lock ID`를 확인해 `terraform -chdir=terraform force-unlock <LOCK_ID>`로 수동 해제합니다.
+8. **실패 시 조치**: `InvalidArgument`, `AccessDenied` 등 S3 잠금 오류가 발생하면 `use_lockfile = true`를 임의 제거하지 말고, Sub Account의 권한(`ListBucket`, `GetObject`, `PutObject`, `DeleteObject`), `endpoints.s3`/`use_path_style = true`/`skip_s3_checksum = true` 등 백엔드 엔드포인트·요청 설정, 및 실제 버킷의 S3 API 응답(HTTP 상태·오류 코드·버킷 정책/ACL)을 우선 점검한 뒤 해결 전까지 `apply`를 보류하십시오.
+
+### 6.4 검증 완료 범위와 실환경 미검증 항목
+
+| 구분 | 검증 완료 (로컬 / CI 정적 검증) | 미검증 (실제 NCP 계정 · 대상 VM 필요) |
+| :--- | :--- | :--- |
+| **IaC · PaC** | `terraform fmt -check`, `terraform validate` (`-backend=false`), `tflint --recursive`, `checkov` (커스텀 정책 4종 포함) | 실제 NCP Object Storage `.tflock` 생성·삭제 호환성, 실계정 자격 증명 기반 `terraform plan`/`apply` |
+| **호스트 · 앱** | 3대 호스트 `docker compose config -q`(예제 `.env` 기반 문법·보간), `bash -n`, `pytest` 단위·정책 테스트 | Docker 이미지 실빌드, 3대 VM 기동, PostgreSQL/Redis/Nginx/Tinyproxy/Prometheus/SFTP E2E 연동 |

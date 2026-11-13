@@ -1,0 +1,13 @@
+[Unit]
+Description=WarAlarm Atomic SFTP Backup Archive and Retention Job
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/sbin/waralarm-archive.sh
+ProtectSystem=strict
+ReadWritePaths=/var/backups/waralarm_jail/incoming /var/backups/waralarm_archive /run
+NoNewPrivileges=true
+PrivateTmp=true

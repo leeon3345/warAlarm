@@ -33,3 +33,13 @@ htmlcov/
 *.sql.gpg
 
 demo.db
+
+# Terraform state, credentials, and local initialization files (all working directories)
+.terraform/
+*.tfstate*
+*.tfplan
+terraform.tfvars
+*.tfvars
+backend.hcl
+*.pem
+*.key

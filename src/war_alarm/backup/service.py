@@ -36,11 +36,13 @@ from war_alarm.backup.retention import (
     RetentionReport,
 )
 from war_alarm.backup.sftp import (
+    SFTPClientProtocol,
+    SFTPFetchResult,
     SFTPOffsiteUploader,
     SFTPUploadError,
     SFTPUploadResult,
-    SFTPClientProtocol,
     SSHExecProtocol,
+    open_paramiko_sftp_client,
 )
 from war_alarm.config import Settings, get_settings
 from war_alarm.notifier.base import sanitize_error_message
@@ -87,6 +89,8 @@ class BackupService:
         self._secrets_to_mask: list[str] = []
         if self.settings.backup_master_key:
             self._secrets_to_mask.append(self.settings.backup_master_key.get_secret_value())
+        if self.settings.backup_sftp_password:
+            self._secrets_to_mask.append(self.settings.backup_sftp_password.get_secret_value())
 
         # Extract DB password for masking
         try:
@@ -179,24 +183,140 @@ class BackupService:
             meta_dict = json.load(f)
             manifest = BackupManifest(**meta_dict)
 
-        uploader = SFTPOffsiteUploader(
-            remote_root=self.settings.backup_sftp_remote_root,
-            expected_uid=self.settings.backup_sftp_expected_uid,
-            sftp_client=sftp_client,
-            ssh_client=ssh_client,
-        )
+        uploader_kwargs: dict[str, Any] = {
+            "remote_root": self.settings.backup_sftp_remote_root,
+            "expected_uid": self.settings.backup_sftp_expected_uid,
+            "ssh_client": ssh_client,
+            "max_disk_usage_pct": self.settings.backup_sftp_max_disk_usage_pct,
+            "min_free_margin_bytes": self.settings.backup_sftp_min_free_margin_bytes,
+            "max_set_bytes": self.settings.backup_sftp_max_set_bytes,
+        }
 
         try:
-            return uploader.upload_backup_set(
-                backup_id=target_id,
-                backup_dir=self.backup_dir,
-                manifest=manifest,
-                sftp=sftp_client,
+            if sftp_client is not None:
+                uploader = SFTPOffsiteUploader(
+                    sftp_client=sftp_client,
+                    require_capacity_check=False,
+                    **uploader_kwargs,
+                )
+                return uploader.upload_backup_set(
+                    backup_id=target_id,
+                    backup_dir=self.backup_dir,
+                    manifest=manifest,
+                    sftp=sftp_client,
+                )
+
+            raw_pw = (
+                self.settings.backup_sftp_password.get_secret_value()
+                if self.settings.backup_sftp_password
+                else None
             )
+            with open_paramiko_sftp_client(
+                host=self.settings.backup_sftp_host,
+                port=self.settings.backup_sftp_port,
+                username=self.settings.backup_sftp_username,
+                password=raw_pw,
+                key_path=self.settings.backup_sftp_key_path,
+                known_hosts_path=self.settings.backup_sftp_known_hosts_path,
+            ) as real_sftp:
+                uploader = SFTPOffsiteUploader(
+                    sftp_client=real_sftp,
+                    require_capacity_check=True,
+                    **uploader_kwargs,
+                )
+                return uploader.upload_backup_set(
+                    backup_id=target_id,
+                    backup_dir=self.backup_dir,
+                    manifest=manifest,
+                    sftp=real_sftp,
+                )
         except Exception as exc:
             clean_err = self._sanitize(str(exc))
             logger.error("SFTP offsite sync failed for %s: %s", target_id, clean_err)
             raise BackupServiceError(f"SFTP sync failed for {target_id}: {clean_err}") from exc
+
+    def fetch_sftp(
+        self,
+        backup_id: str,
+        *,
+        remote_root: str = "/restore",
+        backup_dir: Path | None = None,
+        sftp_client: SFTPClientProtocol | None = None,
+        run_drill: bool = False,
+        target_database_url: str | None = None,
+        allow_destructive_restore: bool = False,
+        drop_after_drill: bool = True,
+    ) -> dict[str, Any]:
+        """Download and verify a staged backup set from SFTP `/restore`, optionally invoking DR restore."""
+        target_dir = Path(backup_dir).resolve() if backup_dir is not None else self.backup_dir
+        target_dir.mkdir(parents=True, exist_ok=True)
+
+        try:
+            if sftp_client is not None:
+                uploader = SFTPOffsiteUploader(
+                    remote_root=remote_root,
+                    expected_uid=self.settings.backup_sftp_expected_uid,
+                    sftp_client=sftp_client,
+                )
+                fetch_res: SFTPFetchResult = uploader.fetch_backup_set(
+                    backup_id=backup_id,
+                    backup_dir=target_dir,
+                    sftp=sftp_client,
+                )
+            else:
+                raw_pw = (
+                    self.settings.backup_sftp_password.get_secret_value()
+                    if self.settings.backup_sftp_password
+                    else None
+                )
+                with open_paramiko_sftp_client(
+                    host=self.settings.backup_sftp_host,
+                    port=self.settings.backup_sftp_port,
+                    username=self.settings.backup_sftp_username,
+                    password=raw_pw,
+                    key_path=self.settings.backup_sftp_key_path,
+                    known_hosts_path=self.settings.backup_sftp_known_hosts_path,
+                ) as real_sftp:
+                    uploader = SFTPOffsiteUploader(
+                        remote_root=remote_root,
+                        expected_uid=self.settings.backup_sftp_expected_uid,
+                        sftp_client=real_sftp,
+                    )
+                    fetch_res = uploader.fetch_backup_set(
+                        backup_id=backup_id,
+                        backup_dir=target_dir,
+                        sftp=real_sftp,
+                    )
+        except Exception as exc:
+            clean_err = self._sanitize(str(exc))
+            logger.error("SFTP fetch failed for %s: %s", backup_id, clean_err)
+            raise BackupServiceError(f"SFTP fetch failed for {backup_id}: {clean_err}") from exc
+
+        drill_report: DrillVerificationReport | None = None
+        if run_drill or target_database_url is not None:
+            restorer = DisasterRecoveryRestorer(
+                drill_database_url=target_database_url or self.settings.restore_drill_database_url,
+                operational_database_url=self.settings.database_url,
+                protected_database_urls=(self.settings.test_database_url,),
+                drill_admin_url=self.settings.restore_drill_admin_url,
+                expected_drill_cluster_id=self.settings.restore_drill_expected_cluster_id,
+                operational_cluster_id=self.settings.operational_cluster_system_identifier,
+                optional_guc_marker=self.settings.restore_drill_required_role,
+                keyring_manager=self.keyring_manager,
+                timeout_sec=self.settings.backup_timeout_sec,
+            )
+            drill_report = restorer.restore_and_verify(
+                backup_id=backup_id,
+                backup_dir=target_dir,
+                target_database_url=target_database_url,
+                allow_destructive_restore=allow_destructive_restore,
+                drop_after_drill=drop_after_drill,
+            )
+
+        return {
+            "fetch": asdict(fetch_res),
+            "drill_report": asdict(drill_report) if drill_report is not None else None,
+        }
 
     def restore_drill(
         self,

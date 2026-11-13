@@ -6,17 +6,20 @@ import asyncio
 from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
+import time
 import traceback
 from typing import AsyncIterator
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from war_alarm.api.cache import close_redis_client, create_redis_client
 from war_alarm.api.errors import APIError, ProblemDetail
+from war_alarm.api.metrics import METRICS_CONTENT_TYPE, MetricsCollector
 from war_alarm.api.v1.router import v1_router
 from war_alarm.api.v1.status import router as health_root_router
 from war_alarm.config import Settings, get_settings
@@ -101,6 +104,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.error("FastAPI lifespan: Error disposing database pool: %s", sanitized_dispose_err)
         if isinstance(exc, asyncio.CancelledError):
             raise
+    finally:
+        close_redis_client(getattr(app.state, "redis_client", None))
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -119,6 +124,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = cfg
     app.state.engine = None
     app.state.session_factory = None
+    app.state.metrics = MetricsCollector()
+    app.state.redis_client = create_redis_client(cfg)
+
+    @app.middleware("http")
+    async def _prometheus_metrics_middleware(request: Request, call_next) -> Response:
+        start = time.perf_counter()
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            return response
+        finally:
+            duration = time.perf_counter() - start
+            route = request.scope.get("route")
+            route_path = getattr(route, "path", None)
+            if not route_path:
+                route_path = "/metrics" if request.url.path == "/metrics" else "unmatched"
+            metrics: MetricsCollector | None = getattr(app.state, "metrics", None)
+            if metrics is not None:
+                metrics.record_http_request(
+                    method=request.method,
+                    path=route_path,
+                    status_code=status_code,
+                    duration_sec=duration,
+                )
 
     # Global Exception Handlers enforcing RFC 7807 & Zero Secret Leakage
 
@@ -224,6 +254,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Include root probes (/healthz, /readyz)
     app.include_router(health_root_router, tags=["probes"])
+
+    @app.get("/metrics", include_in_schema=False)
+    def prometheus_metrics(request: Request) -> Response:
+        metrics: MetricsCollector = request.app.state.metrics
+        return Response(
+            content=metrics.export_prometheus_bytes(),
+            media_type=METRICS_CONTENT_TYPE,
+        )
 
     # Include v1 REST API (/api/v1/...)
     app.include_router(v1_router)

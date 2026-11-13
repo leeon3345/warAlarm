@@ -1,0 +1,11 @@
+[Unit]
+Description=Run WarAlarm SFTP Archive Transfer every 15 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+Persistent=true
+Unit=waralarm-archive.service
+
+[Install]
+WantedBy=timers.target

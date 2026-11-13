@@ -1,0 +1,34 @@
+# WarAlarm Egress Domain Allowlist for tinyproxy (FilterExtended Yes, FilterDefaultDeny Yes)
+# Raw IP addresses (including link-local 169.254.0.0/16) are never permitted.
+
+# Official OSINT & Crisis Feeds
+(^|\.)korea\.kr$
+(^|\.)mnd\.go\.kr$
+(^|\.)unikorea\.go\.kr$
+(^|\.)yna\.co\.kr$
+(^|\.)dvidshub\.net$
+(^|\.)defense\.gov$
+(^|\.)pacom\.mil$
+(^|\.)usfk\.mil$
+(^|\.)osan\.af\.mil$
+(^|\.)army\.mil$
+^feeds\.bbci\.co\.uk$
+^moxie\.foxnews\.com$
+^subscribe\.stripes\.com$
+
+# Alerting Webhooks & Heartbeats
+^discord\.com$
+^discordapp\.com$
+^hooks\.slack\.com$
+^api\.telegram\.org$
+^hc-ping\.com$
+^uptime\.betterstack\.com$
+
+# OS & Container Registry Updates (repo.ncloud.com goes DIRECT, not through tinyproxy)
+(^|\.)ubuntu\.com$
+(^|\.)docker\.com$
+(^|\.)docker\.io$
+^ghcr\.io$
+(^|\.)pkg\.dev$
+(^|\.)pypi\.org$
+^files\.pythonhosted\.org$

@@ -1,0 +1,42 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - "alertmanager:9093"
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets:
+          - "127.0.0.1:9090"
+
+  - job_name: "waralarm-api"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets:
+          - "10.30.2.11:8000"
+          - "10.30.2.12:8000"
+        labels:
+          service: "waralarm-api"
+
+  - job_name: "node"
+    static_configs:
+      - targets:
+          - "node_exporter:9100"
+        labels:
+          instance: "vm-lb-mon"
+      - targets:
+          - "10.30.2.11:9100"
+        labels:
+          instance: "vm-web01"
+      - targets:
+          - "10.30.2.12:9100"
+        labels:
+          instance: "vm-web02-data"

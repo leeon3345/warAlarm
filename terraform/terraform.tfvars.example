@@ -1,0 +1,21 @@
+# Copy to terraform.tfvars (git-ignored) or inject secrets via TF_VAR_* env vars.
+# Never commit real NCP credentials or operator CIDRs.
+
+ncloud_access_key = "<ncloud_access_key_placeholder>"
+ncloud_secret_key = "<ncloud_secret_key_placeholder>"
+admin_ssh_cidr    = "203.0.113.10/32"
+# Pre-create the SSH login key out-of-band in NCP Console/CLI and keep the .pem in an operator vault.
+login_key_name    = "<precreated_ncp_login_key_name>"
+
+region                 = "KR"
+zone                   = "KR-2"
+project_name           = "waralarm"
+kvm_server_image_name  = "ubuntu-24.04-base"
+lb_mon_server_spec     = "c2-g3"
+web01_server_spec      = "c2-g3"
+web02_data_server_spec = "s2-g3"
+lb_mon_root_gb         = 30
+lb_mon_backup_gb       = 10
+web01_root_gb          = 20
+web02_data_root_gb     = 40
+ncp_repo_ips           = ["169.254.1.5/32", "169.254.80.160/32"]

@@ -7,21 +7,30 @@ for interactive Leaflet dark-map visualization without external paid map API key
 from __future__ import annotations
 
 from datetime import timedelta
+import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from war_alarm.api.deps import get_readonly_db_session
+from war_alarm.api.cache import (
+    build_map_incidents_cache_key,
+    read_map_cache_json,
+    write_map_cache_json,
+)
+from war_alarm.api.deps import readonly_session_context
 from war_alarm.api.errors import BadRequestError
 from war_alarm.domain.enums import SeverityLevel
 from war_alarm.domain.keys import utc_now
+from war_alarm.notifier.base import sanitize_error_message
 from war_alarm.repositories import (
     DEFAULT_MAP_RETENTION_DAYS,
     DEFAULT_MAP_SEVERITIES,
     IncidentRepository,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class GeoIncidentArticleItem(BaseModel):
@@ -161,6 +170,7 @@ map_router = APIRouter()
     summary="List active 7-day Korean Peninsula crisis incidents with WGS84 coordinates",
 )
 def get_map_incidents(
+    request: Request,
     days: int = Query(
         DEFAULT_MAP_RETENTION_DAYS,
         ge=1,
@@ -175,15 +185,63 @@ def get_map_incidents(
         False,
         description="Include resolved incidents when true",
     ),
-    session: Session = Depends(get_readonly_db_session),
 ) -> MapIncidentsResponse:
     """Return active alert-grade crisis incidents within the 7-day retention window for map markers."""
-    return _query_map_incidents_payload(
-        session,
-        days=days,
-        severity=severity,
-        include_resolved=include_resolved,
-    )
+    # Validate severity query parameter before cache lookup or DB session checkout.
+    severities = _parse_map_severities(severity)
+
+    app_state = request.app.state
+    settings = getattr(app_state, "settings", None)
+    redis_client = getattr(app_state, "redis_client", None)
+    metrics = getattr(app_state, "metrics", None)
+
+    use_cache = settings.redis_cache_enabled if settings is not None else (redis_client is not None)
+    cache_key: str | None = None
+
+    if use_cache:
+        cache_key = build_map_incidents_cache_key(
+            days=days,
+            severities=severities,
+            include_resolved=include_resolved,
+        )
+        cached_json, outcome = read_map_cache_json(redis_client, cache_key)
+        if cached_json is not None:
+            try:
+                cached_payload = MapIncidentsResponse.model_validate_json(cached_json)
+            except Exception as exc:
+                logger.warning(
+                    "Invalid cached payload for key %s (%s); falling back to PostgreSQL.",
+                    cache_key,
+                    sanitize_error_message(str(exc)),
+                )
+                if metrics is not None:
+                    metrics.record_map_cache_outcome("error")
+            else:
+                if metrics is not None:
+                    metrics.record_map_cache_outcome("hit")
+                return cached_payload
+        else:
+            if metrics is not None:
+                metrics.record_map_cache_outcome(outcome)
+
+    with readonly_session_context(request) as session:
+        payload = _query_map_incidents_payload(
+            session,
+            days=days,
+            severity=severity,
+            include_resolved=include_resolved,
+        )
+
+    if use_cache and cache_key is not None and redis_client is not None:
+        ttl_sec = settings.map_cache_ttl_sec if settings is not None else 30
+        write_map_cache_json(
+            redis_client,
+            cache_key,
+            payload.model_dump_json(),
+            ttl_sec=ttl_sec,
+        )
+
+    return payload
 
 
 # Standalone router with full `/api/v1/map/incidents` path for direct router mounting in tests

@@ -64,10 +64,10 @@ class BackupManifest:
 
 
 def generate_backup_id() -> str:
-    """Generate high-entropy unique backup identifier with UTC microsecond timestamp."""
-    now_utc = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
-    random_token = secrets.token_hex(16)
-    return f"backup_{now_utc}_{random_token}"
+    """Generate high-entropy unique backup identifier matching strict archive format."""
+    now_utc = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    random_token = secrets.token_hex(4)
+    return f"war_alarm_{now_utc}_{random_token}"
 
 
 @contextmanager

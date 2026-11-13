@@ -1,0 +1,62 @@
+groups:
+  - name: waralarm_disk_and_service_alerts
+    rules:
+      - alert: HostFilesystemUsageWarning
+        expr: >
+          ((1 - (
+            node_filesystem_avail_bytes{fstype=~"ext4|xfs",mountpoint=~"/|/var/backups/waralarm_jail/incoming"}
+            /
+            node_filesystem_size_bytes{fstype=~"ext4|xfs",mountpoint=~"/|/var/backups/waralarm_jail/incoming"}
+          )) * 100) > 70
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk usage > 70% on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+          description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} exceeded 70% utilization (current: {{ printf \"%.1f\" $value }}%)."
+
+      - alert: HostFilesystemUsageCritical
+        expr: >
+          ((1 - (
+            node_filesystem_avail_bytes{fstype=~"ext4|xfs",mountpoint=~"/|/var/backups/waralarm_jail/incoming"}
+            /
+            node_filesystem_size_bytes{fstype=~"ext4|xfs",mountpoint=~"/|/var/backups/waralarm_jail/incoming"}
+          )) * 100) > 85
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Disk usage > 85% on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+          description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} exceeded 85% critical threshold (current: {{ printf \"%.1f\" $value }}%)."
+
+      - alert: WarAlarmApiDown
+        expr: up{job="waralarm-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "WarAlarm API target down: {{ $labels.instance }}"
+          description: "Prometheus failed to scrape /metrics from {{ $labels.instance }} for 1 minute."
+
+      - alert: WarAlarmApiHigh5xxRate
+        expr: >
+          (
+            sum by (instance) (rate(war_alarm_http_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum by (instance) (rate(war_alarm_http_requests_total[5m])), 0.001)
+          ) > 0.05
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High HTTP 5xx rate on {{ $labels.instance }}"
+          description: "More than 5% of API requests on {{ $labels.instance }} returned 5xx over 5m."
+
+      - alert: WarAlarmRedisCacheErrors
+        expr: increase(war_alarm_map_cache_requests_total{outcome="error"}[5m]) > 10
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated Redis L2 fail-open errors on {{ $labels.instance }}"
+          description: "Map API failed open from Redis to PostgreSQL > 10 times in 5m."

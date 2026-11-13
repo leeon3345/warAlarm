@@ -1,0 +1,98 @@
+services:
+  redis:
+    image: redis:7.4-alpine
+    container_name: waralarm_web01_redis
+    restart: unless-stopped
+    command:
+      - "redis-server"
+      - "/usr/local/etc/redis/redis.conf"
+      - "--requirepass"
+      - "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"
+    ports:
+      - "10.30.2.11:6379:6379"
+    volumes:
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    networks:
+      - web01_internal
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 640m
+
+  api:
+    image: ${WAR_ALARM_IMAGE:-war-alarm:latest}
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+    container_name: waralarm_web01_api
+    user: "10001:10001"
+    restart: unless-stopped
+    command:
+      - "uvicorn"
+      - "war_alarm.api.app:create_app"
+      - "--factory"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8000"
+      - "--workers"
+      - "2"
+    ports:
+      - "10.30.2.11:8000:8000"
+    env_file:
+      - .env
+    environment:
+      WAR_ALARM_ENVIRONMENT: production
+      WAR_ALARM_REDIS_CACHE_ENABLED: "true"
+      WAR_ALARM_MAP_CACHE_TTL_SEC: "30"
+      WAR_ALARM_REDIS_SOCKET_CONNECT_TIMEOUT_SEC: "0.5"
+      WAR_ALARM_REDIS_SOCKET_TIMEOUT_SEC: "0.5"
+      HTTP_PROXY: http://10.30.1.10:8888
+      HTTPS_PROXY: http://10.30.1.10:8888
+      http_proxy: http://10.30.1.10:8888
+      https_proxy: http://10.30.1.10:8888
+      NO_PROXY: 127.0.0.1,localhost,10.30.1.10,10.30.2.11,10.30.2.12,169.254.169.254,169.254.169.53,169.254.169.54,169.254.1.5,169.254.80.160,db,redis,api,repo.ncloud.com
+      no_proxy: 127.0.0.1,localhost,10.30.1.10,10.30.2.11,10.30.2.12,169.254.169.254,169.254.169.53,169.254.169.54,169.254.1.5,169.254.80.160,db,redis,api,repo.ncloud.com
+    depends_on:
+      redis:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    networks:
+      - web01_internal
+    mem_limit: 1200m
+
+  node_exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: waralarm_web01_node_exporter
+    restart: unless-stopped
+    command:
+      - "--path.rootfs=/host"
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
+    ports:
+      - "10.30.2.11:9100:9100"
+    volumes:
+      - /:/host:ro,rslave
+    networks:
+      - web01_internal
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+
+networks:
+  web01_internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.21.0/24

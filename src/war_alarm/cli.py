@@ -7,17 +7,21 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timedelta
+import json
 import logging
+from pathlib import Path
 import sys
 from typing import Any, Sequence
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
+from war_alarm.backup.service import BackupService
 from war_alarm.config import get_settings
 from war_alarm.db.models import Incident
 from war_alarm.db.session import create_session_factory
 from war_alarm.domain.keys import ensure_utc, utc_now
+from war_alarm.notifier.base import sanitize_error_message
 
 logger = logging.getLogger("war_alarm.cli")
 
@@ -159,7 +163,62 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Threshold age in hours (defaults to WAR_ALARM_MAX_ARTICLE_AGE_HOURS, standard 72h)",
     )
 
+    backup_parser = subparsers.add_parser("backup", help="Encrypted backup and SFTP DR operations")
+    backup_sub = backup_parser.add_subparsers(dest="backup_command", required=True)
+
+    fetch_sftp_cmd = backup_sub.add_parser(
+        "fetch-sftp",
+        help="Download and verify a staged backup set from remote SFTP /restore directory",
+    )
+    fetch_sftp_cmd.add_argument(
+        "--remote-root",
+        default="/restore",
+        help="Remote SFTP directory containing staged backup sets (default: /restore)",
+    )
+    fetch_sftp_cmd.add_argument(
+        "--backup-id",
+        required=True,
+        help="Strict backup identifier (war_alarm_YYYYMMDDTHHMMSSZ_<8hex>)",
+    )
+    fetch_sftp_cmd.add_argument(
+        "--backup-dir",
+        type=Path,
+        default=None,
+        help="Local destination directory (defaults to WAR_ALARM_BACKUP_DIR)",
+    )
+    fetch_sftp_cmd.add_argument(
+        "--restore-drill",
+        action="store_true",
+        default=False,
+        help="Immediately run DisasterRecoveryRestorer verification after SFTP fetch",
+    )
+    fetch_sftp_cmd.add_argument(
+        "--target-database-url",
+        default=None,
+        help="Explicit restore target database URL (implies running DisasterRecoveryRestorer)",
+    )
+    fetch_sftp_cmd.add_argument(
+        "--allow-destructive-restore",
+        action="store_true",
+        default=False,
+        help="Explicit opt-in required if target DB is not an isolated drill instance",
+    )
+    fetch_sftp_cmd.add_argument(
+        "--keep-drill-db",
+        action="store_true",
+        default=False,
+        help="Retain ephemeral drill DB after verification",
+    )
+
     return parser
+
+
+def _json_default(obj: Any) -> str:
+    if isinstance(obj, Path):
+        return str(obj)
+    if isinstance(obj, datetime):
+        return obj.isoformat()
+    return str(obj)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -210,6 +269,26 @@ def main(argv: Sequence[str] | None = None) -> int:
                 session.rollback()
                 print(f"[ERROR] Failed to execute mark-stale: {e}", file=sys.stderr)
                 return 1
+
+    if args.subcommand == "backup" and args.backup_command == "fetch-sftp":
+        settings = get_settings()
+        try:
+            service = BackupService(settings=settings)
+            result = service.fetch_sftp(
+                args.backup_id,
+                remote_root=args.remote_root,
+                backup_dir=args.backup_dir,
+                run_drill=bool(args.restore_drill),
+                target_database_url=args.target_database_url,
+                allow_destructive_restore=bool(args.allow_destructive_restore),
+                drop_after_drill=not bool(args.keep_drill_db),
+            )
+            print(json.dumps(result, indent=2, default=_json_default))
+            return 0
+        except Exception as e:
+            clean = sanitize_error_message(str(e))
+            print(f"[ERROR] Failed to execute backup fetch-sftp: {clean}", file=sys.stderr)
+            return 1
 
     return 0
 

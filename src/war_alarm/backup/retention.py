@@ -61,7 +61,13 @@ class RetentionManager:
     def list_backups(self) -> list[dict[str, Any]]:
         """List all valid backup sets in backup_dir sorted from newest to oldest."""
         backups = []
-        for meta_file in self.backup_dir.glob("backup_*.meta.json"):
+        meta_candidates = sorted(
+            {
+                *self.backup_dir.glob("war_alarm_*.meta.json"),
+                *self.backup_dir.glob("backup_*.meta.json"),
+            }
+        )
+        for meta_file in meta_candidates:
             if meta_file.name.endswith(".tmp"):
                 continue
 

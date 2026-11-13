@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from contextlib import contextmanager
+import inspect
 import logging
 import re
-from typing import Iterator
 
 from fastapi import Request
 from sqlalchemy import event, text
@@ -98,6 +99,30 @@ def get_readonly_db_session(request: Request) -> Iterator[Session]:
             pass
         session.rollback()
         session.close()
+
+
+@contextmanager
+def readonly_session_context(request: Request) -> Iterator[Session]:
+    """Acquire a read-only session lazily (respecting test dependency_overrides)."""
+    overrides = getattr(request.app, "dependency_overrides", {}) or {}
+    override = overrides.get(get_readonly_db_session)
+    if override is not None:
+        sig = inspect.signature(override)
+        result = override(request) if sig.parameters else override()
+        if inspect.isgenerator(result):
+            try:
+                yield next(result)
+            finally:
+                result.close()
+            return
+        yield result
+        return
+
+    gen = get_readonly_db_session(request)
+    try:
+        yield next(gen)
+    finally:
+        gen.close()
 
 
 def get_app_settings() -> Settings:

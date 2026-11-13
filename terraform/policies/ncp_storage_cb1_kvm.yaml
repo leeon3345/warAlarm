@@ -1,0 +1,25 @@
+metadata:
+  name: "Enforce KVM hypervisor, CB1 volume type, and bounded storage size on NCP block storage"
+  id: "CKV2_NCP_WARALARM_1"
+  category: "GENERAL_SECURITY"
+  severity: "MEDIUM"
+definition:
+  and:
+    - cond_type: "attribute"
+      resource_types:
+        - "ncloud_block_storage"
+      attribute: "hypervisor_type"
+      operator: "equals"
+      value: "KVM"
+    - cond_type: "attribute"
+      resource_types:
+        - "ncloud_block_storage"
+      attribute: "volume_type"
+      operator: "equals"
+      value: "CB1"
+    - cond_type: "attribute"
+      resource_types:
+        - "ncloud_block_storage"
+      attribute: "size"
+      operator: "less_than_or_equal"
+      value: 10

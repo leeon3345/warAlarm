@@ -141,6 +141,22 @@ class Settings(BaseSettings):
     backup_sftp_remote_root: str = Field(default="/backups/war_alarm")
     backup_sftp_expected_uid: int | None = Field(default=None)
     backup_sftp_known_hosts_path: Path | None = Field(default=None)
+    backup_sftp_max_disk_usage_pct: float = Field(
+        default=80.0,
+        gt=0.0,
+        le=95.0,
+        description="Maximum allowed remote /incoming volume utilization (%) before SFTP upload.",
+    )
+    backup_sftp_min_free_margin_bytes: int = Field(
+        default=256 * 1024 * 1024,
+        ge=0,
+        description="Minimum extra free bytes beyond the backup set size required on remote SFTP storage.",
+    )
+    backup_sftp_max_set_bytes: int = Field(
+        default=int(1.5 * 1024 * 1024 * 1024),
+        ge=1024,
+        description="Maximum total bytes permitted for a single SFTP backup set upload (default 1.5 GiB).",
+    )
     restore_drill_database_url: str = Field(
         default="postgresql+psycopg://localhost:5433/war_alarm_drill_test",
         description="Isolated database URL strictly for disaster recovery drill verification (T09).",
@@ -296,6 +312,32 @@ class Settings(BaseSettings):
         ge=0.0,
         le=1.0,
         description="Lower bound for logging near-miss title similarity without merging (WAR_ALARM_CLUSTER_NEAR_MISS_THRESHOLD).",
+    )
+    redis_url: SecretStr | None = Field(
+        default=None,
+        description="Redis connection URL for fail-open L2 cache-aside (WAR_ALARM_REDIS_URL).",
+    )
+    redis_cache_enabled: bool = Field(
+        default=False,
+        description="Enable Redis L2 cache-aside on GET /api/v1/map/incidents (WAR_ALARM_REDIS_CACHE_ENABLED).",
+    )
+    map_cache_ttl_sec: int = Field(
+        default=30,
+        ge=1,
+        le=300,
+        description="Redis L2 cache TTL in seconds for GET /api/v1/map/incidents (WAR_ALARM_MAP_CACHE_TTL_SEC).",
+    )
+    redis_socket_connect_timeout_sec: float = Field(
+        default=0.5,
+        gt=0.0,
+        le=5.0,
+        description="Redis TCP connect timeout in seconds (WAR_ALARM_REDIS_SOCKET_CONNECT_TIMEOUT_SEC).",
+    )
+    redis_socket_timeout_sec: float = Field(
+        default=0.5,
+        gt=0.0,
+        le=5.0,
+        description="Redis socket read/write timeout in seconds (WAR_ALARM_REDIS_SOCKET_TIMEOUT_SEC).",
     )
 
     @property
