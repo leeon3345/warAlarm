@@ -7,7 +7,7 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${NGINX_CONF_PATH:-./nginx/nginx.conf}:/etc/nginx/nginx.conf:ro
       - ${NGINX_CERTS_DIR:-/etc/waralarm/certs}:/etc/nginx/certs:ro
       - nginx_cache:/var/cache/nginx/waralarm
     networks:
@@ -17,7 +17,7 @@ services:
     mem_limit: 256m
 
   tinyproxy:
-    image: vimagick/tinyproxy:latest
+    image: vimagick/tinyproxy@sha256:72b441b95ee1e641af948f68f09492f9f795ead72b73954414e339168c98ad8c
     container_name: waralarm_tinyproxy
     restart: unless-stopped
     ports:

@@ -59,7 +59,8 @@ services:
     restart: "no"
     command: ["alembic", "upgrade", "head"]
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       - WAR_ALARM_ENVIRONMENT=production
     depends_on:
@@ -84,7 +85,8 @@ services:
       # Bound to loopback; exposed via host reverse proxy (Nginx/Caddy) with TLS
       - "127.0.0.1:${API_PORT:-8000}:8000"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       - WAR_ALARM_ENVIRONMENT=production
     depends_on:
@@ -113,7 +115,8 @@ services:
     restart: unless-stopped
     command: ["python", "-m", "war_alarm.worker", "--interval", "2.0", "--batch-size", "50"]
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       - WAR_ALARM_ENVIRONMENT=production
     depends_on:
@@ -138,7 +141,8 @@ services:
     restart: unless-stopped
     command: ["python", "-m", "war_alarm.orchestrator", "--daemon"]
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       - WAR_ALARM_ENVIRONMENT=production
     depends_on:

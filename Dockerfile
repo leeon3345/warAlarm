@@ -30,11 +30,21 @@ WORKDIR /app
 
 # Install runtime utilities:
 # - curl: required for container healthcheck probes (/health/live, /health/ready)
-# - postgresql-client: required for pg_dump and pg_restore in BackupService
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    postgresql-client \
-    && rm -rf /var/lib/apt/lists/*
+# - postgresql-client-16: align pg_dump/pg_restore major version with postgres:16-alpine
+RUN set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates curl gnupg; \
+    . /etc/os-release; \
+    curl -fsSL --proto '=https' --tlsv1.2 \
+        https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /tmp/pgdg.asc; \
+    gpg --batch --dearmor -o /usr/share/keyrings/postgresql.gpg /tmp/pgdg.asc; \
+    rm -f /tmp/pgdg.asc; \
+    echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends postgresql-client-16; \
+    apt-get purge -y --auto-remove gnupg; \
+    rm -rf /var/lib/apt/lists/*
 
 # Create dedicated non-root user and group (UID/GID 10001)
 RUN groupadd -g 10001 appuser \

@@ -46,11 +46,18 @@ def upgrade() -> None:
         "source_records",
         sa.Column("next_retry_at", sa.DateTime(timezone=True), nullable=True),
     )
-    op.create_check_constraint(
-        "ck_source_records_attempt_count_non_negative",
-        "source_records",
-        "attempt_count >= 0",
-    )
+    if op.get_context().dialect.name == "sqlite":
+        with op.batch_alter_table("source_records") as batch_op:
+            batch_op.create_check_constraint(
+                "ck_source_records_attempt_count_non_negative",
+                "attempt_count >= 0",
+            )
+    else:
+        op.create_check_constraint(
+            "ck_source_records_attempt_count_non_negative",
+            "source_records",
+            "attempt_count >= 0",
+        )
     op.create_index(
         "ix_source_records_pending_retry",
         "source_records",
@@ -61,6 +68,18 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("ix_source_records_pending_retry", table_name="source_records")
+    if op.get_context().dialect.name == "sqlite":
+        with op.batch_alter_table("source_records") as batch_op:
+            batch_op.drop_constraint(
+                "ck_source_records_attempt_count_non_negative",
+                type_="check",
+            )
+            batch_op.drop_column("next_retry_at")
+            batch_op.drop_column("last_error")
+            batch_op.drop_column("attempt_count")
+            batch_op.drop_column("normalized_payload")
+        return
+
     op.drop_constraint(
         "ck_source_records_attempt_count_non_negative",
         "source_records",

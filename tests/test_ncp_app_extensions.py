@@ -216,6 +216,7 @@ async def test_map_incidents_redis_cache_aside_and_prometheus_metrics(sqlite_eng
             # 1. Cache miss -> queries DB once & writes Redis with 30s TTL
             r1 = await client.get("/api/v1/map/incidents?days=7&severity=high,critical,high&include_resolved=false")
             assert r1.status_code == 200
+            assert r1.headers.get("x-redis-cache") == "miss"
             assert r1.json()["count"] == 1
             assert db_session_checkouts == 1
             expected_key = "map:v1:d7:sevcritical,high:res0"
@@ -225,6 +226,7 @@ async def test_map_incidents_redis_cache_aside_and_prometheus_metrics(sqlite_eng
             # 2. Cache hit with reordered severities -> identical normalized key, zero DB checkout
             r2 = await client.get("/api/v1/map/incidents?days=7&severity=critical,high")
             assert r2.status_code == 200
+            assert r2.headers.get("x-redis-cache") == "hit"
             assert r2.json() == r1.json()
             assert db_session_checkouts == 1
 
@@ -269,6 +271,7 @@ async def test_map_incidents_redis_fail_open_on_timeout_and_corruption(sqlite_en
         async with AsyncClient(transport=transport, base_url="http://testserver") as client:
             r1 = await client.get("/api/v1/map/incidents")
             assert r1.status_code == 200
+            assert r1.headers.get("x-redis-cache") == "error"
             assert r1.json()["count"] == 1
 
             # Corrupted cached JSON must also fail-open cleanly
@@ -278,10 +281,35 @@ async def test_map_incidents_redis_fail_open_on_timeout_and_corruption(sqlite_en
             broken_redis.store[key] = ("{corrupted json", 30)
             r2 = await client.get("/api/v1/map/incidents")
             assert r2.status_code == 200
+            assert r2.headers.get("x-redis-cache") == "error"
             assert r2.json()["count"] == 1
 
             m = await client.get("/metrics")
             assert 'outcome="error"' in m.text
+
+
+@pytest.mark.anyio
+async def test_map_incidents_reports_disabled_cache_header_when_redis_cache_off(sqlite_engine_and_factory) -> None:
+    engine, factory = sqlite_engine_and_factory
+    _seed_sample_map_incident(factory)
+
+    settings = Settings(
+        environment="testing",
+        database_url="sqlite:///main.db",
+        test_database_url="sqlite:///test_war_alarm.db",
+        redis_cache_enabled=False,
+    )
+    app = create_app(settings)
+    app.state.engine = engine
+    app.state.session_factory = factory
+
+    async with app.router.lifespan_context(app):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            resp = await client.get("/api/v1/map/incidents")
+            assert resp.status_code == 200
+            assert resp.headers.get("x-redis-cache") == "disabled"
+            assert resp.json()["count"] == 1
 
 
 def test_generate_backup_id_and_retention_list_compatibility(tmp_path: Path) -> None:

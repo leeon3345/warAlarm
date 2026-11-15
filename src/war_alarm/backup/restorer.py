@@ -31,7 +31,7 @@ from war_alarm.backup.crypto import (
     KeyringManager,
     decrypt_stream,
 )
-from war_alarm.backup.dumper import isolated_pgpassfile
+from war_alarm.backup.dumper import isolated_pgpassfile, resolve_pg_sslmode
 from war_alarm.notifier.base import sanitize_error_message
 
 logger = logging.getLogger(__name__)
@@ -47,6 +47,95 @@ class DestructiveRestoreGuardError(RestoreError):
 
 class DrillVerificationFailedError(RestoreError):
     """Raised when schema, privilege, or checksum verification fails on a restored DB."""
+
+
+_PG_RESTORE_IGNORED_SUMMARY_RE = re.compile(
+    r"^pg_restore:\s+warning:\s+errors ignored on restore:\s+(\d+)\s*$"
+)
+
+# Strictly scoped non-fatal warnings explicitly safe to ignore when exit code == 1.
+_ALLOWLISTED_PG_RESTORE_ERRORS: tuple[tuple[str, re.Pattern[str], re.Pattern[str]], ...] = (
+    (
+        "pg17_transaction_timeout_guc",
+        re.compile(
+            r'^pg_restore:\s+error:\s+could not execute query:\s+ERROR:\s+'
+            r'unrecognized configuration parameter "transaction_timeout"\s*$'
+        ),
+        re.compile(r"^Command was:\s*SET transaction_timeout = 0;\s*$"),
+    ),
+)
+
+
+def validate_pg_restore_exit(
+    returncode: int,
+    stderr_text: str,
+    *,
+    extra_secrets: list[str] | None = None,
+) -> list[str]:
+    """Fail closed on non-zero pg_restore exit codes outside explicitly allowlisted warnings."""
+    if returncode == 0:
+        return []
+
+    raw_err = stderr_text.strip()
+    clean_err = sanitize_error_message(raw_err, extra_secrets=extra_secrets or []).strip()
+    if returncode != 1:
+        detail = clean_err or "no stderr output"
+        raise DrillVerificationFailedError(
+            f"pg_restore failed with exit code {returncode}: {detail}"
+        )
+
+    lines = [line.strip() for line in raw_err.splitlines() if line.strip()]
+    if not lines:
+        raise DrillVerificationFailedError("pg_restore failed with exit code 1 without stderr output")
+
+    tolerated: list[str] = []
+    ignored_count: int | None = None
+    idx = 0
+
+    while idx < len(lines):
+        line = lines[idx]
+        summary_match = _PG_RESTORE_IGNORED_SUMMARY_RE.match(line)
+        if summary_match:
+            if ignored_count is not None or idx != len(lines) - 1:
+                raise DrillVerificationFailedError(
+                    f"pg_restore failed with unexpected warning summary (exit code 1): {clean_err}"
+                )
+            ignored_count = int(summary_match.group(1))
+            idx += 1
+            continue
+
+        if line.startswith("pg_restore: error:"):
+            cmd_line = (
+                lines[idx + 1]
+                if idx + 1 < len(lines) and lines[idx + 1].startswith("Command was:")
+                else ""
+            )
+            matched_rule = next(
+                (
+                    rule_name
+                    for rule_name, err_pat, cmd_pat in _ALLOWLISTED_PG_RESTORE_ERRORS
+                    if err_pat.match(line) and cmd_pat.match(cmd_line)
+                ),
+                None,
+            )
+            if matched_rule is None:
+                raise DrillVerificationFailedError(
+                    f"pg_restore failed with unallowlisted restore error (exit code 1): {clean_err}"
+                )
+            tolerated.append(matched_rule)
+            idx += 2 if cmd_line else 1
+            continue
+
+        raise DrillVerificationFailedError(
+            f"pg_restore failed with non-allowlisted diagnostic (exit code 1): {clean_err}"
+        )
+
+    if ignored_count is None or ignored_count <= 0 or len(tolerated) != ignored_count:
+        raise DrillVerificationFailedError(
+            f"pg_restore exited with code 1 without matching benign ignored-error count: {clean_err}"
+        )
+
+    return tolerated
 
 
 @dataclass(frozen=True)
@@ -542,7 +631,7 @@ class DisasterRecoveryRestorer:
         port = parsed_target.port or 5432
         user = parsed_target.username or "postgres"
         password = parsed_target.password or ""
-        sslmode = "require" if host not in ("localhost", "127.0.0.1", "::1") else "prefer"
+        sslmode = resolve_pg_sslmode(target_database_url)
 
         ephemeral_created = False
 
@@ -605,19 +694,35 @@ class DisasterRecoveryRestorer:
                                 out_stream=proc.stdin,
                                 keyring_manager=self.keyring_manager,
                             )
+                            proc.stdin.flush()
                             proc.stdin.close()
+                            # Prevent stdlib Popen.communicate() from flushing an already-closed stdin.
+                            proc.stdin = None
 
                         _, stderr = proc.communicate(timeout=self.timeout_seconds)
                     except Exception as exc:
+                        if proc.stdin is not None:
+                            try:
+                                proc.stdin.close()
+                            except Exception:
+                                pass
+                            proc.stdin = None
                         proc.kill()
                         proc.wait()
                         clean_exc = sanitize_error_message(str(exc), extra_secrets=[password])
                         raise DrillVerificationFailedError(f"Restore streaming failed: {clean_exc}") from exc
 
                     if proc.returncode != 0:
-                        err_out = sanitize_error_message(stderr.decode(errors="replace"), extra_secrets=[password])
-                        # Some pg_restore warnings (e.g. drop table non-existent) exit with code 1
-                        logger.warning("pg_restore returned exit code %d: %s", proc.returncode, err_out)
+                        tolerated = validate_pg_restore_exit(
+                            proc.returncode,
+                            stderr.decode(errors="replace"),
+                            extra_secrets=[password],
+                        )
+                        logger.warning(
+                            "pg_restore exited with code %d containing only allowlisted benign warning(s): %s",
+                            proc.returncode,
+                            ", ".join(tolerated),
+                        )
 
                 if pt_sha.lower() != expected_pt_sha.lower():
                     raise DrillVerificationFailedError(

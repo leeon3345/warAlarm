@@ -1,28 +1,31 @@
 # WAR-ALARM Task 목록 (TASKS)
 
-- 최종 갱신: 2026-11-06 (T12)
+- 최종 갱신: 2026-11-14 (Docker PG16/Redis 7.4 실측 반영)
 - 상태 표준: `wiki/PROJECT_GUIDELINE.md` 제13.2절 (`PROPOSED` / `APPROVED` / `IN_PROGRESS` / `BLOCKED` / `REVIEW_REQUIRED` / `DONE` / `DEFERRED`)
 
 > [!NOTE]
-> 아래 `DONE`은 오프라인(단위·통합) 테스트 통과 기준입니다. `@pytest.mark.postgres` 30건은 라이브 PostgreSQL이 제공되지 않은 환경에서 skip되었으며, 해당 라이브 검증은 "미검증"으로 별도 표기합니다. T04/T09/T10 보고서의 원래 상태 표기(`IMPLEMENTED`)도 같은 이유입니다.
+> 아래 `DONE`은 오프라인(단위·통합) 테스트 통과 기준입니다. 기존 오프라인 실행 시 skip되던 `@pytest.mark.postgres` 30건은 2026-11-15 로컬 Docker PostgreSQL 16(`WAR_ALARM_TEST_DATABASE_URL`) 연동에서 전수 실행되어 **`469 passed, 0 skipped`**를 확인했습니다. 로컬 독립 2-PG16(`15432`/`15433`) 교차 백업·복구 드릴까지 검증 완료했으며, SFTP 오프사이트 전송 및 NCP 클라우드 실배포 검증은 별도 클라우드 환경에서 확인 필요합니다.
 
 ## 1. Task 상태 및 산출물·검증 테스트 매핑
 
 | Task | 제목 | 상태 | 의존성 | 핵심 산출물 | 검증 테스트 | 라이브 PG |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | T00 | 저장소 및 현재 상태 조사 | DONE | — | 저장소 구조·스택 조사, `wiki/PROJECT_STATUS.md`(T12에서 최신화) | (코드 변경 없음) | — |
-| T01 | 설정·도메인 모델·DB 스키마 | DONE | T00 | `src/war_alarm/config.py`, `domain/`, `db/models.py`, `migrations/versions/0001_initial_schema.py` | `tests/test_domain_and_config.py`, `tests/test_schema_and_constraints.py` | 미검증(skip) |
+| T01 | 설정·도메인 모델·DB 스키마 | DONE | T00 | `src/war_alarm/config.py`, `domain/`, `db/models.py`, `migrations/versions/0001_initial_schema.py` | `tests/test_domain_and_config.py`, `tests/test_schema_and_constraints.py` | Docker PG16 통과(7건) |
 | T02 | Collector 인터페이스와 RSS 어댑터 | DONE | T01 | `collector/base.py`, `http_client.py`, `feed_parser.py`, `rss_adapter.py` | `tests/test_collector.py` | — |
-| T03 | 체크포인트·재시도·출처 상태 | DONE | T02 | `collector/retry.py`, `scheduler.py`, `service.py`, `0002_t03_source_state_fields.py` | `tests/test_checkpoint_and_state.py` | — |
-| T04 | 영속 처리 큐 및 정규화 | DONE | T03 | `pipeline/normalizer.py`, `pipeline/worker.py`, `0003_t04_record_normalization.py` | `tests/test_normalization_and_queue.py` | 미검증(skip) |
-| T05 | 사건 병합 및 규칙 엔진 | DONE | T04 | `engine/linker.py`, `rules.py`, `evaluator.py`, `0004_t05_incident_linking_state.py` | `tests/test_engine_and_linking.py` | 미검증(skip) |
-| T06 | 알림 아웃박스와 전달 워커 | DONE | T05 | `notifier/worker.py`, `telegram_adapter.py`, `webhook_adapter.py`, `0005_t06_...` | `tests/test_alert_outbox_and_notifier.py` | 미검증(skip) |
-| T07 | API 및 대시보드 | DONE | T06 | `api/app.py`, `api/v1/`, `web/` | `tests/test_api_and_dashboard.py` | — |
-| T08 | 외부 heartbeat와 장애 알림 | DONE | T07 | `monitoring/heartbeat.py`, `security.py`, `watchdog.py`, `0006_t08_pipeline_stage_heartbeats.py` | `tests/test_heartbeat_and_watchdog.py` | — |
-| T09 | 백업·복구 자동화 | DONE | T08 | `backup/crypto.py`, `dumper.py`, `restorer.py`, `retention.py`, `sftp.py`, `service.py` | `tests/test_backup_and_recovery.py` | 미검증(skip) |
-| T10 | 스케줄러 및 오케스트레이터 | DONE | T09 | `orchestrator/scheduler.py`, `job.py`, `cli.py` | `tests/test_scheduler_and_orchestrator.py` | — |
-| T11 | 통합 장애 테스트·운영 문서·배포 명세 | DONE | T10 | `Dockerfile`, `deploy/docker-compose.yml`, `deploy/.env.example`, `wiki/OPERATIONS.md`, `wiki/TEST_PLAN.md` | `tests/test_integrated_fault_injection.py` | 미검증(skip) |
+| T03 | 체크포인트·재시도·출처 상태 | DONE | T02 | `collector/retry.py`, `scheduler.py`, `service.py`, `0002_t03_source_state_fields.py` | `tests/test_checkpoint_and_state.py` | Docker PG16 통과(11건) |
+| T04 | 영속 처리 큐 및 정규화 | DONE | T03 | `pipeline/normalizer.py`, `pipeline/worker.py`, `0003_t04_record_normalization.py` | `tests/test_normalization_and_queue.py` | Docker PG16 통과(3건) |
+| T05 | 사건 병합 및 규칙 엔진 | DONE | T04 | `engine/linker.py`, `rules.py`, `evaluator.py`, `0004_t05_incident_linking_state.py` | `tests/test_engine_and_linking.py` | Docker PG16 통과(4건) |
+| T06 | 알림 아웃박스와 전달 워커 | DONE | T05 | `notifier/worker.py`, `telegram_adapter.py`, `webhook_adapter.py`, `0005_t06_...` | `tests/test_alert_outbox_and_notifier.py` | Docker PG16 통과(3건) |
+| T07 | API 및 대시보드 | DONE | T06 | `api/app.py`, `api/v1/`, `web/` | `tests/test_api_and_dashboard.py` | Docker PG16 통과(1건) + 컨테이너 실연동 |
+| T08 | 외부 heartbeat와 장애 알림 | DONE | T07 | `monitoring/heartbeat.py`, `security.py`, `watchdog.py`, `0006_t08_pipeline_stage_heartbeats.py` | `tests/test_heartbeat_and_watchdog.py` | Docker PG16 통과(1건) |
+| T09 | 백업·복구 자동화 | DONE | T08 | `backup/crypto.py`, `dumper.py`, `restorer.py`, `retention.py`, `sftp.py`, `service.py` | `tests/test_backup_and_recovery.py` | 29 passed + 로컬 2-PG16 교차 복구 드릴 완료 (SFTP 전송은 VM 환경 대기) |
+| T10 | 스케줄러 및 오케스트레이터 | DONE | T09 | `orchestrator/scheduler.py`, `job.py`, `cli.py` | `tests/test_scheduler_and_orchestrator.py` | Docker `--daemon` 실행 확인 |
+| T11 | 통합 장애 테스트·운영 문서·배포 명세 | DONE | T10 | `Dockerfile`, `deploy/docker-compose.yml`, `deploy/.env.example`, `wiki/OPERATIONS.md`, `wiki/TEST_PLAN.md` | `tests/test_integrated_fault_injection.py` | Docker 풀 스택 빌드·기동 확인 |
 | T12 | 무인 마이그레이션·Terraform IaC·설정 동기화·Wiki 마감 | DONE | T11 | `migrate` 서비스, `deploy/terraform/*.tf`, 루트 `.env.example`, `wiki/HOME·PROJECT_STATUS·TASKS·DECISIONS·SESSION_HANDOFF.md`, `tasks/T12_TASK.md` | `tests/test_deployment_and_governance.py` | — (정적 검증) |
+| T13 | 한반도 전구 필터·사건 클러스터링·지도/신선도 게이트 | DONE | T12 | `migrations/versions/0007`~`0009`, `src/war_alarm/cli.py`, `api/v1/incidents.py`, `collector/seed.py` | `tests/test_map_api_and_coordinates.py`, `tests/test_cross_source_clustering.py`, `tests/test_korea_theater_filter_and_discord.py`, `tests/test_sea_area_homonym_mapping.py`, `tests/test_seed_sources_and_usfk_vocabulary.py` | Docker Compose `migrate` 0009 적용 |
+| NCP 확장(3단계) | Redis L2 캐시·Prometheus 지표·SFTP 복구·3-VM 구성 | DONE(로컬/Docker 검증) | T13 | `api/cache.py`, `api/metrics.py`, `backup/sftp.py`, `deploy/ncp/*`, `terraform/` | `tests/test_ncp_app_extensions.py`, `tests/test_ncp_infra_and_deploy.py` | 로컬 Docker Redis·Prometheus 실측 완료 / 실클라우드 미검증 |
+| 로컬 정비 | 오프라인 E2E 실행·SQLite 마이그레이션·Compose/헬스체크 보완 | DONE | T13 | `scripts/run_local_mock.py`, `docker-compose.yml`, `api/cache.py`, `db/session.py`, `db/repositories.py`, `notifier/worker.py`, `orchestrator/cli.py`, `migrations/0001`~`0005` | `tests/test_local_runtime_completeness.py` | SQLite 왕복 + Docker 풀 스택 완료 |
 
 ## 2. Task 보고서
 
@@ -33,7 +36,7 @@
 
 | ID | 내용 | 상태 |
 | :--- | :--- | :--- |
-| F-01 | 라이브 PostgreSQL(운영 5432 / 드릴 5433) 환경에서 skip 30건 실행 및 결과 기록 | PROPOSED |
-| F-02 | `terraform init/validate`(오프라인 불가: 프로바이더 다운로드 필요) 및 사용자 승인 후 `plan/apply` | PROPOSED |
-| F-03 | 깨끗한 VM에서 `docker compose -f deploy/docker-compose.yml up -d` 실배포 리허설 | PROPOSED |
-| F-04 | `deploy/.env.example`의 예시 마스터 키(순차 바이트 테스트 벡터) 플레이스홀더화 | PROPOSED |
+| F-01 | 라이브 PostgreSQL 환경에서 `@pytest.mark.postgres` 30건 실행(`469 passed, 0 skipped`) 및 로컬 2-PG16 교차 복구 드릴 검증 기록 (SFTP 전송 제외) | DONE (로컬 Docker PG16) |
+| F-02 | `terraform init/validate` 및 사용자 승인 후 `plan/apply` | PROPOSED |
+| F-03 | 깨끗한 VM / NCP 3-VM 환경에서 실배포 리허설 및 k6 부하/페일오버 실측 | PROPOSED |
+| F-04 | `deploy/.env.example`의 예시 마스터 키(순차 바이트 테스트 벡터) 플레이스홀더화 | DONE ([deploy/.env.example](../deploy/.env.example#L107-L112)) |

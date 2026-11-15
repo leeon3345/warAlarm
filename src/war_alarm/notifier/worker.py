@@ -44,6 +44,7 @@ from war_alarm.notifier.base import (
     NotifierBatchResult,
     sanitize_error_message,
 )
+from war_alarm.notifier.mock_adapter import MockNotificationAdapter
 from war_alarm.notifier.telegram_adapter import TelegramAdapter
 from war_alarm.notifier.webhook_adapter import DiscordWebhookAdapter, SlackWebhookAdapter
 
@@ -103,6 +104,10 @@ def build_adapters_from_settings(
             transport=transport,
         )
         adapters[slack.channel_name] = slack
+
+    configured_channels = {c.strip().lower() for c in cfg.alert_channels if c.strip()}
+    if cfg.environment != "production" and "mock" in configured_channels:
+        adapters["mock"] = MockNotificationAdapter(channel_name="mock")
 
     return adapters
 

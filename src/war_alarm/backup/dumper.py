@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import time
 from typing import Any, Callable, Generator
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from war_alarm.backup.crypto import (
     KeyringManager,
@@ -34,6 +34,34 @@ from war_alarm.backup.crypto import (
 from war_alarm.notifier.base import sanitize_error_message
 
 logger = logging.getLogger(__name__)
+
+VALID_PG_SSLMODES: frozenset[str] = frozenset(
+    {"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}
+)
+
+
+def resolve_pg_sslmode(database_url: str) -> str:
+    """Resolve PGSSLMODE honoring explicit URL overrides and Compose hostnames.
+
+    Explicit `?sslmode=...` takes precedence. Otherwise, loopback hosts and
+    single-label Docker Compose service names default to ``prefer`` so
+    in-cluster logical dumps/restores against non-TLS Compose Postgres
+    containers succeed, while external/dotted hosts default to ``require``.
+    """
+    parsed = urlsplit(database_url)
+    query_sslmode = parse_qs(parsed.query).get("sslmode")
+    if query_sslmode and query_sslmode[0].strip():
+        candidate = query_sslmode[0].strip().lower()
+        if candidate not in VALID_PG_SSLMODES:
+            raise ValueError(f"Unsupported PostgreSQL sslmode value: {candidate!r}")
+        return candidate
+
+    host = (parsed.hostname or "").strip().lower()
+    if not host or host in ("localhost", "127.0.0.1", "::1") or host.startswith("/"):
+        return "prefer"
+    if "." not in host and ":" not in host:
+        return "prefer"
+    return "require"
 
 
 class BackupDumperError(Exception):
@@ -196,7 +224,7 @@ class PgDumper:
         username = parsed.username or "postgres"
         password = parsed.password or ""
 
-        sslmode = "require" if host not in ("localhost", "127.0.0.1", "::1") else "prefer"
+        sslmode = resolve_pg_sslmode(target_db_url)
 
         primary_key_id, master_key = self.keyring_manager.primary_key
 

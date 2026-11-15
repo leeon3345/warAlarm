@@ -1,0 +1,8 @@
+# Gitleaks false-positive allowlist for historical test fixtures only.
+# Verified manually against commit history; all 5 findings are synthetic test strings
+# (dedupe_key test IDs and deterministic hex masking test fixture), never live credentials.
+adf5b1efb9dd283a6f9108c08a4ff81cd076bcf5:tests/test_map_api_and_coordinates.py:generic-api-key:227
+adf5b1efb9dd283a6f9108c08a4ff81cd076bcf5:tests/test_map_api_and_coordinates.py:generic-api-key:423
+98297e171aac11ec6b0c28f5ef935dbb99bed48a:tests/test_map_api_and_coordinates.py:generic-api-key:227
+98297e171aac11ec6b0c28f5ef935dbb99bed48a:tests/test_map_api_and_coordinates.py:generic-api-key:423
+5e5c88eb4bb374d2b693c2e572dae66e48689a51:tests/test_backup_and_recovery.py:generic-api-key:1144

@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from war_alarm.config import Settings, get_settings
 
@@ -21,20 +22,63 @@ def create_db_engine(
     url = database_url or cfg.active_database_url
 
     connect_args: dict[str, object] = {}
+    engine_kwargs: dict[str, object] = {
+        "echo": cfg.db_echo,
+        "connect_args": connect_args,
+    }
+
     if url.startswith("postgresql"):
         timeout_ms = int(cfg.db_statement_timeout_sec * 1000)
         connect_args["options"] = f"-c timezone=utc -c statement_timeout={timeout_ms}"
         connect_args["connect_timeout"] = max(1, int(cfg.db_connect_timeout_sec))
+        engine_kwargs.update(
+            {
+                "pool_size": cfg.db_pool_size,
+                "max_overflow": cfg.db_max_overflow,
+                "pool_timeout": cfg.db_pool_timeout,
+                "pool_pre_ping": True,
+            }
+        )
+    elif url.startswith("sqlite"):
+        connect_args["check_same_thread"] = False
+        is_memory = ":memory:" in url or url.rstrip("/") in {"sqlite:", "sqlite://"}
+        if is_memory:
+            engine_kwargs["poolclass"] = StaticPool
+        else:
+            engine_kwargs.update(
+                {
+                    "pool_size": cfg.db_pool_size,
+                    "max_overflow": cfg.db_max_overflow,
+                    "pool_timeout": cfg.db_pool_timeout,
+                    "pool_pre_ping": True,
+                }
+            )
+    else:
+        engine_kwargs.update(
+            {
+                "pool_size": cfg.db_pool_size,
+                "max_overflow": cfg.db_max_overflow,
+                "pool_timeout": cfg.db_pool_timeout,
+                "pool_pre_ping": True,
+            }
+        )
 
-    return create_engine(
-        url,
-        pool_size=cfg.db_pool_size,
-        max_overflow=cfg.db_max_overflow,
-        pool_timeout=cfg.db_pool_timeout,
-        pool_pre_ping=True,
-        echo=cfg.db_echo,
-        connect_args=connect_args,
-    )
+    engine = create_engine(url, **engine_kwargs)
+
+    if url.startswith("sqlite"):
+        is_memory = ":memory:" in url or url.rstrip("/") in {"sqlite:", "sqlite://"}
+
+        @event.listens_for(engine, "connect")
+        def _configure_sqlite_connection(dbapi_connection: object, _connection_record: object) -> None:
+            cursor = dbapi_connection.cursor()  # type: ignore[attr-defined]
+            try:
+                cursor.execute("PRAGMA foreign_keys=ON")
+                if not is_memory:
+                    cursor.execute("PRAGMA busy_timeout=5000")
+            finally:
+                cursor.close()
+
+    return engine
 
 
 def create_session_factory(engine: Engine) -> sessionmaker[Session]:

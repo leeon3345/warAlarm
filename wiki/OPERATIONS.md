@@ -292,3 +292,24 @@ docker compose -f deploy/docker-compose.yml stop
 | :--- | :--- | :--- |
 | **IaC · PaC** | `terraform fmt -check`, `terraform validate` (`-backend=false`), `tflint --recursive`, `checkov` (커스텀 정책 4종 포함) | 실제 NCP Object Storage `.tflock` 생성·삭제 호환성, 실계정 자격 증명 기반 `terraform plan`/`apply` |
 | **호스트 · 앱** | 3대 호스트 `docker compose config -q`(예제 `.env` 기반 문법·보간), `bash -n`, `pytest` 단위·정책 테스트 | Docker 이미지 실빌드, 3대 VM 기동, PostgreSQL/Redis/Nginx/Tinyproxy/Prometheus/SFTP E2E 연동 |
+
+### 6.5 Stage 4 부하·페일오버 시험의 3대 VM 순차 전환 및 혼합 상태 차단 절차
+
+캐시 전·후(`baseline` vs `cache_on`) 및 페일오버(`failover`) 측정 시 호스트별 수동 조작으로 인한 **시험 전 혼합 상태**, **Nginx 5초 캐시에 의한 `X-Redis-Cache` 재전송 왜곡**, 및 **단일 장애 무중단 전환 시 안정화·타임라인 근거 누락**을 막기 위해 [`scripts/loadtest/run_ncp_benchmark.sh`](../scripts/loadtest/run_ncp_benchmark.sh) 단일 오케스트레이터를 사용합니다.
+
+1. **통합 실행 예시 (트래픽 비수신/유지보수 창구에서 수행 권장)**:
+   ```bash
+   BASE_URL="https://<DOMAIN_OR_LB>" LB_MON_SSH="ubuntu@<LB_PUBLIC_IP>" \
+     ./scripts/loadtest/run_ncp_benchmark.sh all
+   ```
+   (단일 단계만 실행할 경우 `baseline`, `cache_on`, `failover`, `switch <baseline|cache_on>`, `verify-state <baseline|cache_on>` 사용 가능)
+2. **순차 전환·양방향 실패 복구 기준 및 시험 전 혼합 상태 차단 (`apply_cache_mode` + `verify_container_state` + `verify_http_probes`)**:
+   - `vm-web01` → `vm-web02-data` → `vm-lb-mon` 순으로 컨테이너를 재기동한 뒤, (1) `docker inspect`로 `NGINX_CONF_PATH` 바인드 마운트와 양쪽 API 컨테이너 `WAR_ALARM_REDIS_CACHE_ENABLED` 값을 확인하고, (2) `vm-lb-mon`에서 각 사설 백엔드(`10.30.2.11:8000`, `10.30.2.12:8000`)로 직접 HTTP 요청을 보내 `X-Redis-Cache` 응답 헤더가 두 업스트림 모두 목표 모드와 일치하는지 개별 검증하며, (3) 외부 엔드포인트(`BASE_URL`)로 12회 사전 프로브를 수행해 불일치 시 `k6` 실행을 차단합니다.
+   - 주의: 동일 URL을 호출하는 외부 사전 프로브(`verify_http_probes`)는 `cache_on`에서 Nginx L1 `HIT`가 반복될 수 있으므로 `least_conn` 분산 증명이 아닌 **종단 Nginx 응답 일관성 확인** 용도이며, 두 API 백엔드의 개별 검증은 (2) 단계의 직접 요청이 담당합니다.
+   - **실패 복구·진단 정책**:
+     - `switch baseline` 또는 `baseline` 실행 중 실패하면 `EXIT` 트랩이 운영 안전 상태(`cache_on`)로 자동 롤백하며, 롤백까지 실패하면 3대 VM 상태 진단(`evidence/cluster_state_diagnostic.json`)을 출력하고 수동 복구 명령을 안내합니다.
+     - `switch cache_on` 중 실패 시에는 운영 중 캐시 OFF 자동 강등으로 DB 부하가 급증하지 않도록 기본적으로 `baseline` 롤백을 수행하지 않는 대신 **즉시 `report_cluster_state_diagnostic`으로 3대 VM 실상태(`evidence/cluster_state_diagnostic.json`)를 점검해 혼합 상태 여부를 판별하고 `verify-state cache_on` → `switch cache_on` 수동 복구 절차를 명시적으로 경고**합니다. (유지보수 창구에서 양방향 자동 롤백이 필요한 경우에만 `ROLLBACK_CACHE_ON_TO_BASELINE=true` 설정)
+3. **Redis L2 적중률 및 페일오버 타임라인·정밀도 해석**:
+   - `k6`의 `waralarm_redis_cache_upstream_*` 카운터는 Nginx 캐시 재전송(`HIT`/`UPDATING`/`STALE`/`REVALIDATED`)을 제외한 업스트림 직접 통과 응답만 집계하며, 공식 Redis L2 적중률·구간 처리량은 Prometheus `war_alarm_map_cache_requests_total` / `war_alarm_http_requests_total`의 구간 증분(`evidence/prom_<mode>_cache_summary.json`) 및 `query_range` 시계열을 사용합니다.
+   - `failover` 드릴은 HTTP 요청별 실패(`[FAILOVER_HTTP_FAILURE]`)를 `pre_fault` / `during_stop` / `post_stop`으로 분리해 **무중단 전환 여부(`zero_downtime_transition`)**를 장애 주입 시작(`fault_start_epoch_ms`) 이후 실패 건수로만 판정하고, 이와 별개로 `docker stop waralarm_web01_api` 완료 직후(`fault_done_epoch_ms`) 이후 시작된 `[FAILOVER_PROBE]`만으로 **첫 성공 시간(`fault_done_to_first_ok_ms`)**과 **연속 `RECOVERY_STREAK`(5회) 성공 확인 완료 시간(`fault_done_to_stabilized_confirmed_ms`)** 및 `post_stop_degraded_probe_count`(정지 중 지연 `during_stop_degraded_probe_count` 분리)를 기록합니다.
+   - **Prometheus 시간축 오차**: `prometheus.yml`의 `scrape_interval: 15s`·`evaluation_interval: 15s`로 인해 `query_range`(`step=5s`)·주기 폴링(`10s`) 기반 `up`/`ALERTS` 시각은 실제 이벤트 대비 **최대 `+0~15초`의 관측 지연 오차**를 가집니다(`WarAlarmApiDown`은 `for: 1m` 규칙 대기 포함).

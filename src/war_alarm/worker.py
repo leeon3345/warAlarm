@@ -108,7 +108,7 @@ class UnifiedPipelineWorker:
         coll_executed = 0
         try:
             coll_res = self.scheduler.run_once(now=now)
-            if coll_res is not None:
+            if coll_res:
                 coll_executed = 1
         except Exception as exc:
             logger.error("Collection stage error: %s", sanitize_error_message(str(exc)))

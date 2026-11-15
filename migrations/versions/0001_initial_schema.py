@@ -21,6 +21,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 JSONVariant = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
+BigIntVariant = sa.BigInteger().with_variant(sa.Integer(), "sqlite")
 
 
 def upgrade() -> None:
@@ -86,7 +87,7 @@ def upgrade() -> None:
     # 3. source_records
     op.create_table(
         "source_records",
-        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
+        sa.Column("id", BigIntVariant, autoincrement=True, nullable=False),
         sa.Column("source_id", sa.String(length=64), nullable=False),
         sa.Column("external_id", sa.String(length=512), nullable=True),
         sa.Column("url", sa.Text(), nullable=True),
@@ -147,7 +148,7 @@ def upgrade() -> None:
     # 4. incidents
     op.create_table(
         "incidents",
-        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
+        sa.Column("id", BigIntVariant, autoincrement=True, nullable=False),
         sa.Column("representative_title", sa.Text(), nullable=False),
         sa.Column("summary", sa.Text(), nullable=True),
         sa.Column("incident_type", sa.String(length=64), nullable=False),
@@ -183,7 +184,7 @@ def upgrade() -> None:
     # 5. incident_sources
     op.create_table(
         "incident_sources",
-        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
+        sa.Column("id", BigIntVariant, autoincrement=True, nullable=False),
         sa.Column("incident_id", sa.BigInteger(), nullable=False),
         sa.Column("source_record_id", sa.BigInteger(), nullable=False),
         sa.Column("link_reason", sa.Text(), nullable=False),
@@ -217,7 +218,7 @@ def upgrade() -> None:
     # 6. event_assessments
     op.create_table(
         "event_assessments",
-        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
+        sa.Column("id", BigIntVariant, autoincrement=True, nullable=False),
         sa.Column("incident_id", sa.BigInteger(), nullable=False),
         sa.Column("rule_id", sa.String(length=32), nullable=False),
         sa.Column("rule_version", sa.String(length=32), nullable=False),
@@ -251,7 +252,7 @@ def upgrade() -> None:
     # 7. alert_outbox
     op.create_table(
         "alert_outbox",
-        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
+        sa.Column("id", BigIntVariant, autoincrement=True, nullable=False),
         sa.Column("incident_id", sa.BigInteger(), nullable=False),
         sa.Column("assessment_id", sa.BigInteger(), nullable=True),
         sa.Column("channel", sa.String(length=64), nullable=False),
@@ -300,7 +301,7 @@ def upgrade() -> None:
     # 8. alert_deliveries
     op.create_table(
         "alert_deliveries",
-        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
+        sa.Column("id", BigIntVariant, autoincrement=True, nullable=False),
         sa.Column("outbox_id", sa.BigInteger(), nullable=False),
         sa.Column("channel", sa.String(length=64), nullable=False),
         sa.Column("attempted_at", sa.DateTime(timezone=True), nullable=False),
@@ -325,7 +326,7 @@ def upgrade() -> None:
     # 9. collection_runs
     op.create_table(
         "collection_runs",
-        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
+        sa.Column("id", BigIntVariant, autoincrement=True, nullable=False),
         sa.Column("source_id", sa.String(length=64), nullable=False),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 import logging
+import threading
+import time
 from typing import Any
 
 from pydantic import SecretStr
@@ -53,6 +55,37 @@ def build_map_incidents_cache_key(
     return f"map:v1:d{int(days)}:sev{sev_csv}:res{res_flag}"
 
 
+class InMemoryRedisClient:
+    """Thread-safe TTL key-value cache double for offline/local ``memory://`` mode."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._store: dict[str, tuple[str, float | None]] = {}
+        self.closed = False
+
+    def get(self, key: str) -> str | None:
+        now = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                return None
+            value, expires_at = entry
+            if expires_at is not None and now >= expires_at:
+                self._store.pop(key, None)
+                return None
+            return value
+
+    def set(self, key: str, value: str, *, ex: int | None = None) -> None:
+        expires_at = (time.monotonic() + max(0, int(ex))) if ex is not None else None
+        with self._lock:
+            self._store[key] = (value, expires_at)
+
+    def close(self) -> None:
+        with self._lock:
+            self._store.clear()
+            self.closed = True
+
+
 def create_redis_client(settings: Settings) -> Any | None:
     """Instantiate a fail-open Redis client with strict 0.5s default timeouts."""
     if not settings.redis_cache_enabled:
@@ -62,6 +95,13 @@ def create_redis_client(settings: Settings) -> Any | None:
     if not url:
         logger.warning("WAR_ALARM_REDIS_CACHE_ENABLED=true but WAR_ALARM_REDIS_URL is unset; L2 cache disabled.")
         return None
+
+    if url.lower().startswith("memory://"):
+        if settings.environment == "production":
+            logger.error("memory:// Redis URL is disallowed in production; L2 cache disabled.")
+            return None
+        logger.info("Using in-memory Redis cache double (memory://) for non-production local execution.")
+        return InMemoryRedisClient()
 
     if _redis_mod is None:
         logger.warning("redis package is not installed; L2 cache will operate in fail-open DB bypass mode.")

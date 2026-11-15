@@ -49,7 +49,7 @@ jobs:
         with:
           directory: terraform
           framework: terraform
-          external_checks_dir: terraform/policies
+          external_checks_dirs: terraform/policies
           soft_fail: false
 
   secrets-scan:

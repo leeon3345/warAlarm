@@ -66,7 +66,9 @@ def main(argv: list[str] | None = None) -> int:
 
     settings = get_settings()
     if args.tick_interval is not None:
-        settings.scheduler_tick_interval_sec = args.tick_interval
+        settings = settings.model_copy(
+            update={"scheduler_tick_interval_sec": args.tick_interval}
+        )
 
     engine = create_db_engine(settings)
     session_factory = create_session_factory(engine)

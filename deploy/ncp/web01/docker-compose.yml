@@ -47,7 +47,7 @@ services:
       - .env
     environment:
       WAR_ALARM_ENVIRONMENT: production
-      WAR_ALARM_REDIS_CACHE_ENABLED: "true"
+      WAR_ALARM_REDIS_CACHE_ENABLED: "${WAR_ALARM_REDIS_CACHE_ENABLED:-true}"
       WAR_ALARM_MAP_CACHE_TTL_SEC: "30"
       WAR_ALARM_REDIS_SOCKET_CONNECT_TIMEOUT_SEC: "0.5"
       WAR_ALARM_REDIS_SOCKET_TIMEOUT_SEC: "0.5"
@@ -60,6 +60,12 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health/live && curl -fsS http://127.0.0.1:8000/health/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     security_opt:
       - no-new-privileges:true
     cap_drop:

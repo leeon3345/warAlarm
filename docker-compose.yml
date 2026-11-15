@@ -1,21 +1,142 @@
+# Local Development & Mock Full-Stack Compose
+# - Default (`docker compose up -d`): PostgreSQL 16 + Redis 7.4 bound to 127.0.0.1
+# - Full local app stack (`docker compose --profile app up -d --build`):
+#   adds migrate -> api -> worker (with mock channel) -> orchestrator
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: war_alarm_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER environment variable is required}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD environment variable is required}
+      POSTGRES_USER: ${POSTGRES_USER:-war_alarm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-war_alarm_dev_password}
       POSTGRES_DB: ${POSTGRES_DB:-war_alarm}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB:-war_alarm}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-war_alarm} -d $${POSTGRES_DB:-war_alarm}"]
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - war_alarm_local
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - war_alarm_local
+
+  migrate:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      WAR_ALARM_ENVIRONMENT: development
+      WAR_ALARM_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@postgres:5432/${POSTGRES_DB:-war_alarm}
+      WAR_ALARM_TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@postgres:5432/${POSTGRES_DB:-war_alarm}_test
+      WAR_ALARM_RESTORE_DRILL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@localhost:5433/war_alarm_drill_test
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - war_alarm_local
+
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["uvicorn", "war_alarm.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    environment:
+      WAR_ALARM_ENVIRONMENT: development
+      WAR_ALARM_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@postgres:5432/${POSTGRES_DB:-war_alarm}
+      WAR_ALARM_TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@postgres:5432/${POSTGRES_DB:-war_alarm}_test
+      WAR_ALARM_RESTORE_DRILL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@localhost:5433/war_alarm_drill_test
+      WAR_ALARM_REDIS_CACHE_ENABLED: "true"
+      WAR_ALARM_REDIS_URL: redis://redis:6379/0
+      WAR_ALARM_MAP_CACHE_TTL_SEC: "30"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health/live && curl -fsS http://127.0.0.1:8000/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - war_alarm_local
+
+  worker:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["python", "-m", "war_alarm.worker", "--seed-sources", "--interval", "5.0", "--batch-size", "50"]
+    environment:
+      WAR_ALARM_ENVIRONMENT: development
+      WAR_ALARM_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@postgres:5432/${POSTGRES_DB:-war_alarm}
+      WAR_ALARM_TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@postgres:5432/${POSTGRES_DB:-war_alarm}_test
+      WAR_ALARM_RESTORE_DRILL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@localhost:5433/war_alarm_drill_test
+      WAR_ALARM_ALERT_CHANNELS: '["mock"]'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+    networks:
+      - war_alarm_local
+
+  orchestrator:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["python", "-m", "war_alarm.orchestrator", "--daemon"]
+    environment:
+      WAR_ALARM_ENVIRONMENT: development
+      WAR_ALARM_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@postgres:5432/${POSTGRES_DB:-war_alarm}
+      WAR_ALARM_TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@postgres:5432/${POSTGRES_DB:-war_alarm}_test
+      WAR_ALARM_RESTORE_DRILL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@localhost:5433/war_alarm_drill_test
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+    volumes:
+      - local_backups_data:/app/backups
+    networks:
+      - war_alarm_local
+
+networks:
+  war_alarm_local:
+    driver: bridge
 
 volumes:
   postgres_data:
+  local_backups_data:

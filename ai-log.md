@@ -1,0 +1,125 @@
+# AI Collaboration & Error Analysis Log (`ai-log.md`)
+
+본 문서는 WarAlarm 3단계(IaC · 앱 확장 · 호스트 배포 · CI/PaC) 및 후속 검증 과정에서 **AI 생성 산출물이나 초기 설계에서 실제로 오류/누락이 발생했던 사례**와, 교차 검증·공식 문서 대조·CI 로그 점검을 통해 이를 바로잡은 내역을 기록합니다.
+
+---
+
+## 1. AI 오류 및 교정 사례 (검증 완료 10건)
+
+### 사례 1. KVM `g3` 인스턴스에 RHV 전용 블록 디스크 암호화 플래그 오적용
+- **발생 단계**: NCP 3-VM Terraform IaC 작성 (`terraform/main.tf`)
+- **AI 오류 내용**:
+  - `Checkov` 기본 정책(`CKV_NCP_6: Ensure Server instance is encrypted.`) 경고를 해결하기 위해 KVM(`g3` 스펙 `c2-g3`/`s2-g3`) 기반 `ncloud_server` 3대에 `is_encrypted_base_block_storage_volume = true`를 설정하고 `terraform validate` 통과만을 근거로 정상 구성으로 보고함.
+- **발견 근거 및 원인**:
+  - NCP `createServerInstances` API 명세 재검토 결과, `is_encrypted_base_block_storage_volume`은 **RHV(Red Hat Virtualization) 서버 이미지 전용**이며 KVM 서버 이미지에 설정할 경우 구문 검증(`terraform validate`)은 통과해도 실제 프로비저닝 API 호출 단계에서 실패할 수 있음.
+  - 또한 `ncloud_block_storage` 역시 KVM 볼륨 생성 시 플랫폼 암호화 입력 인자를 지원하지 않음(`encrypted_volume`은 읽기 전용 속성).
+- **조치 및 재발 방지**:
+  - [terraform/main.tf](terraform/main.tf)의 KVM 서버 3대(`lb_mon`, `web01`, `web02_data`)에서 RHV 전용 옵션을 제거하고 Checkov 예외 사유(`#checkov:skip=CKV_NCP_6`)를 API 제약에 맞게 명시함.
+  - [wiki/OPERATIONS.md](wiki/OPERATIONS.md#L231-L250) §6.1~§6.2에 플랫폼 비암호화 제한, 백업 암호화(`*.enc`)와의 책임 구분(대체 불가), 그리고 **저장 데이터(At-Rest) 암호화 필수 여부 결정 전 `terraform apply` 보류** 기준을 명문화함.
+
+### 사례 2. `terraform-provider-ncloud` 최소 버전 하한과 실제 사용 속성 불일치
+- **발생 단계**: Terraform Provider 버전 제약 정의 (`terraform/versions.tf`)
+- **AI 오류 내용**:
+  - [terraform/main.tf](terraform/main.tf)에서 `ncloud_server`의 `base_block_storage_size`와 `base_block_storage_volume_type`을 사용하면서 [terraform/versions.tf](terraform/versions.tf) 최소 버전을 `>= 3.2.0`으로 넓게 허용하고 프로바이더 잠금 파일을 남기지 않음.
+- **발견 근거 및 원인**:
+  - `terraform-provider-ncloud` 릴리스 노트 대조 결과, `base_block_storage_size`는 `v4.0.6`, `base_block_storage_volume_type`은 `v4.0.7`에서 추가되었음. 따라서 허용 하한(`3.2.x`) 환경에서는 해당 속성이 지원되지 않아 실행 환경 간 드리프트나 초기화 오류가 발생할 수 있음.
+- **조치 및 재발 방지**:
+  - [terraform/versions.tf](terraform/versions.tf#L11-L15)의 버전을 `>= 4.0.7, < 5.0.0`으로 상향하고, [terraform/.terraform.lock.hcl](terraform/.terraform.lock.hcl)에 `4.0.7` 체크섬을 고정함.
+
+### 사례 3. GitHub Actions CI에서 Checkov 입력 키 오타로 커스텀 PaC 4종 무음 스킵 & Gitleaks 이력 오탐
+- **발생 단계**: CI 워크플로우 Push 검증 (`2a700b5`, GitHub Actions Run `43413048729`)
+- **AI 오류 내용**:
+  1. [.github/workflows/infra-ci.yml](.github/workflows/infra-ci.yml)에서 `bridgecrewio/checkov-action@v12`에 유효한 입력명 `external_checks_dirs`(복수형) 대신 `external_checks_dir`(단수형)를 지정함.
+  2. `Gitleaks` 워크플로우(`fetch-depth: 0`)를 추가하기 전 전체 커밋 이력에 대해 Docker `gitleaks detect`를 사전 실행해 보지 않아 Push 직후 CI가 실패함.
+- **발견 근거 및 원인**:
+  - GitHub Actions Run `43413048729` 실제 로그 확인 결과:
+    - `Terraform Validate, TFLint & Checkov PaC` 잡이 `Unexpected input(s) 'external_checks_dir', valid inputs are [..., 'external_checks_dirs', ...]` 경고를 내고 `--external-checks-dir`를 누락한 채 실행되어, 로컬(`Passed checks: 42`)과 달리 **커스텀 정책 4종(`CKV_NCP_WARALARM_1~3`, `CKV2_NCP_WARALARM_1`, 12건)이 전혀 평가되지 않고 `Passed checks: 30`으로 통과 처리**됨.
+    - `Gitleaks Secret Detection` 잡이 과거 테스트 커밋의 합성 픽스처 5건(`tests/test_map_api_and_coordinates.py:227,423`의 `dedupe_key` 합성 ID 4건, `tests/test_backup_and_recovery.py:1144`의 로그 마스킹 검증용 64자리 더미 16진수 1건)을 `generic-api-key`로 탐지해 `exit code 1`로 실패함.
+- **조치 및 재발 방지**:
+  - [.github/workflows/infra-ci.yml](.github/workflows/infra-ci.yml#L48-L53)을 `external_checks_dirs: terraform/policies`로 수정하고, [tests/test_ncp_infra_and_deploy.py](tests/test_ncp_infra_and_deploy.py#L417-L433)에 해당 토큰 회귀 검증을 추가함.
+  - 과거 커밋 내용(`git show`)을 대조해 5건 모두 비시크릿 테스트 픽스처임을 확인한 뒤, 정확한 5개 fingerprint만 [.gitleaksignore](.gitleaksignore)에 등록하고 `zricethezav/gitleaks:v8.21.2`로 전체 23개 커밋 스캔 `no leaks found`(exit 0)를 로컬에서 재검증함.
+
+### 사례 4. 사설 VM 컨테이너의 IMDS(`169.254.0.0/16`) 접근 통제 불일치
+- **발생 단계**: 호스트 부트스트랩 방화벽 설계 (`deploy/ncp/*/scripts/bootstrap-*.sh`)
+- **AI 오류 내용**:
+  - 초기 부트스트랩 구성에서 `vm-lb-mon`만 `169.254.0.0/16` 링크-로컬 대역을 차단하고, 사설 VM(`vm-web01`, `vm-web02-data`) 컨테이너에 대해서는 `169.254.169.254:80` 메타데이터 접근을 허용함.
+- **발견 근거 및 원인**:
+  - 외부 피드 URL 수집/파싱 기능이 있는 앱 컨테이너가 SSRF 등 취약점에 노출될 경우 사설 VM에서 인스턴스 메타데이터(IMDS) 접근 표면이 열려 3대 VM 간 최소 권한 원칙이 일관되지 않음.
+- **조치 및 재발 방지**:
+  - [bootstrap-web01.sh](deploy/ncp/web01/scripts/bootstrap-web01.sh#L24-L30) 및 `web02-data`/`lb-mon` 부트스트랩 스크립트 모두 `DOCKER-USER` 체인 선두에서 `-d 169.254.0.0/16 -j DROP`을 강제해 컨테이너의 IMDS 직접 접근을 차단함.
+
+### 사례 5. 부하·페일오버 시험 스크립트의 캐시 OFF 기준선 미구현, 캐시 마스킹 및 비재현 태그
+- **발생 단계**: Stage 4 대비 `k6` 측정 스크립트 및 `THIRD_PARTY.md` 초안 작성
+- **AI 오류 내용**:
+  1. `k6_waralarm_loadtest.js`에서 `MODE=baseline`과 `MODE=cache_on`의 요청 경로와 대상 구성이 동일하고 Nginx L1(`nginx.conf`)·Redis L2(`WAR_ALARM_REDIS_CACHE_ENABLED: "true"`)가 모두 켜진 채로 임계치만 다르게 설정함.
+  2. `MODE=failover`에서도 5초 Nginx 캐시가 적용된 `/api/v1/map/incidents`를 호출하고 실패 카운터만 집계해 실제 장애 전파·복구 RTO 계산이 불가능했음.
+  3. `INSECURE_SKIP_TLS_VERIFY` 기본값을 `true`로 두었고, `THIRD_PARTY.md` 및 Compose에서 `vimagick/tinyproxy:latest`, `k6 (권장 최신 안정판)` 등 비고정 버전을 사용함.
+- **발견 근거 및 원인**:
+  - 설계 검토를 통해 Nginx L1과 Compose 환경 변수 하드코딩이 그대로인 상태에서 `baseline`·`failover` 측정 시 캐시 히트가 실제 DB 부하와 업스트림 장애를 가린다는 점을 확인함.
+- **조치 및 재발 방지**:
+  - [nginx.baseline.conf](deploy/ncp/lb-mon/nginx/nginx.baseline.conf)(`proxy_cache off;`, `X-Cache-Status: OFF`) + [lb-mon/docker-compose.yml](deploy/ncp/lb-mon/docker-compose.yml) `NGINX_CONF_PATH` + [web01](deploy/ncp/web01/docker-compose.yml)·[web02-data](deploy/ncp/web02-data/docker-compose.yml) `${WAR_ALARM_REDIS_CACHE_ENABLED:-true}` 토글 + [routes.py](src/war_alarm/api/routes.py) `X-Redis-Cache` 헤더를 추가하고, `MODE=baseline`에서 캐시 누출 시 즉시 실패(`waralarm_baseline_cache_leak_total == 0`)하도록 강제함.
+  - `MODE=failover`는 비캐시 엔드포인트(`/api/v1/incidents`, `/health/ready`)만 호출하고 전용 `rto_probe` 시나리오가 장애 감지·복구 안정화 시각과 `waralarm_failover_rto_ms`를 산출하도록 재작성함.
+  - TLS 검증 기본값을 활성화(`false`)로 전환하고, `vimagick/tinyproxy@sha256:72b441b95ee1e641af948f68f09492f9f795ead72b73954414e339168c98ad8c`(`tinyproxy 1.11.0`)와 `Grafana k6 v2.4.0`으로 버전을 고정함.
+
+### 사례 6. Nginx L1 응답 재전송에 의한 `X-Redis-Cache` 왜곡, 단일 장애 RTO 0표본 위험, 3-VM 혼합 상태 전환 미흡
+- **발생 단계**: Stage 4 부하·페일오버 측정 스크립트(`k6_waralarm_loadtest.js`) 및 실행 절차 설계 검토
+- **AI 오류 내용**:
+  1. `k6_waralarm_loadtest.js`에서 모든 `/api/v1/map/incidents` 응답의 `X-Redis-Cache` 헤더를 무조건 `waralarm_redis_cache_hit_total`/`miss_total`로 집계해, Nginx L1(`proxy_cache_valid 200 5s`)이 재전송한 오래된 헤더까지 live Redis 히트로 과대 계상할 수 있었음.
+  2. `MODE=failover`가 `vm-web01` 1대만 중지할 때 Nginx `proxy_next_upstream`이 `10.30.2.12:8000`으로 무중단 전환해 HTTP 실패가 0건이면 `rtoState.inOutage`가 활성화되지 않아 `waralarm_failover_rto_ms` 표본이 0개가 되고, `FAULT_INJECTED_EPOCH_MS` 자동 캡처·무중단 전환 판정·Prometheus cutover 수집이 빠져 있었음.
+  3. 3대 호스트(`vm-lb-mon`, `vm-web01`, `vm-web02-data`)의 `baseline` ↔ `cache_on` 전환이 주석상 개별 명령으로 분리돼 있어 일부 호스트만 전환된 혼합 상태 실행 및 테스트 후 미복구 위험이 있었음.
+- **조치 및 재발 방지**:
+  - [k6_waralarm_loadtest.js](scripts/loadtest/k6_waralarm_loadtest.js): Nginx L1 재전송(`HIT`/`UPDATING`/`STALE`/`REVALIDATED`)을 `waralarm_nginx_replayed_response_total`로 분리하고 업스트림 직접 도달 응답(`MISS`/`EXPIRED`/`BYPASS`/`OFF`)만 `waralarm_redis_cache_upstream_*`에 집계하도록 수정함. 또한 [docs/REPORT.md](docs/REPORT.md)에서 Redis L2 공식 실측치를 Prometheus `war_alarm_map_cache_requests_total` 기준으로 명시함.
+  - `probeFailoverRto()`에 `waralarm_failover_degraded_probes_total` 및 `waralarm_failover_fault_to_stabilize_ms`를 추가하고, [run_ncp_benchmark.sh](scripts/loadtest/run_ncp_benchmark.sh)가 `fault_start_epoch_ms`·`fault_done_epoch_ms`, Prometheus `up{job="waralarm-api"}`·`war_alarm_http_requests_total`·`WarAlarmApiDown` 경보 스냅샷을 `evidence/failover_drill_summary.json`으로 수집하도록 구현함.
+  - [run_ncp_benchmark.sh](scripts/loadtest/run_ncp_benchmark.sh)에서 3대 VM 순차 재기동, `docker inspect` 검증, 12회 HTTP 사전 프로브 차단, 및 `EXIT` 트랩 기반 `cache_on` 자동 복원을 일원화하고 [wiki/OPERATIONS.md](wiki/OPERATIONS.md) §6.5에 운영 절차를 문서화함.
+
+### 사례 7. 페일오버 안정화 시각 기준 미전달·혼입 위험, `switch baseline` 롤백 누락, 프로브/Prometheus 스냅샷 범위 불일치
+- **발생 단계**: Stage 4 벤치마크 오케스트레이터([run_ncp_benchmark.sh](scripts/loadtest/run_ncp_benchmark.sh)) 및 보고서 정합성 검토
+- **AI 오류 내용**:
+  1. `k6`가 `FAULT_INJECTED_EPOCH_MS` 인자를 전달받지 못하는 구조인데도 보고서는 `zero_downtime_stabilized`/`fault_to_stabilize_ms` 생성을 전제했고, 정지 명령 완료(`fault_done_epoch_ms`) 전에 시작된 프로브가 안정화 판정에 혼입될 여지가 있었음.
+  2. `switch baseline` 명령에는 실패 시 롤백 플래그가 빠져 있어 중간 호스트 전환 실패 시 혼합 상태가 남을 수 있었음.
+  3. 외부 단일 URL 12회 프로브만으로 `least_conn` 양쪽 업스트림 검증을 주장했고, 문서에 “동시 재기동”/“원자적 전환” 같은 과장 표현이 포함됐으며, Prometheus 단발 스냅샷(`query`)만 수집해 경보 발화·해제 시각과 구간별 인스턴스 요청 증가량·RPS를 산출하지 못했음.
+- **조치 및 재발 방지**:
+  - [k6_waralarm_loadtest.js](scripts/loadtest/k6_waralarm_loadtest.js)가 매 프로브 시작 시각(`probe_start_epoch_ms`)을 포함해 `[FAILOVER_PROBE]`를 기록하도록 바꾸고(`FAULT_STOPPED_EPOCH_MS` 수동 전달 시에도 `probeStartMs >= FAULT_STOPPED_EPOCH_MS`만 허용), [run_ncp_benchmark.sh](scripts/loadtest/run_ncp_benchmark.sh)가 `docker stop` 완료 직후 `fault_done_epoch_ms` 이후에 시작된 프로브만으로 `zero_downtime_stabilized`·`fault_done_to_stabilize_ms`를 계산하도록 정합성을 맞춤.
+  - `switch baseline`에 `ROLLBACK_CACHE_ON_FAIL`을 적용해 실패 시 `cache_on`으로 자동 롤백하도록 수정함(`KEEP_BASELINE=true`라도 비정상 종료 시 롤백).
+  - `verify_container_state()`에 `vm-lb-mon` → `10.30.2.11:8000` / `10.30.2.12:8000` 직접 HTTP `X-Redis-Cache` 검사를 추가하고, [docs/REPORT.md](docs/REPORT.md)·[wiki/OPERATIONS.md](wiki/OPERATIONS.md) 표현을 “순차 전환 후 시험 전 혼합 상태 차단” 및 “종단 Nginx 응답 검증”으로 수정함.
+  - Prometheus 수집에 장애 유지 중 주기 폴링(`prom_failover_poll_timeline.jsonl`), `query_range`(`step=5s`: `up`, `rate(war_alarm_http_requests_total[30s])`, `ALERTS`), 및 구간별(`before→during`, `during→after`) 인스턴스 요청 증분·평균 RPS 계산을 추가함.
+
+### 사례 8. 페일오버 실패 요청 구간·건수 불일치, 안정화 완료 시각 미저장, Prom 5초 정밀도 오인, `switch cache_on` 실패 처리 누락
+- **발생 단계**: Stage 4 벤치마크(`k6_waralarm_loadtest.js`, `run_ncp_benchmark.sh`) 2차 설계 정밀 검토
+- **AI 오류 내용**:
+  1. `run_ncp_benchmark.sh`의 페일오버 판정이 장애 구간만이 아닌 전체 `k6` 실행 총 실패 수(`waralarm_failover_failed_requests_total`)를 사용해 장애 주입 전 일시 오류까지 장애 중단으로 분류할 수 있었고, `probeFailoverRto()`는 2개 HTTP 요청이 모두 실패해도 카운터를 `1`만 증가시켰음.
+  2. `fault_done_to_stabilize_ms`가 5회 연속 성공 완료 시각이 아닌 첫 성공 프로브 시작 시각을 저장했고, `post_stop_degraded` 필터는 `fault_done`이 아닌 `fault_start` 이후를 사용해 정지 중 지연 프로브까지 포함했음.
+  3. Prometheus `query_range` `step=5s` 결과를 근거로 5초 단위 시각 정확도를 전제했으나 실제 [prometheus.yml](deploy/ncp/lb-mon/prometheus/prometheus.yml#L1-L3)의 `scrape_interval`·`evaluation_interval`은 `15s`였음.
+  4. `apply_cache_mode` 자동 롤백/실패 처리가 `baseline` 전환에만 적용되어 `switch cache_on` 중간 실패 시 혼합 상태 진단이나 복구 안내 없이 종료됐음.
+- **조치 및 재발 방지**:
+  - [k6_waralarm_loadtest.js](scripts/loadtest/k6_waralarm_loadtest.js): 양 시나리오에서 HTTP 요청(`status !== 200`)마다 개별 실패 카운트 및 `[FAILOVER_HTTP_FAILURE]` 로그를 남기고, `waralarm_failover_fault_to_first_ok_ms`와 `waralarm_failover_fault_to_stabilized_confirmed_ms`를 분리함.
+  - [run_ncp_benchmark.sh](scripts/loadtest/run_ncp_benchmark.sh): (1) 장애 주입 시작(`fault_start_epoch_ms`) 전·후 HTTP 실패를 분리해 `zero_downtime_transition` 판정과 `post_stop_stabilization`을 별도 결과로 분리, (2) `fault_done_to_first_ok_ms`와 `fault_done_to_stabilized_confirmed_ms`를 모두 산출하고 `post_stop_degraded_probe_count`는 엄격히 `>= fault_done_epoch_ms`만 집계(`during_stop` 분리), (3) `prometheus.measurement_resolution` 및 [docs/REPORT.md](docs/REPORT.md)·[wiki/OPERATIONS.md](wiki/OPERATIONS.md)에 `15s` 스크레이프·평가 기준 `0~15초` 오차 범위를 명시, (4) `switch cache_on` 실패 시 `report_cluster_state_diagnostic()`으로 3대 VM 실상태 점검(`cluster_state_diagnostic.json`)·수동 복구 명령을 즉시 안내(opt-in `ROLLBACK_CACHE_ON_TO_BASELINE=true` 양방향 롤백도 지원)하도록 보완함.
+
+### 사례 9. Compose 백업 `PGSSLMODE=require` 강제, `pg_restore` `proc.stdin` 닫힘 `ValueError`, 드릴 DB명 접두사 불일치
+- **발생 단계**: 로컬 독립 2-PG16(`15432`/`15433`) 교차 백업·복구 실드릴 실행 및 미커밋 최종 점검
+- **AI 오류 내용**:
+  1. [dumper.py](src/war_alarm/backup/dumper.py)와 [restorer.py](src/war_alarm/backup/restorer.py)가 루프백 외 모든 호스트에 `PGSSLMODE=require`를 강제하고 URL `?sslmode=` 쿼리를 무시해 SSL 미사용 Compose 서비스명(`db`, `postgres`, `waralarm_drill_pg_primary`) 대상 `pg_dump`/`pg_restore`가 실패했음.
+  2. `restorer.py`가 `proc.stdin.close()` 직후 `proc.communicate()`를 호출해 파이프 표준입력 스트리밍 복원 시 `ValueError: flush of closed file`가 발생했음(단위 테스트는 `custom_executor`로 우회되어 미탐지).
+  3. [docker-compose.yml](docker-compose.yml)과 [deploy/.env.example](deploy/.env.example)의 드릴 DB명이 `/war_alarm_drill`로 남아 있어 `assert_safe_restore_target()`의 `war_alarm_drill_` 접두사 강제 규칙과 어긋났음.
+  4. 문서 점검 시 `ai-log.md`의 합성 키 리터럴 예시가 working-tree `gitleaks dir`에서 탐지될 수 있었고, `wiki/TASKS.md`의 `F-04`가 이미 수정된 `deploy/.env.example`을 반영하지 못해 `PROPOSED`로 남아 있었음.
+- **조치 및 재발 방지**:
+  - `resolve_pg_sslmode()` 공용 헬퍼를 도입해 명시 `?sslmode=` 우선·루프백/단일 라벨 Compose 호스트는 `"prefer"`·점(`.`) 포함 외부 호스트/IP는 `"require"`를 기본 적용하고, `proc.stdin.close()` 직후 `proc.stdin = None` 설정 및 실제 `Popen` 파이프 회귀 테스트([test_local_runtime_completeness.py](tests/test_local_runtime_completeness.py))를 추가함.
+  - Compose/예시 env의 드릴 DB명을 `war_alarm_drill_test`로 통일하고 `wiki/TASKS.md` `F-04`를 `DONE`으로 동기화했으며, `ai-log.md` 합성 키 문자열을 설명 문장으로 치환해 working-tree Gitleaks 위반을 제거함.
+
+### 사례 10. `pg_restore` 비정상 종료 경고 무분별 통과, PG 17↔16 클라이언트 불일치, 단문자 비밀번호 조기 마스킹으로 인한 stderr 파싱 훼손
+- **발생 단계**: 푸시 전 코드 검토 및 `validate_pg_restore_exit()` 단위/실드릴 재검증
+- **AI 오류 내용**:
+  1. [restorer.py](src/war_alarm/backup/restorer.py)가 `pg_restore`의 `proc.returncode != 0`을 모두 `logger.warning`으로 넘기고 계속 진행해, 실제 복원 오류(권한 거부·테이블 누락·아카이브 손상·비정상 종료 코드 2 등)까지 카탈로그 상태에 따라 성공으로 오인할 수 있었음.
+  2. [Dockerfile](Dockerfile)이 Debian `trixie` 기본 `postgresql-client`(PG 17.12)를 설치해 `postgres:16-alpine` 서버 대비 매 복원마다 `SET transaction_timeout = 0;` `exit code 1`을 유발했음.
+  3. `validate_pg_restore_exit()` 초안에서 `stderr`를 먼저 `sanitize_error_message(..., extra_secrets=[password])`로 치환한 뒤 파싱해, 한 글자 테스트 비밀번호가 `pg_restore:`의 첫 글자를 마스킹하며 오류 분류를 훼손하는 버그가 단위 테스트에서 포착됨.
+- **조치 및 재발 방지**:
+  - [Dockerfile](Dockerfile)에 서명된 PGDG `postgresql-client-16`(`16.16`)을 고정해 `postgres:16-alpine`과 메이저 버전을 일치시켜 정상 복원 시 `exit code 0`(경고 0건)을 달성함.
+  - [restorer.py](src/war_alarm/backup/restorer.py)에 `validate_pg_restore_exit()`를 추가해 **원시 stderr 기준으로 줄 단위 파싱**한 뒤 허용 목록(`pg17_transaction_timeout_guc` 단일 GUC 경고 및 정확한 `errors ignored on restore` 건수 일치) 외 모든 비정상 종료·혼합 오류·누락 요약을 `DrillVerificationFailedError`로 Fail-closed 차단(예외·로그 출력 시에만 비밀번호 마스킹 적용)하고 [test_local_runtime_completeness.py](tests/test_local_runtime_completeness.py)에 회귀 테스트 2건을 추가함.
+
+---
+
+## 2. Stage 4 ~ Stage 5 진행 중 추가 기록 (예정)
+
+> 실환경 배포(`terraform apply`), 부하 측정(`k6`), 백업·복구 드릴 및 시나리오 S1/S4 수행 과정에서 추가 오류나 예상치 못한 동작이 발생하면 아래 형식으로 이어서 기록합니다.
+
+- **사례 11 (예정)**: `[Stage 4~5 실배포 중 확인된 이슈 및 AI 분석/해결 내역 기입]`

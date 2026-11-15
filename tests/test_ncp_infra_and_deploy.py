@@ -371,10 +371,427 @@ def test_lb_mon_nginx_tinyproxy_prometheus_sshd_and_scripts() -> None:
     lb_compose = (lb_dir / "docker-compose.yml").read_text(encoding="utf-8")
     assert "tinyproxy_egress:" in lb_compose and "lb_mon_internal:" in lb_compose
     assert "172.30.88.0/24" in lb_compose and "172.30.10.0/24" in lb_compose
+    assert "${NGINX_CONF_PATH:-./nginx/nginx.conf}:/etc/nginx/nginx.conf:ro" in lb_compose
+    assert (
+        "vimagick/tinyproxy@sha256:72b441b95ee1e641af948f68f09492f9f795ead72b73954414e339168c98ad8c"
+        in lb_compose
+    )
+
+    baseline_nginx = (lb_dir / "nginx" / "nginx.baseline.conf").read_text(encoding="utf-8")
+    assert "proxy_cache off;" in baseline_nginx
+    assert 'add_header X-Cache-Status "OFF" always;' in baseline_nginx
+    assert "proxy_cache_path" not in baseline_nginx
+
+    k6_script = (ROOT / "scripts" / "loadtest" / "k6_waralarm_loadtest.js").read_text(encoding="utf-8")
+    assert '(__ENV.INSECURE_SKIP_TLS_VERIFY || "false").toLowerCase() === "true"' in k6_script
+    assert "FAULT_STOPPED_EPOCH_MS" in k6_script
+    assert "[FAILOVER_PROBE]" in k6_script
+    assert "probeStartMs >= FAULT_STOPPED_EPOCH_MS" in k6_script
+    assert "waralarm_baseline_cache_leak_total" in k6_script
+    assert "waralarm_nginx_replayed_response_total" in k6_script
+    assert "waralarm_redis_cache_upstream_hit_total" in k6_script
+    assert "waralarm_redis_cache_upstream_miss_total" in k6_script
+    assert "if (!isNginxCacheReplay)" in k6_script
+    assert "waralarm_failover_rto_ms" in k6_script
+    assert "waralarm_failover_degraded_probes_total" in k6_script
+    assert "waralarm_failover_fault_to_first_ok_ms" in k6_script
+    assert "waralarm_failover_fault_to_stabilized_confirmed_ms" in k6_script
+    assert "[FAILOVER_HTTP_FAILURE]" in k6_script
+    assert "zero_downtime_stabilized" in k6_script
+    assert "waralarm_failover_cached_leak_total" in k6_script
+
+    runner_script_path = ROOT / "scripts" / "loadtest" / "run_ncp_benchmark.sh"
+    assert runner_script_path.is_file()
+    runner_script = runner_script_path.read_text(encoding="utf-8")
+    for token in (
+        "ROLLBACK_CACHE_ON_FAIL",
+        "ROLLBACK_CACHE_ON_TO_BASELINE",
+        "report_cluster_state_diagnostic",
+        "prom_query_range",
+        "prom_failover_poll_timeline.jsonl",
+        "probe_start_epoch_ms",
+        "fault_done_to_first_ok_ms",
+        "fault_done_to_stabilized_confirmed_ms",
+        "zero_downtime_transition",
+        "pre_fault_failed_requests",
+        "fault_window_failed_requests",
+        "during_stop_degraded_probe_count",
+        "post_stop_degraded_probe_count",
+        "measurement_resolution",
+        "requests_delta_by_instance",
+        "mean_rps_by_instance",
+        "10.30.2.11",
+        "10.30.2.12",
+        "${api_bind_ip}:8000/api/v1/map/incidents",
+        "verify_container_state",
+        "verify_http_probes",
+        "waralarm_lb_nginx",
+        "waralarm_web01_api",
+        "waralarm_web02_api",
+        "war_alarm_map_cache_requests_total",
+        "war_alarm_http_requests_total",
+        "WarAlarmApiDown",
+        "failover_drill_summary.json",
+    ):
+        assert token in runner_script, f"run_ncp_benchmark.sh missing token: {token}"
+    runner_syntax = subprocess.run(["bash", "-n", str(runner_script_path)], capture_output=True, text=True, check=False)
+    assert runner_syntax.returncode == 0, f"bash -n failed for {runner_script_path}: {runner_syntax.stderr}"
 
     lb_apt_cfg = (lb_dir / "apt" / "99waralarm-proxy").read_text(encoding="utf-8")
     assert 'Acquire::http::Proxy::repo.ncloud.com "DIRECT";' in lb_apt_cfg
     assert "http://10.30.1.10:8888" in lb_apt_cfg
+
+
+def test_run_ncp_benchmark_switch_baseline_rolls_back_on_partial_failure(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    ssh_log = tmp_path / "ssh_calls.log"
+    ssh_stub = bin_dir / "ssh"
+    ssh_stub.write_text(
+        f"""#!/usr/bin/env bash
+set -euo pipefail
+log_file="{ssh_log}"
+args="$*"
+echo "$args" >> "$log_file"
+
+# Simulate mid-transition failure on vm-web02-data while switching to baseline
+if [[ "$args" == *"ubuntu@10.30.2.12"* && "$args" == *"WAR_ALARM_REDIS_CACHE_ENABLED=false"* ]]; then
+  exit 1
+fi
+
+if [[ "$args" == *"docker inspect"* ]]; then
+  if [[ "$args" == *"waralarm_lb_nginx"* ]]; then
+    echo "true|/opt/waralarm/deploy/ncp/lb-mon/nginx/nginx.conf"
+  else
+    printf 'true\\nWAR_ALARM_REDIS_CACHE_ENABLED=true\\n'
+  fi
+  exit 0
+fi
+
+if [[ "$args" == *"/api/v1/map/incidents"* ]]; then
+  printf 'HTTP/1.1 200 OK\\r\\nX-Redis-Cache: miss\\r\\n\\r\\n'
+  exit 0
+fi
+
+exit 0
+""",
+        encoding="utf-8",
+    )
+    ssh_stub.chmod(0o755)
+
+    curl_stub = bin_dir / "curl"
+    curl_stub.write_text(
+        """#!/usr/bin/env bash
+set -euo pipefail
+printf 'HTTP/1.1 200 OK\\r\\nX-Cache-Status: MISS\\r\\nX-Redis-Cache: miss\\r\\n\\r\\n'
+""",
+        encoding="utf-8",
+    )
+    curl_stub.chmod(0o755)
+
+    env = os.environ.copy()
+    env["PATH"] = f"{bin_dir}:{env['PATH']}"
+    env["BASE_URL"] = "https://waralarm.example.test"
+    env["LB_MON_SSH"] = "ubuntu@203.0.113.10"
+    env["EVIDENCE_DIR"] = str(tmp_path / "evidence")
+    env["VERIFY_HTTP_PROBES"] = "3"
+    # Even when KEEP_BASELINE=true, a failed switch must roll back rather than keep partial state
+    env["KEEP_BASELINE"] = "true"
+
+    proc = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "loadtest" / "run_ncp_benchmark.sh"), "switch", "baseline"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode != 0
+    assert "ERROR: automatic cache_on restore failed" not in proc.stderr
+    calls = ssh_log.read_text(encoding="utf-8")
+    assert "WAR_ALARM_REDIS_CACHE_ENABLED=false" in calls
+    assert "WAR_ALARM_REDIS_CACHE_ENABLED=true" in calls
+    assert "NGINX_CONF_PATH=./nginx/nginx.conf" in calls
+    assert "10.30.2.11:8000/api/v1/map/incidents" in calls
+    assert "10.30.2.12:8000/api/v1/map/incidents" in calls
+
+
+def test_run_ncp_benchmark_failover_excludes_pre_stop_probes_and_extracts_prom_timelines(tmp_path: Path) -> None:
+    import json
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    evidence_dir = tmp_path / "evidence"
+    marker_file = tmp_path / "fault_done_ms.txt"
+
+    # Fake ssh handles container checks, docker stop (takes 0.3s and writes exact completion ms), and Prom queries
+    ssh_stub = bin_dir / "ssh"
+    ssh_stub.write_text(
+        f"""#!/usr/bin/env bash
+set -euo pipefail
+args="$*"
+marker_file="{marker_file}"
+
+if [[ "$args" == *"docker stop waralarm_web01_api"* ]]; then
+  sleep 0.3
+  python3 -c 'import time; print(int(time.time() * 1000))' > "${{marker_file}}.tmp"
+  mv "${{marker_file}}.tmp" "$marker_file"
+  exit 0
+fi
+
+if [[ "$args" == *"docker inspect"* ]]; then
+  if [[ "$args" == *"waralarm_lb_nginx"* ]]; then
+    echo "true|/opt/waralarm/deploy/ncp/lb-mon/nginx/nginx.conf"
+  else
+    printf 'true\\nWAR_ALARM_REDIS_CACHE_ENABLED=true\\n'
+  fi
+  exit 0
+fi
+
+if [[ "$args" == *"/api/v1/map/incidents"* ]]; then
+  printf 'HTTP/1.1 200 OK\\r\\nX-Redis-Cache: miss\\r\\n\\r\\n'
+  exit 0
+fi
+
+if [[ "$args" == *"/api/v1/query_range"* ]]; then
+  if [[ "$args" == *"up%7B"* ]]; then
+    echo '{{"status":"success","data":{{"resultType":"matrix","result":[{{"metric":{{"instance":"10.30.2.11:8000"}},"values":[[1700000000,"1"],[1700000025,"0"],[1700000105,"1"]]}}]}}}}'
+  elif [[ "$args" == *"ALERTS"* ]]; then
+    echo '{{"status":"success","data":{{"resultType":"matrix","result":[{{"metric":{{"alertname":"WarAlarmApiDown","alertstate":"pending","instance":"10.30.2.11:8000"}},"values":[[1700000025,"1"]]}},{{"metric":{{"alertname":"WarAlarmApiDown","alertstate":"firing","instance":"10.30.2.11:8000"}},"values":[[1700000085,"1"],[1700000100,"1"]]}}]}}}}'
+  else
+    echo '{{"status":"success","data":{{"resultType":"matrix","result":[{{"metric":{{"instance":"10.30.2.12:8000"}},"values":[[1700000030,"25.0"]]}}]}}}}'
+  fi
+  exit 0
+fi
+
+if [[ "$args" == *"/api/v1/query"* ]]; then
+  if [[ "$args" == *"war_alarm_http_requests_total"* ]]; then
+    python3 -c '
+import json, os, time
+now = time.time()
+done = os.path.exists("{marker_file}")
+v11 = 100
+v12 = 100 if not done else 250
+print(json.dumps({{"status":"success","data":{{"resultType":"vector","result":[
+  {{"metric":{{"instance":"10.30.2.11:8000"}},"value":[now, str(v11)]}},
+  {{"metric":{{"instance":"10.30.2.12:8000"}},"value":[now, str(v12)]}}
+]}}}}))
+'
+  elif [[ "$args" == *"ALERTS"* ]]; then
+    echo '{{"status":"success","data":{{"resultType":"vector","result":[{{"metric":{{"alertname":"WarAlarmApiDown","alertstate":"firing","instance":"10.30.2.11:8000"}},"value":[1700000085,"1"]}}]}}}}'
+  else
+    echo '{{"status":"success","data":{{"resultType":"vector","result":[{{"metric":{{"instance":"10.30.2.11:8000"}},"value":[1700000025,"0"]}},{{"metric":{{"instance":"10.30.2.12:8000"}},"value":[1700000025,"1"]}}]}}}}'
+  fi
+  exit 0
+fi
+
+exit 0
+""",
+        encoding="utf-8",
+    )
+    ssh_stub.chmod(0o755)
+
+    curl_stub = bin_dir / "curl"
+    curl_stub.write_text(
+        """#!/usr/bin/env bash
+set -euo pipefail
+printf 'HTTP/1.1 200 OK\\r\\nX-Cache-Status: MISS\\r\\nX-Redis-Cache: miss\\r\\n\\r\\n'
+""",
+        encoding="utf-8",
+    )
+    curl_stub.chmod(0o755)
+
+    # Fake k6 waits until marker_file exists (so post-stop probes strictly start AFTER fault_done_ms)
+    k6_stub = bin_dir / "k6"
+    k6_stub.write_text(
+        f"""#!/usr/bin/env bash
+set -euo pipefail
+marker_file="{marker_file}"
+summary_path=""
+while (( $# )); do
+  if [[ "$1" == "--summary-export" ]]; then
+    summary_path="$2"
+    shift 2
+  else
+    shift
+  fi
+done
+t_pre=$(python3 -c 'import time; print(int(time.time() * 1000) - 5000)')
+# Pre-fault transient HTTP failure (must NOT flip fault-window zero_downtime_transition!)
+echo "[FAILOVER_HTTP_FAILURE] {{\\"scenario\\":\\"steady_failover_load\\",\\"endpoint\\":\\"/api/v1/incidents\\",\\"req_start_epoch_ms\\":$((t_pre + 40)),\\"req_end_epoch_ms\\":$((t_pre + 50)),\\"status\\":502}}"
+for i in 1 2 3 4 5; do
+  echo "[FAILOVER_PROBE] {{\\"probe_start_epoch_ms\\":$((t_pre + i*100)),\\"probe_end_epoch_ms\\":$((t_pre + i*100 + 5)),\\"healthy\\":true,\\"ready_ms\\":4.0,\\"incidents_ms\\":6.0}}"
+done
+while [[ ! -s "$marker_file" ]]; do
+  sleep 0.05
+done
+done_ms="$(cat "$marker_file")"
+# Overlapping during-stop probe: started BEFORE fault_done_ms, completed AFTER fault_done_ms (during_stop degraded=1, excluded from post_stop!)
+echo "[FAILOVER_PROBE] {{\\"probe_start_epoch_ms\\":$((done_ms - 50)),\\"probe_end_epoch_ms\\":$((done_ms + 30)),\\"healthy\\":true,\\"ready_ms\\":8.0,\\"incidents_ms\\":620.0}}"
+# Emit 5 post-stop probes safely in the future of parent fault_done_epoch_ms capture
+for i in 0 1 2 3 4; do
+  lat=10.0
+  [[ "$i" -eq 0 ]] && lat=620.0
+  echo "[FAILOVER_PROBE] {{\\"probe_start_epoch_ms\\":$((done_ms + 10000 + i*200)),\\"probe_end_epoch_ms\\":$((done_ms + 10015 + i*200)),\\"healthy\\":true,\\"ready_ms\\":12.0,\\"incidents_ms\\":$lat}}"
+done
+cat > "$summary_path" <<'JSON'
+{{"metrics":{{"waralarm_failover_failed_requests_total":{{"values":{{"count":1}}}},"waralarm_failover_degraded_probes_total":{{"values":{{"count":2}}}}}}}}
+JSON
+""",
+        encoding="utf-8",
+    )
+    k6_stub.chmod(0o755)
+
+    env = os.environ.copy()
+    env["PATH"] = f"{bin_dir}:{env['PATH']}"
+    env["BASE_URL"] = "https://waralarm.example.test"
+    env["LB_MON_SSH"] = "ubuntu@203.0.113.10"
+    env["EVIDENCE_DIR"] = str(evidence_dir)
+    env["VERIFY_HTTP_PROBES"] = "2"
+    env["FAULT_WARMUP_SEC"] = "0"
+    env["FAULT_HOLD_SEC"] = "0"
+    env["RECOVERY_STREAK"] = "5"
+
+    proc = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "loadtest" / "run_ncp_benchmark.sh"), "failover"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"failover drill failed: {proc.stderr}\n{proc.stdout}"
+    summary = json.loads((evidence_dir / "failover_drill_summary.json").read_text(encoding="utf-8"))
+    assert summary["zero_downtime_transition"] is True
+    assert "장애 구간 HTTP 실패 0건" in summary["classification"]
+    assert "일시 오류 1건 별도" in summary["classification"]
+
+    failures = summary["failure_breakdown"]
+    assert failures["attribution_mode"] == "per_request_timestamp"
+    assert failures["total_failed_requests_k6"] == 1
+    assert failures["pre_fault_failed_requests"] == 1
+    assert failures["fault_window_failed_requests"] == 0
+
+    stab = summary["post_stop_stabilization"]
+    assert stab["stabilized"] is True
+    assert stab["post_stop_probe_count"] == 5
+    assert stab["stabilized_streak_first_ok_epoch_ms"] >= summary["fault_injection"]["fault_done_epoch_ms"]
+    assert stab["stabilized_confirmed_epoch_ms"] > stab["stabilized_streak_first_ok_epoch_ms"]
+    assert stab["fault_done_to_stabilized_confirmed_ms"] > stab["fault_done_to_first_ok_ms"]
+    assert stab["post_stop_degraded_probe_count"] == 1
+    assert stab["during_stop_degraded_probe_count"] == 1
+    assert summary["prometheus"]["measurement_resolution"]["scrape_interval_sec"] == 15
+    assert summary["prometheus"]["measurement_resolution"]["evaluation_interval_sec"] == 15
+    assert "10.30.2.12:8000" in summary["prometheus"]["interval_deltas"]["before_to_during"]["requests_delta_by_instance"]
+    assert summary["prometheus"]["up_range_transitions"]["10.30.2.11:8000"]["first_down_ts_iso"] is not None
+    assert summary["prometheus"]["alert_range_timeline"]["10.30.2.11:8000"]["firing"]["first_seen_iso"] is not None
+    assert len(summary["prometheus"]["poll_timeline"]) >= 1
+
+
+def test_run_ncp_benchmark_switch_cache_on_failure_reports_mixed_state_diagnostic(tmp_path: Path) -> None:
+    import json
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    ssh_log = tmp_path / "ssh_calls.log"
+    w1_state_file = tmp_path / "w1_redis_state.txt"
+    w1_state_file.write_text("false", encoding="utf-8")
+    ssh_stub = bin_dir / "ssh"
+    ssh_stub.write_text(
+        f"""#!/usr/bin/env bash
+set -euo pipefail
+log_file="{ssh_log}"
+w1_state_file="{w1_state_file}"
+args="$*"
+echo "$args" >> "$log_file"
+
+# Simulate vm-web01 state transition & mid-transition failure on vm-web02-data
+if [[ "$args" == *"ubuntu@10.30.2.11"* && "$args" == *"WAR_ALARM_REDIS_CACHE_ENABLED=true"* ]]; then
+  echo "true" > "$w1_state_file"
+  exit 0
+fi
+if [[ "$args" == *"ubuntu@10.30.2.11"* && "$args" == *"WAR_ALARM_REDIS_CACHE_ENABLED=false"* ]]; then
+  echo "false" > "$w1_state_file"
+  exit 0
+fi
+if [[ "$args" == *"ubuntu@10.30.2.12"* && "$args" == *"WAR_ALARM_REDIS_CACHE_ENABLED=true"* ]]; then
+  exit 1
+fi
+
+if [[ "$args" == *"docker inspect"* ]]; then
+  if [[ "$args" == *"waralarm_lb_nginx"* ]]; then
+    echo "true|/opt/waralarm/deploy/ncp/lb-mon/nginx/nginx.baseline.conf"
+  elif [[ "$args" == *"ubuntu@10.30.2.11"* ]]; then
+    printf 'true\\nWAR_ALARM_REDIS_CACHE_ENABLED=%s\\n' "$(cat "$w1_state_file")"
+  else
+    printf 'true\\nWAR_ALARM_REDIS_CACHE_ENABLED=false\\n'
+  fi
+  exit 0
+fi
+
+if [[ "$args" == *"/api/v1/map/incidents"* ]]; then
+  printf 'HTTP/1.1 200 OK\\r\\nX-Redis-Cache: disabled\\r\\n\\r\\n'
+  exit 0
+fi
+
+exit 0
+""",
+        encoding="utf-8",
+    )
+    ssh_stub.chmod(0o755)
+
+    curl_stub = bin_dir / "curl"
+    curl_stub.write_text(
+        """#!/usr/bin/env bash
+set -euo pipefail
+printf 'HTTP/1.1 200 OK\\r\\nX-Cache-Status: OFF\\r\\nX-Redis-Cache: disabled\\r\\n\\r\\n'
+""",
+        encoding="utf-8",
+    )
+    curl_stub.chmod(0o755)
+
+    evidence_dir = tmp_path / "evidence"
+    env = os.environ.copy()
+    env["PATH"] = f"{bin_dir}:{env['PATH']}"
+    env["BASE_URL"] = "https://waralarm.example.test"
+    env["LB_MON_SSH"] = "ubuntu@203.0.113.10"
+    env["EVIDENCE_DIR"] = str(evidence_dir)
+    env["VERIFY_HTTP_PROBES"] = "2"
+
+    # Default policy: do NOT silently downgrade to baseline; inspect all 3 VMs & warn for manual recovery
+    proc = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "loadtest" / "run_ncp_benchmark.sh"), "switch", "cache_on"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode != 0
+    assert "MANUAL RECOVERY REQUIRED" in proc.stderr
+    assert "verify-state cache_on" in proc.stderr
+    assert "WAR_ALARM_REDIS_CACHE_ENABLED=false" not in ssh_log.read_text(encoding="utf-8")
+
+    diag = json.loads((evidence_dir / "cluster_state_diagnostic.json").read_text(encoding="utf-8"))
+    assert diag["reason"] == "switch_cache_on_failed"
+    assert diag["mixed_state_detected"] is True
+    assert diag["hosts"]["vm-web01"]["mode"] == "cache_on"
+    assert diag["hosts"]["vm-web02-data"]["mode"] == "baseline"
+    assert diag["hosts"]["vm-lb-mon"]["mode"] == "baseline"
+
+    # Opt-in bidirectional rollback policy: ROLLBACK_CACHE_ON_TO_BASELINE=true
+    ssh_log.unlink()
+    w1_state_file.write_text("false", encoding="utf-8")
+    env["ROLLBACK_CACHE_ON_TO_BASELINE"] = "true"
+    proc_rb = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "loadtest" / "run_ncp_benchmark.sh"), "switch", "cache_on"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc_rb.returncode != 0
+    assert "ERROR: automatic rollback to baseline failed" not in proc_rb.stderr
+    rb_calls = ssh_log.read_text(encoding="utf-8")
+    assert "WAR_ALARM_REDIS_CACHE_ENABLED=false" in rb_calls
+    assert "NGINX_CONF_PATH=./nginx/nginx.baseline.conf" in rb_calls
 
 
 def test_private_hosts_compose_apt_no_proxy_and_shell_syntax() -> None:
@@ -397,11 +814,13 @@ def test_private_hosts_compose_apt_no_proxy_and_shell_syntax() -> None:
 
     web02_compose = (NCP_DEPLOY_DIR / "web02-data" / "docker-compose.yml").read_text(encoding="utf-8")
     assert web02_compose.count('["alembic", "upgrade", "head"]') == 1
+    assert 'WAR_ALARM_REDIS_CACHE_ENABLED: "${WAR_ALARM_REDIS_CACHE_ENABLED:-true}"' in web02_compose
     assert '10.30.2.12:5432:5432' in web02_compose
     assert '10.30.2.12:8000:8000' in web02_compose
     assert '10.30.2.12:9100:9100' in web02_compose
 
     web01_compose = (NCP_DEPLOY_DIR / "web01" / "docker-compose.yml").read_text(encoding="utf-8")
+    assert 'WAR_ALARM_REDIS_CACHE_ENABLED: "${WAR_ALARM_REDIS_CACHE_ENABLED:-true}"' in web01_compose
     assert '10.30.2.11:8000:8000' in web01_compose
     assert '10.30.2.11:6379:6379' in web01_compose
     assert '10.30.2.11:9100:9100' in web01_compose
@@ -425,6 +844,7 @@ def test_infra_ci_workflow_contains_all_required_gates() -> None:
         "terraform validate",
         "tflint",
         "checkov",
+        "external_checks_dirs: terraform/policies",
         "docker compose",
         "gitleaks",
         "pytest",

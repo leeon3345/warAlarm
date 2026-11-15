@@ -48,14 +48,34 @@ def upgrade() -> None:
         ["next_poll_at", "locked_until", "health_status"],
         unique=False,
     )
-    op.create_check_constraint(
-        "ck_source_state_consecutive_empty_count_non_negative",
-        "source_state",
-        "consecutive_empty_count >= 0",
-    )
+    if op.get_context().dialect.name == "sqlite":
+        with op.batch_alter_table("source_state") as batch_op:
+            batch_op.create_check_constraint(
+                "ck_source_state_consecutive_empty_count_non_negative",
+                "consecutive_empty_count >= 0",
+            )
+    else:
+        op.create_check_constraint(
+            "ck_source_state_consecutive_empty_count_non_negative",
+            "source_state",
+            "consecutive_empty_count >= 0",
+        )
 
 
 def downgrade() -> None:
+    if op.get_context().dialect.name == "sqlite":
+        op.drop_index("ix_source_state_next_poll_claim", table_name="source_state")
+        with op.batch_alter_table("source_state") as batch_op:
+            batch_op.drop_constraint(
+                "ck_source_state_consecutive_empty_count_non_negative",
+                type_="check",
+            )
+            batch_op.drop_column("next_poll_at")
+            batch_op.drop_column("locked_until")
+            batch_op.drop_column("last_non_empty_at")
+            batch_op.drop_column("consecutive_empty_count")
+        return
+
     op.drop_constraint(
         "ck_source_state_consecutive_empty_count_non_negative",
         "source_state",

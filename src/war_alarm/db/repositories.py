@@ -1647,6 +1647,31 @@ def get_system_status_telemetry(
         logger.error("System telemetry: Database ping failed: %s", sanitize_error_message(str(exc)))
         db_status = "disconnected"
 
+    if db_status != "connected":
+        return {
+            "status": "unhealthy",
+            "timestamp": now_utc.isoformat(),
+            "database": {
+                "status": db_status,
+                "latency_ms": None,
+            },
+            "collectors": {
+                "total_sources": 0,
+                "active_sources": 0,
+                "healthy_sources": 0,
+                "degraded_sources": 0,
+                "down_sources": 0,
+            },
+            "alert_pipeline": {
+                "pending_count": 0,
+                "processing_count": 0,
+                "retry_wait_count": 0,
+                "dead_letter_count": 0,
+                "sent_24h_count": 0,
+                "stale_locks_count": 0,
+            },
+        }
+
     # 2. Collector Freshness
     sources = session.scalars(
         select(Source).options(joinedload(Source.state)).order_by(Source.id)

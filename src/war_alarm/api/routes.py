@@ -10,7 +10,7 @@ from datetime import timedelta
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -171,6 +171,7 @@ map_router = APIRouter()
 )
 def get_map_incidents(
     request: Request,
+    response: Response,
     days: int = Query(
         DEFAULT_MAP_RETENTION_DAYS,
         ge=1,
@@ -197,6 +198,7 @@ def get_map_incidents(
 
     use_cache = settings.redis_cache_enabled if settings is not None else (redis_client is not None)
     cache_key: str | None = None
+    redis_cache_status = "disabled"
 
     if use_cache:
         cache_key = build_map_incidents_cache_key(
@@ -214,13 +216,16 @@ def get_map_incidents(
                     cache_key,
                     sanitize_error_message(str(exc)),
                 )
+                redis_cache_status = "error"
                 if metrics is not None:
                     metrics.record_map_cache_outcome("error")
             else:
                 if metrics is not None:
                     metrics.record_map_cache_outcome("hit")
+                response.headers["X-Redis-Cache"] = "hit"
                 return cached_payload
         else:
+            redis_cache_status = outcome
             if metrics is not None:
                 metrics.record_map_cache_outcome(outcome)
 
@@ -241,6 +246,7 @@ def get_map_incidents(
             ttl_sec=ttl_sec,
         )
 
+    response.headers["X-Redis-Cache"] = redis_cache_status
     return payload
 
 

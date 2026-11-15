@@ -62,17 +62,28 @@ def upgrade() -> None:
         sa.Column("link_last_error", sa.Text(), nullable=True),
     )
 
-    # 2. Add non-negative check constraints
-    op.create_check_constraint(
-        "ck_source_records_claim_generation_non_negative",
-        "source_records",
-        "claim_generation >= 0",
-    )
-    op.create_check_constraint(
-        "ck_source_records_link_attempt_count_non_negative",
-        "source_records",
-        "link_attempt_count >= 0",
-    )
+    # 2. Add non-negative check constraints (batch rebuild required only on SQLite)
+    if op.get_context().dialect.name == "sqlite":
+        with op.batch_alter_table("source_records") as batch_op:
+            batch_op.create_check_constraint(
+                "ck_source_records_claim_generation_non_negative",
+                "claim_generation >= 0",
+            )
+            batch_op.create_check_constraint(
+                "ck_source_records_link_attempt_count_non_negative",
+                "link_attempt_count >= 0",
+            )
+    else:
+        op.create_check_constraint(
+            "ck_source_records_claim_generation_non_negative",
+            "source_records",
+            "claim_generation >= 0",
+        )
+        op.create_check_constraint(
+            "ck_source_records_link_attempt_count_non_negative",
+            "source_records",
+            "link_attempt_count >= 0",
+        )
 
     # 3. Add linking queue index
     op.create_index(
@@ -95,6 +106,24 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("ix_source_records_link_queue", table_name="source_records")
+    if op.get_context().dialect.name == "sqlite":
+        with op.batch_alter_table("source_records") as batch_op:
+            batch_op.drop_constraint(
+                "ck_source_records_link_attempt_count_non_negative",
+                type_="check",
+            )
+            batch_op.drop_constraint(
+                "ck_source_records_claim_generation_non_negative",
+                type_="check",
+            )
+            batch_op.drop_column("link_last_error")
+            batch_op.drop_column("link_next_retry_at")
+            batch_op.drop_column("link_locked_until")
+            batch_op.drop_column("link_attempt_count")
+            batch_op.drop_column("link_status")
+            batch_op.drop_column("claim_generation")
+        return
+
     op.drop_constraint(
         "ck_source_records_link_attempt_count_non_negative",
         "source_records",
