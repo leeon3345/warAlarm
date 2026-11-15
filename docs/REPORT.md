@@ -31,9 +31,9 @@
 ### 3.1 Terraform 구성 및 Provider 고정
 - 루트 [`terraform/`](../terraform/main.tf): `required_version >= 1.11.0, < 2.0.0`, `NaverCloudPlatform/ncloud >= 4.0.7, < 5.0.0` (`.terraform.lock.hcl`에 `4.0.7` 잠금).
 - 원격 상태 백엔드: NCP Object Storage `backend "s3" {}` + [`terraform/backend.hcl.example`](../terraform/backend.hcl.example) (`encrypt = true`, `use_lockfile = true`, `use_path_style = true`, `skip_s3_checksum = true`).
-- 배포 전 필수 확인 절차([`wiki/OPERATIONS.md`](../wiki/OPERATIONS.md#L227-L294) §6):
-  1. 저장 데이터(At-Rest) 암호화 필수 여부 결정 (현재 KVM `g3`/`CB1` 플랫폼 비암호화 수용 여부 결정 전 `terraform apply` 보류).
-  2. 최초 `apply` 전 실버킷 대상 `.tflock` 획득·충돌·현재 버전 삭제(`DeleteObject`) 검증 수행.
+- 배포 전 필수 확인 절차([`wiki/OPERATIONS.md`](../wiki/OPERATIONS.md#L227-L300) §6):
+  1. **저장 데이터(At-Rest) 암호화 정책 확정 (`Task N1-a`, 2026-11-15 완료)**: 현재 서비스의 주 저장 데이터는 공개된 출처에서 수집한 스크랩 정보이며 비공개 자료·민감·개인정보를 저장 대상으로 하지 않으므로, 현 단계에서는 기존 NCP KVM `g3` + `CB1` 구성을 유지하고 VM 블록 디스크의 플랫폼 At-Rest 암호화 미적용 위험을 수용함(암호화 구성으로 표현하지 않으며 RHV 전환·OS 계층 LUKS 미진행; 백업 아카이브(`*.enc`) 암호화·접근 통제는 완화 수단으로 유지하되 VM 디스크 암호화 대체 불가; 자격 증명·암호화 키는 저장 데이터와 별도 관리·커밋 금지; 비공개·민감·개인정보 추가 또는 계약·규정상 암호화 요구 시 인프라 배포 보류 후 NCP 플랫폼 암호화 지원 여부 우선 재검토, OS 계층 LUKS는 부팅 잠금 해제·키 관리 방안 마련 후 검토).
+  2. **원격 상태 잠금(`.tflock`) 실환경 검증 (`Task N1-b`, 버킷·자격 증명 준비 후 첫 `apply` 전 완료)**: NCP Object Storage 버킷과 자격 증명이 준비되기 전에는 실환경 검증을 진행하지 않으며, 해당 환경이 준비된 뒤 첫 `terraform apply` 전에 `.tflock` 획득·충돌 차단·현재 버전 삭제(`DeleteObject`) 검증을 완료함.
 
 ### 3.2 배포 재현성 검증 (`apply` → `destroy` → 재`apply`)
 - `[실측 대기 — Stage 4 수행 후 Terraform 산출물, 실행 소요 시간, 공인 IP 재생성·재접속 캡처 및 evidence/ 경로 기입]`
@@ -55,7 +55,8 @@
   - `CKV2_NCP_WARALARM_1`: 추가 블록 스토리지(`ncloud_block_storage`) `KVM` 하이퍼바이저, `CB1` 타입, 용량 상한 강제.
 - **CI 검증 현황**:
   - 로컬 정적 검증: `terraform validate`, `tflint`, Checkov `Passed checks: 42, Failed checks: 0, Skipped checks: 7` (예외 사유 주석 포함), `zricethezav/gitleaks:v8.21.2` `23 commits scanned, no leaks found`, `pytest` 단위·거버넌스·인프라 테스트 통과.
-  - GitHub Actions Run `43413048729` 조치: 초기 Push 후 발견된 `checkov-action` `external_checks_dirs` 입력 오타 및 과거 테스트 픽스처 5건의 Gitleaks 오탐(`.gitleaksignore`)을 수정함 (`[재실행 후 Green CI 런 ID·스크린샷 첨부 예정]`).
+  - GitHub Actions Run `43413048729` 조치: 초기 Push 후 발견된 `checkov-action` `external_checks_dirs` 입력 오타 및 과거 테스트 픽스처 5건의 Gitleaks 오탐(`.gitleaksignore`)을 수정함.
+  - 후속 Green CI 확인: 커밋 `064d8ad` 기준 **GitHub Actions Run `#43659237482` 전 Job 통과(Green)** 확인 (`[최종 리포트용 Green CI 런 캡처 첨부 예정]`).
 
 ---
 

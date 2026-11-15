@@ -2,9 +2,12 @@
 #   terraform init -backend-config=backend.hcl
 #
 # Access Control, Locking & Security Procedure (Terraform >= 1.11.0 required for GA use_lockfile):
-# 1. Pre-create a private NCP Object Storage bucket (Public Access OFF, Object Versioning ON).
+# 1. Pre-create a private NCP Object Storage bucket (Public Access OFF). Verify in the KR console
+#    whether Object Versioning is supported and enabled for the bucket; versioning protects
+#    against accidental overwrite/delete, but note that non-current versions incur storage costs.
 # 2. Restrict bucket ACL/policy strictly to the authorized Terraform Sub Account / operator role,
-#    granting ListBucket, GetObject, PutObject, and DeleteObject (needed to create/release .tflock).
+#    scoped to this state bucket and `ncp/prod/terraform.tfstate*` objects (least privilege),
+#    granting only ListBucket, GetObject, PutObject, and DeleteObject (needed to create/release .tflock).
 # 3. `encrypt = true` enables server-side AES-256 encryption at rest (do NOT set AWS-only `kms_key_id`).
 # 4. `use_lockfile = true` enables S3-native `.tflock` remote state locking on NCP Object Storage
 #    via conditional writes without DynamoDB (retained alongside CI `concurrency` serialization).

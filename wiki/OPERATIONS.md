@@ -238,25 +238,30 @@ docker compose -f deploy/docker-compose.yml stop
    - `orchestrator`가 생성하는 오프사이트 백업 아카이브(`*.enc`)의 애플리케이션 계층 암호화(HKDF/AES-256-GCM)와 TLS/SFTP 전송 구간 암호화는 **VM 블록 디스크의 저장 데이터(At-Rest) 암호화를 대신하지 않습니다.**
    - 서비스 기동 중 VM 내부의 PostgreSQL 데이터 파일, Redis 영속화/스냅샷, Nginx 캐시, OS/컨테이너 로그 및 백업 스테이징 파일은 모두 비암호화 블록 볼륨에 저장됩니다.
 
-### 6.2 결정 대기 항목 — 저장 데이터(At-Rest) 암호화 필수 여부 및 디스크별 대안
+### 6.2 저장 데이터(At-Rest) 암호화 정책 확정 (Task N1-a: 대안 A 위험 수용)
 
-> [!CAUTION]
-> 현재 **저장 데이터(At-Rest) 암호화 필수 여부가 결정 대기 상태**입니다. 필수 여부가 확정되기 전이나, 보안·컴플라이언스 요구사항상 VM 루트 디스크 또는 추가 블록 볼륨의 **저장 데이터 암호화가 필수**로 정해진 경우에는 현재 Terraform 구성으로 `terraform apply`를 **진행하지 말고 보류하십시오.** 아래 대안 중 하나(비암호화 공식 수용 또는 암호화 대안 적용)를 확정한 뒤에만 배포를 진행합니다. (호스트 부트스트랩 스크립트에는 `cryptsetup`/LUKS를 자동 도입하지 않았습니다.)
+> [!IMPORTANT]
+> **결정 상태 (2026-11-15 확정 — 대안 A 위험 수용)**:
+> - **수용 판단 근거**: 현재 서비스의 주 저장 데이터는 공개된 출처에서 수집한 스크랩 정보이며, 비공개 자료나 민감·개인정보를 저장 대상으로 하지 않습니다. 이에 현 단계에서는 기존 NCP KVM `g3` + `CB1` 총 100 GB 구성을 유지하고, VM 루트 디스크 3개(`vm-lb-mon` 30 GB, `vm-web01` 20 GB, `vm-web02-data` 40 GB `CB1`) 및 추가 블록 볼륨 1개(`vm-lb-mon` `/var/backups/waralarm_jail/incoming` 10 GB `CB1`)에 플랫폼 At-Rest 암호화가 적용되지 않는 위험을 수용합니다.
+> - **현 단계 범위 제한**: 본 구성을 암호화된 구성으로 표현하지 않으며, RHV 전환이나 OS 계층 LUKS 도입은 현 단계에서 진행하지 않습니다. (호스트 부트스트랩 스크립트에도 `cryptsetup`/LUKS를 도입하지 않았습니다.)
+> - **완화 수단 및 비밀 분리 관리**: 백업 아카이브(`*.enc`)의 HKDF/AES-256-GCM 암호화와 접근 통제(SFTP Chroot 격리, `nodev,nosuid,noexec` 마운트, 보존/아카이브 타이머 정리)는 위험 완화 수단으로 유지하되, **VM 디스크 암호화를 대체한다고 간주하지 않습니다.** 서비스 자격 증명과 암호화 키는 저장 데이터와 별도로 관리하고 저장소에 커밋하지 않습니다.
+> - **재검토 및 배포 보류 조건**: 수집 범위에 비공개 자료, 민감정보 또는 개인정보가 추가되거나 계약·규정상 At-Rest 암호화가 요구되면 **인프라 배포(`terraform apply`)를 보류**하고 암호화 지원 구성을 다시 검토합니다. 이 경우 NCP 플랫폼 암호화 지원 여부(대안 B: RHV 기반 `is_encrypted_base_block_storage_volume = true` 등)를 우선 확인하고, OS 계층 LUKS(대안 C)는 부팅 잠금 해제와 키 관리 방안까지 마련한 뒤 검토합니다.
 
-| 대상 볼륨 | 현행 구성 | 결정 대기 대안 | 비고 및 제약 |
+| 대상 볼륨 | 현행 구성 | 확정 대안 및 비교 대안 | 비고 및 제약 |
 | :--- | :--- | :--- | :--- |
-| **VM 루트 디스크**<br>(`vm-lb-mon` 30 GB,<br>`vm-web01` 20 GB,<br>`vm-web02-data` 40 GB `CB1`) | KVM `g3` + `CB1`<br>(NCP 플랫폼 암호화 미적용) | **대안 A (비암호화 수용)**: KVM `g3` + `CB1` 유지, 호스트 디스크 비암호화 리스크를 운영·컴플라이언스 차원에서 공식 수용<br>**대안 B (하이퍼바이저/스펙 재선정)**: NCP `is_encrypted_base_block_storage_volume = true`가 지원되는 RHV 기반 이미지·스펙으로 아키텍처 재설계<br>**대안 C (OS 계층 LUKS 커스텀 이미지)**: 사전 LUKS 암호화 커스텀 서버 이미지 제작 + 부팅 시 initramfs/콘솔/원격 잠금 해제(예: Dropbear SSH) 체계 구축 | 퍼블릭 기본 이미지(`ubuntu-24.04-base`)에 cloud-init만으로 루트 파티션을 사후 LUKS 암호화하는 방식은 부팅 불능 위험이 높아 표준 지원하지 않음. 대안 B는 확정된 `g3`/`CB1` 100 GB 예산 변경 수반. |
-| **추가 블록 볼륨**<br>(`vm-lb-mon` 10 GB `CB1`,<br>`/var/backups/waralarm_jail/incoming`) | KVM `ncloud_block_storage`<br>(플랫폼 암호화 미적용,<br>`nodev,nosuid,noexec` 마운트) | **대안 A (비암호화 수용)**: SFTP Chroot 권한 격리 + 보존/아카이브 타이머 정리로 평문/임시 노출 시간 최소화<br>**대안 B (별도 승인 후 호스트 dm-crypt/LUKS 적용)**: 비부팅 데이터 볼륨이므로 OS 부팅 차단 없이 호스트 부트스트랩 단계에서 LUKS 포맷·마운트 구성 가능 | 대안 B 채택 시 **재부팅 잠금 해제 방식**(운영자 수동 입력 vs 키 파일 보호 위치·권한 정책)을 먼저 확정한 뒤 스크립트에 별도 반영 필요. |
+| **VM 루트 디스크**<br>(`vm-lb-mon` 30 GB,<br>`vm-web01` 20 GB,<br>`vm-web02-data` 40 GB `CB1`) | KVM `g3` + `CB1`<br>(NCP 플랫폼 암호화 미적용) | **대안 A (2026-11-15 채택 — 비암호화 위험 수용)**: 공개 스크랩 데이터 전제로 KVM `g3` + `CB1` 유지 및 비암호화 위험 공식 수용 (암호화된 구성으로 표현 금지)<br>**대안 B (재검토 시 우선 대안 — 하이퍼바이저/스펙 재선정)**: NCP 플랫폼 암호화(`is_encrypted_base_block_storage_volume = true` 등 RHV 기반) 지원 여부 우선 확인 후 아키텍처 재설계<br>**대안 C (부팅 잠금 해제·키 관리 마련 후 검토 — OS 계층 LUKS)**: 사전 LUKS 암호화 커스텀 서버 이미지 제작 + 부팅 시 initramfs/콘솔/원격 잠금 해제 및 키 관리 방안 마련 후 검토 | 퍼블릭 기본 이미지(`ubuntu-24.04-base`)에 cloud-init만으로 루트 파티션을 사후 LUKS 암호화하는 방식은 부팅 불능 위험이 높아 표준 지원하지 않음. 현 단계에서는 RHV 전환(대안 B) 및 OS 계층 LUKS(대안 C) 모두 진행하지 않음. |
+| **추가 블록 볼륨**<br>(`vm-lb-mon` 10 GB `CB1`,<br>`/var/backups/waralarm_jail/incoming`) | KVM `ncloud_block_storage`<br>(플랫폼 암호화 미적용,<br>`nodev,nosuid,noexec` 마운트) | **대안 A (2026-11-15 채택 — 비암호화 위험 수용)**: `nodev,nosuid,noexec` 마운트 + SFTP Chroot 권한 격리 + 보존/아카이브 타이머 정리로 위험 완화 (`*.enc` 아카이브 자체는 AES-256-GCM 암호화; VM 디스크 암호화 대체 불가)<br>**대안 B (재검토 시 별도 승인 후 호스트 dm-crypt/LUKS 적용)**: 비부팅 데이터 볼륨이므로 OS 부팅 차단 없이 호스트 부트스트랩 단계에서 LUKS 포맷·마운트 구성 가능 | 대안 B는 현 단계에서 미적용하며, 향후 암호화 요구 시 재부팅 잠금 해제 방식 및 키 관리 방안을 먼저 확정한 뒤 검토. |
 
 ### 6.3 NCP Object Storage 원격 상태 잠금(`.tflock`) 사전 호환성 확인 절차
 
 [`terraform/backend.hcl.example`](../terraform/backend.hcl.example)은 NCP 공식 `terraform-provider-ncloud` 가이드에 따라 S3 네이티브 조건부 쓰기(`If-None-Match`) 기반 `.tflock` 상태 잠금(`use_lockfile = true`)을 유지합니다. (CI [`infra-ci.yml`](../.github/workflows/infra-ci.yml)의 `concurrency` 제어는 보조 직렬화 수단이며 `use_lockfile = true`를 대체하지 않습니다.)
 
-로컬/CI 정적 검증(`terraform init -backend=false` + `validate`)만으로는 실제 버킷의 `.tflock` 생성·삭제를 확인할 수 없으므로, **최초 `terraform apply` 실행 전** 실제 NCP 계정 및 버킷을 대상으로 아래 비파괴 잠금 검증을 1회 수행하십시오.
+로컬/CI 정적 검증(`terraform init -backend=false` + `validate`)만으로는 실제 버킷의 `.tflock` 생성·삭제를 확인할 수 없습니다. **NCP Object Storage 버킷과 자격 증명이 준비되기 전에는 원격 상태 잠금(`.tflock`) 실환경 검증을 진행하지 않으며, 해당 환경이 준비된 뒤 첫 `terraform apply` 전에 아래 비파괴 잠금 검증을 완료하십시오.**
 
 1. **버킷 및 Sub Account 권한 준비**:
-   - NCP 콘솔에서 상태 전용 프라이빗 Object Storage 버킷 생성(`Public Access OFF`, `Object Versioning ON`).
-   - Terraform 실행용 Sub Account에 `ListBucket`, `GetObject`, `PutObject`, `DeleteObject`(`.tflock` 생성 및 해제에 필수) 권한 부여.
+   - NCP 콘솔에서 상태 전용 프라이빗 Object Storage 버킷 생성(`Public Access OFF`).
+   - **버킷 버전 관리(Object Versioning) 확인 및 비용 유의**: NCP Object Storage는 제품·리전별로 버저닝 제공 범위가 다를 수 있으므로 KR 리전 콘솔에서 실제 활성화 가능 여부를 확인하십시오. 버저닝이 가능하면 상태 파일의 실수 덮어쓰기·삭제 복구를 위해 `Object Versioning ON`을 권장하나, **이전 버전도 저장 용량 비용을 발생시키므로** 수명주기(Lifecycle) 정책 또는 보관 비용을 함께 점검합니다.
+   - **Sub Account 최소 권한 범위 제한**: Terraform 실행용 Sub Account에 부여하는 S3 권한(`ListBucket`, `GetObject`, `PutObject`, `DeleteObject` — `.tflock` 생성 및 해제에 필수)은 전체 Object Storage가 아니라 **실제 상태 버킷 및 상태/잠금 오브젝트(`ncp/prod/terraform.tfstate*`) 범위로 최소한으로 제한**합니다.
 2. **로컬 `backend.hcl` 구성 (`use_lockfile = true` 유지)**:
    ```bash
    cp terraform/backend.hcl.example terraform/backend.hcl
@@ -288,9 +293,10 @@ docker compose -f deploy/docker-compose.yml stop
 
 ### 6.4 검증 완료 범위와 실환경 미검증 항목
 
-| 구분 | 검증 완료 (로컬 / CI 정적 검증) | 미검증 (실제 NCP 계정 · 대상 VM 필요) |
+| 구분 | 검증 완료 (로컬 / CI 정적 검증 / 정책 결정) | 미검증 (실제 NCP 계정 · 대상 VM 필요) |
 | :--- | :--- | :--- |
-| **IaC · PaC** | `terraform fmt -check`, `terraform validate` (`-backend=false`), `tflint --recursive`, `checkov` (커스텀 정책 4종 포함) | 실제 NCP Object Storage `.tflock` 생성·삭제 호환성, 실계정 자격 증명 기반 `terraform plan`/`apply` |
+| **운영 정책 · 결정** | **Task N1-a 완료(2026-11-15)**: 공개 스크랩 데이터 전제로 KVM `g3` + `CB1` 비암호화 위험 공식 수용(대안 A, 암호화 구성 표현 금지, RHV/LUKS 현 단계 미진행; 비공개·민감·개인정보 추가 또는 암호화 요구 시 배포 보류 후 대안 B 우선 검토) | — |
+| **IaC · PaC** | `terraform fmt -check`, `terraform validate` (`-backend=false`), `tflint --recursive`, `checkov` (커스텀 정책 4종 포함) | **Task N1-b 보류(준비 후 첫 `apply` 전 완료)**: NCP Object Storage 버킷·자격 증명 준비 전 `.tflock` 실환경 검증 미진행; 준비 후 `backend.hcl` 초기화 및 `.tflock` 생성·충돌·해제 호환성, 실계정 자격 증명 기반 `terraform plan`/`apply` |
 | **호스트 · 앱** | 3대 호스트 `docker compose config -q`(예제 `.env` 기반 문법·보간), `bash -n`, `pytest` 단위·정책 테스트 | Docker 이미지 실빌드, 3대 VM 기동, PostgreSQL/Redis/Nginx/Tinyproxy/Prometheus/SFTP E2E 연동 |
 
 ### 6.5 Stage 4 부하·페일오버 시험의 3대 VM 순차 전환 및 혼합 상태 차단 절차

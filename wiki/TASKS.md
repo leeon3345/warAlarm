@@ -1,6 +1,6 @@
 # WAR-ALARM Task 목록 (TASKS)
 
-- 최종 갱신: 2026-11-14 (Docker PG16/Redis 7.4 실측 반영)
+- 최종 갱신: 2026-11-15 (Task N1-a 대안 A 위험 수용 근거 확정 · Task N1-b 버킷/자격 증명 준비 전 `.tflock` 검증 보류 반영)
 - 상태 표준: `wiki/PROJECT_GUIDELINE.md` 제13.2절 (`PROPOSED` / `APPROVED` / `IN_PROGRESS` / `BLOCKED` / `REVIEW_REQUIRED` / `DONE` / `DEFERRED`)
 
 > [!NOTE]
@@ -26,6 +26,9 @@
 | T13 | 한반도 전구 필터·사건 클러스터링·지도/신선도 게이트 | DONE | T12 | `migrations/versions/0007`~`0009`, `src/war_alarm/cli.py`, `api/v1/incidents.py`, `collector/seed.py` | `tests/test_map_api_and_coordinates.py`, `tests/test_cross_source_clustering.py`, `tests/test_korea_theater_filter_and_discord.py`, `tests/test_sea_area_homonym_mapping.py`, `tests/test_seed_sources_and_usfk_vocabulary.py` | Docker Compose `migrate` 0009 적용 |
 | NCP 확장(3단계) | Redis L2 캐시·Prometheus 지표·SFTP 복구·3-VM 구성 | DONE(로컬/Docker 검증) | T13 | `api/cache.py`, `api/metrics.py`, `backup/sftp.py`, `deploy/ncp/*`, `terraform/` | `tests/test_ncp_app_extensions.py`, `tests/test_ncp_infra_and_deploy.py` | 로컬 Docker Redis·Prometheus 실측 완료 / 실클라우드 미검증 |
 | 로컬 정비 | 오프라인 E2E 실행·SQLite 마이그레이션·Compose/헬스체크 보완 | DONE | T13 | `scripts/run_local_mock.py`, `docker-compose.yml`, `api/cache.py`, `db/session.py`, `db/repositories.py`, `notifier/worker.py`, `orchestrator/cli.py`, `migrations/0001`~`0005` | `tests/test_local_runtime_completeness.py` | SQLite 왕복 + Docker 풀 스택 완료 |
+| N1-a | NCP KVM `g3`+`CB1` At-Rest 비암호화 수용 결정 | DONE | NCP 확장 | `wiki/OPERATIONS.md` §6.2 (공개 스크랩 데이터 전제 대안 A 수용, RHV/LUKS 현 단계 미진행, 비공개·민감·개인정보 추가 또는 암호화 요구 시 보류·재검토) | `tests/test_deployment_and_governance.py` | — (정책 결정) |
+| N1-b | NCP Object Storage 원격 상태 잠금(`.tflock`) 검증 | DEFERRED | N1-a | `terraform/backend.hcl.example`(가이드 보강) | (버킷·자격 증명 준비 전 미진행; 준비 후 첫 `terraform apply` 전에 실행 완료) | — (클라우드 환경 준비 전) |
+| N2~N3 | `terraform plan/apply` 재현성 검증 및 3-VM 기동 | PROPOSED | N1-b | `terraform/`, `deploy/ncp/*` (`terraform apply` 미실행 상태 유지) | (N1-b 통과 후 세션 2 진행) | — |
 
 ## 2. Task 보고서
 
@@ -37,6 +40,6 @@
 | ID | 내용 | 상태 |
 | :--- | :--- | :--- |
 | F-01 | 라이브 PostgreSQL 환경에서 `@pytest.mark.postgres` 30건 실행(`469 passed, 0 skipped`) 및 로컬 2-PG16 교차 복구 드릴 검증 기록 (SFTP 전송 제외) | DONE (로컬 Docker PG16) |
-| F-02 | `terraform init/validate` 및 사용자 승인 후 `plan/apply` | PROPOSED |
-| F-03 | 깨끗한 VM / NCP 3-VM 환경에서 실배포 리허설 및 k6 부하/페일오버 실측 | PROPOSED |
+| F-02 | 선행 게이트(`N1-a` 완료 / `N1-b` 버킷·자격 증명 준비 후 첫 `apply` 전 `.tflock` 검증) 완료 후 `terraform plan/apply` (`N2~N3`) | DEFERRED (N1-a DONE, N1-b 준비 후 진행) |
+| F-03 | 깨끗한 VM / NCP 3-VM 환경에서 실배포 리허설 및 k6 부하/페일오버 실측 (`N3~`) | PROPOSED |
 | F-04 | `deploy/.env.example`의 예시 마스터 키(순차 바이트 테스트 벡터) 플레이스홀더화 | DONE ([deploy/.env.example](../deploy/.env.example#L107-L112)) |

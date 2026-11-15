@@ -1,20 +1,32 @@
 # Session Handoff
 
-- 날짜: 2026-11-06
-- 작업한 Task: T12 — 무인 배포 완결성(Auto-Migration & Terraform IaC), 설정 동기화 및 Wiki 거버넌스 마감
-- 사용자 승인 범위: T12 프롬프트에 명시된 범위 — `deploy/docker-compose.yml` `migrate` 서비스 및 의존성 추가, `deploy/terraform/{versions,variables,main,outputs}.tf` 작성, 루트 `.env.example` 동기화, `wiki/HOME.md`·`PROJECT_STATUS.md`·`TASKS.md`·`DECISIONS.md`·`SESSION_HANDOFF.md`, `tasks/T12_TASK.md`, `tests/test_deployment_and_governance.py` 작성. 금지: `demo.db` 접근, 비밀 실제값 기재, `git add/commit/push`, `terraform plan/apply`, Docker 데몬 기동, 외부 DB 접속.
+- 날짜: 2026-11-15
+- 작업한 Task: Task N1 — NCP 배포 전 선행 게이트 2건 (`N1-a` At-Rest 비암호화 위험 수용 결정 완료, `N1-b` `.tflock` 잠금 검증 환경 준비 후 첫 `apply` 전 이관) 및 세션 1 문서 마감
+- 사용자 승인 범위: `wiki/OPERATIONS.md` §6.1~6.3 및 Terraform 템플릿 점검, Task N1-a 결정(대안 A 위험 수용 및 재검토 보류 조건) 문서화, Task N1-b 보류 원칙(버킷·자격 증명 준비 전 미진행, 준비 후 첫 `terraform apply` 전 완료) 반영, `wiki/PROJECT_STATUS.md`·`wiki/TASKS.md`·`wiki/SESSION_HANDOFF.md`·`docs/REPORT.md` 동기화 및 문서/템플릿 변경분 커밋. 금지: `terraform apply` 실행, `backend.hcl`/`*.tfvars`/`.env`/키 파일 커밋, 비밀 실제값 문서 기재.
 - 실제 변경 파일:
-  - 수정: `deploy/docker-compose.yml`, `.env.example`, `deploy/.env.example`, `wiki/HOME.md`, `wiki/OPERATIONS.md`
-  - 신규: `deploy/terraform/versions.tf`, `deploy/terraform/variables.tf`, `deploy/terraform/main.tf`, `deploy/terraform/outputs.tf`, `deploy/terraform/.gitignore`(tfstate/tfvars 커밋 방지용 보조 파일), `wiki/PROJECT_STATUS.md`, `wiki/TASKS.md`, `wiki/DECISIONS.md`, `wiki/SESSION_HANDOFF.md`, `tasks/T12_TASK.md`, `tests/test_deployment_and_governance.py`
-- 변경하지 않은 파일: `src/` 전체, `migrations/`, `Dockerfile`, 루트 `docker-compose.yml`, `wiki/PROJECT_GUIDELINE.md`, `wiki/TEST_PLAN.md`, `tasks/T04~T11_TASK.md`, 기존 테스트 파일, `pyproject.toml`, `demo.db`(열람·수정·스테이징 없음, `?? demo.db` 유지)
-- 실행한 명령: `git status --short`, `git log --oneline`, `git diff --stat`, `git diff --check`, 파일 열람(`cat`/`sed`/`grep`), `Settings(_env_file=...)` 인스턴스화 확인 스크립트, `.venv/bin/python -m pytest -q`, `.venv/bin/python -m pytest -v tests/test_deployment_and_governance.py`
-- 테스트와 실제 결과: `tests/test_deployment_and_governance.py` 5 passed. 전체 `pytest -q` 205 passed, 30 skipped (작업 전 기준선 200 passed, 30 skipped).
-- 실패한 테스트: 없음. (skip 30건은 라이브 PostgreSQL 필요 테스트이며 통과로 간주하지 않음)
+  - 수정: `terraform/backend.hcl.example`, `wiki/OPERATIONS.md`, `wiki/PROJECT_STATUS.md`, `wiki/TASKS.md`, `wiki/SESSION_HANDOFF.md`, `docs/REPORT.md`
+- 변경하지 않은 파일: `src/` 전체, `migrations/`, `Dockerfile`, `docker-compose.yml`, `deploy/`, `terraform/*.tf`, `terraform/terraform.tfvars.example`, `tests/`, `.github/`, `wiki/DECISIONS.md`, `wiki/HOME.md`, `wiki/PROJECT_GUIDELINE.md`, `wiki/TEST_PLAN.md`, `demo.db`
+- 실행한 명령: `git status`, `git status --ignored -s`, `git diff --check`, `ls -la terraform/`, `.venv/bin/pytest -q tests/test_ncp_infra_and_deploy.py tests/test_deployment_and_governance.py`
+- 테스트와 실제 결과: `tests/test_ncp_infra_and_deploy.py` + `tests/test_deployment_and_governance.py` **15 passed** (오프라인 정적·거버넌스 검증). `git diff --check` 오류 없음.
+- 실패한 테스트: 없음.
 - 발견한 문제:
-  1. `deploy/.env.example` 하트비트 제공자 주석 `generic` ≠ enum `generic_webhook`(동작 영향 없음, 미수정).
-- 해결한 문제: 깨끗한 VM 최초 기동 시 스키마 미생성 문제(`migrate` 서비스), 루트 `.env.example`이 T07~T10 설정을 누락하던 문제, 배포 인프라 코드 부재(Terraform 템플릿), 표준 Wiki 문서 부재, `deploy/.env.example` 공개 테스트 벡터 키 제거(Fail-Closed 보장), DR 복구 런북 내 `--no-deps` 명시를 통한 의존 서비스 선행 기동 방지.
-- 아직 모르는 점: Terraform 템플릿의 실제 `terraform validate`/`plan` 통과 여부(바이너리 없음·네트워크 금지로 미검증), OCI 테넌시의 A1 Flex 용량 가용성, Docker 이미지 실제 빌드 및 `migrate` 컨테이너 실행 성공 여부(미검증), 라이브 PostgreSQL 30건 결과.
-- 결정이 필요한 항목: (1) `terraform plan/apply` 실행 시점·대상 테넌시, (2) HTTPS(443) 리버스 프록시 개방 여부 및 허용 CIDR, (3) T12 변경분 커밋 여부.
-- 현재 Git 상태 / 커밋: HEAD `c4ed1da`(T11). T12 변경은 작업 트리에만 존재(미스테이징·미커밋). `demo.db`는 미추적(`??`) 유지.
-- 다음 세션의 권장 첫 작업: `git status --short`/`git diff --stat`로 T12 변경 검토 → 사용자 승인 시 커밋 → 라이브 PostgreSQL(5432/5433) 환경에서 `pytest -q -m postgres` 실행 및 결과 기록.
-- 다음 세션에서 하지 말아야 할 작업: 승인 없는 `terraform apply/destroy`, `demo.db` 접근·삭제·스테이징, `.env`/`*.tfvars`/`*.tfstate` 커밋, 비밀 실제값의 문서·로그 기재, 기존 ADR 임의 변경, skip된 테스트를 통과로 보고.
+  1. 로컬 호스트(`darwin_arm64`)에 `terraform` CLI(`>= 1.11.0`)가 미설치 상태이며(`terraform/.terraform` 기존 프로바이더 캐시는 `linux_arm64`), NCP Object Storage 상태 버킷·Sub Account 키(`AWS_*`) 및 `terraform.tfvars`가 아직 준비되지 않았음.
+- 해결한 문제:
+  1. `Task N1-a` 확정: 주 저장 데이터가 공개 출처 스크랩 정보이며 비공개·민감·개인정보를 저장 대상으로 하지 않음을 전제로, 현 단계에서 KVM `g3` + `CB1` 유지 및 VM 블록 디스크 At-Rest 비암호화 위험 수용(대안 A)을 공식 문서화하고 RHV/LUKS 현 단계 미진행·완화 수단 대체 불가·비밀 분리 관리·암호화 재검토 보류 조건을 명시함.
+  2. `terraform/backend.hcl.example` 및 `wiki/OPERATIONS.md` §6.3에 KR 리전 Object Versioning 지원·과금 유의 및 Sub Account 최소 권한 범위(`ncp/prod/terraform.tfstate*`) 제한 가이드를 보강하고, 실환경 준비 전 `.tflock` 검증 미진행 및 첫 `apply` 전 완료 원칙을 문서화함.
+- 아직 모르는 점:
+  1. NCP KR 리전 Object Storage 콘솔에서 대상 버킷의 Object Versioning 지원 여부 및 실제 `.tflock` 조건부 쓰기(`If-None-Match`)·`DeleteObject` 호환성 결과(버킷·자격 증명 준비 후 `Task N1-b`에서 확인 필요).
+  2. 실계정 기준 `terraform plan`/`apply` 재현성, 3-VM 기동, `k6` 부하·페일오버 실측 및 SFTP 백업·복구 E2E 결과(`Task N2~N3` 이후).
+- 결정이 필요한 항목:
+  1. 이번 세션 1 문서 마감 커밋의 `origin/main` 푸시 여부.
+  2. `Task N1-b` 수행 시점: NCP 상태 전용 프라이빗 버킷 및 최소 권한 Sub Account 키·`terraform.tfvars`·`terraform` CLI(`>= 1.11.0`) 준비 시점.
+- 현재 Git 상태 / 커밋: 기준 커밋 `064d8ad`(GitHub Actions Run `#43659237482` 전 Job 통과) 위에서 세션 1 문서·예제 변경 6건을 커밋 완료(푸시 전); `terraform/backend.hcl`, `terraform/terraform.tfvars`, `.env`, 키 파일은 작업 트리에 미존재/미추적.
+- 다음 세션의 권장 첫 작업:
+  1. NCP 콘솔에서 상태 전용 프라이빗 Object Storage 버킷(`Public Access OFF`, KR 리전 버저닝 지원 여부 확인) 및 최소 권한(`ListBucket`, `GetObject`, `PutObject`, `DeleteObject` scoped to 상태 버킷/`ncp/prod/terraform.tfstate*`) Sub Account 키를 준비하고, 로컬에 `terraform/backend.hcl`·`terraform/terraform.tfvars`와 `terraform` CLI(`>= 1.11.0`)를 구성합니다.
+  2. `Task N1-b` 완료: `terraform -chdir=terraform init -backend-config=backend.hcl` 후 `terraform console` ↔ `terraform plan` 동시 실행으로 `.tflock` 생성·충돌 차단(`Error acquiring the state lock`)·해제(`DeleteObject`)를 검증합니다.
+  3. `Task N1-b` 통과 확인 후 `Task N2~N3`(`terraform plan/apply` 재현성 검증 및 3-VM 기동)로 진입합니다.
+- 다음 세션에서 하지 말아야 할 작업:
+  1. `Task N1-b`(`.tflock` 잠금 실환경 검증) 완료 전 `terraform apply` 실행.
+  2. `backend.hcl`, `*.tfvars`, `.env`, `*.pem`, `*.key` 등 자격 증명/상태 파일의 Git 스테이징·커밋·문서 기재.
+  3. 현 KVM `g3` + `CB1` 구성을 "암호화가 적용된 구성"으로 표현하거나, 비공개·민감·개인정보 수집 또는 암호화 요구 발생 시 대안 재검토 없이 배포 강행.
+  4. `use_lockfile = true` 임의 제거 또는 `admin_ssh_cidr = "0.0.0.0/0"` 허용.
