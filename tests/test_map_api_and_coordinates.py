@@ -589,6 +589,13 @@ async def test_dashboard_renders_risk_board_and_unlocated_events_panel(client: A
     assert "sanitizeHttpUrl(inc.article_url)" in html
     assert "sanitizeHttpUrl(art.url)" in html
 
+    # Task S-02: filter bar, cursor pagination, map focus, and single RISK_DOMAIN_RULES source
+    assert "const RISK_DOMAIN_RULES =" in html
+    assert 'id="incident-filter-bar"' in html
+    assert 'id="incident-load-more-btn"' in html
+    assert "focusIncidentOnMap" in html
+    assert "fetchIncidentsPage" in html
+
 
 def test_homonym_false_positives_strengthening_not_mapped_to_ganghwa() -> None:
     """Articles with verb '강화' (强化, nuclear deterrence strengthening) must not match Ganghwa island."""

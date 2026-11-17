@@ -153,6 +153,15 @@ _UNLOCATED_REGION_TOKENS: frozenset[str] = frozenset(
 
 DASHBOARD_RISK_BOARD_SAMPLE_LIMIT: int = 30
 
+RISK_DOMAIN_RULES: dict[str, Any] = {
+    "cyber_keywords": list(_CYBER_HACKING_KEYWORDS),
+    "financial_keywords": list(_FINANCIAL_SANCTIONS_KEYWORDS),
+    "civil_keywords": list(_CIVIL_DEFENSE_KEYWORDS),
+    "war_incident_types": sorted(_WAR_MILITARY_INCIDENT_TYPES),
+    "war_keywords": list(_WAR_MILITARY_KEYWORDS),
+    "labels": {entry["key"]: entry["label"] for entry in RISK_DOMAIN_CATALOG},
+}
+
 
 def _extract_value(item: Any, field: str, default: Any = None) -> Any:
     if isinstance(item, Mapping):
@@ -182,13 +191,15 @@ def classify_risk_domain(
     inc_type = (incident_type or "").strip().lower()
     haystack = f"{title or ''} {summary or ''}".lower()
 
-    if any(kw in haystack for kw in _CYBER_HACKING_KEYWORDS):
+    if any(kw in haystack for kw in RISK_DOMAIN_RULES["cyber_keywords"]):
         return _RISK_DOMAIN_BY_KEY["cyber_hacking"]
-    if any(kw in haystack for kw in _FINANCIAL_SANCTIONS_KEYWORDS):
+    if any(kw in haystack for kw in RISK_DOMAIN_RULES["financial_keywords"]):
         return _RISK_DOMAIN_BY_KEY["financial_sanctions"]
-    if inc_type == "evacuation" or any(kw in haystack for kw in _CIVIL_DEFENSE_KEYWORDS):
+    if inc_type == "evacuation" or any(kw in haystack for kw in RISK_DOMAIN_RULES["civil_keywords"]):
         return _RISK_DOMAIN_BY_KEY["civil_defense"]
-    if inc_type in _WAR_MILITARY_INCIDENT_TYPES or any(kw in haystack for kw in _WAR_MILITARY_KEYWORDS):
+    if inc_type in RISK_DOMAIN_RULES["war_incident_types"] or any(
+        kw in haystack for kw in RISK_DOMAIN_RULES["war_keywords"]
+    ):
         return _RISK_DOMAIN_BY_KEY["war_military"]
     return _RISK_DOMAIN_BY_KEY["diplomatic_general"]
 
@@ -363,7 +374,7 @@ def render_dashboard(
 ) -> HTMLResponse:
     """Render the Situation Room live operations dashboard."""
     system_status = get_system_status_telemetry(session)
-    incidents, _, _ = list_incidents_paginated(
+    incidents, next_cursor, has_more = list_incidents_paginated(
         session, limit=DASHBOARD_RISK_BOARD_SAMPLE_LIMIT
     )
     sources = list_sources_with_freshness(session)
@@ -378,9 +389,12 @@ def render_dashboard(
         context={
             "system_status": system_status,
             "incidents": incidents,
+            "incidents_next_cursor": next_cursor,
+            "incidents_has_more": has_more,
             "sources": sources,
             "alert_summary": alert_summary,
             "risk_board": risk_board,
+            "risk_domain_rules": RISK_DOMAIN_RULES,
         },
     )
 

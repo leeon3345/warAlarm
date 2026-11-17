@@ -969,3 +969,102 @@ async def test_risk_indicator_board_summarizes_domains_and_region_percentages(cl
     assert "서울/수도권" in html
 
 
+@pytest.mark.anyio
+async def test_risk_domain_classification_python_and_js_rules_consistency(client):
+    """Dashboard JS classifyRiskDomainJs must share the single RISK_DOMAIN_RULES payload from Python."""
+    import json
+    import re
+    from war_alarm.web.router import RISK_DOMAIN_RULES, classify_risk_domain
+
+    resp = await client.get("/")
+    assert resp.status_code == 200
+    html = resp.text
+
+    m = re.search(r"const RISK_DOMAIN_RULES = (\{.*?\});", html)
+    assert m is not None, "RISK_DOMAIN_RULES JSON payload not found in dashboard HTML"
+    injected_rules = json.loads(m.group(1))
+    assert injected_rules == RISK_DOMAIN_RULES
+
+    # Guard against divergence: JS must consume RISK_DOMAIN_RULES rather than inline duplicate keyword lists
+    assert "rules.cyber_keywords" in html
+    assert "rules.financial_keywords" in html
+    assert "rules.civil_keywords" in html
+    assert "rules.war_incident_types" in html
+    assert "rules.war_keywords" in html
+
+    cases = [
+        ("border_clash", "서해 NLL 인근 GPS 교란 신호 탐지", "", "사이버·해킹·전자전"),
+        ("general_alert", "라자루스 해킹 조직 가상자산 탈취", "", "사이버·해킹·전자전"),
+        ("general_alert", "대북 금융제재 및 자산 동결 조치", "", "금융·제재·경제안보"),
+        ("general_alert", "바이낸스 관련 제재 위반 조사", "", "금융·제재·경제안보"),
+        ("evacuation", "연평도 주민 대피령 발령", "", "민방위·주민대피"),
+        ("missile", "동해 탄도미사일 발사 포착", "", "전쟁·군사 위협"),
+        ("military_talks", "남북 장성급 군사회담 개최", "", "외교·군사회담·기타 안보"),
+    ]
+    for inc_type, title, summary, expected_label in cases:
+        assert classify_risk_domain(inc_type, title, summary)["label"] == expected_label
+
+
+@pytest.mark.anyio
+async def test_dashboard_incident_filter_bar_cursor_pagination_and_map_focus(client, session_factory):
+    """Task S-02: Verify SSR filter bar, cursor pagination controls (>30 rows), and map focus buttons."""
+    import re
+
+    now = utc_now()
+    with session_factory() as session:
+        for i in range(35):
+            ts = now - timedelta(minutes=i * 5)
+            session.add(
+                Incident(
+                    representative_title=f"Paginated Crisis #{i:02d}",
+                    summary=f"Summary for crisis #{i:02d}",
+                    incident_type="missile" if i % 2 == 0 else "general_alert",
+                    region=None if i == 0 else "동해",
+                    severity=SeverityLevel.HIGH if i % 2 == 0 else SeverityLevel.CAUTION,
+                    verification_status=VerificationStatus.OFFICIAL_CONFIRMED,
+                    status=IncidentStatus.ACTIVE,
+                    first_observed_at=ts,
+                    last_observed_at=ts,
+                    event_time=ts,
+                    created_at=ts,
+                    updated_at=ts,
+                )
+            )
+        session.commit()
+
+    resp = await client.get("/")
+    assert resp.status_code == 200
+    html = resp.text
+
+    # Filter bar controls
+    assert 'id="incident-filter-bar"' in html
+    assert 'id="filter-severity"' in html
+    assert 'id="filter-verification"' in html
+    assert 'id="filter-action"' in html
+    assert 'id="filter-region"' in html
+    assert 'id="incident-filter-apply"' in html
+    assert 'id="incident-filter-reset"' in html
+    assert 'id="incident-feed-list"' in html
+    assert 'id="incident-feed-counter"' in html
+    assert "총 30건 표시" in html
+
+    # Map focus buttons appear for located incidents (e.g. 동해)
+    assert 'class="incident-map-focus-btn"' in html
+    assert 'data-region="동해"' in html
+
+    # Pagination button is visible (not hidden) with non-empty data-next-cursor
+    m_btn = re.search(r'<button[^>]*id="incident-load-more-btn"[^>]*>', html, re.S)
+    assert m_btn is not None
+    btn_tag = m_btn.group(0)
+    assert "hidden" not in btn_tag
+    m_cursor = re.search(r'data-next-cursor="([^"]+)"', btn_tag)
+    assert m_cursor is not None and m_cursor.group(1), f"Expected non-empty cursor in {btn_tag}"
+
+    # Verify extracted cursor works against GET /api/v1/incidents to load remaining 5 items
+    page2_resp = await client.get(f"/api/v1/incidents?limit=30&cursor={m_cursor.group(1)}")
+    assert page2_resp.status_code == 200
+    page2 = page2_resp.json()
+    assert len(page2["items"]) == 5
+    assert page2["has_more"] is False
+
+

@@ -649,6 +649,116 @@
     color: var(--text-muted);
     padding: 0.35rem 0;
   }
+
+  /* Task S-02: Live Incidents Multi-Axis Filter Bar, Cursor Pagination & Map Focus */
+  .incident-filter-bar {
+    background-color: rgba(15, 23, 42, 0.72);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .incident-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto auto;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  @media (max-width: 960px) {
+    .incident-filter-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 560px) {
+    .incident-filter-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .incident-filter-control {
+    width: 100%;
+    padding: 0.42rem 0.55rem;
+    font-size: 0.8rem;
+    color: var(--text-main);
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    font-family: inherit;
+  }
+
+  .incident-filter-control:focus {
+    outline: none;
+    border-color: #60a5fa;
+  }
+
+  .incident-btn {
+    padding: 0.42rem 0.75rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #fff;
+    background-color: #2563eb;
+    border: 1px solid #3b82f6;
+    border-radius: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .incident-btn:hover:not(:disabled) {
+    background-color: #1d4ed8;
+  }
+
+  .incident-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .incident-btn-secondary {
+    background-color: var(--surface-card);
+    border-color: var(--border-color);
+    color: #cbd5e1;
+  }
+
+  .incident-btn-secondary:hover:not(:disabled) {
+    background-color: var(--surface-hover);
+  }
+
+  .incident-map-focus-btn {
+    padding: 0.14rem 0.48rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #93c5fd;
+    background-color: rgba(59, 130, 246, 0.14);
+    border: 1px solid rgba(59, 130, 246, 0.45);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .incident-map-focus-btn:hover {
+    background-color: rgba(59, 130, 246, 0.28);
+  }
+
+  .incident-pagination-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 0.75rem;
+  }
+
+  .incident-pagination-status {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .incident-feed-empty {
+    padding: 1.5rem;
+    text-align: center;
+    color: var(--text-muted);
+  }
 </style>
 
 <!-- Risk Indicator Summary Alert Board -->
@@ -832,9 +942,50 @@
     <div class="card">
       <div class="card-header">
         <h2 class="card-title">실시간 위기 사건 (Live Incidents)</h2>
-        <span style="font-size:0.85rem;color:var(--text-muted);">총 {{ incidents|length }}건 표시</span>
+        <span id="incident-feed-counter" style="font-size:0.85rem;color:var(--text-muted);">총 {{ incidents|length }}건 표시</span>
       </div>
 
+      <form id="incident-filter-bar" class="incident-filter-bar" aria-label="위기 사건 다축 필터">
+        <div class="incident-filter-grid">
+          <select id="filter-severity" name="severity" class="incident-filter-control" aria-label="심각도 필터">
+            <option value="">전체 심각도</option>
+            <option value="critical">CRITICAL</option>
+            <option value="high">HIGH</option>
+            <option value="caution">CAUTION</option>
+            <option value="info">INFO</option>
+          </select>
+
+          <select id="filter-verification" name="verification" class="incident-filter-control" aria-label="검증 상태 필터">
+            <option value="">전체 검증 상태</option>
+            <option value="official_confirmed">공식확인</option>
+            <option value="multi_source_confirmed">다중출처</option>
+            <option value="single_source">단일출처</option>
+            <option value="unverified">미검증</option>
+          </select>
+
+          <select id="filter-action" name="action" class="incident-filter-control" aria-label="조치 필터">
+            <option value="">전체 조치</option>
+            <option value="urgent_alert">긴급발송</option>
+            <option value="standard_alert">일반발송</option>
+            <option value="operator_review">운영자검토</option>
+            <option value="log_only">기록전용</option>
+          </select>
+
+          <input
+            type="text"
+            id="filter-region"
+            name="region"
+            class="incident-filter-control"
+            placeholder="권역 필터 (예: 동해, 평양)"
+            aria-label="권역 필터"
+          />
+
+          <button type="submit" id="incident-filter-apply" class="incident-btn">필터 적용</button>
+          <button type="button" id="incident-filter-reset" class="incident-btn incident-btn-secondary">초기화</button>
+        </div>
+      </form>
+
+      <div id="incident-feed-list">
       {% if incidents %}
         {% for inc in incidents %}
           <div class="incident-item">
@@ -889,14 +1040,34 @@
               <span>유형: {{ inc.incident_type }}</span>
               <span>수합 출처: {{ inc.sources_count }}개</span>
               <span>최종 관측: {{ inc.last_observed_at }}</span>
+              {% if inc.region and inc.region not in ['미지정', '위치 미상', '전국/미지정', '__global_unassigned__'] %}
+                <button
+                  type="button"
+                  class="incident-map-focus-btn"
+                  data-incident-id="{{ inc.id }}"
+                  data-region="{{ inc.region }}"
+                >지도에서 보기</button>
+              {% endif %}
             </div>
           </div>
         {% endfor %}
       {% else %}
-        <p style="padding:1.5rem;text-align:center;color:var(--text-muted);">
+        <p class="incident-feed-empty">
           현재 감지된 위기 사건이 없습니다.
         </p>
       {% endif %}
+      </div>
+
+      <div id="incident-pagination-bar" class="incident-pagination-bar">
+        <button
+          type="button"
+          id="incident-load-more-btn"
+          class="incident-btn incident-load-more-btn"
+          data-next-cursor="{{ incidents_next_cursor or '' }}"
+          {% if not incidents_has_more %}hidden{% endif %}
+        >더 보기</button>
+        <span id="incident-pagination-status" class="incident-pagination-status"></span>
+      </div>
     </div>
   </section>
 
@@ -988,6 +1159,8 @@
 ></script>
 <script>
   (function initKoreanPeninsulaCrisisMap() {
+    const RISK_DOMAIN_RULES = {{ (risk_domain_rules | default({})) | tojson }};
+
     function escapeHtml(raw) {
       if (!raw) return "";
       return String(raw)
@@ -1146,38 +1319,24 @@
 
     function classifyRiskDomainJs(inc) {
       const incType = String(inc.incident_type || "").trim().toLowerCase();
-      const haystack = (String(inc.title || "") + " " + String(inc.summary || "")).toLowerCase();
-      const cyberKeywords = [
-        "해킹", "사이버", "랜섬웨어", "악성코드", "디도스", "ddos", "라자루스", "lazarus",
-        "김수키", "kimsuky", "안다리엘", "암호화폐 탈취", "가상자산 탈취", "전산망",
-        "gps 교란", "전파 교란", "전파교란", "gps jamming", "cyber", "hacking"
-      ];
-      const financialKeywords = [
-        "금융", "대북제재", "대북 제재", "경제제재", "독자제재", "자금세탁",
-        "세컨더리 보이콧", "자산 동결", "자산동결", "외화벌이", "불법 환적",
-        "밀수", "환율", "금융시장", "바이낸스", "제재 위반", "sanctions",
-        "money laundering", "financial"
-      ];
-      const civilKeywords = ["대피령", "방공호", "주민 대피", "민방위"];
-      const warTypes = new Set([
-        "air_raid", "missile", "satellite_launch", "border_clash",
-        "nuclear_cbrn", "force_protection", "military_exercise", "crisis_air", "military_action"
-      ]);
-      const warKeywords = ["교전", "포격", "탄도미사일", "순항미사일", "공습", "무력 도발", "핵실험", "전쟁", "warfare"];
+      const haystack = (String(inc.title || inc.representative_title || "") + " " + String(inc.summary || "")).toLowerCase();
+      const rules = RISK_DOMAIN_RULES || {};
+      const labels = rules.labels || {};
+      const warTypes = new Set(rules.war_incident_types || []);
 
-      if (cyberKeywords.some((kw) => haystack.includes(kw))) {
-        return "사이버·해킹·전자전";
+      if ((rules.cyber_keywords || []).some((kw) => haystack.includes(kw))) {
+        return labels.cyber_hacking || "사이버·해킹·전자전";
       }
-      if (financialKeywords.some((kw) => haystack.includes(kw))) {
-        return "금융·제재·경제안보";
+      if ((rules.financial_keywords || []).some((kw) => haystack.includes(kw))) {
+        return labels.financial_sanctions || "금융·제재·경제안보";
       }
-      if (incType === "evacuation" || civilKeywords.some((kw) => haystack.includes(kw))) {
-        return "민방위·주민대피";
+      if (incType === "evacuation" || (rules.civil_keywords || []).some((kw) => haystack.includes(kw))) {
+        return labels.civil_defense || "민방위·주민대피";
       }
-      if (warTypes.has(incType) || warKeywords.some((kw) => haystack.includes(kw))) {
-        return "전쟁·군사 위협";
+      if (warTypes.has(incType) || (rules.war_keywords || []).some((kw) => haystack.includes(kw))) {
+        return labels.war_military || "전쟁·군사 위협";
       }
-      return "외교·군사회담·기타 안보";
+      return labels.diplomatic_general || "외교·군사회담·기타 안보";
     }
 
     function renderUnlocatedEvents(unlocated, totalMapAlertCount, retentionDays) {
@@ -1247,9 +1406,214 @@
       }).join("");
     }
 
+    function buildIncidentFeedItemHtml(inc) {
+      const sev = String(inc.severity || "info").toLowerCase();
+      const sevBadgeClass =
+        sev === "critical"
+          ? "badge-crit"
+          : sev === "high"
+          ? "badge-high"
+          : sev === "caution"
+          ? "badge-caut"
+          : "badge-info";
+      const sevLabel = sev.toUpperCase();
+
+      const ver = String(inc.verification_status || "unverified").toLowerCase();
+      const verMap = {
+        official_confirmed: ["badge-official", "공식확인"],
+        multi_source_confirmed: ["badge-multi", "다중출처"],
+        single_source: ["badge-single", "단일출처"],
+        unverified: ["badge-unverified", "미검증"],
+      };
+      const verTuple = verMap[ver] || verMap.unverified;
+
+      const action = String(inc.latest_action || "").toLowerCase();
+      const actionMap = {
+        urgent_alert: ["badge-urgent", "긴급발송"],
+        standard_alert: ["badge-standard", "일반발송"],
+        operator_review: ["badge-review", "운영자검토"],
+        log_only: ["badge-log", "기록전용"],
+      };
+      const actionTuple = actionMap[action] || null;
+      const actionBadge = actionTuple
+        ? '<span class="badge ' + actionTuple[0] + '">' + actionTuple[1] + '</span>'
+        : "";
+
+      const rawRegion = String(inc.region || "").trim();
+      const unlocatedTokens = new Set(["", "미지정", "위치 미상", "전국/미지정", "__global_unassigned__"]);
+      const canFocusMap = rawRegion && !unlocatedTokens.has(rawRegion);
+      const focusBtnHtml = canFocusMap
+        ? '<button type="button" class="incident-map-focus-btn" data-incident-id="' + escapeHtml(inc.id) + '" data-region="' + escapeHtml(rawRegion) + '">지도에서 보기</button>'
+        : "";
+
+      const detailHref = "/incidents/" + encodeURIComponent(inc.id);
+      const summaryHtml = inc.summary
+        ? '<p style="font-size:0.875rem;color:#cbd5e1;margin-bottom:0.4rem;">' + escapeHtml(inc.summary) + '</p>'
+        : "";
+
+      return (
+        '<div class="incident-item">' +
+          '<div class="incident-title-row">' +
+            '<a href="' + detailHref + '" class="incident-title">[' + escapeHtml(inc.id) + '] ' + escapeHtml(inc.representative_title || "") + '</a>' +
+            '<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">' +
+              '<span class="badge ' + sevBadgeClass + '">' + escapeHtml(sevLabel) + '</span>' +
+              '<span class="badge ' + verTuple[0] + '">' + verTuple[1] + '</span>' +
+              actionBadge +
+            '</div>' +
+          '</div>' +
+          summaryHtml +
+          '<div class="incident-meta">' +
+            '<span>권역: <strong>' + escapeHtml(rawRegion || "전국/미지정") + '</strong></span>' +
+            '<span>유형: ' + escapeHtml(inc.incident_type || "") + '</span>' +
+            '<span>수합 출처: ' + escapeHtml(inc.sources_count ?? 0) + '개</span>' +
+            '<span>최종 관측: ' + escapeHtml(inc.last_observed_at || "") + '</span>' +
+            focusBtnHtml +
+          '</div>' +
+        '</div>'
+      );
+    }
+
     document.addEventListener("DOMContentLoaded", async () => {
       const mapEl = document.getElementById("situation-map");
       const counterEl = document.getElementById("map-incident-counter");
+      const markersByIncidentId = new Map();
+      const markersByRegion = new Map();
+      let activeMap = null;
+
+      function focusIncidentOnMap(incidentId, region) {
+        const statusEl = document.getElementById("incident-pagination-status");
+        const marker =
+          markersByIncidentId.get(String(incidentId || "")) ||
+          markersByRegion.get(String(region || "").trim());
+        if (!marker || !activeMap) {
+          if (statusEl) {
+            statusEl.textContent = "해당 사건은 현재 지도 표시 대상에 포함되어 있지 않습니다.";
+          }
+          return;
+        }
+        if (mapEl && typeof mapEl.scrollIntoView === "function") {
+          mapEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        if (typeof activeMap.setView === "function" && typeof marker.getLatLng === "function") {
+          const currentZoom = typeof activeMap.getZoom === "function" ? activeMap.getZoom() : 7;
+          activeMap.setView(marker.getLatLng(), Math.max(currentZoom, 9), { animate: true });
+        }
+        if (typeof marker.openPopup === "function") {
+          marker.openPopup();
+        }
+        if (statusEl) {
+          statusEl.textContent = "";
+        }
+      }
+
+      // Task S-02: Incident Feed Multi-Axis Filtering, Cursor Pagination & Map Focus
+      const filterForm = document.getElementById("incident-filter-bar");
+      const filterSeverityEl = document.getElementById("filter-severity");
+      const filterVerificationEl = document.getElementById("filter-verification");
+      const filterActionEl = document.getElementById("filter-action");
+      const filterRegionEl = document.getElementById("filter-region");
+      const filterApplyBtn = document.getElementById("incident-filter-apply");
+      const filterResetBtn = document.getElementById("incident-filter-reset");
+      const feedListEl = document.getElementById("incident-feed-list");
+      const feedCounterEl = document.getElementById("incident-feed-counter");
+      const loadMoreBtn = document.getElementById("incident-load-more-btn");
+      const paginationStatusEl = document.getElementById("incident-pagination-status");
+
+      async function fetchIncidentsPage({ append }) {
+        if (!feedListEl) return;
+        const params = new URLSearchParams({ limit: "30" });
+        if (filterSeverityEl && filterSeverityEl.value) {
+          params.set("severity", filterSeverityEl.value);
+        }
+        if (filterVerificationEl && filterVerificationEl.value) {
+          params.set("verification", filterVerificationEl.value);
+        }
+        if (filterActionEl && filterActionEl.value) {
+          params.set("action", filterActionEl.value);
+        }
+        if (filterRegionEl && filterRegionEl.value.trim()) {
+          params.set("region", filterRegionEl.value.trim());
+        }
+        if (append && loadMoreBtn && loadMoreBtn.dataset.nextCursor) {
+          params.set("cursor", loadMoreBtn.dataset.nextCursor);
+        }
+
+        if (filterApplyBtn) filterApplyBtn.disabled = true;
+        if (loadMoreBtn) loadMoreBtn.disabled = true;
+        if (paginationStatusEl) paginationStatusEl.textContent = "불러오는 중...";
+
+        try {
+          const resp = await fetch("/api/v1/incidents?" + params.toString());
+          if (!resp.ok) {
+            if (paginationStatusEl) {
+              paginationStatusEl.textContent = "사건 목록 조회 실패 (HTTP " + resp.status + ")";
+            }
+            return;
+          }
+          const data = await resp.json();
+          const items = Array.isArray(data.items) ? data.items : [];
+          const renderedHtml = items.map(buildIncidentFeedItemHtml).join("");
+
+          if (append) {
+            const emptyEl = feedListEl.querySelector(".incident-feed-empty");
+            if (emptyEl) emptyEl.remove();
+            if (renderedHtml) {
+              feedListEl.insertAdjacentHTML("beforeend", renderedHtml);
+            }
+          } else {
+            feedListEl.innerHTML = renderedHtml || '<p class="incident-feed-empty">조건에 맞는 위기 사건이 없습니다.</p>';
+          }
+
+          if (feedCounterEl) {
+            const totalShown = feedListEl.querySelectorAll(".incident-item").length;
+            feedCounterEl.textContent = "총 " + totalShown + "건 표시";
+          }
+          if (loadMoreBtn) {
+            loadMoreBtn.dataset.nextCursor = data.next_cursor || "";
+            loadMoreBtn.hidden = !data.has_more;
+          }
+          if (paginationStatusEl) {
+            paginationStatusEl.textContent = !data.has_more && append ? "더 이상 불러올 사건이 없습니다." : "";
+          }
+        } catch (err) {
+          console.warn("Failed to load filtered incidents:", err);
+          if (paginationStatusEl) {
+            paginationStatusEl.textContent = "사건 목록을 불러오는 중 오류가 발생했습니다.";
+          }
+        } finally {
+          if (filterApplyBtn) filterApplyBtn.disabled = false;
+          if (loadMoreBtn) loadMoreBtn.disabled = false;
+        }
+      }
+
+      if (filterForm) {
+        filterForm.addEventListener("submit", (evt) => {
+          evt.preventDefault();
+          fetchIncidentsPage({ append: false });
+        });
+      }
+      if (filterResetBtn) {
+        filterResetBtn.addEventListener("click", () => {
+          if (filterSeverityEl) filterSeverityEl.value = "";
+          if (filterVerificationEl) filterVerificationEl.value = "";
+          if (filterActionEl) filterActionEl.value = "";
+          if (filterRegionEl) filterRegionEl.value = "";
+          fetchIncidentsPage({ append: false });
+        });
+      }
+      if (loadMoreBtn) {
+        loadMoreBtn.addEventListener("click", () => {
+          fetchIncidentsPage({ append: true });
+        });
+      }
+      if (feedListEl) {
+        feedListEl.addEventListener("click", (evt) => {
+          const btn = evt.target && evt.target.closest ? evt.target.closest(".incident-map-focus-btn") : null;
+          if (!btn) return;
+          focusIncidentOnMap(btn.getAttribute("data-incident-id"), btn.getAttribute("data-region"));
+        });
+      }
+
       if (!mapEl || typeof L === "undefined") return;
 
       const map = L.map("situation-map", {
@@ -1258,6 +1622,7 @@
         minZoom: 5,
         maxZoom: 14,
       });
+      activeMap = map;
 
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -1276,6 +1641,8 @@
           const unlocated = Array.isArray(payload.unlocated_events) ? payload.unlocated_events : [];
 
           markerLayer.clearLayers();
+          markersByIncidentId.clear();
+          markersByRegion.clear();
           items.forEach((inc) => {
             if (typeof inc.latitude !== "number" || typeof inc.longitude !== "number") return;
             const sev = (inc.severity || "caution").toLowerCase();
@@ -1304,6 +1671,11 @@
             marker.bindTooltip(tooltipHtml, { direction: "top", offset: [0, -precisionMeta.iconAnchor[1]] });
             marker.bindPopup(buildPopupCardHtml(inc));
             marker.addTo(markerLayer);
+
+            markersByIncidentId.set(String(inc.incident_id), marker);
+            if (inc.region && !markersByRegion.has(inc.region)) {
+              markersByRegion.set(inc.region, marker);
+            }
           });
 
           if (counterEl) {
