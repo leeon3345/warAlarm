@@ -390,7 +390,399 @@
   .popup-link:hover {
     text-decoration: underline;
   }
+
+  /* Risk Indicator Summary Board */
+  .risk-board-header-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .risk-disclaimer-badge {
+    display: inline-block;
+    padding: 0.16rem 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    border-radius: 4px;
+    background-color: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+  }
+
+  .risk-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  @media (max-width: 1024px) {
+    .risk-kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .risk-kpi-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .risk-kpi-tile {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0.75rem 0.85rem;
+  }
+
+  .risk-kpi-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 0.35rem;
+  }
+
+  .risk-kpi-value {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  .risk-kpi-sub {
+    font-size: 0.74rem;
+    color: #cbd5e1;
+    margin-top: 0.3rem;
+    line-height: 1.35;
+  }
+
+  .risk-breakdown-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  @media (max-width: 960px) {
+    .risk-breakdown-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .risk-subpanel {
+    background-color: rgba(15, 23, 42, 0.55);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0.85rem 0.95rem;
+  }
+
+  .risk-subpanel-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #f8fafc;
+    margin-bottom: 0.65rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .risk-row {
+    margin-bottom: 0.6rem;
+  }
+
+  .risk-row:last-child {
+    margin-bottom: 0;
+  }
+
+  .risk-row-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    margin-bottom: 0.22rem;
+  }
+
+  .risk-row-name {
+    color: #f1f5f9;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .risk-row-metric {
+    color: #e2e8f0;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .risk-row-desc {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 0.25rem;
+  }
+
+  .risk-bar-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background-color: #1e293b;
+    overflow: hidden;
+  }
+
+  .risk-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #38bdf8 0%, #f97316 100%);
+  }
+
+  .risk-bar-fill-domain {
+    background: linear-gradient(90deg, #3b82f6 0%, #ef4444 100%);
+  }
+
+  .risk-domain-tag {
+    display: inline-block;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    background-color: rgba(59, 130, 246, 0.18);
+    color: #93c5fd;
+    border: 1px solid rgba(59, 130, 246, 0.45);
+  }
+
+  /* Task S-01: Unlocated Security Events Panel */
+  .unlocated-events-panel {
+    margin-top: 0.9rem;
+    background-color: rgba(15, 23, 42, 0.68);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0.85rem 0.95rem;
+  }
+
+  .unlocated-events-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.65rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .unlocated-events-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #f8fafc;
+  }
+
+  .unlocated-events-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 0.65rem;
+  }
+
+  .unlocated-event-item {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0.7rem 0.8rem;
+  }
+
+  .unlocated-event-badges {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.4rem;
+  }
+
+  .unlocated-domain-badge {
+    display: inline-block;
+    padding: 0.12rem 0.42rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    border-radius: 4px;
+    background-color: rgba(148, 163, 184, 0.16);
+    color: #e2e8f0;
+    border: 1px solid #475569;
+  }
+
+  .unlocated-event-title {
+    display: block;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #fff;
+    text-decoration: none;
+    margin-bottom: 0.3rem;
+  }
+
+  .unlocated-event-title:hover {
+    text-decoration: underline;
+    color: #93c5fd;
+  }
+
+  .unlocated-event-summary {
+    font-size: 0.76rem;
+    color: #cbd5e1;
+    margin-bottom: 0.35rem;
+    line-height: 1.35;
+  }
+
+  .unlocated-event-meta {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .unlocated-events-empty {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    padding: 0.35rem 0;
+  }
 </style>
+
+<!-- Risk Indicator Summary Alert Board -->
+<section id="risk-indicator-board" class="card" aria-label="위험 지표 요약 알림 보드">
+  <div class="card-header">
+    <h2 class="card-title">위험 지표 요약 알림 보드 (Risk Indicator Summary)</h2>
+    <div class="risk-board-header-meta">
+      <span class="risk-disclaimer-badge">관측 사건 기반 통계 지표 (발발 확률 예측 아님)</span>
+      <span><strong>최근 활성·갱신 사건 최대 {{ risk_board.sample_limit|default(30) }}건 표본 기준</strong> (현재 {{ risk_board.total_count|default(0) }}건 집계 · 전체 7일 누적 집계 아님)</span>
+    </div>
+  </div>
+
+  <div class="risk-kpi-grid">
+    <div class="risk-kpi-tile">
+      <div class="risk-kpi-label">최고 경보 등급 &amp; 경보급 비중</div>
+      <div class="risk-kpi-value">
+        {% if risk_board.highest_severity == 'CRITICAL' %}
+          <span class="badge badge-crit">CRITICAL</span>
+        {% elif risk_board.highest_severity == 'HIGH' %}
+          <span class="badge badge-high">HIGH</span>
+        {% elif risk_board.highest_severity == 'CAUTION' %}
+          <span class="badge badge-caut">CAUTION</span>
+        {% elif risk_board.highest_severity == 'INFO' %}
+          <span class="badge badge-info">INFO</span>
+        {% else %}
+          <span class="badge badge-log">NONE</span>
+        {% endif %}
+        <span>{{ risk_board.alert_grade_pct|default(0.0) }}%</span>
+      </div>
+      <div class="risk-kpi-sub">
+        경보급 {{ risk_board.alert_grade_count|default(0) }}/{{ risk_board.total_count|default(0) }}건
+        (CRIT {{ risk_board.severity_counts.critical|default(0) }} · HIGH {{ risk_board.severity_counts.high|default(0) }} · CAUT {{ risk_board.severity_counts.caution|default(0) }} · INFO {{ risk_board.severity_counts.info|default(0) }})
+      </div>
+    </div>
+
+    <div class="risk-kpi-tile">
+      <div class="risk-kpi-label">출처 검증률 (공식·다중출처)</div>
+      <div class="risk-kpi-value">{{ risk_board.verified_pct|default(0.0) }}%</div>
+      <div class="risk-kpi-sub">
+        공식확인 또는 복수 출처 교차 확인 {{ risk_board.verified_count|default(0) }}/{{ risk_board.total_count|default(0) }}건
+      </div>
+    </div>
+
+    <div class="risk-kpi-tile">
+      <div class="risk-kpi-label">위치 특정 vs 위치 미상 비중</div>
+      <div class="risk-kpi-value">
+        <span>특정 {{ risk_board.located_pct|default(0.0) }}%</span>
+        <span style="color:var(--text-muted);font-size:0.85rem;">/ 미상 {{ risk_board.unlocated_pct|default(0.0) }}%</span>
+      </div>
+      <div class="risk-kpi-sub">
+        위치 특정 {{ risk_board.located_count|default(0) }}건 · 위치 미상/미지정 {{ risk_board.unlocated_count|default(0) }}건
+      </div>
+    </div>
+
+    <div class="risk-kpi-tile">
+      <div class="risk-kpi-label">최다 위험 분야 &amp; 집중 위치</div>
+      <div class="risk-kpi-value" style="font-size:0.98rem;">
+        <span>{{ risk_board.top_domain.label|default('관측 없음') }}</span>
+        <span style="color:#7dd3fc;">{{ risk_board.top_domain.pct|default(0.0) }}%</span>
+      </div>
+      <div class="risk-kpi-sub">
+        집중 위치: <strong>{{ risk_board.top_region.region|default('관측 없음') }}</strong> ({{ risk_board.top_region.pct|default(0.0) }}%, {{ risk_board.top_region.count|default(0) }}건)
+      </div>
+    </div>
+  </div>
+
+  <div class="risk-breakdown-grid">
+    <div id="risk-domain-breakdown" class="risk-subpanel">
+      <div class="risk-subpanel-title">
+        <span>위험 분야별 분포 (전쟁·해킹·금융 등)</span>
+        <span style="font-size:0.74rem;color:var(--text-muted);">건수 / 표본 대비 비율</span>
+      </div>
+      {% for dom in risk_board.domains %}
+        <div class="risk-row">
+          <div class="risk-row-header">
+            <span class="risk-row-name">
+              <span>{{ dom.label }}</span>
+              {% if dom.count > 0 %}
+                {% if dom.highest_severity == 'CRITICAL' %}
+                  <span class="badge badge-crit" style="font-size:0.65rem;padding:0.08rem 0.35rem;">CRITICAL</span>
+                {% elif dom.highest_severity == 'HIGH' %}
+                  <span class="badge badge-high" style="font-size:0.65rem;padding:0.08rem 0.35rem;">HIGH</span>
+                {% elif dom.highest_severity == 'CAUTION' %}
+                  <span class="badge badge-caut" style="font-size:0.65rem;padding:0.08rem 0.35rem;">CAUTION</span>
+                {% else %}
+                  <span class="badge badge-info" style="font-size:0.65rem;padding:0.08rem 0.35rem;">INFO</span>
+                {% endif %}
+              {% endif %}
+            </span>
+            <span class="risk-row-metric">{{ dom.count }}건 ({{ dom.pct }}%)</span>
+          </div>
+          <div class="risk-row-desc">{{ dom.description }}</div>
+          <div class="risk-bar-track">
+            <div class="risk-bar-fill risk-bar-fill-domain" style="width: {{ dom.pct }}%;"></div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div id="risk-region-breakdown" class="risk-subpanel">
+      <div class="risk-subpanel-title">
+        <span>위치(권역)별 위험 집중도 (어느 위치에 몇 %)</span>
+        <span style="font-size:0.74rem;color:var(--text-muted);">표본 내 위치별 비중</span>
+      </div>
+      {% if risk_board.regions %}
+        {% for reg in risk_board.regions %}
+          <div class="risk-row">
+            <div class="risk-row-header">
+              <span class="risk-row-name">
+                <span>{{ reg.region }}</span>
+                <span class="risk-domain-tag">{{ reg.dominant_domain_label }}</span>
+                {% if reg.highest_severity == 'CRITICAL' %}
+                  <span class="badge badge-crit" style="font-size:0.65rem;padding:0.08rem 0.35rem;">CRITICAL</span>
+                {% elif reg.highest_severity == 'HIGH' %}
+                  <span class="badge badge-high" style="font-size:0.65rem;padding:0.08rem 0.35rem;">HIGH</span>
+                {% elif reg.highest_severity == 'CAUTION' %}
+                  <span class="badge badge-caut" style="font-size:0.65rem;padding:0.08rem 0.35rem;">CAUTION</span>
+                {% else %}
+                  <span class="badge badge-info" style="font-size:0.65rem;padding:0.08rem 0.35rem;">INFO</span>
+                {% endif %}
+              </span>
+              <span class="risk-row-metric">{{ reg.count }}건 ({{ reg.pct }}%)</span>
+            </div>
+            <div class="risk-bar-track">
+              <div class="risk-bar-fill" style="width: {{ reg.pct }}%;"></div>
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="unlocated-events-empty">관측된 위치별 위험 사건이 없습니다.</div>
+      {% endif %}
+    </div>
+  </div>
+</section>
 
 <!-- Korean Peninsula Interactive Crisis Map (7-Day Geo-Spatial Intelligence) -->
 <section class="card" aria-label="한반도 전구 7일 위기 지도">
@@ -425,6 +817,13 @@
     </span>
   </div>
   <div id="situation-map"></div>
+  <div id="unlocated-events-panel" class="unlocated-events-panel" aria-label="위치 미상 주요 안보 사건">
+    <div class="unlocated-events-header">
+      <span class="unlocated-events-title">위치 미상 주요 안보 사건 (Unlocated Security Events)</span>
+      <span id="unlocated-events-counter" style="font-size:0.78rem;color:var(--text-muted);">위치 미상 사건 로딩 중...</span>
+    </div>
+    <div id="unlocated-events-list" class="unlocated-events-empty">위치 미상 안보 사건을 불러오는 중입니다.</div>
+  </div>
 </section>
 
 <div class="grid-dashboard">
@@ -599,6 +998,21 @@
         .replace(/'/g, "&#39;");
     }
 
+    function sanitizeHttpUrl(rawUrl) {
+      if (typeof rawUrl !== "string") return null;
+      const trimmed = rawUrl.trim();
+      if (!trimmed) return null;
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+          return parsed.href;
+        }
+      } catch (_err) {
+        return null;
+      }
+      return null;
+    }
+
     function getPrecisionMeta(precision) {
       const normalized = String(precision || "representative").toLowerCase();
       if (normalized === "exact") {
@@ -697,16 +1111,22 @@
         inc.articles.forEach(function (art) {
           const sName = escapeHtml(art.source_name || art.source_id || "출처");
           const aTitle = escapeHtml(art.title || "기사 제목 없음");
-          const aHref = art.url ? escapeHtml(art.url) : ("/incidents/" + encodeURIComponent(inc.incident_id));
+          const safeArtUrl = sanitizeHttpUrl(art.url);
+          const aNode = safeArtUrl
+            ? '<a href="' + escapeHtml(safeArtUrl) + '" target="_blank" rel="noopener noreferrer" class="popup-article-link">' + aTitle + '</a>'
+            : '<span class="popup-article-link">' + aTitle + '</span>';
           articlesHtml += '<div class="popup-article-item">' +
             '<span class="popup-article-source">[' + sName + ']</span>' +
-            '<a href="' + aHref + '" target="_blank" rel="noopener noreferrer" class="popup-article-link">' + aTitle + '</a>' +
+            aNode +
             '</div>';
         });
         articlesHtml += '</div>';
       } else {
-        const linkHref = inc.article_url ? escapeHtml(inc.article_url) : ("/incidents/" + encodeURIComponent(inc.incident_id));
-        articlesHtml = '<a href="' + linkHref + '" target="_blank" rel="noopener noreferrer" class="popup-link">원문 기사 바로보기 →</a>';
+        const safeIncUrl = sanitizeHttpUrl(inc.article_url);
+        const detailHref = "/incidents/" + encodeURIComponent(inc.incident_id);
+        articlesHtml = safeIncUrl
+          ? '<a href="' + escapeHtml(safeIncUrl) + '" target="_blank" rel="noopener noreferrer" class="popup-link">원문 기사 바로보기 →</a>'
+          : (inc.article_url ? "" : '<a href="' + detailHref + '" class="popup-link">사건 상세 보기 →</a>');
       }
 
       return (
@@ -722,6 +1142,109 @@
           articlesHtml +
         '</div>'
       );
+    }
+
+    function classifyRiskDomainJs(inc) {
+      const incType = String(inc.incident_type || "").trim().toLowerCase();
+      const haystack = (String(inc.title || "") + " " + String(inc.summary || "")).toLowerCase();
+      const cyberKeywords = [
+        "해킹", "사이버", "랜섬웨어", "악성코드", "디도스", "ddos", "라자루스", "lazarus",
+        "김수키", "kimsuky", "안다리엘", "암호화폐 탈취", "가상자산 탈취", "전산망",
+        "gps 교란", "전파 교란", "전파교란", "gps jamming", "cyber", "hacking"
+      ];
+      const financialKeywords = [
+        "금융", "대북제재", "대북 제재", "경제제재", "독자제재", "자금세탁",
+        "세컨더리 보이콧", "자산 동결", "자산동결", "외화벌이", "불법 환적",
+        "밀수", "환율", "금융시장", "바이낸스", "제재 위반", "sanctions",
+        "money laundering", "financial"
+      ];
+      const civilKeywords = ["대피령", "방공호", "주민 대피", "민방위"];
+      const warTypes = new Set([
+        "air_raid", "missile", "satellite_launch", "border_clash",
+        "nuclear_cbrn", "force_protection", "military_exercise", "crisis_air", "military_action"
+      ]);
+      const warKeywords = ["교전", "포격", "탄도미사일", "순항미사일", "공습", "무력 도발", "핵실험", "전쟁", "warfare"];
+
+      if (cyberKeywords.some((kw) => haystack.includes(kw))) {
+        return "사이버·해킹·전자전";
+      }
+      if (financialKeywords.some((kw) => haystack.includes(kw))) {
+        return "금융·제재·경제안보";
+      }
+      if (incType === "evacuation" || civilKeywords.some((kw) => haystack.includes(kw))) {
+        return "민방위·주민대피";
+      }
+      if (warTypes.has(incType) || warKeywords.some((kw) => haystack.includes(kw))) {
+        return "전쟁·군사 위협";
+      }
+      return "외교·군사회담·기타 안보";
+    }
+
+    function renderUnlocatedEvents(unlocated, totalMapAlertCount, retentionDays) {
+      const counterEl = document.getElementById("unlocated-events-counter");
+      const listEl = document.getElementById("unlocated-events-list");
+      const items = Array.isArray(unlocated) ? unlocated : [];
+      const pct = totalMapAlertCount > 0 ? ((items.length / totalMapAlertCount) * 100).toFixed(1) : "0.0";
+
+      if (counterEl) {
+        counterEl.textContent = "위치 미상 " + items.length + "건 (7일 경보 전체 대비 " + pct + "%)";
+      }
+      if (!listEl) return;
+
+      if (items.length === 0) {
+        listEl.className = "unlocated-events-empty";
+        listEl.innerHTML = "최근 " + escapeHtml(retentionDays || 7) + "일 내 위치 미상으로 분류된 안보 사건이 없습니다.";
+        return;
+      }
+
+      listEl.className = "unlocated-events-list";
+      listEl.innerHTML = items.map((ev) => {
+        const sev = String(ev.severity || "caution").toLowerCase();
+        const sevBadgeClass = sev === "critical" ? "badge-crit" : sev === "high" ? "badge-high" : "badge-caut";
+        const sevLabel = String(ev.severity_label || sev.toUpperCase());
+        const verStatus = String(ev.verification_status || "unverified").toLowerCase();
+        const verBadgeClass =
+          verStatus === "official_confirmed"
+            ? "badge-official"
+            : verStatus === "multi_source_confirmed"
+            ? "badge-multi"
+            : verStatus === "single_source"
+            ? "badge-single"
+            : "badge-unverified";
+        const verLabel = String(ev.verification_label || "미검증");
+        const domainLabel = classifyRiskDomainJs(ev);
+        const title = escapeHtml(ev.title || "Untitled Event");
+        const summary = escapeHtml(ev.summary || "");
+        const observedAt = escapeHtml((ev.last_observed_at || "").replace("T", " ").replace("Z", " UTC"));
+        const incType = escapeHtml(ev.incident_type || "general_alert");
+        const detailHref = "/incidents/" + encodeURIComponent(ev.incident_id);
+        const safeArticleUrl = sanitizeHttpUrl(ev.article_url);
+        const articleLink = safeArticleUrl
+          ? '<a href="' + escapeHtml(safeArticleUrl) + '" target="_blank" rel="noopener noreferrer" class="popup-link" style="font-size:0.74rem;">원문 기사 →</a>'
+          : (ev.article_url ? "" : '<a href="' + detailHref + '" class="popup-link" style="font-size:0.74rem;">상세 보기 →</a>');
+        const multiBadge = (ev.source_count && ev.source_count >= 2)
+          ? '<span class="popup-multi-source-badge" style="margin:0;">복수 출처 ' + escapeHtml(ev.source_count) + '곳</span>'
+          : "";
+
+        return (
+          '<article class="unlocated-event-item">' +
+            '<div class="unlocated-event-badges">' +
+              '<span class="badge ' + sevBadgeClass + '">' + escapeHtml(sevLabel) + '</span>' +
+              '<span class="badge ' + verBadgeClass + '">' + escapeHtml(verLabel) + '</span>' +
+              '<span class="unlocated-domain-badge">' + escapeHtml(domainLabel) + '</span>' +
+              multiBadge +
+            '</div>' +
+            '<a href="' + detailHref + '" class="unlocated-event-title">[' + escapeHtml(ev.incident_id) + '] ' + title + '</a>' +
+            (summary ? '<p class="unlocated-event-summary">' + summary + '</p>' : '') +
+            '<div class="unlocated-event-meta">' +
+              '<span>위치: 위치 미상</span>' +
+              '<span>유형: ' + incType + '</span>' +
+              '<span>관측: ' + observedAt + '</span>' +
+              articleLink +
+            '</div>' +
+          '</article>'
+        );
+      }).join("");
     }
 
     document.addEventListener("DOMContentLoaded", async () => {
@@ -750,6 +1273,7 @@
           if (!resp.ok) return;
           const payload = await resp.json();
           const items = Array.isArray(payload.incidents) ? payload.incidents : [];
+          const unlocated = Array.isArray(payload.unlocated_events) ? payload.unlocated_events : [];
 
           markerLayer.clearLayers();
           items.forEach((inc) => {
@@ -785,6 +1309,7 @@
           if (counterEl) {
             counterEl.textContent = `최근 ${payload.retention_days || 7}일 경보 사건 ${items.length}건 표시`;
           }
+          renderUnlocatedEvents(unlocated, items.length + unlocated.length, payload.retention_days || 7);
         } catch (err) {
           console.warn("Failed to load crisis map incidents:", err);
         }

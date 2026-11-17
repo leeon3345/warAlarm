@@ -882,3 +882,90 @@ async def test_bad_request_enum_filters_return_rfc7807(client):
     assert "super_critical" in problem["detail"]
 
 
+@pytest.mark.anyio
+async def test_risk_indicator_board_summarizes_domains_and_region_percentages(client, session_factory):
+    """Verify Risk Indicator Summary Board aggregates risk domains and per-location percentages on GET /."""
+    from war_alarm.web.router import build_risk_board_summary
+
+    now = utc_now()
+    sample_incidents = [
+        ("동해 탄도미사일 발사 포착", "북한이 동해상으로 탄도미사일을 발사했다.", "missile", "동해", SeverityLevel.CRITICAL, VerificationStatus.OFFICIAL_CONFIRMED),
+        ("평양 발 해킹 그룹 가상자산 탈취", "라자루스 연계 해킹 조직의 가상자산 탈취 정황이 보고됐다.", "general_alert", "평양", SeverityLevel.HIGH, VerificationStatus.MULTI_SOURCE_CONFIRMED),
+        ("대북 금융제재 및 자산동결 발표", "금융 당국이 추가 대북 제재와 자산 동결 조치를 발표했다.", "general_alert", "서울/수도권", SeverityLevel.CAUTION, VerificationStatus.OFFICIAL_CONFIRMED),
+        ("동해상 선박 이동 통제", "동해 일대 접경 해역 경계 조치가 발령됐다.", "border_clash", "동해", SeverityLevel.HIGH, VerificationStatus.SINGLE_SOURCE),
+    ]
+
+    with session_factory() as session:
+        for idx, (title, summary, inc_type, region, sev, ver) in enumerate(sample_incidents):
+            ts = now - timedelta(minutes=idx * 5)
+            session.add(
+                Incident(
+                    representative_title=title,
+                    summary=summary,
+                    incident_type=inc_type,
+                    region=region,
+                    severity=sev,
+                    verification_status=ver,
+                    status=IncidentStatus.ACTIVE,
+                    first_observed_at=ts,
+                    last_observed_at=ts,
+                    event_time=ts,
+                    created_at=ts,
+                    updated_at=ts,
+                )
+            )
+        session.commit()
+
+    unit_summary = build_risk_board_summary(
+        [
+            {
+                "representative_title": t,
+                "summary": s,
+                "incident_type": it,
+                "region": reg,
+                "severity": sev,
+                "verification_status": ver,
+            }
+            for t, s, it, reg, sev, ver in sample_incidents
+        ]
+    )
+    assert unit_summary["total_count"] == 4
+    assert unit_summary["sample_limit"] == 30
+    assert unit_summary["alert_grade_pct"] == 100.0
+    assert unit_summary["verified_count"] == 3
+    assert unit_summary["verified_pct"] == 75.0
+
+    domain_by_key = {d["key"]: d for d in unit_summary["domains"]}
+    assert domain_by_key["war_military"]["count"] == 2
+    assert domain_by_key["war_military"]["pct"] == 50.0
+    assert domain_by_key["cyber_hacking"]["count"] == 1
+    assert domain_by_key["cyber_hacking"]["pct"] == 25.0
+    assert domain_by_key["financial_sanctions"]["count"] == 1
+    assert domain_by_key["financial_sanctions"]["pct"] == 25.0
+
+    region_by_name = {r["region"]: r for r in unit_summary["regions"]}
+    assert region_by_name["동해"]["count"] == 2
+    assert region_by_name["동해"]["pct"] == 50.0
+    assert region_by_name["평양"]["count"] == 1
+    assert region_by_name["평양"]["pct"] == 25.0
+    assert region_by_name["서울/수도권"]["count"] == 1
+    assert region_by_name["서울/수도권"]["pct"] == 25.0
+
+    resp = await client.get("/")
+    assert resp.status_code == 200
+    html = resp.text
+
+    assert 'id="risk-indicator-board"' in html
+    assert "관측 사건 기반 통계 지표 (발발 확률 예측 아님)" in html
+    assert "최근 활성·갱신 사건 최대 30건 표본 기준" in html
+    assert "전체 7일 누적 집계 아님" in html
+    assert "전쟁·군사 위협" in html
+    assert "사이버·해킹·전자전" in html
+    assert "금융·제재·경제안보" in html
+    assert "2건 (50.0%)" in html
+    assert "1건 (25.0%)" in html
+    assert "동해" in html
+    assert "평양" in html
+    assert "서울/수도권" in html
+
+

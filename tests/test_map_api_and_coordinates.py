@@ -561,6 +561,35 @@ async def test_dashboard_map_distinguishes_coordinate_precisions_and_review_stat
     assert "L.circle(" not in html
 
 
+@pytest.mark.anyio
+async def test_dashboard_renders_risk_board_and_unlocated_events_panel(client: AsyncClient) -> None:
+    """Dashboard must render the risk indicator board (domains & location percentages) and Task S-01 unlocated_events panel."""
+    resp = await client.get("/")
+    assert resp.status_code == 200
+    html = resp.text
+
+    assert 'id="risk-indicator-board"' in html
+    assert 'id="risk-domain-breakdown"' in html
+    assert 'id="risk-region-breakdown"' in html
+    assert "전쟁·군사 위협" in html
+    assert "사이버·해킹·전자전" in html
+    assert "금융·제재·경제안보" in html
+
+    # Task S-01: unlocated_events panel, sample scope label, and http/https-only URL sanitization
+    assert "최근 활성·갱신 사건 최대 30건 표본 기준" in html
+    assert 'id="unlocated-events-panel"' in html
+    assert 'id="unlocated-events-counter"' in html
+    assert 'id="unlocated-events-list"' in html
+    assert "payload.unlocated_events" in html
+    assert "renderUnlocatedEvents" in html
+    assert "classifyRiskDomainJs" in html
+    assert "function sanitizeHttpUrl(" in html
+    assert 'parsed.protocol === "http:" || parsed.protocol === "https:"' in html
+    assert "sanitizeHttpUrl(ev.article_url)" in html
+    assert "sanitizeHttpUrl(inc.article_url)" in html
+    assert "sanitizeHttpUrl(art.url)" in html
+
+
 def test_homonym_false_positives_strengthening_not_mapped_to_ganghwa() -> None:
     """Articles with verb '강화' (强化, nuclear deterrence strengthening) must not match Ganghwa island."""
     from war_alarm.pipeline.normalizer import RecordNormalizer
