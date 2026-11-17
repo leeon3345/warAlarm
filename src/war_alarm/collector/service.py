@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from war_alarm.collector.base import BaseCollector, CollectorTarget
+from war_alarm.collector.json_adapter import JSONCollectorAdapter
 from war_alarm.collector.retry import classify_retry_decision
 from war_alarm.collector.rss_adapter import RSSCollectorAdapter
 from war_alarm.config import Settings, get_settings
@@ -27,7 +28,12 @@ from war_alarm.db.repositories import (
     persist_records_and_advance_checkpoint,
     record_collection_failure,
 )
-from war_alarm.domain.enums import CollectionFailureType, SourceHealthStatus
+from war_alarm.domain.enums import (
+    CollectionFailureType,
+    ParserType,
+    SourceHealthStatus,
+    SourceType,
+)
 from war_alarm.domain.keys import ensure_utc, utc_now
 
 
@@ -55,8 +61,17 @@ class SourceCollectionService:
         adapter: BaseCollector | None = None,
         settings: Settings | None = None,
     ) -> None:
+        self._custom_adapter = adapter
         self._adapter = adapter or RSSCollectorAdapter()
+        self._json_adapter = JSONCollectorAdapter()
         self._settings = settings or get_settings()
+
+    def _resolve_adapter(self, target: CollectorTarget) -> BaseCollector:
+        if self._custom_adapter is not None:
+            return self._custom_adapter
+        if target.parser_type == ParserType.JSON or target.source_type == SourceType.JSON_API:
+            return self._json_adapter
+        return self._adapter
 
     def execute_collection(
         self,
@@ -100,7 +115,8 @@ class SourceCollectionService:
         )
 
         t_start = time.perf_counter()
-        fetch_res = self._adapter.collect(target)
+        adapter = self._resolve_adapter(target)
+        fetch_res = adapter.collect(target)
         duration_ms = max(0, int((time.perf_counter() - t_start) * 1000))
 
         if fetch_res.ok:

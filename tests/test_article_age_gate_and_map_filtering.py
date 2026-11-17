@@ -781,3 +781,47 @@ def test_cli_recalculate_map_and_requeue_dead_letter(
     help_text = capsys.readouterr().out
     assert "CAUTION" in help_text
     assert "attempt_count=0" in help_text
+
+
+def test_cli_gazetteer_audit_offline(capsys) -> None:
+    """Task S-05: war-alarm gazetteer audit reports counts, provenance, and needs_review offline."""
+    import json
+    import war_alarm.cli as cli_mod
+    from war_alarm.domain.coordinates import KOREA_THEATER_GAZETTEER
+
+    full_report = cli_mod.audit_gazetteer_entries()
+    assert full_report["total_entries"] == len(KOREA_THEATER_GAZETTEER)
+    expected_needs_review = sum(1 for e in KOREA_THEATER_GAZETTEER.values() if e.needs_review)
+    assert full_report["needs_review_count"] == expected_needs_review
+    assert full_report["needs_review_count"] > 0
+    assert full_report["verified_count"] == full_report["total_entries"] - expected_needs_review
+    assert len(full_report["items"]) == full_report["total_entries"]
+    assert full_report["by_precision"]["area"] >= 1
+    assert full_report["by_source_kind"]["wikidata"] >= 1
+    expected_unverified = sum(1 for e in KOREA_THEATER_GAZETTEER.values() if e.source == "unverified")
+    assert full_report["by_source_kind"]["unverified"] == expected_unverified == 14
+    assert full_report["needs_review_count"] == 15
+
+    # Cross-check Wikidata report metadata enrichment for an audited entry
+    dmz_item = next(item for item in full_report["items"] if item["name"] == "군사분계선")
+    assert dmz_item["precision"] == "area"
+    assert dmz_item["wikidata_verdict"] == "REVIEW"
+
+    # CLI --needs-review-only --json filters strictly to needs_review or area entries
+    rc_json = cli_mod.main(["gazetteer", "audit", "--needs-review-only", "--json"])
+    assert rc_json == 0
+    parsed = json.loads(capsys.readouterr().out)
+    filtered_names = {item["name"] for item in parsed["items"]}
+    assert "군사분계선" in filtered_names
+    assert "신포" in filtered_names
+    assert "서울" not in filtered_names
+    for item in parsed["items"]:
+        assert item["needs_review"] is True or item["precision"] == "area"
+
+    # CLI human-readable output prints header and entries
+    rc_text = cli_mod.main(["gazetteer", "audit", "--needs-review-only"])
+    assert rc_text == 0
+    text_out = capsys.readouterr().out
+    assert "[GAZETTEER AUDIT]" in text_out
+    assert "NEEDS_REVIEW" in text_out
+    assert "신포" in text_out

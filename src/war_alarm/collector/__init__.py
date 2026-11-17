@@ -19,6 +19,7 @@ from war_alarm.collector.http_client import (
     SafeHTTPFetcher,
     parse_retry_after,
 )
+from war_alarm.collector.json_adapter import JSONCollectorAdapter, JSONFeedParser
 from war_alarm.collector.retry import (
     RetryDecision,
     calculate_backoff_delay,
@@ -42,6 +43,8 @@ __all__ = [
     "HTTPFetchError",
     "HTTPFetcherProtocol",
     "HTTPResponsePayload",
+    "JSONCollectorAdapter",
+    "JSONFeedParser",
     "RSSCollectorAdapter",
     "RSSFeedParser",
     "RetryDecision",

@@ -24,6 +24,7 @@ from war_alarm.db.repositories import (
     requeue_dead_letter_alert,
 )
 from war_alarm.db.session import create_session_factory
+from war_alarm.domain.coordinates import KOREA_THEATER_GAZETTEER
 from war_alarm.domain.enums import AlertOutboxStatus
 from war_alarm.domain.keys import ensure_utc, utc_now
 from war_alarm.notifier.base import sanitize_error_message
@@ -184,6 +185,91 @@ def requeue_dead_letter_alerts(
     return {"requeued_count": len(dead_ids), "requeued_ids": dead_ids}
 
 
+def audit_gazetteer_entries(
+    *,
+    needs_review_only: bool = False,
+    verification_path: Path | None = None,
+) -> dict[str, Any]:
+    """Inspect KOREA_THEATER_GAZETTEER provenance, precision, and review state offline (Task S-05)."""
+    resolved_path = verification_path
+    if resolved_path is None:
+        cwd_candidate = Path("scripts/output/gazetteer_wikidata_verification.json")
+        if cwd_candidate.exists():
+            resolved_path = cwd_candidate
+        else:
+            repo_candidate = (
+                Path(__file__).resolve().parents[2]
+                / "scripts"
+                / "output"
+                / "gazetteer_wikidata_verification.json"
+            )
+            resolved_path = repo_candidate
+
+    verification_rows: dict[str, dict[str, Any]] = {}
+    if resolved_path is not None and resolved_path.exists():
+        raw_report = json.loads(resolved_path.read_text(encoding="utf-8"))
+        for row in raw_report.get("results", []):
+            name = row.get("name")
+            if isinstance(name, str):
+                verification_rows[name] = row
+
+    total_entries = len(KOREA_THEATER_GAZETTEER)
+    needs_review_count = 0
+    by_precision: dict[str, int] = {"exact": 0, "representative": 0, "area": 0}
+    by_source_kind: dict[str, int] = {
+        "official_gazetteer": 0,
+        "wikidata": 0,
+        "unverified": 0,
+        "other": 0,
+    }
+    items: list[dict[str, Any]] = []
+
+    for name, entry in KOREA_THEATER_GAZETTEER.items():
+        by_precision[entry.precision] = by_precision.get(entry.precision, 0) + 1
+
+        if entry.source == "official_gazetteer":
+            source_kind = "official_gazetteer"
+        elif entry.source.startswith("wikidata/"):
+            source_kind = "wikidata"
+        elif entry.source == "unverified":
+            source_kind = "unverified"
+        else:
+            source_kind = "other"
+        by_source_kind[source_kind] += 1
+
+        if entry.needs_review:
+            needs_review_count += 1
+
+        if needs_review_only and not (entry.needs_review or entry.precision == "area"):
+            continue
+
+        item: dict[str, Any] = {
+            "name": name,
+            "type": entry.type,
+            "precision": entry.precision,
+            "lat": entry.latitude,
+            "lon": entry.longitude,
+            "needs_review": entry.needs_review,
+            "source": entry.source,
+            "approved_en_labels": list(entry.approved_en_labels),
+        }
+        wrow = verification_rows.get(name)
+        if wrow is not None:
+            item["wikidata_verdict"] = wrow.get("verdict")
+            item["distance_km"] = wrow.get("distance_km")
+            item["reason"] = wrow.get("reason")
+        items.append(item)
+
+    return {
+        "total_entries": total_entries,
+        "needs_review_count": needs_review_count,
+        "verified_count": total_entries - needs_review_count,
+        "by_precision": by_precision,
+        "by_source_kind": by_source_kind,
+        "items": items,
+    }
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="war-alarm",
@@ -299,6 +385,28 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=False,
         help="Retain ephemeral drill DB after verification",
+    )
+
+    gazetteer_parser = subparsers.add_parser(
+        "gazetteer",
+        help="Gazetteer coordinate provenance and review inspection",
+    )
+    gazetteer_sub = gazetteer_parser.add_subparsers(dest="gazetteer_command", required=True)
+    gazetteer_audit_cmd = gazetteer_sub.add_parser(
+        "audit",
+        help="Inspect KOREA_THEATER_GAZETTEER precision, provenance, and needs_review entries offline",
+    )
+    gazetteer_audit_cmd.add_argument(
+        "--needs-review-only",
+        action="store_true",
+        default=False,
+        help="Show only entries flagged with needs_review=True or precision='area'",
+    )
+    gazetteer_audit_cmd.add_argument(
+        "--json",
+        action="store_true",
+        default=False,
+        help="Output audit report as JSON",
     )
 
     return parser
@@ -431,6 +539,44 @@ def main(argv: Sequence[str] | None = None) -> int:
         except Exception as e:
             clean = sanitize_error_message(str(e))
             print(f"[ERROR] Failed to execute backup fetch-sftp: {clean}", file=sys.stderr)
+            return 1
+
+    if args.subcommand == "gazetteer" and args.gazetteer_command == "audit":
+        try:
+            report = audit_gazetteer_entries(
+                needs_review_only=bool(args.needs_review_only),
+            )
+            if args.json:
+                print(json.dumps(report, ensure_ascii=False, indent=2, default=_json_default))
+            else:
+                print(
+                    f"[GAZETTEER AUDIT] Total: {report['total_entries']}, "
+                    f"No-Review-Flag: {report['verified_count']}, "
+                    f"Needs Review: {report['needs_review_count']}"
+                )
+                print(
+                    f"  Precision: {report['by_precision']} | "
+                    f"Source kinds: {report['by_source_kind']}"
+                )
+                for item in report["items"]:
+                    flag = (
+                        "NEEDS_REVIEW"
+                        if item["needs_review"]
+                        else ("AREA" if item["precision"] == "area" else "OK")
+                    )
+                    details = (
+                        f" verdict={item['wikidata_verdict']} dist_km={item['distance_km']}"
+                        if "wikidata_verdict" in item
+                        else ""
+                    )
+                    print(
+                        f"  - [{flag}] {item['name']} ({item['type']}, {item['precision']}) "
+                        f"@ ({item['lat']}, {item['lon']}) source={item['source']}{details}"
+                    )
+            return 0
+        except Exception as e:
+            clean = sanitize_error_message(str(e))
+            print(f"[ERROR] Failed to execute gazetteer audit: {clean}", file=sys.stderr)
             return 1
 
     return 0
