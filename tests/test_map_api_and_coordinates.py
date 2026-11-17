@@ -497,7 +497,7 @@ async def test_get_map_incidents_api_schema_and_latency(
 
 @pytest.mark.anyio
 async def test_dashboard_renders_leaflet_dark_map_and_popup_template(client: AsyncClient) -> None:
-    """GET / must include #situation-map, Leaflet 1.9.4, CartoDB Dark Matter tiles, and popup card classes."""
+    """GET / must include #situation-map, Leaflet 1.9.4, dark tiles, precision legend, and popup card classes."""
     resp = await client.get("/")
     assert resp.status_code == 200
     html = resp.text
@@ -512,6 +512,53 @@ async def test_dashboard_renders_leaflet_dark_map_and_popup_template(client: Asy
     assert "popup-multi-source-badge" in html
     assert "popup-articles-list" in html
     assert "원문 기사 바로보기 →" in html
+
+
+@pytest.mark.anyio
+async def test_dashboard_map_distinguishes_coordinate_precisions_and_review_state(client: AsyncClient) -> None:
+    """Dashboard map legend, markers, and popups must distinguish exact/representative/area precisions
+    and keep needs_review as an independent review status without fabricating polygons.
+    """
+    resp = await client.get("/")
+    assert resp.status_code == 200
+    html = resp.text
+
+    # 1. Precision legend and 3 distinct coordinate precision explanations
+    assert "map-precision-legend" in html
+    assert "특정 시설·지점 좌표" in html
+    assert "행정구역 중심이나 해역 대표점" in html
+    assert "선·구역 등 영역을 나타내는 임시 대표 좌표" in html
+
+    # 2. Marker CSS classes & non-pin area styling + independent needs_review class
+    assert "crisis-marker-precision-exact" in html
+    assert "crisis-marker-precision-representative" in html
+    assert "crisis-marker-precision-area" in html
+    assert "crisis-marker-unverified" in html
+    assert "crisis-marker-critical" in html
+    assert "crisis-marker-high" in html
+    assert "crisis-marker-caution" in html
+
+    # 3. Popup precision badges, coord_source, area notice, and independent review badge
+    assert "popup-precision-badge" in html
+    assert "precision-exact" in html
+    assert "precision-representative" in html
+    assert "precision-area" in html
+    assert "popup-coord-review-badge" in html
+    assert "popup-coord-box" in html
+    assert "popup-area-notice" in html
+    assert "좌표 정밀도:" in html
+    assert "좌표 출처:" in html
+    assert "검토 상태:" in html
+    assert "좌표 미검증" in html
+    assert "검토 필요 플래그 없음" in html
+    assert "가제티어 기준 (official_gazetteer)" in html
+    assert "검증 완료" not in html
+    assert "공인 가제티어" not in html
+
+    # 4. Guardrail: no fabricated polygon/circle/GeoJSON layers in dashboard map script
+    assert "L.polygon(" not in html
+    assert "L.geoJSON(" not in html
+    assert "L.circle(" not in html
 
 
 def test_homonym_false_positives_strengthening_not_mapped_to_ganghwa() -> None:
@@ -732,20 +779,22 @@ async def test_b_double_prime_4_map_api_exposes_precision_needs_review_and_coord
     """
     now = utc_now()
     # ('신포' has no verified provenance (source='unverified', needs_review=True);
-    #  '오산 공군기지' is an exact official_gazetteer point; '평양' is a PASS-verified Wikidata point.)
+    #  '오산 공군기지' is an exact official_gazetteer point; '평양' is a PASS-verified Wikidata point;
+    #  '군사분계선' is an area temporary representative point with needs_review=True.)
     regions = [
-        ("함남 신포 잠수함 기지 활동 징후", "신포", "representative", True, "unverified"),
-        ("오산기지 경보 발령", "오산 공군기지", "exact", False, "official_gazetteer"),
-        ("평양 일대 미사일 발사", "평양", "representative", False, "wikidata/Q18808"),
+        ("함남 신포 잠수함 기지 활동 징후", "신포", "missile", "representative", True, "unverified"),
+        ("오산기지 경보 발령", "오산 공군기지", "missile", "exact", False, "official_gazetteer"),
+        ("평양 일대 미사일 발사", "평양", "missile", "representative", False, "wikidata/Q18808"),
+        ("군사분계선 일대 경고사격 발생", "군사분계선", "border_clash", "area", True, "wikidata/Q331990"),
     ]
     with session_factory() as session:
-        for idx, (title, region, _prec, _review, _src) in enumerate(regions):
+        for idx, (title, region, inc_type, _prec, _review, _src) in enumerate(regions):
             ts = now - timedelta(hours=idx + 1)
             session.add(
                 Incident(
                     representative_title=title,
                     summary=title,
-                    incident_type="missile",
+                    incident_type=inc_type,
                     region=region,
                     severity=SeverityLevel.CRITICAL,
                     verification_status=VerificationStatus.SINGLE_SOURCE,
@@ -772,16 +821,16 @@ async def test_b_double_prime_4_map_api_exposes_precision_needs_review_and_coord
 
     payload = MapIncidentsResponse.model_validate(raw)
     by_region = {feature.region: feature for feature in payload.incidents}
-    assert set(by_region) == {"신포", "오산 공군기지", "평양"}, sorted(by_region)
+    assert set(by_region) == {"신포", "오산 공군기지", "평양", "군사분계선"}, sorted(by_region)
 
-    for _title, region, precision, needs_review, coord_source in regions:
+    for _title, region, _inc_type, precision, needs_review, coord_source in regions:
         feature: GeoIncidentFeature = by_region[region]
         assert feature.precision == precision, f"{region}: precision={feature.precision}"
         assert feature.needs_review is needs_review, f"{region}: needs_review={feature.needs_review}"
         assert feature.coord_source == coord_source, f"{region}: coord_source={feature.coord_source}"
 
-    # 2. The unverified-coordinate marker is still delivered (it is not silently dropped) and
-    #    is the only one flagged for operator review.
-    assert [f.region for f in payload.incidents if f.needs_review] == ["신포"]
+    assert {f.precision for f in payload.incidents} == {"exact", "representative", "area"}
+    # 2. Unverified-coordinate and temporary area markers are delivered with needs_review=True.
+    assert {f.region for f in payload.incidents if f.needs_review} == {"신포", "군사분계선"}
     # 3. An unverified coordinate is never advertised as 'exact'.
     assert all(not (f.needs_review and f.precision == "exact") for f in payload.incidents)

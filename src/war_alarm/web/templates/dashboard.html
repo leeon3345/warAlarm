@@ -38,6 +38,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.75rem;
+    flex-wrap: wrap;
   }
 
   .map-legend-item {
@@ -46,12 +47,112 @@
     gap: 0.35rem;
   }
 
+  .map-precision-legend {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    flex-wrap: wrap;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    background-color: rgba(15, 23, 42, 0.72);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0.45rem 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .map-precision-legend-title {
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+
+  .crisis-map-div-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+  }
+
   .crisis-marker-dot {
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     position: relative;
+    box-sizing: border-box;
+  }
+
+  .crisis-marker-legend-neutral {
+    background-color: #64748b;
+    border: 2px solid #cbd5e1;
+  }
+
+  /* Precision 1: exact — 특정 시설·지점 좌표 */
+  .crisis-marker-precision-exact {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+  }
+
+  .crisis-marker-precision-exact::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background-color: #ffffff;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  /* Precision 2: representative — 행정구역 중심이나 해역 대표점 */
+  .crisis-marker-precision-representative {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+  }
+
+  .crisis-marker-precision-representative::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #0f172a;
+    border: 1.5px solid rgba(255, 255, 255, 0.78);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  /* Precision 3: area — 선·구역 등 영역을 나타내는 임시 대표 좌표 (핀 형태 지양) */
+  .crisis-marker-precision-area {
+    width: auto;
+    min-width: 36px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 5px;
+    border-style: dashed !important;
+    border-width: 2px !important;
+    font-size: 0.64rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
+    letter-spacing: 0.02em;
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(15, 23, 42, 0.42),
+      rgba(15, 23, 42, 0.42) 3px,
+      transparent 3px,
+      transparent 6px
+    );
   }
 
   .crisis-marker-critical {
@@ -73,11 +174,13 @@
     box-shadow: 0 0 8px 2px rgba(234, 179, 8, 0.55);
   }
 
-  /* B''-4: Visually distinguish unverified coordinate markers (needs_review=True) */
+  /* B''-4: Visually distinguish unverified coordinate markers (needs_review=True, independent of precision) */
   .crisis-marker-unverified {
     border-style: dashed !important;
     border-width: 2px !important;
-    opacity: 0.68;
+    opacity: 0.72;
+    outline: 2px dotted #fde047;
+    outline-offset: 2px;
   }
 
   .popup-coord-review-badge {
@@ -90,6 +193,70 @@
     background-color: rgba(234, 179, 8, 0.18);
     border: 1px dashed #eab308;
     border-radius: 3px;
+  }
+
+  .popup-precision-badge {
+    display: inline-block;
+    margin-left: 0.35rem;
+    margin-bottom: 0.45rem;
+    padding: 0.12rem 0.45rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    border-radius: 4px;
+  }
+
+  .popup-precision-badge.precision-exact {
+    background-color: rgba(16, 185, 129, 0.2);
+    color: #6ee7b7;
+    border: 1px solid #10b981;
+  }
+
+  .popup-precision-badge.precision-representative {
+    background-color: rgba(56, 189, 248, 0.18);
+    color: #7dd3fc;
+    border: 1px solid #38bdf8;
+  }
+
+  .popup-precision-badge.precision-area {
+    background-color: rgba(168, 85, 247, 0.2);
+    color: #d8b4fe;
+    border: 1px dashed #a855f7;
+  }
+
+  .popup-coord-box {
+    background-color: rgba(15, 23, 42, 0.72);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 0.45rem 0.55rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.74rem;
+    color: #cbd5e1;
+  }
+
+  .popup-coord-row {
+    margin-bottom: 0.2rem;
+    line-height: 1.4;
+  }
+
+  .popup-coord-row:last-child {
+    margin-bottom: 0;
+  }
+
+  .popup-coord-label {
+    color: #94a3b8;
+    font-weight: 600;
+    margin-right: 0.3rem;
+  }
+
+  .popup-area-notice {
+    margin-top: 0.3rem;
+    padding: 0.28rem 0.45rem;
+    border-radius: 4px;
+    background-color: rgba(168, 85, 247, 0.14);
+    border: 1px dashed rgba(192, 132, 252, 0.65);
+    color: #e9d5ff;
+    font-size: 0.72rem;
+    line-height: 1.35;
   }
 
   @keyframes pulse-red {
@@ -237,6 +404,25 @@
       </div>
       <span id="map-incident-counter">7일 내 경보 마커 로딩 중...</span>
     </div>
+  </div>
+  <div class="map-precision-legend" aria-label="좌표 정밀도 및 검토 상태 범례">
+    <span class="map-precision-legend-title">좌표 정밀도:</span>
+    <span class="map-legend-item" title="특정 시설·지점 좌표">
+      <span class="crisis-marker-dot crisis-marker-legend-neutral crisis-marker-precision-exact"></span>
+      <strong>지점 (exact)</strong>: 특정 시설·지점 좌표
+    </span>
+    <span class="map-legend-item" title="행정구역 중심이나 해역 대표점">
+      <span class="crisis-marker-dot crisis-marker-legend-neutral crisis-marker-precision-representative"></span>
+      <strong>대표점 (representative)</strong>: 행정구역 중심이나 해역 대표점
+    </span>
+    <span class="map-legend-item" title="선·구역 등 영역을 나타내는 임시 대표 좌표">
+      <span class="crisis-marker-dot crisis-marker-legend-neutral crisis-marker-precision-area">영역</span>
+      <strong>영역 (area)</strong>: 선·구역 등 영역을 나타내는 임시 대표 좌표
+    </span>
+    <span class="map-legend-item" title="정밀도와 별개의 좌표 검토 상태">
+      <span class="crisis-marker-dot crisis-marker-legend-neutral crisis-marker-unverified"></span>
+      <strong>좌표 미검증 (needs_review)</strong>: 검토 필요 상태 (정밀도와 별개)
+    </span>
   </div>
   <div id="situation-map"></div>
 </section>
@@ -413,6 +599,65 @@
         .replace(/'/g, "&#39;");
     }
 
+    function getPrecisionMeta(precision) {
+      const normalized = String(precision || "representative").toLowerCase();
+      if (normalized === "exact") {
+        return {
+          code: "exact",
+          badgeLabel: "지점 좌표 (exact)",
+          shortLabel: "지점",
+          description: "특정 시설·지점 좌표",
+          markerClass: "crisis-marker-precision-exact",
+          badgeClass: "popup-precision-badge precision-exact",
+          iconSize: [16, 16],
+          iconAnchor: [8, 8],
+          popupAnchor: [0, -8],
+          innerText: "",
+        };
+      }
+      if (normalized === "area") {
+        return {
+          code: "area",
+          badgeLabel: "영역 임시 대표 좌표 (area)",
+          shortLabel: "영역 임시 대표",
+          description: "선·구역 등 영역을 나타내는 임시 대표 좌표",
+          markerClass: "crisis-marker-precision-area",
+          badgeClass: "popup-precision-badge precision-area",
+          iconSize: [40, 22],
+          iconAnchor: [20, 11],
+          popupAnchor: [0, -11],
+          innerText: "영역",
+        };
+      }
+      return {
+        code: "representative",
+        badgeLabel: "대표 좌표 (representative)",
+        shortLabel: "대표점",
+        description: "행정구역 중심이나 해역 대표점",
+        markerClass: "crisis-marker-precision-representative",
+        badgeClass: "popup-precision-badge precision-representative",
+        iconSize: [20, 20],
+        iconAnchor: [10, 10],
+        popupAnchor: [0, -10],
+        innerText: "",
+      };
+    }
+
+    function formatCoordSource(coordSource) {
+      const raw = String(coordSource || "").trim();
+      if (!raw) return "미상";
+      if (raw === "official_gazetteer") {
+        return "가제티어 기준 (official_gazetteer)";
+      }
+      if (raw === "unverified") {
+        return "미검증 근사 (unverified)";
+      }
+      if (raw.startsWith("wikidata/")) {
+        return "Wikidata 기준 (" + escapeHtml(raw) + ")";
+      }
+      return escapeHtml(raw);
+    }
+
     function buildPopupCardHtml(inc) {
       const sevClass = "severity-" + escapeHtml(inc.severity || "caution");
       const sevLabel = escapeHtml(inc.severity_label || (inc.severity || "CAUTION").toUpperCase());
@@ -421,12 +666,29 @@
       const summary = escapeHtml(inc.summary || "");
       const observedAt = escapeHtml((inc.last_observed_at || "").replace("T", " ").replace("Z", " UTC"));
       const region = escapeHtml(inc.region || "미지정");
+      const precisionMeta = getPrecisionMeta(inc.precision);
+      const coordSourceText = formatCoordSource(inc.coord_source);
+      const reviewStatusText = inc.needs_review ? "좌표 미검증 (검토 필요)" : "검토 필요 플래그 없음";
+
+      const precisionBadge = '<span class="' + precisionMeta.badgeClass + '" title="' + escapeHtml(precisionMeta.description) + '">' + escapeHtml(precisionMeta.badgeLabel) + '</span>';
       const coordReviewBadge = inc.needs_review
-        ? '<span class="popup-coord-review-badge" title="좌표 미검증 (근사 또는 임시 대표점)">좌표 미검증</span>'
+        ? '<span class="popup-coord-review-badge" title="정밀도와 별개의 좌표 검토 상태">좌표 미검증</span>'
         : "";
       const multiSourceBadge = (inc.source_count && inc.source_count >= 2)
         ? '<span class="popup-multi-source-badge" title="교차 검증된 복수 출처 보도">복수 출처 ' + escapeHtml(inc.source_count) + '곳</span>'
         : "";
+
+      const areaNoticeHtml = precisionMeta.code === "area"
+        ? '<div class="popup-area-notice">※ 정확한 단일 발생 지점이 아니라 선·구역 등 영역을 나타내는 임시 대표 좌표입니다(검증된 경계 미적용).</div>'
+        : "";
+
+      const coordBoxHtml =
+        '<div class="popup-coord-box">' +
+          '<div class="popup-coord-row"><span class="popup-coord-label">좌표 정밀도:</span>' + escapeHtml(precisionMeta.badgeLabel) + ' — ' + escapeHtml(precisionMeta.description) + '</div>' +
+          '<div class="popup-coord-row"><span class="popup-coord-label">좌표 출처:</span>' + coordSourceText + '</div>' +
+          '<div class="popup-coord-row"><span class="popup-coord-label">검토 상태:</span>' + escapeHtml(reviewStatusText) + '</div>' +
+          areaNoticeHtml +
+        '</div>';
 
       let articlesHtml = "";
       if (Array.isArray(inc.articles) && inc.articles.length > 0) {
@@ -451,11 +713,12 @@
         '<div class="map-popup-card">' +
           '<div style="margin-bottom:0.45rem;">' +
             '<span class="popup-badge ' + sevClass + '">' + sevLabel + ' | ' + verLabel + '</span>' +
-            multiSourceBadge + coordReviewBadge +
+            precisionBadge + multiSourceBadge + coordReviewBadge +
           '</div>' +
           '<h4 class="popup-title">' + title + '</h4>' +
           (summary ? '<p class="popup-summary">' + summary + '</p>' : '') +
-          '<div class="popup-meta">관측: ' + observedAt + ' | 지역: ' + region + (inc.needs_review ? ' (좌표 미검증)' : '') + '</div>' +
+          '<div class="popup-meta">관측: ' + observedAt + ' | 지역: ' + region + (inc.needs_review ? ' · 좌표 미검증' : '') + '</div>' +
+          coordBoxHtml +
           articlesHtml +
         '</div>'
       );
@@ -498,22 +761,23 @@
                 : sev === "high"
                 ? "crisis-marker-high"
                 : "crisis-marker-caution";
+            const precisionMeta = getPrecisionMeta(inc.precision);
             const reviewClass = inc.needs_review ? " crisis-marker-unverified" : "";
-            const dotClass = baseDotClass + reviewClass;
-            const tooltipAttr = inc.needs_review ? ' title="좌표 미검증"' : "";
+            const dotClass = baseDotClass + " " + precisionMeta.markerClass + reviewClass;
+            const rawRegion = inc.region || "미지정";
+            const tooltipText = "[" + precisionMeta.shortLabel + "] " + rawRegion + " — " + precisionMeta.description + (inc.needs_review ? " · 좌표 미검증" : "");
+            const tooltipHtml = "[" + escapeHtml(precisionMeta.shortLabel) + "] " + escapeHtml(rawRegion) + " — " + escapeHtml(precisionMeta.description) + (inc.needs_review ? " · 좌표 미검증" : "");
 
             const icon = L.divIcon({
               className: "crisis-map-div-icon",
-              html: '<span class="crisis-marker-dot ' + dotClass + '"' + tooltipAttr + '></span>',
-              iconSize: [16, 16],
-              iconAnchor: [8, 8],
-              popupAnchor: [0, -8],
+              html: '<span class="crisis-marker-dot ' + dotClass + '" title="' + escapeHtml(tooltipText) + '">' + escapeHtml(precisionMeta.innerText) + '</span>',
+              iconSize: precisionMeta.iconSize,
+              iconAnchor: precisionMeta.iconAnchor,
+              popupAnchor: precisionMeta.popupAnchor,
             });
 
             const marker = L.marker([inc.latitude, inc.longitude], { icon });
-            if (inc.needs_review) {
-              marker.bindTooltip("좌표 미검증 (" + escapeHtml(inc.region || "") + ")", { direction: "top", offset: [0, -8] });
-            }
+            marker.bindTooltip(tooltipHtml, { direction: "top", offset: [0, -precisionMeta.iconAnchor[1]] });
             marker.bindPopup(buildPopupCardHtml(inc));
             marker.addTo(markerLayer);
           });
