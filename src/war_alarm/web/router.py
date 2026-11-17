@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from war_alarm.api.deps import get_readonly_db_session
+from war_alarm.db.models import Incident
 from war_alarm.db.repositories import (
     get_alert_outbox_summary,
     get_incident_detail_with_provenance,
@@ -18,6 +19,7 @@ from war_alarm.db.repositories import (
     list_incidents_paginated,
     list_sources_with_freshness,
 )
+from war_alarm.domain.coordinates import resolve_coordinate_details
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -399,6 +401,116 @@ def render_dashboard(
     )
 
 
+_REPORT_KIND_LABELS: dict[str, str] = {
+    "event": "실제 발생 사건 (event)",
+    "reaction": "반응·입장 담화 (reaction)",
+    "analysis": "분석·해설 (analysis)",
+}
+
+_MAP_EXCLUSION_LABELS: dict[str, str] = {
+    "non_security_type": "비안보 일반 유형",
+    "non_event_report": "비사건성 보도",
+    "location_unknown": "구체 지명 미상 (위치 미상 패널 분리)",
+    "no_location": "지명 정보 없음",
+    "dateline_only": "바이라인 지명만 존재",
+    "digest_article": "종합·요약형 기사",
+    "stale_article": "발행 시점 기준 경과",
+    "published_at_missing": "발행 시각 누락",
+}
+
+_PRECISION_LABELS: dict[str, str] = {
+    "exact": "지점 좌표 (exact) — 특정 시설·지점 좌표",
+    "representative": "대표 좌표 (representative) — 행정구역 중심이나 해역 대표점",
+    "area": "영역 임시 대표 좌표 (area) — 선·구역 등 영역을 나타내는 임시 대표 좌표",
+}
+
+
+def _format_coord_source_label(coord_source: str | None) -> str:
+    raw = (coord_source or "").strip()
+    if not raw:
+        return "해당 없음"
+    if raw == "official_gazetteer":
+        return "가제티어 기준 (official_gazetteer)"
+    if raw == "unverified":
+        return "미검증 근사 (unverified)"
+    if raw.startswith("wikidata/"):
+        return f"Wikidata 기준 ({raw})"
+    return raw
+
+
+def build_incident_geo_meta(
+    detail: Mapping[str, Any],
+    inc_row: Incident | None = None,
+) -> dict[str, Any]:
+    """Build Task S-03 explainability metadata for map eligibility and coordinate precision."""
+    title = str(detail.get("representative_title") or "")
+    summary = str(detail.get("summary") or "")
+    incident_type = str(detail.get("incident_type") or "")
+    region = detail.get("region")
+
+    domain_meta = classify_risk_domain(incident_type, title, summary)
+    report_kind = (
+        getattr(inc_row, "report_kind", None)
+        or detail.get("report_kind")
+        or "event"
+    )
+    map_eligible = bool(
+        getattr(inc_row, "map_eligible", detail.get("map_eligible", False))
+    )
+    map_exclusion_reason = (
+        getattr(inc_row, "map_exclusion_reason", None)
+        if inc_row is not None
+        else detail.get("map_exclusion_reason")
+    )
+
+    text_hint = f"{title} {summary}".strip()
+    coords = resolve_coordinate_details(
+        region,
+        text_hint=text_hint or None,
+        fallback_to_default=False,
+    )
+    if coords is not None:
+        lat, lon, precision, needs_review, coord_source = coords
+        has_coordinates = True
+        precision_label = _PRECISION_LABELS.get(precision, precision)
+        coord_source_label = _format_coord_source_label(coord_source)
+        review_status_label = (
+            "좌표 미검증 (검토 필요)" if needs_review else "검토 필요 플래그 없음"
+        )
+    else:
+        lat = None
+        lon = None
+        precision = None
+        needs_review = False
+        coord_source = None
+        has_coordinates = False
+        precision_label = "좌표 미지정 (구체 지명 없음)"
+        coord_source_label = "해당 없음"
+        review_status_label = "좌표 없음"
+
+    return {
+        "risk_domain_label": domain_meta["label"],
+        "report_kind": report_kind,
+        "report_kind_label": _REPORT_KIND_LABELS.get(report_kind, report_kind),
+        "map_eligible": map_eligible,
+        "map_exclusion_reason": map_exclusion_reason,
+        "map_exclusion_reason_label": (
+            _MAP_EXCLUSION_LABELS.get(map_exclusion_reason, map_exclusion_reason)
+            if map_exclusion_reason
+            else None
+        ),
+        "has_coordinates": has_coordinates,
+        "latitude": lat,
+        "longitude": lon,
+        "precision": precision,
+        "precision_label": precision_label,
+        "coord_source": coord_source,
+        "coord_source_label": coord_source_label,
+        "needs_review": needs_review,
+        "review_status_label": review_status_label,
+    }
+
+
 @web_router.get("/incidents/{id}", response_class=HTMLResponse)
 def render_incident_detail(
     id: int,
@@ -413,6 +525,8 @@ def render_incident_detail(
             detail=f"Incident #{id} was not found",
         )
 
+    inc_row = session.get(Incident, id)
+    geo_meta = build_incident_geo_meta(detail, inc_row)
     system_status = get_system_status_telemetry(session)
 
     return templates.TemplateResponse(
@@ -421,5 +535,6 @@ def render_incident_detail(
         context={
             "system_status": system_status,
             "incident": detail,
+            "geo_meta": geo_meta,
         },
     )

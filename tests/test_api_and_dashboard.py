@@ -1068,3 +1068,147 @@ async def test_dashboard_incident_filter_bar_cursor_pagination_and_map_focus(cli
     assert page2["has_more"] is False
 
 
+@pytest.mark.anyio
+async def test_incident_detail_renders_geo_meta_and_sanitizes_provenance_url(client, session_factory):
+    """Task S-03: Incident detail page must render map eligibility, exclusion reason, precision, and safe URLs."""
+    now = utc_now()
+    with session_factory() as session:
+        src = Source(
+            id="s03_src",
+            name="S-03 Official Feed",
+            url="https://example.org/rss",
+            source_type=SourceType.OFFICIAL_FEED,
+            parser_type=ParserType.OFFICIAL,
+            poll_interval_seconds=180,
+            is_enabled=True,
+            is_official=True,
+            created_at=now,
+        )
+        session.add(src)
+
+        rec_bad_url = SourceRecord(
+            source_id="s03_src",
+            external_id="S03-BAD-URL",
+            url="javascript:alert(1)",
+            title="오산 공군기지 경계 강화",
+            body_or_summary="오산 공군기지 일대 경계 태세 점검",
+            published_at=now - timedelta(minutes=15),
+            observed_at=now - timedelta(minutes=10),
+            dedupe_key="dedupe_s03_bad_url",
+            normalization_status=NormalizationStatus.NORMALIZED,
+            processing_status=RecordProcessingStatus.PROCESSED,
+        )
+        rec_good_url = SourceRecord(
+            source_id="s03_src",
+            external_id="S03-GOOD-URL",
+            url="https://example.org/briefing/1",
+            title="판문점 남북 군사회담 개최",
+            body_or_summary="판문점에서 남북 장성급 군사회담이 열렸다.",
+            published_at=now - timedelta(minutes=20),
+            observed_at=now - timedelta(minutes=15),
+            dedupe_key="dedupe_s03_good_url",
+            normalization_status=NormalizationStatus.NORMALIZED,
+            processing_status=RecordProcessingStatus.PROCESSED,
+        )
+        session.add_all([rec_bad_url, rec_good_url])
+        session.flush()
+
+        inc_eligible = Incident(
+            representative_title="오산 공군기지 경계 태세 발령",
+            summary="오산 공군기지 관련 경계 발표",
+            incident_type="force_protection",
+            region="오산 공군기지",
+            report_kind="event",
+            map_eligible=True,
+            map_exclusion_reason=None,
+            severity=SeverityLevel.HIGH,
+            verification_status=VerificationStatus.OFFICIAL_CONFIRMED,
+            status=IncidentStatus.ACTIVE,
+            first_observed_at=now - timedelta(minutes=10),
+            last_observed_at=now - timedelta(minutes=5),
+            event_time=now - timedelta(minutes=10),
+            created_at=now,
+            updated_at=now,
+        )
+        inc_excluded = Incident(
+            representative_title="판문점 남북 군사회담 개최",
+            summary="판문점 군사회담 개최 안내",
+            incident_type="military_talks",
+            region="판문점",
+            report_kind="event",
+            map_eligible=False,
+            map_exclusion_reason="non_security_type",
+            severity=SeverityLevel.CAUTION,
+            verification_status=VerificationStatus.OFFICIAL_CONFIRMED,
+            status=IncidentStatus.ACTIVE,
+            first_observed_at=now - timedelta(minutes=15),
+            last_observed_at=now - timedelta(minutes=10),
+            event_time=now - timedelta(minutes=15),
+            created_at=now,
+            updated_at=now,
+        )
+        session.add_all([inc_eligible, inc_excluded])
+        session.flush()
+
+        session.add_all([
+            IncidentSource(
+                incident_id=inc_eligible.id,
+                source_record_id=rec_bad_url.id,
+                link_reason="initial_official_report",
+                linked_at=now,
+            ),
+            IncidentSource(
+                incident_id=inc_excluded.id,
+                source_record_id=rec_good_url.id,
+                link_reason="initial_official_report",
+                linked_at=now,
+            ),
+        ])
+        session.commit()
+        eligible_id = inc_eligible.id
+        excluded_id = inc_excluded.id
+
+    resp_eligible = await client.get(f"/incidents/{eligible_id}")
+    assert resp_eligible.status_code == 200
+    html_el = resp_eligible.text
+    assert 'id="incident-geo-meta-card"' in html_el
+    assert "지도 표시 대상" in html_el
+    assert "지점 좌표 (exact)" in html_el
+    assert "가제티어 기준 (official_gazetteer)" in html_el
+    assert "검토 필요 플래그 없음" in html_el
+    assert "javascript:alert" not in html_el
+
+    resp_excluded = await client.get(f"/incidents/{excluded_id}")
+    assert resp_excluded.status_code == 200
+    html_ex = resp_excluded.text
+    assert 'id="incident-geo-meta-card"' in html_ex
+    assert "지도 제외: 비안보 일반 유형" in html_ex
+    assert "https://example.org/briefing/1" in html_ex
+
+
+@pytest.mark.anyio
+async def test_dashboard_realtime_polling_hooks_for_sources_and_outbox(client):
+    """Task S-04: Dashboard HTML and static dashboard.js must wire realtime polling for sources & alert outbox."""
+    resp = await client.get("/")
+    assert resp.status_code == 200
+    html = resp.text
+
+    assert 'id="sources-freshness-tbody"' in html
+    assert 'id="outbox-card-pending"' in html
+    assert 'id="outbox-card-processing"' in html
+    assert 'id="outbox-card-retry-wait"' in html
+    assert 'id="outbox-card-sent"' in html
+    assert 'id="outbox-card-dead-letter"' in html
+    assert 'id="outbox-card-dead-letter-box"' in html
+
+    js_resp = await client.get("/static/js/dashboard.js")
+    assert js_resp.status_code == 200
+    js = js_resp.text
+    assert "/api/v1/sources" in js
+    assert "/api/v1/alerts/status" in js
+    assert "renderSourcesFreshnessTable" in js
+    assert "renderAlertOutboxCard" in js
+    assert "sources-freshness-tbody" in js
+    assert "outbox-card-dead-letter" in js
+
+

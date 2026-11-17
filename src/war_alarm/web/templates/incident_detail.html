@@ -47,7 +47,7 @@
     </div>
   {% endif %}
 
-  <div class="incident-meta" style="margin-bottom:1.5rem;">
+  <div class="incident-meta" style="margin-bottom:1rem;">
     <span>권역: <strong>{{ incident.region|default('전국/미지정') }}</strong></span>
     <span>사건 유형: <strong>{{ incident.incident_type }}</strong></span>
     <span>상태: <strong>{{ incident.status.value|upper }}</strong></span>
@@ -55,6 +55,49 @@
     <span>최종 관측: {{ incident.last_observed_at }}</span>
     {% if incident.event_time %}<span>발생 시각: {{ incident.event_time }}</span>{% endif %}
   </div>
+
+  {% if geo_meta %}
+    <div id="incident-geo-meta-card" style="background:rgba(15,23,42,0.68);border:1px solid var(--border-color);border-radius:6px;padding:0.85rem 1rem;">
+      <h3 style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.55rem;text-transform:uppercase;">지도 적격성 및 좌표 메타데이터</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:0.65rem;font-size:0.84rem;color:var(--text-main);">
+        <div>
+          <span style="color:var(--text-muted);">위험 분야:</span>
+          <strong>{{ geo_meta.risk_domain_label }}</strong>
+        </div>
+        <div>
+          <span style="color:var(--text-muted);">보도 성격:</span>
+          <strong>{{ geo_meta.report_kind_label }}</strong>
+        </div>
+        <div>
+          <span style="color:var(--text-muted);">지도 적격성:</span>
+          {% if geo_meta.map_eligible %}
+            <span class="badge badge-multi">지도 표시 대상</span>
+          {% else %}
+            <span class="badge badge-unverified">지도 제외: {{ geo_meta.map_exclusion_reason_label or geo_meta.map_exclusion_reason or '미적격' }}</span>
+          {% endif %}
+        </div>
+        <div>
+          <span style="color:var(--text-muted);">좌표 정밀도:</span>
+          <strong>{{ geo_meta.precision_label }}</strong>
+          {% if geo_meta.has_coordinates %}
+            <span style="color:var(--text-muted);font-size:0.78rem;">({{ geo_meta.latitude }}, {{ geo_meta.longitude }})</span>
+          {% endif %}
+        </div>
+        <div>
+          <span style="color:var(--text-muted);">좌표 출처:</span>
+          <strong>{{ geo_meta.coord_source_label }}</strong>
+        </div>
+        <div>
+          <span style="color:var(--text-muted);">검토 상태:</span>
+          {% if geo_meta.needs_review %}
+            <span class="badge badge-caut">{{ geo_meta.review_status_label }}</span>
+          {% else %}
+            <strong>{{ geo_meta.review_status_label }}</strong>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  {% endif %}
 </div>
 
 <div class="grid-dashboard">
@@ -78,7 +121,7 @@
               <span style="font-size:0.75rem;color:var(--text-muted);">{{ prov.observed_at }}</span>
             </div>
             <div style="font-size:0.9rem;margin-bottom:0.4rem;color:#e2e8f0;">
-              {% if prov.url %}
+              {% if prov.url and (prov.url.startswith('http://') or prov.url.startswith('https://')) %}
                 <a href="{{ prov.url }}" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:none;">
                   {{ prov.original_title }} ↗
                 </a>

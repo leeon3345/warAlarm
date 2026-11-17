@@ -1088,7 +1088,7 @@
               <th>상태</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id="sources-freshness-tbody">
             {% for src in sources %}
               <tr>
                 <td>
@@ -1123,26 +1123,26 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:1rem;">
         <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
           <div style="font-size:0.75rem;color:var(--text-muted);">Pending</div>
-          <div style="font-size:1.25rem;font-weight:700;">{{ alert_summary.queue_status.pending|default(0) }}</div>
+          <div id="outbox-card-pending" style="font-size:1.25rem;font-weight:700;">{{ alert_summary.queue_status.pending|default(0) }}</div>
         </div>
         <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
           <div style="font-size:0.75rem;color:var(--text-muted);">Processing</div>
-          <div style="font-size:1.25rem;font-weight:700;">{{ alert_summary.queue_status.processing|default(0) }}</div>
+          <div id="outbox-card-processing" style="font-size:1.25rem;font-weight:700;">{{ alert_summary.queue_status.processing|default(0) }}</div>
         </div>
         <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
           <div style="font-size:0.75rem;color:var(--text-muted);">Retry Wait</div>
-          <div style="font-size:1.25rem;font-weight:700;">{{ alert_summary.queue_status.retry_wait|default(0) }}</div>
+          <div id="outbox-card-retry-wait" style="font-size:1.25rem;font-weight:700;">{{ alert_summary.queue_status.retry_wait|default(0) }}</div>
         </div>
         <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
           <div style="font-size:0.75rem;color:var(--text-muted);">Sent (Total)</div>
-          <div style="font-size:1.25rem;font-weight:700;color:var(--color-healthy);">{{ alert_summary.queue_status.sent|default(0) }}</div>
+          <div id="outbox-card-sent" style="font-size:1.25rem;font-weight:700;color:var(--color-healthy);">{{ alert_summary.queue_status.sent|default(0) }}</div>
         </div>
       </div>
 
-      <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid {% if alert_summary.queue_status.dead_letter > 0 %}var(--badge-crit){% else %}var(--border-color){% endif %};display:flex;justify-content:space-between;align-items:center;">
+      <div id="outbox-card-dead-letter-box" style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid {% if alert_summary.queue_status.dead_letter > 0 %}var(--badge-crit){% else %}var(--border-color){% endif %};display:flex;justify-content:space-between;align-items:center;">
         <div>
           <div style="font-size:0.75rem;color:var(--text-muted);">Dead-Letter (수동 격리)</div>
-          <div style="font-size:1.25rem;font-weight:700;color:{% if alert_summary.queue_status.dead_letter > 0 %}var(--badge-crit){% else %}var(--text-main){% endif %};">
+          <div id="outbox-card-dead-letter" style="font-size:1.25rem;font-weight:700;color:{% if alert_summary.queue_status.dead_letter > 0 %}var(--badge-crit){% else %}var(--text-main){% endif %};">
             {{ alert_summary.queue_status.dead_letter|default(0) }}
           </div>
         </div>
