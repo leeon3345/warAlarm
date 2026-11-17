@@ -1200,6 +1200,10 @@ async def test_dashboard_realtime_polling_hooks_for_sources_and_outbox(client):
     assert 'id="outbox-card-sent"' in html
     assert 'id="outbox-card-dead-letter"' in html
     assert 'id="outbox-card-dead-letter-box"' in html
+    assert 'id="poll-gauge-box"' in html
+    assert 'id="poll-status-dot"' in html
+    assert 'id="poll-last-updated"' in html
+    assert "SSR 초기값" in html
 
     js_resp = await client.get("/static/js/dashboard.js")
     assert js_resp.status_code == 200
@@ -1208,6 +1212,8 @@ async def test_dashboard_realtime_polling_hooks_for_sources_and_outbox(client):
     assert "/api/v1/alerts/status" in js
     assert "renderSourcesFreshnessTable" in js
     assert "renderAlertOutboxCard" in js
+    assert "updatePollingIndicator" in js
+    assert "갱신 실패 (이전 수치 유지" in js
     assert "sources-freshness-tbody" in js
     assert "outbox-card-dead-letter" in js
 

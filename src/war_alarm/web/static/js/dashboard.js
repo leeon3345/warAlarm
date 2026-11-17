@@ -2,6 +2,36 @@
 
 document.addEventListener("DOMContentLoaded", () => {
   const pollIntervalMs = 15000;
+  let lastSuccessTime = null;
+
+  function formatUtcClock(dateObj) {
+    return dateObj.toISOString().slice(11, 19) + " UTC";
+  }
+
+  function updatePollingIndicator(anyFailed) {
+    const pollBox = document.getElementById("poll-gauge-box");
+    const pollDot = document.getElementById("poll-status-dot");
+    const pollText = document.getElementById("poll-last-updated");
+
+    if (!anyFailed) {
+      lastSuccessTime = formatUtcClock(new Date());
+      if (pollDot) pollDot.className = "status-dot status-healthy";
+      if (pollBox && pollBox.style) pollBox.style.borderColor = "var(--border-color)";
+      if (pollText) {
+        pollText.textContent = lastSuccessTime;
+        if (pollText.style) pollText.style.color = "var(--text-main)";
+      }
+      return;
+    }
+
+    if (pollDot) pollDot.className = "status-dot status-degraded";
+    if (pollBox && pollBox.style) pollBox.style.borderColor = "var(--color-degraded)";
+    if (pollText) {
+      pollText.textContent =
+        "갱신 실패 (이전 수치 유지" + (lastSuccessTime ? " · " + lastSuccessTime : "") + ")";
+      if (pollText.style) pollText.style.color = "var(--color-degraded)";
+    }
+  }
 
   function escapeHtml(raw) {
     if (raw === null || raw === undefined) return "";
@@ -76,7 +106,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const tasks = [
       fetch("/api/v1/status").then(async (resp) => {
-        if (!resp.ok && resp.status !== 503) return;
+        if (!resp.ok && resp.status !== 503) {
+          throw new Error("Status HTTP " + resp.status);
+        }
         const data = await resp.json();
 
         const dot = document.getElementById("status-dot");
@@ -113,7 +145,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (hasSourcesTable) {
       tasks.push(
         fetch("/api/v1/sources").then(async (resp) => {
-          if (!resp.ok) return;
+          if (!resp.ok) {
+            throw new Error("Sources HTTP " + resp.status);
+          }
           const payload = await resp.json();
           renderSourcesFreshnessTable(payload.sources);
         })
@@ -123,7 +157,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (hasOutboxCard) {
       tasks.push(
         fetch("/api/v1/alerts/status").then(async (resp) => {
-          if (!resp.ok) return;
+          if (!resp.ok) {
+            throw new Error("Alerts status HTTP " + resp.status);
+          }
           const payload = await resp.json();
           renderAlertOutboxCard(payload);
         })
@@ -131,11 +167,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const results = await Promise.allSettled(tasks);
+    let anyFailed = false;
     results.forEach((res) => {
       if (res.status === "rejected") {
+        anyFailed = true;
         console.warn("Telemetry polling failed:", res.reason);
       }
     });
+    updatePollingIndicator(anyFailed);
   }
 
   // Periodic poll every 15s

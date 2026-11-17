@@ -199,28 +199,29 @@ docker compose -f deploy/docker-compose.yml run --rm --no-deps orchestrator pyth
 # 4. 재해 복구 격리 드릴 즉시 수행
 docker compose -f deploy/docker-compose.yml run --rm --no-deps orchestrator python -m war_alarm.orchestrator --once --job restore_drill
 
-# 5. 데드 레터(격리) 알림 재인큐 (단일 ID 또는 전체 dead_letter 재개)
-# 5-1. 특정 outbox_id 단건 재인큐:
-docker compose -f deploy/docker-compose.yml run --rm --no-deps worker python -c "
-from war_alarm.config import Settings
-from war_alarm.db.session import create_db_engine, create_session_factory
-from war_alarm.db.repositories import requeue_dead_letter_alert
-settings = Settings()
-engine = create_db_engine(settings)
-sf = create_session_factory(engine)
-with sf() as session:
-    requeue_dead_letter_alert(session, outbox_id=1)
-    session.commit()
-print('Alert 1 requeued successfully')
-"
+# 4-1. 기존 사건 지도 적격성 및 지역 추출 일괄 재계산 (기본 Dry-Run, 실제 반영 시 --apply 추가)
+docker compose -f deploy/docker-compose.yml run --rm --no-deps worker python -m war_alarm.cli incidents recalculate-map
+docker compose -f deploy/docker-compose.yml run --rm --no-deps worker python -m war_alarm.cli incidents recalculate-map --apply
 
-# 5-2. 또는 격리된 전체 dead_letter 건 일괄 대기열(pending) 복귀:
-docker compose -f deploy/docker-compose.yml exec db psql -U war_alarm -d war_alarm -c \
-  "UPDATE alert_outbox SET status = 'pending', attempt_count = 0, locked_until = NULL, next_attempt_at = NOW(), updated_at = NOW() WHERE status = 'dead_letter';"
+# 5. 데드 레터(격리) 알림 재인큐 (단일 ID 또는 전체 dead_letter 재개)
+#    [주의] requeue-dead-letter(특히 --all)는 대상 알림을 즉시 pending 상태로 되돌리고
+#           attempt_count=0, next_attempt_at=NOW()로 초기화합니다.
+#           알림 워커(war_alarm_worker)가 동작 중이면 즉시 외부 발송을 재개하므로
+#           사전에 GET /api/v1/alerts/status의 dead_letter 건수와 수신처 복구 여부를 확인하세요.
+# 5-1. 특정 outbox_id 단건 재인큐:
+docker compose -f deploy/docker-compose.yml run --rm --no-deps worker python -m war_alarm.cli alerts requeue-dead-letter --id 1
+
+# 5-2. 격리된 전체 dead_letter 건 일괄 대기열(pending) 복귀 (attempt_count=0 초기화 후 즉시 재발송):
+docker compose -f deploy/docker-compose.yml run --rm --no-deps worker python -m war_alarm.cli alerts requeue-dead-letter --all
 
 # 6. 전체 서비스 안전 중지 (Graceful Stop)
 docker compose -f deploy/docker-compose.yml stop
 ```
+
+> [!WARNING]
+> **데드 레터 알림 재인큐(`alerts requeue-dead-letter --all`) 주의사항**
+> - `war-alarm alerts requeue-dead-letter --all` 명령은 격리된(`dead_letter`) 모든 알림을 즉시 `pending` 상태로 되돌리고 재시도 횟수(`attempt_count`)를 `0`, `next_attempt_at`을 현재 시각(`NOW()`)으로 초기화합니다.
+> - 실행 중인 `war_alarm_worker`가 다음 폴링 주기부터 즉시 외부 채널(Discord, Telegram, Email, Webhook 등)로 알림을 재전송하기 시작하므로, 외부 채널 장애 복구 확인 및 `GET /api/v1/alerts/status`로 대상 건수를 먼저 점검한 뒤 실행하세요.
 
 ---
 

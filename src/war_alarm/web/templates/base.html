@@ -32,6 +32,11 @@
         <span style="color:var(--text-muted);">Dead-Letter:</span>
         <span id="dead-letter-count" style="color:{% if system_status.alert_pipeline.dead_letter_count > 0 %}var(--badge-crit){% else %}var(--text-main){% endif %};font-weight:700;">{{ system_status.alert_pipeline.dead_letter_count|default(0) }}</span>
       </div>
+      <div id="poll-gauge-box" class="gauge-item">
+        <span id="poll-status-dot" class="status-dot status-healthy"></span>
+        <span style="color:var(--text-muted);">Sync:</span>
+        <span id="poll-last-updated">SSR 초기값</span>
+      </div>
     </div>
   </header>
 

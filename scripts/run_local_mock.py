@@ -14,6 +14,7 @@ live cloud dependencies (unless explicitly targeted via flags):
 from __future__ import annotations
 
 import argparse
+import asyncio
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 import json
@@ -25,7 +26,6 @@ from xml.sax.saxutils import escape
 
 from alembic import command as alembic_command
 from alembic.config import Config as AlembicConfig
-from fastapi.testclient import TestClient
 import httpx
 from sqlalchemy import func, select
 
@@ -292,18 +292,55 @@ def seed_and_run_pipeline(
 
 
 def verify_http_endpoints(settings: Settings) -> dict[str, Any]:
-    """Boot create_app(settings) via TestClient and verify all key HTTP endpoints."""
+    """Boot create_app(settings) via ASGI AsyncClient and verify all key HTTP endpoints."""
     app = create_app(settings)
-    with TestClient(app) as client:
-        live = client.get("/health/live")
-        ready = client.get("/health/ready")
-        status_resp = client.get("/api/v1/status")
-        sources_resp = client.get("/api/v1/sources")
-        incidents_resp = client.get("/api/v1/incidents")
-        map_first = client.get("/api/v1/map/incidents")
-        map_second = client.get("/api/v1/map/incidents")
-        metrics_resp = client.get("/metrics")
-        dashboard_resp = client.get("/")
+
+    async def _probe() -> tuple[
+        httpx.Response,
+        httpx.Response,
+        httpx.Response,
+        httpx.Response,
+        httpx.Response,
+        httpx.Response,
+        httpx.Response,
+        httpx.Response,
+        httpx.Response,
+    ]:
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+                live = await client.get("/health/live")
+                ready = await client.get("/health/ready")
+                status_resp = await client.get("/api/v1/status")
+                sources_resp = await client.get("/api/v1/sources")
+                incidents_resp = await client.get("/api/v1/incidents")
+                map_first = await client.get("/api/v1/map/incidents")
+                map_second = await client.get("/api/v1/map/incidents")
+                metrics_resp = await client.get("/metrics")
+                dashboard_resp = await client.get("/")
+        return (
+            live,
+            ready,
+            status_resp,
+            sources_resp,
+            incidents_resp,
+            map_first,
+            map_second,
+            metrics_resp,
+            dashboard_resp,
+        )
+
+    (
+        live,
+        ready,
+        status_resp,
+        sources_resp,
+        incidents_resp,
+        map_first,
+        map_second,
+        metrics_resp,
+        dashboard_resp,
+    ) = asyncio.run(_probe())
 
     for name, resp in (
         ("/health/live", live),

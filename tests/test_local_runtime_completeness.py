@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 
 from alembic import command as alembic_command
 from alembic.config import Config as AlembicConfig
-from fastapi.testclient import TestClient
+import httpx
 import pytest
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -168,7 +168,8 @@ def test_orchestrator_cli_tick_interval_with_frozen_settings(monkeypatch: pytest
     assert captured["tick_called"] is True
 
 
-def test_system_status_returns_503_unhealthy_when_select_1_fails(tmp_path: Path) -> None:
+@pytest.mark.anyio
+async def test_system_status_returns_503_unhealthy_when_select_1_fails(tmp_path: Path) -> None:
     db_url = f"sqlite:///{tmp_path / 'status_503.db'}"
     cfg = AlembicConfig(str(REPO_ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(REPO_ROOT / "migrations"))
@@ -189,10 +190,12 @@ def test_system_status_returns_503_unhealthy_when_select_1_fails(tmp_path: Path)
     def _broken_dep():
         yield _BrokenSession()
 
-    with TestClient(app) as client:
+    async with app.router.lifespan_context(app):
         app.dependency_overrides[get_readonly_db_session] = _broken_dep
         try:
-            resp = client.get("/api/v1/status")
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+                resp = await client.get("/api/v1/status")
         finally:
             app.dependency_overrides.clear()
 

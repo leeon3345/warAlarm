@@ -652,3 +652,132 @@ def test_cli_mark_stale_dry_run_and_apply_idempotent(
 
         assert res_reapply["total_targets"] == 0
         assert res_reapply["updated_count"] == 0
+
+
+def test_cli_recalculate_map_and_requeue_dead_letter(
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Task S-07: Verify `war-alarm incidents recalculate-map` and `war-alarm alerts requeue-dead-letter` CLI."""
+    from types import SimpleNamespace
+    import war_alarm.cli as cli_mod
+    from war_alarm.db.models import AlertOutbox
+    from war_alarm.domain.enums import AlertOutboxStatus
+
+    now = utc_now()
+    with session_factory() as session:
+        inc = Incident(
+            representative_title="북한, 평양 순안 일대에서 탄도미사일 발사",
+            summary="합참은 평양 순안 일대 미사일 발사를 포착했다고 밝혔다.",
+            incident_type="general_alert",
+            region=None,
+            severity=SeverityLevel.CRITICAL,
+            verification_status=VerificationStatus.OFFICIAL_CONFIRMED,
+            status=IncidentStatus.ACTIVE,
+            first_observed_at=now,
+            last_observed_at=now,
+            event_time=now,
+            map_eligible=False,
+            map_exclusion_reason="no_location",
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(inc)
+        session.flush()
+
+        dl1 = AlertOutbox(
+            incident_id=inc.id,
+            channel="telegram",
+            idempotency_key="s07-dl-1",
+            status=AlertOutboxStatus.DEAD_LETTER,
+            attempt_count=5,
+            next_attempt_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+        dl2 = AlertOutbox(
+            incident_id=inc.id,
+            channel="discord",
+            idempotency_key="s07-dl-2",
+            status=AlertOutboxStatus.DEAD_LETTER,
+            attempt_count=5,
+            next_attempt_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+        sent_item = AlertOutbox(
+            incident_id=inc.id,
+            channel="slack",
+            idempotency_key="s07-sent-1",
+            status=AlertOutboxStatus.SENT,
+            attempt_count=1,
+            next_attempt_at=now,
+            sent_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add_all([dl1, dl2, sent_item])
+        session.commit()
+        inc_id = inc.id
+        dl1_id = dl1.id
+        dl2_id = dl2.id
+        sent_id = sent_item.id
+
+    monkeypatch.setattr(cli_mod, "get_settings", lambda: SimpleNamespace(database_url="sqlite:///:memory:"))
+    monkeypatch.setattr(cli_mod, "create_session_factory", lambda _url: session_factory)
+
+    # 1. recalculate-map dry-run does not mutate DB
+    rc_dry = cli_mod.main(["incidents", "recalculate-map"])
+    assert rc_dry == 0
+    out_dry = capsys.readouterr().out
+    assert "[DRY-RUN]" in out_dry
+    with session_factory() as session:
+        row = session.get(Incident, inc_id)
+        assert row is not None and row.map_eligible is False
+
+    # 2. recalculate-map --apply persists updated region and map_eligible=True
+    rc_apply = cli_mod.main(["incidents", "recalculate-map", "--apply"])
+    assert rc_apply == 0
+    out_apply = capsys.readouterr().out
+    assert "[APPLIED]" in out_apply
+    with session_factory() as session:
+        row = session.get(Incident, inc_id)
+        assert row is not None
+        assert row.region == "순안"
+        assert row.map_eligible is True
+
+    # 3. alerts requeue-dead-letter --id single item
+    rc_id = cli_mod.main(["alerts", "requeue-dead-letter", "--id", str(dl1_id)])
+    assert rc_id == 0
+    out_id = capsys.readouterr().out
+    assert "[APPLIED] Requeued 1 dead-letter alert(s)" in out_id
+    with session_factory() as session:
+        a1 = session.get(AlertOutbox, dl1_id)
+        a2 = session.get(AlertOutbox, dl2_id)
+        assert a1 is not None and a1.status == AlertOutboxStatus.PENDING
+        assert a2 is not None and a2.status == AlertOutboxStatus.DEAD_LETTER
+
+    # 4. alerts requeue-dead-letter --all re-queues remaining dead_letter rows only
+    rc_all = cli_mod.main(["alerts", "requeue-dead-letter", "--all"])
+    assert rc_all == 0
+    out_all = capsys.readouterr().out
+    assert f"[{dl2_id}]" in out_all
+    with session_factory() as session:
+        a2 = session.get(AlertOutbox, dl2_id)
+        s1 = session.get(AlertOutbox, sent_id)
+        assert a2 is not None and a2.status == AlertOutboxStatus.PENDING
+        assert s1 is not None and s1.status == AlertOutboxStatus.SENT
+
+    # 5. alerts requeue-dead-letter --id on non-dead-letter row returns non-zero exit code
+    rc_err = cli_mod.main(["alerts", "requeue-dead-letter", "--id", str(sent_id)])
+    assert rc_err == 1
+    assert "[ERROR]" in capsys.readouterr().err
+
+    # 6. CLI help for requeue-dead-letter documents immediate PENDING/attempt_count=0 reset caution
+    parser = cli_mod._build_parser()
+    with pytest.raises(SystemExit):
+        parser.parse_args(["alerts", "requeue-dead-letter", "--help"])
+    help_text = capsys.readouterr().out
+    assert "CAUTION" in help_text
+    assert "attempt_count=0" in help_text

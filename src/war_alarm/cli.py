@@ -18,8 +18,13 @@ from sqlalchemy.orm import Session
 
 from war_alarm.backup.service import BackupService
 from war_alarm.config import get_settings
-from war_alarm.db.models import Incident
+from war_alarm.db.models import AlertOutbox, Incident
+from war_alarm.db.repositories import (
+    recalculate_map_eligibility,
+    requeue_dead_letter_alert,
+)
 from war_alarm.db.session import create_session_factory
+from war_alarm.domain.enums import AlertOutboxStatus
 from war_alarm.domain.keys import ensure_utc, utc_now
 from war_alarm.notifier.base import sanitize_error_message
 
@@ -136,6 +141,49 @@ def mark_stale_incidents(
     }
 
 
+def recalculate_map_incidents(
+    session: Session,
+    *,
+    apply: bool = False,
+) -> dict[str, Any]:
+    """Re-evaluate map eligibility and exclusion reasons across existing incidents (Task S-07)."""
+    stats = recalculate_map_eligibility(session)
+    return {
+        "apply": apply,
+        "total": stats["total"],
+        "map_eligible": stats["map_eligible"],
+        "map_excluded": stats["map_excluded"],
+    }
+
+
+def requeue_dead_letter_alerts(
+    session: Session,
+    *,
+    outbox_id: int | None = None,
+    requeue_all: bool = False,
+) -> dict[str, Any]:
+    """Re-queue either a specific dead-letter alert or all dead-letter alerts (Task S-07)."""
+    if outbox_id is not None and requeue_all:
+        raise ValueError("Specify either outbox_id or requeue_all, not both")
+    if outbox_id is None and not requeue_all:
+        raise ValueError("Must specify either outbox_id or requeue_all")
+
+    if outbox_id is not None:
+        requeue_dead_letter_alert(session, outbox_id=outbox_id)
+        return {"requeued_count": 1, "requeued_ids": [outbox_id]}
+
+    dead_ids = list(
+        session.scalars(
+            select(AlertOutbox.id)
+            .where(AlertOutbox.status == AlertOutboxStatus.DEAD_LETTER)
+            .order_by(AlertOutbox.id.asc())
+        ).all()
+    )
+    for oid in dead_ids:
+        requeue_dead_letter_alert(session, outbox_id=oid)
+    return {"requeued_count": len(dead_ids), "requeued_ids": dead_ids}
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="war-alarm",
@@ -161,6 +209,49 @@ def _build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="Threshold age in hours (defaults to WAR_ALARM_MAX_ARTICLE_AGE_HOURS, standard 72h)",
+    )
+
+    recalc_cmd = incidents_sub.add_parser(
+        "recalculate-map",
+        help="Re-evaluate incident_type, region, and map_eligible across existing incidents",
+    )
+    recalc_cmd.add_argument(
+        "--apply",
+        action="store_true",
+        default=False,
+        help="Apply modifications to the database (defaults to dry-run mode)",
+    )
+
+    alerts_parser = subparsers.add_parser("alerts", help="Alert outbox operations")
+    alerts_sub = alerts_parser.add_subparsers(dest="alert_command", required=True)
+
+    requeue_cmd = alerts_sub.add_parser(
+        "requeue-dead-letter",
+        help=(
+            "Re-queue dead-letter alert outbox jobs back to pending "
+            "(CAUTION: resets attempt_count=0 and triggers immediate retry by active workers)"
+        ),
+        description=(
+            "Re-queue quarantined dead_letter alert_outbox rows back to PENDING status. "
+            "CAUTION: Re-queued rows immediately reset attempt_count=0 and next_attempt_at=NOW(), "
+            "so any running notification worker will immediately resume external transmission."
+        ),
+    )
+    requeue_target = requeue_cmd.add_mutually_exclusive_group(required=True)
+    requeue_target.add_argument(
+        "--id",
+        type=int,
+        default=None,
+        help="Single AlertOutbox ID to re-queue to PENDING (resets attempt_count=0)",
+    )
+    requeue_target.add_argument(
+        "--all",
+        action="store_true",
+        default=False,
+        help=(
+            "CAUTION: Immediately reset ALL dead_letter rows to PENDING with attempt_count=0 "
+            "(active workers will immediately begin re-sending all queued alerts)"
+        ),
     )
 
     backup_parser = subparsers.add_parser("backup", help="Encrypted backup and SFTP DR operations")
@@ -268,6 +359,58 @@ def main(argv: Sequence[str] | None = None) -> int:
             except Exception as e:
                 session.rollback()
                 print(f"[ERROR] Failed to execute mark-stale: {e}", file=sys.stderr)
+                return 1
+
+    if args.subcommand == "incidents" and args.incident_command == "recalculate-map":
+        settings = get_settings()
+        session_factory = create_session_factory(settings.database_url)
+        with session_factory() as session:
+            try:
+                res = recalculate_map_incidents(session, apply=bool(args.apply))
+                if args.apply:
+                    session.commit()
+                    print(
+                        f"[APPLIED] Recalculated {res['total']} incidents "
+                        f"(map_eligible: {res['map_eligible']}, map_excluded: {res['map_excluded']})."
+                    )
+                else:
+                    session.rollback()
+                    print(
+                        f"[DRY-RUN] Would recalculate {res['total']} incidents "
+                        f"(map_eligible: {res['map_eligible']}, map_excluded: {res['map_excluded']})."
+                    )
+                    print("Run with '--apply' to persist these updates to the database.")
+                return 0
+            except Exception as e:
+                session.rollback()
+                print(
+                    f"[ERROR] Failed to execute recalculate-map: {sanitize_error_message(str(e))}",
+                    file=sys.stderr,
+                )
+                return 1
+
+    if args.subcommand == "alerts" and args.alert_command == "requeue-dead-letter":
+        settings = get_settings()
+        session_factory = create_session_factory(settings.database_url)
+        with session_factory() as session:
+            try:
+                res = requeue_dead_letter_alerts(
+                    session,
+                    outbox_id=args.id,
+                    requeue_all=bool(args.all),
+                )
+                session.commit()
+                print(
+                    f"[APPLIED] Requeued {res['requeued_count']} dead-letter alert(s): "
+                    f"{res['requeued_ids']}"
+                )
+                return 0
+            except Exception as e:
+                session.rollback()
+                print(
+                    f"[ERROR] Failed to execute requeue-dead-letter: {sanitize_error_message(str(e))}",
+                    file=sys.stderr,
+                )
                 return 1
 
     if args.subcommand == "backup" and args.backup_command == "fetch-sftp":
