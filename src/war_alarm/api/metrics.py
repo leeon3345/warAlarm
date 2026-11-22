@@ -171,6 +171,8 @@ class MetricsCollector:
     """Encapsulates Prometheus counters/histograms for an API application instance."""
 
     def __init__(self) -> None:
+        self.registry: CollectorRegistry | None
+        self._fallback: _FallbackMetricsStore | None
         if HAS_PROMETHEUS_CLIENT and CollectorRegistry is not None:
             self.registry = CollectorRegistry()
             self._http_requests = Counter(
