@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from war_alarm.domain.enums import AlertDeliveryResult, AlertOutboxStatus
@@ -58,3 +58,55 @@ class AlertDeliveryItemResponse(BaseModel):
     http_status: int | None = None
     duration_ms: int | None = None
     error_message: str | None = None
+
+
+NotificationPreferenceChannel = Literal[
+    "default",
+    "korea_security",
+    "disaster",
+    "hybrid",
+    "global",
+]
+
+
+class NotificationChannelPreferenceItem(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: str = "default"
+    enabled: bool = True
+    scope: Literal["all", "korea_impact", "global"] = "all"
+    min_severity: Literal["critical", "high", "caution"] = "caution"
+    allowed_domains: list[str] = Field(default_factory=list)
+    muted_keywords: list[str] = Field(default_factory=list)
+    allow_single_source_high: bool = False
+    updated_at: str | None = None
+    is_custom: bool = False
+
+
+class NotificationPreferencesResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: str = "default"
+    enabled: bool = True
+    scope: Literal["all", "korea_impact", "global"] = "all"
+    min_severity: Literal["critical", "high", "caution"] = "caution"
+    allowed_domains: list[str] = Field(default_factory=list)
+    muted_keywords: list[str] = Field(default_factory=list)
+    allow_single_source_high: bool = False
+    updated_at: str | None = None
+    discord_configured: bool = False
+    discord_topics: dict[str, bool] = Field(default_factory=dict)
+    active_channels: list[str] = Field(default_factory=list)
+    channel_preferences: dict[str, NotificationChannelPreferenceItem] = Field(default_factory=dict)
+
+
+class NotificationPreferencesUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    channel: NotificationPreferenceChannel = "default"
+    enabled: bool = True
+    scope: Literal["all", "korea_impact", "global"] = "all"
+    min_severity: Literal["critical", "high", "caution"] = "caution"
+    allowed_domains: list[str] = Field(default_factory=list)
+    muted_keywords: list[str] = Field(default_factory=list)
+    allow_single_source_high: bool = False

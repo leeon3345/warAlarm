@@ -101,50 +101,62 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function updateStatusTelemetry() {
+    const hasStatusHeader = Boolean(
+      document.getElementById("status-dot") ||
+      document.getElementById("db-latency") ||
+      document.getElementById("poll-gauge-box")
+    );
     const hasSourcesTable = Boolean(document.getElementById("sources-freshness-tbody"));
     const hasOutboxCard = Boolean(document.getElementById("outbox-card-pending"));
 
-    const tasks = [
-      fetch("/api/v1/status").then(async (resp) => {
-        if (!resp.ok && resp.status !== 503) {
-          throw new Error("Status HTTP " + resp.status);
-        }
-        const data = await resp.json();
+    if (!hasStatusHeader && !hasSourcesTable && !hasOutboxCard) {
+      return;
+    }
 
-        const dot = document.getElementById("status-dot");
-        const text = document.getElementById("status-text");
-        const dbLatency = document.getElementById("db-latency");
-        const sourceSummary = document.getElementById("sources-summary");
-        const outboxPending = document.getElementById("outbox-pending");
-        const deadLetter = document.getElementById("dead-letter-count");
+    const tasks = [];
+    if (hasStatusHeader) {
+      tasks.push(
+        fetch("/api/v1/status").then(async (resp) => {
+          if (!resp.ok && resp.status !== 503) {
+            throw new Error("Status HTTP " + resp.status);
+          }
+          const data = await resp.json();
 
-        if (dot && text && data.status) {
-          dot.className = `status-dot status-${data.status}`;
-          text.textContent = data.status.toUpperCase();
-        }
+          const dot = document.getElementById("status-dot");
+          const text = document.getElementById("status-text");
+          const dbLatency = document.getElementById("db-latency");
+          const sourceSummary = document.getElementById("sources-summary");
+          const outboxPending = document.getElementById("outbox-pending");
+          const deadLetter = document.getElementById("dead-letter-count");
 
-        if (dbLatency && data.database) {
-          dbLatency.textContent = data.database.latency_ms !== null ? `${data.database.latency_ms}ms` : "N/A";
-        }
+          if (dot && text && data.status) {
+            dot.className = `status-dot status-${data.status}`;
+            text.textContent = data.status.toUpperCase();
+          }
 
-        if (sourceSummary && data.collectors) {
-          const c = data.collectors;
-          sourceSummary.textContent = `${c.healthy_sources}/${c.active_sources} Fresh`;
-        }
+          if (dbLatency && data.database) {
+            dbLatency.textContent = data.database.latency_ms !== null ? `${data.database.latency_ms}ms` : "N/A";
+          }
 
-        if (outboxPending && data.alert_pipeline) {
-          outboxPending.textContent = data.alert_pipeline.pending_count;
-        }
+          if (sourceSummary && data.collectors) {
+            const c = data.collectors;
+            sourceSummary.textContent = `${c.healthy_sources}/${c.active_sources} Fresh`;
+          }
 
-        if (deadLetter && data.alert_pipeline) {
-          deadLetter.textContent = data.alert_pipeline.dead_letter_count;
-        }
-      }),
-    ];
+          if (outboxPending && data.alert_pipeline) {
+            outboxPending.textContent = data.alert_pipeline.pending_count;
+          }
+
+          if (deadLetter && data.alert_pipeline) {
+            deadLetter.textContent = data.alert_pipeline.dead_letter_count;
+          }
+        })
+      );
+    }
 
     if (hasSourcesTable) {
       tasks.push(
-        fetch("/api/v1/sources").then(async (resp) => {
+        fetch("/api/v1/sources?is_enabled=true").then(async (resp) => {
           if (!resp.ok) {
             throw new Error("Sources HTTP " + resp.status);
           }

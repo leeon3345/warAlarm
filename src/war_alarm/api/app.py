@@ -128,6 +128,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.redis_client = create_redis_client(cfg)
 
     @app.middleware("http")
+    async def _security_headers_middleware(request: Request, call_next) -> Response:
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=(), payment=()",
+        )
+        response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        if request.url.path not in ("/docs", "/openapi.json"):
+            response.headers.setdefault(
+                "Content-Security-Policy",
+                (
+                    "default-src 'self'; "
+                    "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+                    "style-src 'self' 'unsafe-inline' https://unpkg.com; "
+                    "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com; "
+                    "connect-src 'self'; "
+                    "object-src 'none'; "
+                    "base-uri 'self'; "
+                    "frame-ancestors 'none'; "
+                    "form-action 'self'"
+                ),
+            )
+        return response
+
+    @app.middleware("http")
     async def _prometheus_metrics_middleware(request: Request, call_next) -> Response:
         start = time.perf_counter()
         status_code = 500

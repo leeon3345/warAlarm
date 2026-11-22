@@ -146,15 +146,47 @@ def recalculate_map_incidents(
     session: Session,
     *,
     apply: bool = False,
+    use_llm: bool = False,
+    classifier_chain: Any | None = None,
 ) -> dict[str, Any]:
-    """Re-evaluate map eligibility and exclusion reasons across existing incidents (Task S-07)."""
-    stats = recalculate_map_eligibility(session)
-    return {
+    """Re-evaluate map eligibility and exclusion reasons across existing incidents (Task S-07, T14-3)."""
+    owned_chain: Any | None = None
+    resolved_chain = classifier_chain
+    max_age_hours: int | None = None
+
+    if use_llm or resolved_chain is not None:
+        settings = get_settings()
+        max_age_hours = getattr(settings, "max_article_age_hours", None)
+        if use_llm and resolved_chain is None:
+            from war_alarm.pipeline.classifier import build_classifier_chain_from_settings
+
+            owned_chain = build_classifier_chain_from_settings(
+                settings.model_copy(update={"llm_enabled": True})
+            )
+            if owned_chain is None:
+                raise ValueError("WAR_ALARM_GEMINI_API_KEY is required when using --use-llm")
+            resolved_chain = owned_chain
+
+    try:
+        stats = recalculate_map_eligibility(
+            session,
+            classifier_chain=resolved_chain,
+            max_article_age_hours=max_age_hours,
+        )
+    finally:
+        if owned_chain is not None:
+            owned_chain.close()
+
+    out: dict[str, Any] = {
         "apply": apply,
         "total": stats["total"],
         "map_eligible": stats["map_eligible"],
         "map_excluded": stats["map_excluded"],
     }
+    if resolved_chain is not None:
+        out["use_llm"] = True
+        out["ai_classified"] = stats.get("ai_classified", 0)
+    return out
 
 
 def requeue_dead_letter_alerts(
@@ -306,6 +338,16 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=False,
         help="Apply modifications to the database (defaults to dry-run mode)",
+    )
+    recalc_cmd.add_argument(
+        "--use-llm",
+        action="store_true",
+        default=False,
+        help=(
+            "Run batch LLM semantic re-classification before recalculating map eligibility "
+            "(requires WAR_ALARM_GEMINI_API_KEY). Note: even in default dry-run mode (where DB writes "
+            "roll back), --use-llm issues live external Gemini API requests and writes to the local LLM cache."
+        ),
     )
 
     alerts_parser = subparsers.add_parser("alerts", help="Alert outbox operations")
@@ -474,19 +516,33 @@ def main(argv: Sequence[str] | None = None) -> int:
         session_factory = create_session_factory(settings.database_url)
         with session_factory() as session:
             try:
-                res = recalculate_map_incidents(session, apply=bool(args.apply))
+                res = recalculate_map_incidents(
+                    session,
+                    apply=bool(args.apply),
+                    use_llm=bool(args.use_llm),
+                )
+                ai_note = (
+                    f", ai_classified: {res['ai_classified']}"
+                    if "ai_classified" in res
+                    else ""
+                )
                 if args.apply:
                     session.commit()
                     print(
                         f"[APPLIED] Recalculated {res['total']} incidents "
-                        f"(map_eligible: {res['map_eligible']}, map_excluded: {res['map_excluded']})."
+                        f"(map_eligible: {res['map_eligible']}, map_excluded: {res['map_excluded']}{ai_note})."
                     )
                 else:
                     session.rollback()
                     print(
                         f"[DRY-RUN] Would recalculate {res['total']} incidents "
-                        f"(map_eligible: {res['map_eligible']}, map_excluded: {res['map_excluded']})."
+                        f"(map_eligible: {res['map_eligible']}, map_excluded: {res['map_excluded']}{ai_note})."
                     )
+                    if args.use_llm:
+                        print(
+                            "Note: DB changes were rolled back in dry-run mode, but external LLM API "
+                            "requests and local cache writes are not rolled back."
+                        )
                     print("Run with '--apply' to persist these updates to the database.")
                 return 0
             except Exception as e:

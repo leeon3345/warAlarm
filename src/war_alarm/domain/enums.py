@@ -76,6 +76,7 @@ class SeverityLevel(StrEnum):
     """Axis 2 of rule engine: incident/assessment severity (Blueprint Section 6.1)."""
 
     INFO = "info"
+    LOW = "low"
     CAUTION = "caution"
     HIGH = "high"
     CRITICAL = "critical"

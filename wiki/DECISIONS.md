@@ -87,3 +87,29 @@
   - 디제스트(헤드라인 모음) 기사는 클러스터를 갖지 않는다. 측정에서 #38 디제스트가 Incident 단위로 `urgent_alert`를 발송했고, 클러스터 게이트는 이를 억제하지 못한다. 별도 처리 필요.
   - 테이블 1개 + 컬럼 1개 마이그레이션, 그리고 배정 시점과 Incident 생성 시점 사이의 경합 처리(권고: 같은 트랜잭션 + `canonical_root` advisory lock 재사용)가 필요하다.
 - 승인자: (미승인 — 사용자 승인 대기)
+
+## ADR-0006: httpx 직접 호출 기반 Gemini Free Tier 배치 분류기 및 Fail-Open 아키텍처 (T14)
+
+- 상태: Accepted
+- 날짜: 2026-11-20 (T14-0 설계 확정 시 채택)
+- 맥락:
+  - 기존 규칙 기반 정규화([normalizer.py](../src/war_alarm/pipeline/normalizer.py))는 기사 본문 전체 단순 문자열 매칭 및 `report_kind` 기본값 `"event"` 처리로 인해 70년 전 6·25 전사 미군 유해 발굴 기사(`HIGH`)나 비안보 인물·생활 기사(김정은 딸 스키 등)가 위기 지도 마커로 오탐되는 한계가 있다.
+  - 또한 한반도 위기 지표에 더해 4대 위험 분야(전쟁·질병·사이버·금융)와 국제 정세 맥락으로 확장하고, 로컬 노트북 상시 구동 부담 없이 무료 티어 API만으로 운영해야 하며, 최종 과제 요건상 추가 패키지·라이선스 리스크와 시크릿 유출 위험을 최소화해야 한다.
+- 선택한 결정:
+  1. **추가 SDK 없는 `httpx` REST 직접 호출**: `google-genai` 등 신규 패키지 설치 없이 기존 `httpx`(BSD-3-Clause)로 `https://generativelanguage.googleapis.com/v1/interactions`를 직접 호출한다.
+  2. **Google Gemini Free Tier 단일 1차 적용 + 확장 가능한 체인 추상화**: `gemini-3.5-flash-lite` + `store=false` + `response_format` JSON Schema 강제를 기본 구성으로 먼저 적용하고, `BaseArticleClassifier` + `FallbackClassifierChain` 인터페이스로 추후 `Groq` 등 보조 무료 프로바이더를 코드 변경 없이 꽂을 수 있게 유지한다.
+  3. **배치 묶음 + SHA-256 캐시 + DB 트랜잭션 외부 실행**: 기사 10~15건(제목 + 리드 220자)을 1회 요청으로 묶어 무료 RPD/RPM 한도 내에서 동작하고, `FOR UPDATE SKIP LOCKED` 트랜잭션 밖에서 외부 HTTP 호출을 수행한 뒤 레코드별로 커밋한다.
+  4. **Fail-Open + 이중 안전망 + 시크릿 격리**: API 키 미설정(`WAR_ALARM_LLM_ENABLED=false` 기본), 429 한도 초과, 타임아웃 시 즉시 기존 규칙 엔진 안전망으로 폴백하며, API 키는 `SecretStr` + `x-goog-api-key` 헤더로만 전송(URL 쿼리 금지)하고 `sanitize_error_message()`로 로그·DB 마스킹하며 `tinyproxy` allowlist(`^generativelanguage\.googleapis\.com$`)를 통해 사설 VM 아웃바운드 통제를 유지한다.
+- 고려한 대안:
+  - 공식 `google-genai` SDK 추가: 스키마 바인딩은 편하나 의존성·이미지 크기·`THIRD_PARTY.md` 검증 표면이 증가함.
+  - 로컬 노트북 Ollama/vLLM 상시 구동: 노트북 상시 가동 및 리소스 부담으로 사용자 환경에 부적합.
+  - 복수 무료 LLM 동시 구축(Gemini + Groq): 초기 복잡도가 높아 Google 단일 경로 안정화 후 부족 시 확장으로 단계화함.
+- 선택 이유: 의존성 0건 추가와 기존 NCP 사설 프록시(`tinyproxy`)·시크릿 위생 규율(`Gitleaks`/Checkov)을 유지하면서도 오탐 차단과 4대 분야·국제 정세 분류 정확도를 확보할 수 있다.
+- 장점:
+  - `pyproject.toml` 및 컨테이너 의존성 불변, 오프라인 단위 테스트(`WAR_ALARM_LLM_ENABLED=false`) 100% 유지.
+  - 1회 배치 호출(최대 15건) + 7일 SHA-256 캐시로 무료 티어 일일 할당량(400회/일 기준 최대 6,000건/일) 여유 확보.
+  - 외부 API 장애 시에도 파이프라인과 3축 검증 매트릭스(`R001~R005`)가 무중단 동작.
+- 단점 및 위험:
+  - 무료 티어 정책 변동 및 동적 RPM/RPD 제한 가능성 → 429 쿨다운 서킷 브레이커 + 규칙 안전망 폴백으로 완화하며, 필요 시 `llm_providers`에 `groq` 추가 예정.
+  - 직접 REST 호출이므로 Gemini Interactions API 스키마 변경 시 응답 파서 단위 테스트와 연동 점검이 필요함.
+- 승인자: 프로젝트 사용자 (직접 호출 및 Task 분할 진행 승인)

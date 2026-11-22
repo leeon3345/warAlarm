@@ -110,5 +110,11 @@ jobs:
             docker compose -f "${dir}/docker-compose.yml" --env-file "${dir}/.env" config -q
           done
 
+      - name: Run Ruff lint & security checks
+        run: ruff check src tests scripts
+
+      - name: Run Mypy static type check (core & T14)
+        run: mypy src/war_alarm/config.py src/war_alarm/pipeline/base.py src/war_alarm/pipeline/classifier src/war_alarm/pipeline/worker.py src/war_alarm/api/metrics.py
+
       - name: Run pytest test suite
         run: pytest -v

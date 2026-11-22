@@ -72,10 +72,18 @@ class RSSCollectorAdapter(BaseCollector):
 
         # Step 3: Parse Feed Content
         try:
+            cfg = target.config or {}
+            raw_allowed = cfg.get("allowed_article_hosts") or cfg.get("allowed_article_domains")
+            parse_kwargs: dict[str, object] = {}
+            if isinstance(self._parser, RSSFeedParser):
+                parse_kwargs["pin_to_base_domain"] = bool(cfg.get("pin_article_domain", True))
+                if isinstance(raw_allowed, (list, tuple)):
+                    parse_kwargs["allowed_domains"] = [str(x) for x in raw_allowed if str(x).strip()]
             raw_candidates = self._parser.parse(
                 http_res.content_bytes,
                 source_id=target.source_id,
                 base_url=target.url,
+                **parse_kwargs,
             )
         except FeedParseError as exc:
             return FetchResult(

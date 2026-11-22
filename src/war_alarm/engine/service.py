@@ -35,7 +35,10 @@ from war_alarm.db.repositories import (
     create_incident_with_link,
     fail_record_linking_cas,
     fetch_open_incidents_in_window,
+    get_notification_preferences,
     link_record_to_incident,
+    matches_notification_preferences,
+    normalize_preference_channel,
     record_assessment_and_enqueue_alerts,
     record_pipeline_stage_heartbeat,
     recover_stale_linking_locks,
@@ -43,7 +46,13 @@ from war_alarm.db.repositories import (
     verify_record_lease_and_lock,
 )
 from war_alarm.db.session import session_scope
-from war_alarm.domain.enums import AssessmentAction, IncidentStatus, LinkStatus
+from war_alarm.domain.enums import (
+    AssessmentAction,
+    IncidentStatus,
+    LinkStatus,
+    SeverityLevel,
+    VerificationStatus,
+)
 from war_alarm.domain.keys import ensure_utc, utc_now
 from war_alarm.monitoring.security import HeartbeatErrorCode
 from war_alarm.notifier.base import sanitize_error_message
@@ -105,6 +114,51 @@ def _resolve_now(now: datetime | Callable[[], datetime] | None) -> datetime:
     return utc_now()
 
 
+def resolve_discord_topic_channel(
+    settings: Settings,
+    *,
+    incident_type: str | None,
+    risk_domain: str | None,
+    theater: str | None,
+    region: str | None,
+    title: str,
+    summary: str | None,
+    source_ids: Sequence[str] = (),
+) -> str:
+    """Route a `"discord"` alert to a topic-specific Discord channel if configured, else `"discord"`."""
+    from war_alarm.db.repositories import _resolve_effective_incident_theater
+    from war_alarm.web.router import classify_risk_domain
+
+    domain_key = classify_risk_domain(
+        incident_type,
+        title,
+        summary,
+        ai_risk_domain=risk_domain,
+    ).get("key")
+    eff_theater = _resolve_effective_incident_theater(
+        theater,
+        region,
+        title=title,
+        summary=summary,
+        source_ids=source_ids,
+    )
+
+    has_hybrid = getattr(settings, "discord_hybrid_webhook_url", None) is not None
+    has_global = getattr(settings, "discord_global_webhook_url", None) is not None
+    has_disaster = getattr(settings, "discord_disaster_webhook_url", None) is not None
+    has_korea_sec = getattr(settings, "discord_korea_security_webhook_url", None) is not None
+
+    if domain_key in ("cyber_hacking", "disease_health", "financial_sanctions") and has_hybrid:
+        return "discord:hybrid"
+    if eff_theater == "global" and has_global:
+        return "discord:global"
+    if domain_key == "disaster_safety" and has_disaster:
+        return "discord:disaster"
+    if eff_theater in ("korea_peninsula", "both") and has_korea_sec:
+        return "discord:korea_security"
+    return "discord"
+
+
 def build_alert_inputs(
     *,
     decision: AssessmentDecision,
@@ -114,6 +168,8 @@ def build_alert_inputs(
     candidate_url: str | None = None,
     candidate_summary: str | None = None,
     record_id: int | None = None,
+    risk_domain: str | None = None,
+    theater: str | None = None,
 ) -> list[AlertOutboxItemInput]:
     """Build the AlertOutbox rows a decision requires, one per configured channel.
 
@@ -151,6 +207,9 @@ def build_alert_inputs(
             "verification": decision.verification_status.value,
             "action": decision.action.value,
             "region": incident.region,
+            "incident_type": incident.incident_type,
+            "risk_domain": risk_domain,
+            "theater": theater,
             "change_identifier": escalation_token,
             "decision_reason": decision.decision_reason,
             "url": article_url,
@@ -446,23 +505,101 @@ class IncidentEngineService:
             now=eval_time,
         )
 
-        # 9. Detect escalation and prepare alert inputs
+        # 9. Resolve target channels, then apply per-channel notification preferences
+        routed_channels: list[str] = []
+        for ch in self._settings.alert_channels:
+            if ch.strip().lower() == "discord":
+                routed_channels.append(
+                    resolve_discord_topic_channel(
+                        self._settings,
+                        incident_type=incident.incident_type,
+                        risk_domain=candidate.risk_domain,
+                        theater=candidate.theater,
+                        region=incident.region,
+                        title=incident.representative_title,
+                        summary=incident.summary or candidate.summary,
+                        source_ids=list(source_ids),
+                    )
+                )
+            else:
+                routed_channels.append(ch)
+
+        prefs_cache: dict[str, dict[str, Any]] = {}
+
+        def _get_channel_prefs(ch_name: str) -> dict[str, Any]:
+            pref_key = normalize_preference_channel(ch_name)
+            if pref_key not in prefs_cache:
+                prefs_cache[pref_key] = get_notification_preferences(
+                    session,
+                    channel_id=pref_key,
+                )
+            return prefs_cache[pref_key]
+
+        primary_channel = next(
+            (ch for ch in routed_channels if ch.strip().lower().startswith("discord")),
+            routed_channels[0] if routed_channels else "default",
+        )
+        primary_prefs = _get_channel_prefs(primary_channel)
+        dispatch_decision = decision
+        if (
+            primary_prefs.get("allow_single_source_high")
+            and decision.action == AssessmentAction.LOG_ONLY
+            and decision.verification_status == VerificationStatus.SINGLE_SOURCE
+            and decision.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH)
+        ):
+            opt_action = (
+                AssessmentAction.URGENT_ALERT
+                if decision.severity == SeverityLevel.CRITICAL
+                else AssessmentAction.STANDARD_ALERT
+            )
+            dispatch_decision = decision.model_copy(update={"action": opt_action})
+
         escalation_token = compute_escalation_identifier(
             prev_severity=prev_severity,
             prev_verification=prev_verification,
             prev_action=prev_action,
-            new_decision=decision,
+            new_decision=dispatch_decision,
         )
 
-        alert_inputs = build_alert_inputs(
-            decision=decision,
-            incident=incident,
-            escalation_token=escalation_token,
-            alert_channels=self._settings.alert_channels,
-            candidate_url=candidate.url,
-            candidate_summary=candidate.summary,
-            record_id=ctx.record_id,
-        )
+        allowed_channels: list[str] = []
+        suppressed_reasons: list[str] = []
+        for ch in routed_channels:
+            ch_prefs = _get_channel_prefs(ch)
+            ch_allowed, ch_reason = matches_notification_preferences(
+                ch_prefs,
+                severity=dispatch_decision.severity,
+                risk_domain=candidate.risk_domain,
+                incident_type=incident.incident_type,
+                theater=candidate.theater,
+                region=incident.region,
+                title=incident.representative_title,
+                summary=incident.summary or candidate.summary,
+                source_ids=list(source_ids),
+            )
+            if ch_allowed:
+                allowed_channels.append(ch)
+            else:
+                suppressed_reasons.append(f"{ch}:{ch_reason}")
+
+        if escalation_token is not None and routed_channels and not allowed_channels:
+            logger.info(
+                "Suppressed outbound alert for incident %d by notification preference (%s)",
+                incident.id,
+                ", ".join(suppressed_reasons) or "disabled",
+            )
+            alert_inputs: list[AlertOutboxItemInput] = []
+        else:
+            alert_inputs = build_alert_inputs(
+                decision=dispatch_decision,
+                incident=incident,
+                escalation_token=escalation_token,
+                alert_channels=allowed_channels,
+                candidate_url=candidate.url,
+                candidate_summary=candidate.summary,
+                record_id=ctx.record_id,
+                risk_domain=candidate.risk_domain,
+                theater=candidate.theater,
+            )
 
         # 10. Persist assessment and enqueue alerts atomically in the same transaction
         record_assessment_and_enqueue_alerts(

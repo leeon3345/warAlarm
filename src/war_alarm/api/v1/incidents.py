@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import logging
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
@@ -71,14 +71,29 @@ def list_incidents(
     verification: str | None = Query(None, description="Comma-separated verification statuses"),
     action: str | None = Query(None, description="Comma-separated assessment actions"),
     region: str | None = Query(None, description="Geographic region name"),
+    domain: str | None = Query(
+        None,
+        description="Risk domain filter (e.g. war_military, cyber_hacking, disaster_safety, financial_sanctions, disease_health, civil_defense, diplomatic_general)",
+    ),
     status: str | None = Query(None, description="Comma-separated incident statuses (active,updated,resolved,superseded)"),
     since: str | None = Query(None, description="Earliest observed timestamp (ISO 8601 UTC)"),
     until: str | None = Query(None, description="Latest observed timestamp (ISO 8601 UTC)"),
+    window_hours: int | None = Query(None, ge=1, le=720, description="Lookback window in hours relative to event/observed time"),
+    exclude_info: bool = Query(False, description="Exclude INFO severity when true (ignored if explicit severity filter is provided)"),
+    exclude_low: bool = Query(False, description="Exclude LOW minor-accident severity when true (ignored if explicit severity filter is provided)"),
+    scope: Literal["all", "korea_impact", "korea", "global"] | None = Query(
+        None,
+        description="Geographic theater scope filter",
+    ),
+    sort: Literal["observed", "event_priority"] = Query(
+        "observed",
+        description="Sort order ('observed' or 'event_priority')",
+    ),
     cursor: str | None = Query(None, description="Opaque cursor token from previous page"),
     limit: int = Query(20, ge=1, le=100, description="Page size"),
     session: Session = Depends(get_readonly_db_session),
 ) -> IncidentListResponse:
-    """Retrieve filtered incidents ordered by last_observed_at DESC, id DESC."""
+    """Retrieve filtered incidents ordered by last_observed_at DESC or severity+event_time priority."""
     parsed_severity = _parse_enum_list(severity, SeverityLevel, "severity")
     parsed_verification = _parse_enum_list(verification, VerificationStatus, "verification")
     parsed_action = _parse_enum_list(action, AssessmentAction, "action")
@@ -93,9 +108,15 @@ def list_incidents(
             verification=parsed_verification,
             action=parsed_action,
             region=region,
+            domain=domain,
             status=parsed_status,
             since=parsed_since,
             until=parsed_until,
+            window_hours=window_hours,
+            exclude_info=exclude_info,
+            exclude_low=exclude_low,
+            scope=scope,
+            sort=sort,
             cursor=cursor,
             limit=limit,
         )

@@ -81,10 +81,11 @@ def create_db_engine(
     return engine
 
 
-def create_session_factory(engine: Engine) -> sessionmaker[Session]:
+def create_session_factory(engine: Engine | str) -> sessionmaker[Session]:
     """Create a configured SQLAlchemy sessionmaker (`expire_on_commit=False`)."""
+    bound_engine = create_db_engine(database_url=engine) if isinstance(engine, str) else engine
     return sessionmaker(
-        bind=engine,
+        bind=bound_engine,
         autoflush=False,
         autocommit=False,
         expire_on_commit=False,

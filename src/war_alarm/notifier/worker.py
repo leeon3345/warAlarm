@@ -15,6 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta
 import logging
 import time
+from typing import Any
 
 import httpx
 from sqlalchemy.orm import Session, sessionmaker
@@ -25,6 +26,8 @@ from war_alarm.db.models import AlertOutbox
 from war_alarm.db.repositories import (
     claim_alert_outbox_batch,
     complete_alert_delivery_cas,
+    get_notification_preferences,
+    matches_notification_preferences,
     record_pipeline_stage_heartbeat,
     recover_stale_outbox_locks,
     requeue_dead_letter_alert,
@@ -85,15 +88,24 @@ def build_adapters_from_settings(
         )
         adapters[tg.channel_name] = tg
 
-    if cfg.discord_webhook_url is not None:
-        discord = DiscordWebhookAdapter(
-            webhook_url=cfg.discord_webhook_url,
-            connect_timeout_sec=cfg.alert_http_connect_timeout_sec,
-            read_timeout_sec=cfg.alert_http_read_timeout_sec,
-            write_timeout_sec=cfg.alert_http_write_timeout_sec,
-            transport=transport,
-        )
-        adapters[discord.channel_name] = discord
+    discord_specs = (
+        ("discord", cfg.discord_webhook_url),
+        ("discord:korea_security", getattr(cfg, "discord_korea_security_webhook_url", None)),
+        ("discord:disaster", getattr(cfg, "discord_disaster_webhook_url", None)),
+        ("discord:hybrid", getattr(cfg, "discord_hybrid_webhook_url", None)),
+        ("discord:global", getattr(cfg, "discord_global_webhook_url", None)),
+    )
+    for ch_name, webhook_val in discord_specs:
+        if webhook_val is not None:
+            discord = DiscordWebhookAdapter(
+                webhook_url=webhook_val,
+                channel_name=ch_name,
+                connect_timeout_sec=cfg.alert_http_connect_timeout_sec,
+                read_timeout_sec=cfg.alert_http_read_timeout_sec,
+                write_timeout_sec=cfg.alert_http_write_timeout_sec,
+                transport=transport,
+            )
+            adapters[ch_name] = discord
 
     if cfg.slack_webhook_url is not None:
         slack = SlackWebhookAdapter(
@@ -345,6 +357,7 @@ class NotificationWorker:
                     break
 
                 # DB check: verify fencing token in DB and short-circuit if prior wire attempt succeeded
+                current_prefs: dict[str, Any] = {}
                 with session_scope(self._session_factory) as pre_session:
                     lease_valid, prior_success = verify_outbox_lease_before_send(
                         pre_session,
@@ -353,6 +366,11 @@ class NotificationWorker:
                         expected_locked_until=ctx.locked_until,
                         now=pre_db_time,
                     )
+                    if lease_valid and prior_success is None:
+                        current_prefs = get_notification_preferences(
+                            pre_session,
+                            channel_id=ctx.channel,
+                        )
 
                 if not lease_valid:
                     logger.warning(
@@ -419,7 +437,31 @@ class NotificationWorker:
                     break
 
                 # External HTTP delivery phase (NO database session or row lock held)
-                if adapter is None:
+                payload_dict = ctx.payload if isinstance(ctx.payload, Mapping) else {}
+                pref_allowed, pref_reason = matches_notification_preferences(
+                    current_prefs,
+                    severity=str(payload_dict.get("severity") or "caution"),
+                    risk_domain=payload_dict.get("risk_domain"),
+                    incident_type=payload_dict.get("incident_type"),
+                    theater=payload_dict.get("theater"),
+                    region=payload_dict.get("region"),
+                    title=str(payload_dict.get("title") or ""),
+                    summary=payload_dict.get("summary"),
+                )
+                if not pref_allowed:
+                    logger.info(
+                        "Skipping outbox %d delivery by operator preference (%s)",
+                        ctx.outbox_id,
+                        pref_reason,
+                    )
+                    send_result = ChannelSendResult(
+                        result=AlertDeliveryResult.SUCCESS,
+                        external_message_id=f"suppressed:{pref_reason}",
+                        http_status=None,
+                        duration_ms=0,
+                        error_message=None,
+                    )
+                elif adapter is None:
                     send_result = ChannelSendResult(
                         result=AlertDeliveryResult.PERMANENT_FAILURE,
                         http_status=None,

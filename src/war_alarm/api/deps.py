@@ -125,6 +125,15 @@ def readonly_session_context(request: Request) -> Iterator[Session]:
         gen.close()
 
 
+def get_writable_db_session(request: Request) -> Iterator[Session]:
+    """Provide a transactional writable DB session exclusively for operator preference mutations."""
+    from war_alarm.db.session import session_scope
+
+    session_factory = request.app.state.session_factory
+    with session_scope(session_factory) as session:
+        yield session
+
+
 def get_app_settings() -> Settings:
     """Provide application configuration settings instance."""
     return get_settings()

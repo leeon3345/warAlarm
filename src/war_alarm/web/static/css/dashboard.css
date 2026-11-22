@@ -61,6 +61,42 @@ body {
   text-decoration: none;
 }
 
+.header-title:hover {
+  opacity: 0.92;
+}
+
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.nav-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.72rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #94a3b8;
+  background-color: transparent;
+  border: 1px solid var(--border-color);
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.nav-pill:hover {
+  color: #e2e8f0;
+  background-color: var(--surface-card);
+}
+
+.nav-pill.is-active {
+  color: #ffffff;
+  background-color: #2563eb;
+  border-color: #60a5fa;
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.45);
+}
+
 .header-gauges {
   display: flex;
   align-items: center;
@@ -143,6 +179,7 @@ body {
 .badge-crit { background-color: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid var(--badge-crit); }
 .badge-high { background-color: rgba(249, 115, 22, 0.2); color: #fdba74; border: 1px solid var(--badge-high); }
 .badge-caut { background-color: rgba(234, 179, 8, 0.2); color: #fde047; border: 1px solid var(--badge-caut); }
+.badge-low  { background-color: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid #64748b; }
 .badge-info { background-color: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid var(--badge-info); }
 
 .badge-official { background-color: rgba(37, 99, 235, 0.2); color: #60a5fa; border: 1px solid var(--badge-official); }

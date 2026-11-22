@@ -1040,7 +1040,14 @@ async def test_dashboard_incident_filter_bar_cursor_pagination_and_map_focus(cli
     assert 'id="incident-filter-bar"' in html
     assert 'id="filter-severity"' in html
     assert 'id="filter-verification"' in html
-    assert 'id="filter-action"' in html
+    assert 'id="filter-window"' in html
+    assert '<option value="24">최근 24시간</option>' in html
+    assert '<option value="72">최근 72시간</option>' in html
+    assert '<option value="168">최근 7일</option>' in html
+    assert 'id="unlocated-events-toggle-btn"' in html
+    assert 'id="unlocated-map-overlay-toggle-btn"' not in html
+    assert "computeUnlocatedStagingCoords" not in html
+    assert html.index('id="user-scope-control-bar"') < html.index('id="situation-map"') < html.index('id="risk-indicator-board"')
     assert 'id="filter-region"' in html
     assert 'id="incident-filter-apply"' in html
     assert 'id="incident-filter-reset"' in html
@@ -1188,8 +1195,15 @@ async def test_incident_detail_renders_geo_meta_and_sanitizes_provenance_url(cli
 
 @pytest.mark.anyio
 async def test_dashboard_realtime_polling_hooks_for_sources_and_outbox(client):
-    """Task S-04: Dashboard HTML and static dashboard.js must wire realtime polling for sources & alert outbox."""
-    resp = await client.get("/")
+    """Task S-04 / T15: Admin console (/admin) wires realtime ops polling while user dashboard (/) hides ops widgets."""
+    user_resp = await client.get("/")
+    assert user_resp.status_code == 200
+    user_html = user_resp.text
+    assert 'id="sources-freshness-tbody"' not in user_html
+    assert 'id="outbox-card-pending"' not in user_html
+    assert 'id="db-latency"' not in user_html
+
+    resp = await client.get("/admin")
     assert resp.status_code == 200
     html = resp.text
 

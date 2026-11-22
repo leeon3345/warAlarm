@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -54,6 +54,8 @@ class GeoIncidentFeature(BaseModel):
 
     incident_id: int
     title: str
+    incident_type: str = "general_alert"
+    risk_domain: str | None = None
     severity: str
     severity_label: str
     verification_status: str
@@ -82,6 +84,7 @@ class UnlocatedEventFeature(BaseModel):
     incident_id: int
     title: str
     incident_type: str = "general_alert"
+    risk_domain: str | None = None
     severity: str
     severity_label: str
     verification_status: str
@@ -134,12 +137,14 @@ def _query_map_incidents_payload(
     session: Session,
     *,
     days: int = DEFAULT_MAP_RETENTION_DAYS,
+    hours: int | None = None,
     severity: str | None = None,
     include_resolved: bool = False,
+    scope: str | None = None,
 ) -> MapIncidentsResponse:
-    """Execute 7-day map incident query and construct `MapIncidentsResponse`."""
+    """Execute map incident query within `hours` (if specified) or `days` and construct `MapIncidentsResponse`."""
     now_utc = utc_now()
-    since_utc = now_utc - timedelta(days=days)
+    since_utc = now_utc - (timedelta(hours=hours) if hours is not None else timedelta(days=days))
     severities = _parse_map_severities(severity)
 
     repo = IncidentRepository(session)
@@ -148,6 +153,7 @@ def _query_map_incidents_payload(
         severities=severities,
         include_resolved=include_resolved,
         now=now_utc,
+        scope=scope,
     )
     features = [GeoIncidentFeature(**rec) for rec in records]
     unlocated = [UnlocatedEventFeature(**rec) for rec in unlocated_records]
@@ -167,7 +173,7 @@ map_router = APIRouter()
 @map_router.get(
     "/incidents",
     response_model=MapIncidentsResponse,
-    summary="List active 7-day Korean Peninsula crisis incidents with WGS84 coordinates",
+    summary="List active 7-day crisis incidents with WGS84 coordinates",
 )
 def get_map_incidents(
     request: Request,
@@ -178,6 +184,12 @@ def get_map_incidents(
         le=30,
         description="Retention window in days (default: 7)",
     ),
+    hours: int | None = Query(
+        None,
+        ge=1,
+        le=720,
+        description="Optional exact lookback window in hours (overrides days when provided)",
+    ),
     severity: str | None = Query(
         None,
         description="Comma-separated severity filter (defaults to critical,high,caution)",
@@ -186,8 +198,12 @@ def get_map_incidents(
         False,
         description="Include resolved incidents when true",
     ),
+    scope: Literal["all", "korea_impact", "korea", "global"] | None = Query(
+        None,
+        description="Optional theater scope filter (all, korea_impact, korea, global)",
+    ),
 ) -> MapIncidentsResponse:
-    """Return active alert-grade crisis incidents within the 7-day retention window for map markers."""
+    """Return active alert-grade crisis incidents within the retention window for map markers."""
     # Validate severity query parameter before cache lookup or DB session checkout.
     severities = _parse_map_severities(severity)
 
@@ -203,8 +219,10 @@ def get_map_incidents(
     if use_cache:
         cache_key = build_map_incidents_cache_key(
             days=days,
+            hours=hours,
             severities=severities,
             include_resolved=include_resolved,
+            scope=scope,
         )
         cached_json, outcome = read_map_cache_json(redis_client, cache_key)
         if cached_json is not None:
@@ -233,8 +251,10 @@ def get_map_incidents(
         payload = _query_map_incidents_payload(
             session,
             days=days,
+            hours=hours,
             severity=severity,
             include_resolved=include_resolved,
+            scope=scope,
         )
 
     if use_cache and cache_key is not None and redis_client is not None:

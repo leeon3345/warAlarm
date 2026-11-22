@@ -35,7 +35,7 @@ from war_alarm.backup.restorer import (  # noqa: E402
     DrillVerificationFailedError,
     validate_pg_restore_exit,
 )
-from war_alarm.collector.seed import seed_default_sources  # noqa: E402
+from war_alarm.collector.seed import DEFAULT_OSINT_SOURCES, seed_default_sources  # noqa: E402
 from war_alarm.config import Settings  # noqa: E402
 from war_alarm.db.models import SourceState  # noqa: E402
 from war_alarm.db.repositories import get_system_status_telemetry  # noqa: E402
@@ -99,7 +99,7 @@ def test_sqlite_alembic_upgrade_downgrade_roundtrip_and_fk_enforcement(tmp_path:
         session_factory = create_session_factory(engine)
         with session_scope(session_factory) as session:
             seeded = seed_default_sources(session)
-            assert len(seeded) == 10
+            assert len(seeded) == len(DEFAULT_OSINT_SOURCES)
 
         # File SQLite engine must enforce FK constraints via PRAGMA foreign_keys=ON.
         with pytest.raises(IntegrityError):
@@ -239,11 +239,15 @@ def test_run_local_mock_smoke_end_to_end(tmp_path: Path) -> None:
     pipeline = summary["pipeline"]
     http = summary["http"]
 
-    assert pipeline["seeded_sources_count"] == 10
+    expected_total_sources = len(DEFAULT_OSINT_SOURCES)
+    expected_enabled_sources = sum(
+        1 for spec in DEFAULT_OSINT_SOURCES if spec.get("is_enabled", True)
+    )
+    assert pipeline["seeded_sources_count"] == expected_total_sources
     assert pipeline["collection_executed"] == 1
-    assert pipeline["db_counts"]["collection_runs"] == 8
+    assert pipeline["db_counts"]["collection_runs"] == expected_enabled_sources
     assert pipeline["db_counts"]["incidents"] >= 2
-    assert pipeline["db_counts"]["map_eligible_incidents"] >= 1
+    assert pipeline["db_counts"]["map_eligible_incidents"] >= 2
     assert pipeline["alerts_sent"] >= 1
     assert pipeline["db_counts"]["alert_deliveries"] >= 1
     assert pipeline["watchdog_status"] == "success"
@@ -252,7 +256,7 @@ def test_run_local_mock_smoke_end_to_end(tmp_path: Path) -> None:
     assert http["health_ready"] == "ready"
     assert http["system_status"] in {"healthy", "degraded"}
     assert http["database_status"] == "connected"
-    assert http["sources_returned"] == 10
+    assert http["sources_returned"] == expected_total_sources
     assert http["incidents_returned"] >= 2
     assert http["map_incidents_returned"] >= 1
     assert http["map_cache_headers"] == ["miss", "hit"]

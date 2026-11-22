@@ -79,6 +79,7 @@ class IncidentLinker:
 
         best_score = 0.0
         best_incident_id: int | None = None
+        best_last_obs: datetime | None = None
         best_breakdown: dict[str, float] = {}
 
         window_delta = timedelta(hours=self.window_hours)
@@ -167,15 +168,20 @@ class IncidentLinker:
             is_better = False
             if composite_score > best_score:
                 is_better = True
-            elif abs(composite_score - best_score) < 1e-6 and best_incident_id is not None:
-                if inc_last > getattr(incident, "last_observed_at", inc_last):
+            elif (
+                abs(composite_score - best_score) < 1e-6
+                and best_incident_id is not None
+                and best_last_obs is not None
+            ):
+                if inc_last_obs > best_last_obs:
                     is_better = True
-                elif inc_last == getattr(incident, "last_observed_at", inc_last) and incident.id < best_incident_id:
+                elif inc_last_obs == best_last_obs and incident.id < best_incident_id:
                     is_better = True
 
             if is_better:
                 best_score = composite_score
                 best_incident_id = incident.id
+                best_last_obs = inc_last_obs
                 best_breakdown = {
                     "type": round(score_type, 3),
                     "region": round(score_region, 3),

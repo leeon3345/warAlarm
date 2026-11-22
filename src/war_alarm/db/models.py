@@ -656,3 +656,23 @@ class PipelineStageHeartbeat(Base):
         default="healthy",
     )
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class NotificationPreference(Base):
+    """11. `notification_preferences` — Operator/user outbound alert filter settings."""
+
+    __tablename__ = "notification_preferences"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default="default")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    scope: Mapped[str] = mapped_column(String(32), nullable=False, default="all")
+    min_severity: Mapped[str] = mapped_column(String(32), nullable=False, default="caution")
+    allowed_domains: Mapped[list[str]] = mapped_column(JSONVariant, nullable=False, default=list)
+    muted_keywords: Mapped[list[str]] = mapped_column(JSONVariant, nullable=False, default=list)
+    allow_single_source_high: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )

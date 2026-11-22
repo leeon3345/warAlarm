@@ -9,14 +9,13 @@ Implements Blueprint Section 8.3 & 10.T08:
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import json
 import logging
 from pathlib import Path
 import threading
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy.orm import Session, sessionmaker
 

@@ -146,6 +146,130 @@ def build_offline_rss_transport(now_utc: datetime | None = None) -> httpx.MockTr
         ],
     )
 
+    cisa_body = _rss_document(
+        channel_title="U.S. CISA Cybersecurity Advisories (Mock)",
+        channel_link="https://www.cisa.gov/cybersecurity-advisories/all.xml",
+        items=[
+            {
+                "title": "CISA Releases Critical Cybersecurity Advisory on Cloud Edge Zero-Day Ransomware",
+                "link": "https://www.cisa.gov/news-events/alerts/mock-cisa-001",
+                "pub_date": pub_15m,
+                "description": (
+                    "CISA warned critical infrastructure operators to patch an actively exploited "
+                    "zero-day ransomware vulnerability affecting global cloud edge gateways."
+                ),
+            },
+        ],
+    )
+
+    who_body = _rss_document(
+        channel_title="WHO Health News & Emergencies (Mock)",
+        channel_link="https://www.who.int/rss-feeds/news-english.xml",
+        items=[
+            {
+                "title": "Public health emergency surveillance heightened over avian influenza outbreak",
+                "link": "https://www.who.int/emergencies/disease-outbreak-news/mock-who-001",
+                "pub_date": pub_15m,
+                "description": (
+                    "World Health Organization emergency teams reported cross-border avian influenza "
+                    "outbreak monitoring and international travel quarantine advisories."
+                ),
+            },
+        ],
+    )
+
+    fed_body = _rss_document(
+        channel_title="Federal Reserve Press Releases (Mock)",
+        channel_link="https://www.federalreserve.gov/feeds/press_all.xml",
+        items=[
+            {
+                "title": "Federal Reserve activates emergency liquidity swap lines amid dollar funding squeeze",
+                "link": "https://www.federalreserve.gov/newsevents/pressreleases/mock-fed-001.htm",
+                "pub_date": pub_10m,
+                "description": (
+                    "Central banks coordinated emergency liquidity swap facilities to stabilize global "
+                    "short-term dollar funding markets."
+                ),
+            },
+        ],
+    )
+
+    un_body = _rss_document(
+        channel_title="UN News Peace and Security (Mock)",
+        channel_link="https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml",
+        items=[
+            {
+                "title": "Ballistic missile strikes reported in Strait of Hormuz threatening South Korean tankers",
+                "link": "https://news.un.org/en/story/mock-un-hormuz-001",
+                "pub_date": pub_8m,
+                "description": (
+                    "Maritime monitors confirmed anti-ship ballistic missile attacks in the Strait of Hormuz, "
+                    "disrupting oil transit corridors used by South Korean energy importers."
+                ),
+            },
+        ],
+    )
+
+    kdca_body = _rss_document(
+        channel_title="질병관리청 (KDCA 보도자료 Mock)",
+        channel_link="https://www.kdca.go.kr/kdcaBbs/kdca/41/rssList.do?row=50",
+        items=[
+            {
+                "title": "부산 항만 검역서 콜레라 환자 확인, 법정감염병 방역 강화",
+                "link": "/bbs/kdca/41/313518/artclView.do",
+                "pub_date": pub_8m,
+                "description": (
+                    "질병관리청은 부산 검역 관리지역에서 콜레라 환자가 확인돼 감염병 유행 차단과 예방수칙 준수를 당부했다."
+                ),
+            },
+        ],
+    )
+
+    krcert_body = _rss_document(
+        channel_title="KISA 보호나라 (KrCERT 보안공지 Mock)",
+        channel_link="https://knvd.krcert.or.kr/rss/security/notice",
+        items=[
+            {
+                "title": "긴급 보안 권고: 원격 코드 실행 취약점 보안 업데이트 권고",
+                "link": "https://knvd.krcert.or.kr/info/vuln/notice/detail?id=mock-krcert-001",
+                "pub_date": pub_8m,
+                "description": (
+                    "한국인터넷진흥원 보호나라는 원격 코드 실행 위험에 따른 긴급 보안 업데이트 권고를 공지했다."
+                ),
+            },
+        ],
+    )
+
+    mois_body = _rss_document(
+        channel_title="행정안전부 (MOIS 재난·안전 보도자료 Mock)",
+        channel_link="https://www.mois.go.kr/gpms/view/jsp/rss/rss.jsp?ctxCd=1012",
+        items=[
+            {
+                "title": "경북 의성군 산불 대응 2단계 발령 및 주민 대피 지원",
+                "link": "https://www.mois.go.kr/frt/bbs/mock-mois-001",
+                "pub_date": pub_8m,
+                "description": (
+                    "행정안전부는 경북 산불 확산에 따라 산불 대응 2단계를 가동하고 인근 주민 대피 및 안전 조치를 지시했다."
+                ),
+            },
+        ],
+    )
+
+    yna_society_body = _rss_document(
+        channel_title="연합뉴스 (사회·재난·기상특보 Mock)",
+        channel_link="https://www.yna.co.kr/rss/society.xml",
+        items=[
+            {
+                "title": "전북 고창·부안군에 대설주의보 발령",
+                "link": "https://www.yna.co.kr/view/mock-soc-001",
+                "pub_date": pub_8m,
+                "description": (
+                    "기상청은 전북 서해안 일대에 대설주의보를 발령하고 시설물 피해 예방을 당부했다."
+                ),
+            },
+        ],
+    )
+
     empty_feed = _rss_document(
         channel_title="WarAlarm Offline Quiet Feed",
         channel_link="https://example.invalid/rss.xml",
@@ -155,10 +279,26 @@ def build_offline_rss_transport(now_utc: datetime | None = None) -> httpx.MockTr
     def _handler(request: httpx.Request) -> httpx.Response:
         url_str = str(request.url)
         headers = {"Content-Type": "application/rss+xml; charset=utf-8", "ETag": '"mock-v1"'}
-        if "yna.co.kr" in url_str:
+        if "yna.co.kr/rss/northkorea.xml" in url_str:
             return httpx.Response(200, content=yonhap_body, headers=headers)
+        if "yna.co.kr/rss/society.xml" in url_str:
+            return httpx.Response(200, content=yna_society_body, headers=headers)
         if "dvidshub.net" in url_str:
             return httpx.Response(200, content=dvids_body, headers=headers)
+        if "cisa.gov" in url_str:
+            return httpx.Response(200, content=cisa_body, headers=headers)
+        if "who.int" in url_str:
+            return httpx.Response(200, content=who_body, headers=headers)
+        if "federalreserve.gov" in url_str:
+            return httpx.Response(200, content=fed_body, headers=headers)
+        if "news.un.org" in url_str:
+            return httpx.Response(200, content=un_body, headers=headers)
+        if "kdca.go.kr" in url_str:
+            return httpx.Response(200, content=kdca_body, headers=headers)
+        if "knvd.krcert.or.kr" in url_str:
+            return httpx.Response(200, content=krcert_body, headers=headers)
+        if "mois.go.kr" in url_str:
+            return httpx.Response(200, content=mois_body, headers=headers)
         return httpx.Response(200, content=empty_feed, headers=headers)
 
     return httpx.MockTransport(_handler)

@@ -134,6 +134,216 @@ DEFAULT_OSINT_SOURCES: tuple[dict[str, Any], ...] = (
         "is_official": False,
         "default_region": None,
     },
+    # Global 4-Domain Official Free Public Feeds (T14-4)
+    {
+        **_RSS_DEFAULTS,
+        "id": "intl-who-news-rss",
+        "name": "World Health Organization (WHO) Health News & Emergencies",
+        "url": "https://www.who.int/rss-feeds/news-english.xml",
+        "poll_interval_seconds": 600,
+        "is_official": True,
+        "default_region": None,
+        "config_json": {"risk_domain": "disease_health", "theater": "global"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "us-cisa-advisories-rss",
+        "name": "U.S. CISA Cybersecurity Advisories & Alerts",
+        "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+        "poll_interval_seconds": 300,
+        "is_official": True,
+        "default_region": None,
+        "config_json": {"risk_domain": "cyber_security", "theater": "global"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "us-fed-press-rss",
+        "name": "U.S. Federal Reserve Press Releases (Monetary & Macro Policy)",
+        "url": "https://www.federalreserve.gov/feeds/press_all.xml",
+        "poll_interval_seconds": 600,
+        "is_official": True,
+        "default_region": None,
+        "config_json": {"risk_domain": "finance_macro", "theater": "global"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "intl-un-peace-security-rss",
+        "name": "United Nations News (Peace & Security)",
+        "url": "https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml",
+        "poll_interval_seconds": 300,
+        "is_official": True,
+        "default_region": None,
+        "config_json": {"risk_domain": "war_geopolitics", "theater": "global"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "kr-kdca-press-rss",
+        "name": "질병관리청 (KDCA 보도자료)",
+        "url": "https://www.kdca.go.kr/kdcaBbs/kdca/41/rssList.do?row=50",
+        "poll_interval_seconds": 300,
+        "is_official": True,
+        "default_region": None,
+        "config_json": {"risk_domain": "disease_health", "theater": "korea_peninsula"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "kr-krcert-security-rss",
+        "name": "KISA 보호나라 (KrCERT 보안공지)",
+        "url": "https://knvd.krcert.or.kr/rss/security/notice",
+        "poll_interval_seconds": 300,
+        "is_official": True,
+        "default_region": None,
+        "config_json": {"risk_domain": "cyber_security", "theater": "korea_peninsula"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "kr-yonhap-intl-rss",
+        "name": "연합뉴스 (국제 뉴스)",
+        "url": "https://www.yna.co.kr/rss/international.xml",
+        "poll_interval_seconds": 180,
+        "is_official": False,
+        "default_region": None,
+        "config_json": {"risk_domain": "war_geopolitics", "theater": "global"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "kr-mois-press-rss",
+        "name": "행정안전부 (MOIS 재난·안전 보도자료)",
+        "url": "https://www.mois.go.kr/gpms/view/jsp/rss/rss.jsp?ctxCd=1012",
+        "poll_interval_seconds": 300,
+        "is_official": True,
+        "default_region": None,
+        "config_json": {
+            "risk_domain": "disaster_safety",
+            "theater": "korea_peninsula",
+            # 피드가 <item>마다 보도자료 HTML 전문을 실어 27건에 ~3MB가 된다(전역 상한 2MiB 초과).
+            "max_response_bytes": 8 * 1024 * 1024,
+        },
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "kr-yonhap-society-rss",
+        "name": "연합뉴스 (사회·재난·기상특보)",
+        "url": "https://www.yna.co.kr/rss/society.xml",
+        "poll_interval_seconds": 180,
+        "is_official": False,
+        "default_region": None,
+        "config_json": {"risk_domain": "disaster_safety", "theater": "korea_peninsula"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "kr-sbs-society-rss",
+        "name": "SBS 뉴스 (사회·재난)",
+        "url": "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=03&plink=RSSREADER",
+        "poll_interval_seconds": 180,
+        "is_official": False,
+        "default_region": None,
+        "config_json": {"risk_domain": "disaster_safety", "theater": "korea_peninsula"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "kr-donga-national-rss",
+        "name": "동아일보 (사회·종합)",
+        "url": "https://rss.donga.com/national.xml",
+        "poll_interval_seconds": 180,
+        "is_official": False,
+        "default_region": None,
+        "config_json": {"risk_domain": "disaster_safety", "theater": "korea_peninsula"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "kr-channela-news-rss",
+        "name": "채널A (Google 뉴스 RSS)",
+        "url": "https://news.google.com/rss/search?q=site:ichannela.com&hl=ko&gl=KR&ceid=KR:ko",
+        "poll_interval_seconds": 300,
+        "is_official": False,
+        "default_region": None,
+        "config_json": {"risk_domain": "disaster_safety", "theater": "korea_peninsula"},
+    },
+    # Global News (Europe / BBC / CNN) & International Economic Forum
+    {
+        **_RSS_DEFAULTS,
+        "id": "intl-bbc-europe-rss",
+        "name": "BBC News (Europe)",
+        "url": "https://feeds.bbci.co.uk/news/world/europe/rss.xml",
+        "poll_interval_seconds": 300,
+        "is_official": False,
+        "default_region": None,
+        "config_json": {"risk_domain": "war_geopolitics", "theater": "global"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "intl-bbc-world-rss",
+        "name": "BBC News (World)",
+        "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+        "poll_interval_seconds": 300,
+        "is_official": False,
+        "default_region": None,
+        "config_json": {"risk_domain": "war_geopolitics", "theater": "global"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "intl-dw-world-rss",
+        "name": "Deutsche Welle (DW Europe & World)",
+        "url": "https://rss.dw.com/xml/rss-en-all",
+        "poll_interval_seconds": 300,
+        "is_official": False,
+        "default_region": None,
+        "config_json": {"risk_domain": "war_geopolitics", "theater": "global"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "intl-cnn-world-rss",
+        "name": "CNN (World News)",
+        "url": "http://rss.cnn.com/rss/cnn_world.rss",
+        "poll_interval_seconds": 300,
+        "is_official": False,
+        "default_region": None,
+        "config_json": {"risk_domain": "war_geopolitics", "theater": "global"},
+    },
+    {
+        # RETIRED 2026-11-21: Akamai WAF가 자동화 클라이언트에 HTTP 403 Access Denied를 반환하여
+        # 정상 수집이 불가능하므로 비활성화하고, 공개 RSS를 제공하는 ECB 공식 피드로 대체한다.
+        **_RETIRED_RSS_DEFAULTS,
+        "id": "intl-wef-agenda-rss",
+        "name": "World Economic Forum (WEF 국제경제포럼) [retired: Akamai 403 차단]",
+        "url": "https://www.weforum.org/agenda/feed/feed",
+        "poll_interval_seconds": 600,
+        "is_official": True,
+        "default_region": None,
+        "config_json": {"risk_domain": "finance_macro", "theater": "global"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "intl-ecb-press-rss",
+        "name": "European Central Bank (ECB 공식 보도자료)",
+        "url": "https://www.ecb.europa.eu/rss/press.html",
+        "poll_interval_seconds": 600,
+        "is_official": True,
+        "default_region": None,
+        "config_json": {"risk_domain": "finance_macro", "theater": "global"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "intl-france24-europe-rss",
+        "name": "France 24 (Europe News)",
+        "url": "https://www.france24.com/en/europe/rss",
+        "poll_interval_seconds": 300,
+        "is_official": False,
+        "default_region": None,
+        "config_json": {"risk_domain": "war_geopolitics", "theater": "global"},
+    },
+    {
+        **_RSS_DEFAULTS,
+        "id": "intl-euronews-europe-rss",
+        "name": "Euronews (Europe News)",
+        # 2026-11-21: 기존 vertical/my-europe 피드가 HTTP 404(HTML)로 바뀌어 news 테마 피드로 교체.
+        "url": "https://www.euronews.com/rss?format=mrss&level=theme&name=news",
+        "poll_interval_seconds": 300,
+        "is_official": False,
+        "default_region": None,
+        "config_json": {"risk_domain": "war_geopolitics", "theater": "global"},
+    },
 )
 
 # Fields refreshed on every re-seed for existing rows (`is_enabled` intentionally excluded)
@@ -145,6 +355,7 @@ _UPDATABLE_FIELDS: tuple[str, ...] = (
     "poll_interval_seconds",
     "is_official",
     "default_region",
+    "config_json",
 )
 
 
@@ -166,8 +377,9 @@ def seed_default_sources(session: Session) -> list[str]:
             logger.info("Seeding new OSINT source: %s", source_id)
         else:
             for field in _UPDATABLE_FIELDS:
-                if getattr(source, field) != spec[field]:
-                    setattr(source, field, spec[field])
+                target_val = spec.get(field)
+                if getattr(source, field) != target_val:
+                    setattr(source, field, target_val)
 
             # 폐기된 피드는 재시드에서 실제로 비활성화한다.
             # 단방향 규칙: 활성 -> 비활성만 적용하고, 운영자가 끈 출처를 다시 켜지는 않는다.

@@ -4,7 +4,7 @@
 
 ---
 
-## 1. AI 오류 및 교정 사례 (검증 완료 10건)
+## 1. AI 오류 및 교정 사례 (검증 완료 13건)
 
 ### 사례 1. KVM `g3` 인스턴스에 RHV 전용 블록 디스크 암호화 플래그 오적용
 - **발생 단계**: NCP 3-VM Terraform IaC 작성 (`terraform/main.tf`)
@@ -116,10 +116,42 @@
   - [Dockerfile](Dockerfile)에 서명된 PGDG `postgresql-client-16`(`16.16`)을 고정해 `postgres:16-alpine`과 메이저 버전을 일치시켜 정상 복원 시 `exit code 0`(경고 0건)을 달성함.
   - [restorer.py](src/war_alarm/backup/restorer.py)에 `validate_pg_restore_exit()`를 추가해 **원시 stderr 기준으로 줄 단위 파싱**한 뒤 허용 목록(`pg17_transaction_timeout_guc` 단일 GUC 경고 및 정확한 `errors ignored on restore` 건수 일치) 외 모든 비정상 종료·혼합 오류·누락 요약을 `DrillVerificationFailedError`로 Fail-closed 차단(예외·로그 출력 시에만 비밀번호 마스킹 적용)하고 [test_local_runtime_completeness.py](tests/test_local_runtime_completeness.py)에 회귀 테스트 2건을 추가함.
 
+### 사례 11. 후속 `mentioned` 기사 연결 시 기존 지도 적격 사건 강등 및 AI 미검증 위치의 배경 지명 오승격
+- **발생 단계**: `T14-1` 위치 역할(`location_role`) 게이트 구현 및 `T14-2` Gemini 오버레이 코드 검토
+- **AI 오류 내용**:
+  1. [repositories.py](src/war_alarm/db/repositories.py) `link_record_to_incident()`가 이미 `map_eligible=True`인 기존 사건에 후속 `location_role="mentioned"` 기사(예: 외신 서울 발신 반응 기사)가 연결될 때, 기존 연결 레코드들의 위치 근거를 합산하지 않고 새 후보의 `mentioned` 역할로 `evaluate_map_eligibility()`를 재계산해 기존 적격 사건을 지도에서 탈락시킬 수 있었음.
+  2. [overlay.py](src/war_alarm/pipeline/classifier/overlay.py) `apply_ai_classification()`가 AI가 `location_role="occurred_at"`과 함께 미등록 지명(`event_location`)을 제안해 Gazetteer 검증에 실패한 경우에도 후보의 기존 지역(예: 배경 언급 `서울`)을 비우지 않고 유지해 그대로 지도 적격성 게이트를 통과할 수 있었음.
+- **발견 근거 및 원인**:
+  - 클러스터링([clustering.py](src/war_alarm/pipeline/clustering.py))은 멤버 전체의 `location_role`을 집계하고 있었으나 DB 연결 경로는 단일 후보만 평가했고, 오버레이 경로는 후보 자체의 `location_role`이 활성 역할(`occurred_at`/`targeted`/`affected`)인지 확인하지 않고 `candidate.primary_region`을 폴백으로 보존했음.
+- **조치 및 재발 방지**:
+  - `link_record_to_incident()`가 연결된 `SourceRecord.normalized_payload`들의 `location_role`을 집계하고 기존 `map_eligible` 사건이 후행 `mentioned`/`none` 후보 때문에 강등되지 않도록 보완함.
+  - `apply_ai_classification()`에서 `candidate` 자체가 활성 위치 역할을 갖지 않을 때 AI `event_location`이 Gazetteer 검증에 실패하면 `primary_region=None`, `location_role="none"`으로 초기화하도록 강제하고, [tests/test_false_positive_safety_net.py](tests/test_false_positive_safety_net.py) 및 [tests/test_property_based_invariants.py](tests/test_property_based_invariants.py)에 Hypothesis 속성 기반 회귀 테스트를 추가함.
+
+### 사례 12. `recalculate-map --use-llm` 단일 판정 일괄 덮어쓰기 및 목록 응답 스키마 필드 누락
+- **발생 단계**: `T14-3` 4대 분야 통합·CLI 백필 구현 검토
+- **AI 오류 내용**:
+  1. [repositories.py](src/war_alarm/db/repositories.py) `recalculate_map_eligibility(classifier_chain=...)`가 사건 대표 제목으로 만든 단일 `final_cand`의 `ai_classification`, `risk_domain`, `location_role`, `map_eligible` 값을 연결된 모든 `SourceRecord.normalized_payload`에 동일하게 덮어써 원문별 분류·위치 근거를 소실시킬 수 있었음([engine/service.py](src/war_alarm/engine/service.py)는 평가 시 각 레코드 payload를 개별 참조함).
+  2. [api/schemas/incidents.py](src/war_alarm/api/schemas/incidents.py) `IncidentListItemResponse`에 `risk_domain`, `theater`만 정의되어 저장소가 반환한 `location_role`, `ai_classification`이 목록 API JSON 직렬화에서 누락되었고, CLI `--use-llm` 기본 드라이런이 DB 롤백에도 불구하고 외부 Gemini 호출·로컬 캐시 기록은 수행함을 안내하지 않았음.
+- **발견 근거 및 원인**:
+  - 사건 단위 대표 판정과 원문 기사 단위 증거 모델(`Incident` 1:N `SourceRecord`)의 경계 미분리 및 상세·목록 Pydantic 스키마 비대칭 확인.
+- **조치 및 재발 방지**:
+  - `recalculate_map_eligibility()`가 연결된 각 `SourceRecord`를 개별 ID 기준으로 분류·갱신한 뒤 활성 위치 역할을 우선해 사건 적격성을 집계하고(연결 레코드가 없는 고아 사건만 별도 ID 공간으로 분류), `IncidentListItemResponse`에 `location_role`·`ai_classification`을 추가했으며, [cli.py](src/war_alarm/cli.py) 도움말·드라이런 출력에 외부 호출/캐시 유지 안내를 명시하고 [tests/test_t14_3_domain_evaluator_and_ui.py](tests/test_t14_3_domain_evaluator_and_ui.py)에 다중 레코드 회귀 테스트를 추가함.
+
+### 사례 13. 정적 검증(`ruff`·`mypy`) 도입 중 잠재 런타임 오류 발견 및 글로벌 거점 지명 오탐 차단
+- **발생 단계**: `T14-2` 자동 검증 스택 구축 및 `T14-4` 글로벌 4대 분야 피드·좌표 확장
+- **AI 오류 내용**:
+  1. 기존 코드베이스에 정적 린트·타입 검사가 없어 [engine/linker.py](src/war_alarm/engine/linker.py#L171)의 미정의 지역변수 `inc_last` 참조, [watchdog.py](src/war_alarm/monitoring/watchdog.py)·[notifier/worker.py](src/war_alarm/notifier/worker.py)의 `Any` 임포트 누락, [session.py](src/war_alarm/db/session.py) `create_session_factory(str)` 시그니처 불일치가 잠복해 있었음.
+  2. 글로벌 전략 거점 18곳(`베이징`, `도쿄`, `워싱턴 D.C.`, `프랑크푸르트`, `제네바` 등)을 결정론적 텍스트 매처 `_RECOGNIZED_REGIONS`와 `KOREA_THEATER_GAZETTEER`에 직접 추가할 경우 한국어 외교 기사(`(베이징=연합뉴스)`)·ECB 회의 기사 등에서 대량 지역 오탐과 기존 한반도 Wikidata 감사 범위 훼손이 발생할 위험이 있었음.
+- **발견 근거 및 원인**:
+  - `ruff==0.17.6`·`mypy==1.20.2` 도입 실행 결과 `F821`/`mypy` 오류로 잠재 버그가 즉시 탐지되었고, `tests/test_gazetteer_normalization.py`의 한반도 좌표 경계·Wikidata `PASS` 불변량 점검으로 글로벌 지명 분리의 필요성을 사전에 확인함.
+- **조치 및 재발 방지**:
+  - 잠복 런타임·타입 버그 4건을 즉시 교정하고 [scripts/verify_all.py](scripts/verify_all.py) 및 [.github/workflows/infra-ci.yml](.github/workflows/infra-ci.yml)에 `ruff` + `mypy` + `pytest`/`Hypothesis` + `secret-scan` 5단계 자동 게이트를 상시 통합함.
+  - [coordinates.py](src/war_alarm/domain/coordinates.py)에 `GLOBAL_STRATEGIC_GAZETTEER`를 별도 분리하고, 결정론적 텍스트 추출([normalizer.py](src/war_alarm/pipeline/normalizer.py))은 모호성 없는 해상 초크포인트 6곳(Tier 2)만 매칭하며 12개 글로벌 수도·허브는 AI `event_location` 역검증 전용으로 제한하고 [engine/rules.py](src/war_alarm/engine/rules.py)에서 글로벌 지명이 한국 전구 필터를 우회하지 못하도록 차단함.
+
 ---
 
-## 2. Stage 4 ~ Stage 5 진행 중 추가 기록 (예정)
+## 2. Stage 4 ~ Stage 5 클라우드 실배포 중 추가 기록 (대기)
 
-> 실환경 배포(`terraform apply`), 부하 측정(`k6`), 백업·복구 드릴 및 시나리오 S1/S4 수행 과정에서 추가 오류나 예상치 못한 동작이 발생하면 아래 형식으로 이어서 기록합니다.
+> 실제 NCP 클라우드 배포(`terraform apply`), `k6` 부하 측정, 백업·복구 드릴 및 시나리오 S1/S4 수행 과정에서 추가 오류나 예상치 못한 동작이 발생하면 아래 형식으로 이어서 기록합니다.
 
-- **사례 11 (예정)**: `[Stage 4~5 실배포 중 확인된 이슈 및 AI 분석/해결 내역 기입]`
+- **사례 14 (예정)**: `[Stage 4~5 NCP 실배포 중 확인된 이슈 및 AI 분석/해결 내역 기입]`

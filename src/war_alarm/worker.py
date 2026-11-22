@@ -60,6 +60,8 @@ class UnifiedPipelineWorker:
         normalizer: RecordProcessingWorker | None = None,
         engine_svc: IncidentEngineService | None = None,
         notifier: NotificationWorker | None = None,
+        classifier_chain: Any = None,
+        metrics: Any = None,
     ) -> None:
         self.session_factory = session_factory
         self.settings = settings or get_settings()
@@ -71,6 +73,8 @@ class UnifiedPipelineWorker:
         self.normalizer = normalizer or RecordProcessingWorker(
             session_factory=self.session_factory,
             settings=self.settings,
+            classifier_chain=classifier_chain,
+            metrics=metrics,
         )
         self.engine_svc = engine_svc or IncidentEngineService(
             session_factory=self.session_factory,

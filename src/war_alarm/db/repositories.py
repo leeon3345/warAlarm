@@ -9,14 +9,14 @@ Implements the data integrity and concurrency primitives required by the bluepri
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 import base64
 import logging
 import time
 from typing import Any
 
-from sqlalchemy import and_, func, or_, select, text
+from sqlalchemy import and_, case, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -53,7 +53,7 @@ from war_alarm.domain.models import (
     AssessmentDecision,
     RawRecordCandidate,
 )
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from war_alarm.pipeline.base import NormalizedIncidentCandidate
@@ -1549,22 +1549,90 @@ def link_record_to_incident(
         if incident.event_time is None or candidate.event_time < incident.event_time:
             incident.event_time = candidate.event_time
 
+    was_map_eligible = bool(incident.map_eligible)
+    prior_exclusion = getattr(incident, "map_exclusion_reason", None)
+    candidate_role = getattr(candidate, "location_role", None)
+    cand_excl = getattr(candidate, "map_exclusion_reason", None)
+
+    active_location_roles = ("occurred_at", "targeted", "affected")
+    non_location_hard_exclusions = (
+        "stale_article",
+        "published_at_missing",
+        "historical_event",
+        "non_security_lifestyle",
+        "ai_excluded_historical",
+        "ai_excluded_non_risk",
+    )
+
+    if hasattr(session, "scalars"):
+        linked_payloads = list(
+            session.scalars(
+                select(SourceRecord.normalized_payload)
+                .join(IncidentSource, IncidentSource.source_record_id == SourceRecord.id)
+                .where(IncidentSource.incident_id == incident.id)
+            ).all()
+        )
+    else:
+        linked_payloads = [
+            getattr(getattr(link, "source_record", None), "normalized_payload", None)
+            for link in getattr(incident, "source_links", ()) or ()
+        ]
+    existing_roles = [
+        payload.get("location_role")
+        for payload in linked_payloads
+        if isinstance(payload, dict) and payload.get("location_role") is not None
+    ]
+
     # Specialize region if candidate is more specific or propagates region to an unlocated cluster (B'-3)
-    if candidate.primary_region and not incident.region:
-        incident.region = candidate.primary_region
+    if candidate.primary_region:
+        if not incident.region and candidate_role not in ("mentioned", "none"):
+            incident.region = candidate.primary_region
+        elif (
+            not was_map_eligible
+            and prior_exclusion == "mentioned_only"
+            and candidate_role in active_location_roles
+        ):
+            incident.region = candidate.primary_region
 
     if getattr(candidate, "report_kind", "event") == "event" and getattr(incident, "report_kind", "event") != "event":
         incident.report_kind = "event"
 
-    from war_alarm.pipeline.normalizer import evaluate_map_eligibility, is_digest_article
+    all_roles = [*existing_roles, *([candidate_role] if candidate_role is not None else [])]
+    effective_location_role = next(
+        (role for role in all_roles if role in active_location_roles),
+        None,
+    )
+    if effective_location_role is None:
+        if was_map_eligible and incident.region:
+            effective_location_role = "occurred_at"
+        elif candidate_role is not None:
+            effective_location_role = candidate_role
+        elif existing_roles:
+            effective_location_role = existing_roles[0]
 
-    if getattr(candidate, "map_exclusion_reason", None) in ("stale_article", "published_at_missing") and not incident.map_eligible:
+    from war_alarm.pipeline.normalizer import (
+        evaluate_map_eligibility,
+        is_digest_article,
+    )
+
+    if (
+        not was_map_eligible
+        and cand_excl in non_location_hard_exclusions
+        and prior_exclusion != "location_unknown"
+    ):
         incident.map_eligible = False
-        incident.map_exclusion_reason = candidate.map_exclusion_reason
+        incident.map_exclusion_reason = cand_excl
+    elif (
+        not was_map_eligible
+        and prior_exclusion in non_location_hard_exclusions
+        and (cand_excl in non_location_hard_exclusions or getattr(candidate, "report_kind", "event") != "event")
+    ):
+        pass
     else:
         eligible, reason = evaluate_map_eligibility(
             incident_type=incident.incident_type,
             primary_region=incident.region,
+            location_role=effective_location_role,
             report_kind=getattr(incident, "report_kind", "event"),
             is_digest=is_digest_article(incident.representative_title),
             check_age_gate=False,
@@ -1777,6 +1845,417 @@ def get_system_status_telemetry(
     }
 
 
+def _extract_incident_ai_fields(
+    source_links: Sequence[IncidentSource],
+) -> tuple[str | None, str | None, str | None, dict[str, Any] | None]:
+    """Extract preferred AI classification metadata from linked `SourceRecord.normalized_payload` dicts."""
+    best_payload: dict[str, Any] | None = None
+    best_ai: dict[str, Any] | None = None
+    for link in sorted(
+        source_links,
+        key=lambda l: ensure_utc(l.linked_at) or datetime.min.replace(tzinfo=timezone.utc),
+        reverse=True,
+    ):
+        rec = getattr(link, "source_record", None)
+        payload = getattr(rec, "normalized_payload", None)
+        if not isinstance(payload, dict):
+            continue
+        ai_cls = payload.get("ai_classification")
+        has_risk_domain = payload.get("risk_domain") is not None
+        has_theater = payload.get("theater") is not None
+        if isinstance(ai_cls, dict):
+            if best_ai is None or ai_cls.get("is_active_risk") is True:
+                best_payload = payload
+                best_ai = ai_cls
+                if ai_cls.get("is_active_risk") is True:
+                    break
+        elif best_payload is None and (has_risk_domain or has_theater):
+            best_payload = payload
+
+    if best_payload is None:
+        return None, None, None, None
+
+    ai_dict = best_ai if isinstance(best_ai, dict) else best_payload.get("ai_classification")
+    risk_domain = best_payload.get("risk_domain") or (
+        ai_dict.get("risk_domain") if isinstance(ai_dict, dict) else None
+    )
+    theater = best_payload.get("theater") or (
+        ai_dict.get("theater") if isinstance(ai_dict, dict) else None
+    )
+    location_role = best_payload.get("location_role") or (
+        ai_dict.get("location_role") if isinstance(ai_dict, dict) else None
+    )
+    return (
+        str(risk_domain) if risk_domain is not None else None,
+        str(theater) if theater is not None else None,
+        str(location_role) if location_role is not None else None,
+        dict(ai_dict) if isinstance(ai_dict, dict) else None,
+    )
+
+
+_INCIDENT_SEVERITY_RANK: dict[SeverityLevel, int] = {
+    SeverityLevel.CRITICAL: 5,
+    SeverityLevel.HIGH: 4,
+    SeverityLevel.CAUTION: 3,
+    SeverityLevel.LOW: 2,
+    SeverityLevel.INFO: 1,
+}
+
+
+def encode_priority_cursor(sev_rank: int, event_dt: datetime, incident_id: int) -> str:
+    """Encode a (severity_rank, event_or_observed_at, incident_id) tuple into an opaque cursor token."""
+    utc_dt = ensure_utc(event_dt, field_name="cursor_dt")
+    assert utc_dt is not None
+    payload = f"{int(sev_rank)}|{utc_dt.isoformat()}|{int(incident_id)}"
+    encoded = base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii")
+    return f"ep:{encoded}"
+
+
+def decode_priority_cursor(cursor_str: str) -> tuple[int, datetime, int]:
+    """Decode an `ep:` event-priority cursor token into (sev_rank, dt, incident_id)."""
+    try:
+        if not cursor_str.startswith("ep:"):
+            raise ValueError("Missing ep: prefix")
+        raw = base64.urlsafe_b64decode(cursor_str[3:].encode("ascii")).decode("utf-8")
+        rank_str, dt_str, id_str = raw.split("|", 2)
+        dt = datetime.fromisoformat(dt_str)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.astimezone(timezone.utc)
+        return int(rank_str), dt, int(id_str)
+    except Exception as exc:
+        raise ValueError(f"Invalid priority cursor format: {cursor_str!r}") from exc
+
+
+def _matches_scope(theater: str | None, region: str | None, scope: str) -> bool:
+    """Filter an incident by normalized theater scope (`all`, `korea_impact`, `korea`, `global`)."""
+    clean_scope = (scope or "all").strip().lower()
+    if clean_scope == "all":
+        return True
+
+    eff_theater = (theater or "").strip().lower()
+    if not eff_theater:
+        from war_alarm.engine.rules import GLOBAL_STRATEGIC_REGIONS
+
+        reg = (region or "").strip()
+        eff_theater = "global" if reg in GLOBAL_STRATEGIC_REGIONS else "korea_peninsula"
+
+    if clean_scope == "korea_impact":
+        return eff_theater in ("korea_peninsula", "both")
+    if clean_scope == "korea":
+        return eff_theater == "korea_peninsula"
+    if clean_scope == "global":
+        return eff_theater in ("global", "both")
+    return True
+
+
+def _resolve_effective_incident_theater(
+    stored_theater: str | None,
+    region: str | None,
+    *,
+    title: str = "",
+    summary: str | None = None,
+    source_ids: Sequence[str] = (),
+) -> str:
+    """Resolve effective incident theater from stored metadata, region, source provenance, and text.
+
+    Corrects legacy overseas records that falsely matched Korean context via timezone strings
+    ('한국시간') or foreign defense ministry prefixes ('러시아 국방부', '사우디 국방부'), or unlocated
+    international/kr-yonhap-intl articles that defaulted to 'korea_peninsula'.
+    """
+    from war_alarm.engine.rules import (
+        GLOBAL_NEWS_SOURCE_IDS,
+        GLOBAL_STRATEGIC_REGIONS,
+        INTERNATIONAL_SOURCE_PREFIX,
+        _FOREIGN_MOD_NOISE_RE,
+        _KST_TIMEZONE_NOISE_RE,
+        has_korea_theater_context,
+    )
+    from war_alarm.pipeline.normalizer import RecordNormalizer
+
+    clean_region = (region or "").strip() or None
+    text = f"{title or ''}\n{summary or ''}".strip()
+    inferred_overseas = (
+        RecordNormalizer.extract_overseas_region(text)
+        if clean_region is None and text
+        else None
+    )
+    is_global_region = (clean_region in GLOBAL_STRATEGIC_REGIONS) or (
+        clean_region is None and inferred_overseas is not None
+    )
+    is_intl_prefix = any((sid or "").startswith(INTERNATIONAL_SOURCE_PREFIX) for sid in source_ids)
+    is_global_news_feed = any(sid in GLOBAL_NEWS_SOURCE_IDS for sid in source_ids)
+    is_global_source = is_intl_prefix or is_global_news_feed
+    real_kr_ctx = has_korea_theater_context(text) if text else False
+    has_false_kr_noise = bool(
+        text and (_KST_TIMEZONE_NOISE_RE.search(text) or _FOREIGN_MOD_NOISE_RE.search(text))
+    )
+
+    eff_stored = (stored_theater or "").strip().lower()
+    if clean_region is not None and clean_region not in GLOBAL_STRATEGIC_REGIONS:
+        return "both" if eff_stored == "both" else "korea_peninsula"
+
+    if (is_global_region or is_global_source) and not real_kr_ctx:
+        if eff_stored in ("", "korea_peninsula"):
+            return "global"
+        if eff_stored == "both" and (is_global_news_feed or has_false_kr_noise):
+            return "global"
+        # 발생지가 해외 전략 지역인데 본문에 한국 관련 맥락(한국·서울·South Korea 등)이 전혀 없으면,
+        # AI가 'both'(한국 영향)로 판정했더라도 해외 사건으로 본다. 그렇지 않으면 이란·우크라이나 등
+        # 순수 해외 분쟁이 '한반도' 범위 화면과 위험 지표 보드에 섞여 들어간다.
+        if eff_stored == "both" and is_global_region:
+            return "global"
+
+    if eff_stored:
+        return eff_stored
+    return "global" if (is_global_region or is_global_source) else "korea_peninsula"
+
+
+_DOMAIN_FILTER_ALIASES: dict[str, str] = {
+    "war": "war_military",
+    "war_military": "war_military",
+    "war_geopolitics": "war_military",
+    "military": "war_military",
+    "cyber": "cyber_hacking",
+    "cyber_hacking": "cyber_hacking",
+    "cyber_security": "cyber_hacking",
+    "finance": "financial_sanctions",
+    "financial": "financial_sanctions",
+    "financial_sanctions": "financial_sanctions",
+    "finance_macro": "financial_sanctions",
+    "disease": "disease_health",
+    "disease_health": "disease_health",
+    "health": "disease_health",
+    "disaster": "disaster_safety",
+    "disaster_safety": "disaster_safety",
+    "civil": "civil_defense",
+    "civil_defense": "civil_defense",
+    "diplomatic": "diplomatic_general",
+    "diplomatic_general": "diplomatic_general",
+    "irrelevant": "diplomatic_general",
+}
+
+
+def _matches_region_filter(
+    region_query: str,
+    eff_region: str | None,
+    title: str,
+    summary: str | None,
+) -> bool:
+    """Match Live Incidents region filter across direct text, aliases, and parent provincial roots."""
+    q = (region_query or "").strip()
+    if not q:
+        return True
+    q_lower = q.lower()
+    eff = (eff_region or "").strip()
+
+    if eff and q_lower in eff.lower():
+        return True
+    if title and q_lower in title.lower():
+        return True
+    if summary and q_lower in summary.lower():
+        return True
+
+    from war_alarm.domain.coordinates import _BROAD_PROVINCIAL_REGIONS, get_gazetteer_entry
+    from war_alarm.engine.rules import CANONICAL_ROOT_MAP
+    from war_alarm.pipeline.normalizer import RecordNormalizer
+
+    entry = get_gazetteer_entry(q)
+    extracted_kr, _ = RecordNormalizer._extract_regions(q)
+    extracted_ov = RecordNormalizer.extract_overseas_region(q)
+    q_targets = {t for t in (q, entry.name if entry else None, extracted_kr, extracted_ov) if t}
+    if eff and eff in q_targets:
+        return True
+
+    broad_queries = {
+        t
+        for t in q_targets
+        if t in _BROAD_PROVINCIAL_REGIONS or CANONICAL_ROOT_MAP.get(t) == t
+    }
+    if eff and broad_queries:
+        eff_root = CANONICAL_ROOT_MAP.get(eff, eff)
+        if eff_root in broad_queries:
+            return True
+
+    return False
+
+
+def _matches_domain_filter(
+    domain_query: str,
+    incident_type: str | None,
+    title: str,
+    summary: str | None,
+    risk_domain: str | None,
+) -> bool:
+    """Match Live Incidents risk domain filter against catalog keys and pipeline domain aliases."""
+    q = (domain_query or "").strip().lower()
+    if not q or q == "all":
+        return True
+    canonical_key = _DOMAIN_FILTER_ALIASES.get(q, q)
+    from war_alarm.web.router import classify_risk_domain
+
+    domain_meta = classify_risk_domain(
+        incident_type,
+        title,
+        summary,
+        ai_risk_domain=risk_domain,
+    )
+    return domain_meta.get("key") == canonical_key
+
+
+def get_risk_baseline_telemetry(
+    session: Session,
+    *,
+    window_hours: int = 72,
+    scope: str = "korea_impact",
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Compute full-stream safety score, 7-day rolling baseline comparison, and non-alert ratio."""
+    from war_alarm.config import get_settings
+    from war_alarm.engine.rules import evaluate_record_severity
+
+    now_utc = ensure_utc(now) if now else utc_now()
+    assert now_utc is not None
+
+    cutoff_7d = now_utc - timedelta(days=7)
+    cutoff_win = now_utc - timedelta(hours=max(1, int(window_hours)))
+    scope_mode = (scope or "korea_impact").strip().lower()
+    eligible_types = frozenset(get_settings().map_eligible_incident_types)
+    event_expr = func.coalesce(Incident.event_time, Incident.last_observed_at)
+
+    stmt = (
+        select(Incident)
+        .where(
+            and_(
+                Incident.status.in_([IncidentStatus.ACTIVE, IncidentStatus.UPDATED]),
+                event_expr >= cutoff_7d,
+            )
+        )
+        .options(
+            selectinload(Incident.source_links).joinedload(IncidentSource.source_record),
+        )
+    )
+    rows = list(session.scalars(stmt).unique().all())
+
+    win_counts = {"critical": 0, "high": 0, "caution": 0, "low": 0, "info": 0}
+    base_counts = {"critical": 0, "high": 0, "caution": 0, "low": 0, "info": 0}
+
+    for inc in rows:
+        _, stored_theater, _, _ = _extract_incident_ai_fields(inc.source_links)
+        source_ids = [
+            link.source_record.source_id
+            for link in inc.source_links
+            if link.source_record is not None and link.source_record.source_id
+        ]
+        eff_theater = _resolve_effective_incident_theater(
+            stored_theater,
+            inc.region,
+            title=inc.representative_title,
+            summary=inc.summary,
+            source_ids=source_ids,
+        )
+        if scope_mode != "all" and not _matches_scope(eff_theater, inc.region, scope_mode):
+            continue
+
+        sev_enum = (
+            inc.severity
+            if isinstance(inc.severity, SeverityLevel)
+            else SeverityLevel(str(inc.severity).lower())
+        )
+        if (
+            scope_mode == "global"
+            and sev_enum == SeverityLevel.INFO
+            and getattr(inc, "report_kind", "event") == "event"
+            and inc.incident_type in eligible_types
+            and (
+                getattr(inc, "map_eligible", False)
+                or getattr(inc, "map_exclusion_reason", None) == "location_unknown"
+            )
+        ):
+            recovered_sev, _, _ = evaluate_record_severity(
+                f"{inc.representative_title}\n{inc.summary or ''}",
+                base_incident_type=inc.incident_type,
+                is_foreign_wire=False,
+            )
+            if recovered_sev != SeverityLevel.INFO:
+                sev_enum = recovered_sev
+
+        sev_key = sev_enum.value
+        if sev_key not in base_counts:
+            sev_key = "info"
+        base_counts[sev_key] += 1
+
+        ev_dt = ensure_utc(inc.event_time or inc.last_observed_at)
+        if ev_dt is not None and ev_dt >= cutoff_win:
+            win_counts[sev_key] += 1
+
+    all_window_total = sum(win_counts.values())
+    all_7d_total = sum(base_counts.values())
+    normal_or_info_count = win_counts["info"] + win_counts["low"] + win_counts["caution"]
+    normal_traffic_pct = (
+        round((normal_or_info_count / all_window_total) * 100.0, 1)
+        if all_window_total > 0
+        else 100.0
+    )
+
+    # 수집 커버리지 보정:
+    # - win_counts는 event_time >= now - window_hours 기준이므로 window_days도 window_hours/24.0으로 일치시킨다.
+    # - 7일 누적 평균(baseline_days=7.0)은 실제 수집 커버리지(first_observed_at 기준)가 3일 미만이면
+    #   RSS 스냅샷 일부만 들어와 편차가 과도해지므로 score_confidence로 신뢰도를 별도 표기한다.
+    earliest_observed = ensure_utc(session.scalar(select(func.min(Incident.first_observed_at))))
+    coverage_hours = (
+        max(0.0, (now_utc - earliest_observed).total_seconds() / 3600.0)
+        if earliest_observed is not None
+        else 0.0
+    )
+    window_days = max(1.0, float(window_hours) / 24.0)
+    baseline_days = 7.0
+
+    win_risk_points = (
+        win_counts["critical"] * 25.0
+        + win_counts["high"] * 8.0
+        + win_counts["caution"] * 1.0
+    )
+    avg_7d_risk_points = (
+        base_counts["critical"] * 25.0
+        + base_counts["high"] * 8.0
+        + base_counts["caution"] * 1.0
+    )
+    win_daily_points = win_risk_points / window_days
+    avg_7d_daily_points = avg_7d_risk_points / baseline_days
+
+    safety_score = round(100.0 * (60.0 / (60.0 + win_daily_points)), 1)
+    avg_7d_safety_score = round(100.0 * (60.0 / (60.0 + avg_7d_daily_points)), 1)
+
+    # 신뢰도: 기준선 커버리지(일)와 경보급 표본 수로 판정한다.
+    alert_7d_total = base_counts["critical"] + base_counts["high"] + base_counts["caution"]
+    coverage_days = coverage_hours / 24.0
+    if coverage_days >= 7.0 and alert_7d_total >= 30:
+        confidence = "high"
+    elif coverage_days >= 3.0 and alert_7d_total >= 10:
+        confidence = "medium"
+    else:
+        confidence = "low"
+
+    return {
+        "all_window_total": all_window_total,
+        "all_7d_total": all_7d_total,
+        "normal_or_info_count": normal_or_info_count,
+        "info_count": win_counts["info"],
+        "normal_traffic_pct": normal_traffic_pct,
+        "safety_score": safety_score,
+        "avg_7d_daily_risk_points": round(avg_7d_daily_points, 2),
+        "window_daily_risk_points": round(win_daily_points, 2),
+        "avg_7d_safety_score": avg_7d_safety_score,
+        "window_severity_counts": win_counts,
+        "baseline_7d_severity_counts": base_counts,
+        "coverage_days": round(coverage_days, 1),
+        "baseline_days": round(baseline_days, 1),
+        "alert_7d_total": alert_7d_total,
+        "score_confidence": confidence,
+    }
+
+
 def list_incidents_paginated(
     session: Session,
     *,
@@ -1784,42 +2263,81 @@ def list_incidents_paginated(
     verification: list[VerificationStatus] | None = None,
     action: list[AssessmentAction] | None = None,
     region: str | None = None,
+    domain: str | None = None,
     status: list[IncidentStatus] | None = None,
     since: datetime | None = None,
     until: datetime | None = None,
+    window_hours: int | None = None,
+    exclude_info: bool = False,
+    exclude_low: bool = False,
+    scope: str | None = None,
+    sort: str = "observed",
     cursor: str | None = None,
     limit: int = 20,
 ) -> tuple[list[dict[str, Any]], str | None, bool]:
-    """Retrieve filtered incidents with Keyset Cursor Pagination and latest action (T07)."""
-    fetch_limit = min(max(1, limit), 100)
+    """Retrieve filtered incidents with Keyset Cursor Pagination and latest action (T07, T15)."""
+    from war_alarm.config import get_settings
+    from war_alarm.engine.rules import evaluate_record_severity
+    from war_alarm.pipeline.normalizer import RecordNormalizer
 
-    # Base query
-    stmt = select(Incident)
+    fetch_limit = min(max(1, limit), 100)
+    scope_mode = (scope or "").strip().lower() or None
+    if scope_mode == "all":
+        scope_mode = None
+    region_query = (region or "").strip() or None
+    domain_query = (domain or "").strip() or None
+    eligible_types = frozenset(get_settings().map_eligible_incident_types)
+
+    effective_sort = (
+        "event_priority"
+        if (sort == "event_priority" or (cursor and cursor.startswith("ep:")))
+        else "observed"
+    )
+
+    sev_rank_expr = case(
+        (Incident.severity == SeverityLevel.CRITICAL, 5),
+        (Incident.severity == SeverityLevel.HIGH, 4),
+        (Incident.severity == SeverityLevel.CAUTION, 3),
+        (Incident.severity == SeverityLevel.LOW, 2),
+        else_=1,
+    )
+    event_order_expr = func.coalesce(Incident.event_time, Incident.last_observed_at)
 
     # Filters
-    filters = []
+    base_filters = []
     if severity:
-        filters.append(Incident.severity.in_(severity))
+        if scope_mode == "global" and SeverityLevel.INFO not in severity:
+            base_filters.append(
+                Incident.severity.in_(list(dict.fromkeys([*severity, SeverityLevel.INFO])))
+            )
+        else:
+            base_filters.append(Incident.severity.in_(severity))
+    elif exclude_info or exclude_low:
+        allowed_sevs = [SeverityLevel.CRITICAL, SeverityLevel.HIGH, SeverityLevel.CAUTION]
+        if not exclude_low:
+            allowed_sevs.append(SeverityLevel.LOW)
+        if scope_mode == "global" or not exclude_info:
+            allowed_sevs.append(SeverityLevel.INFO)
+        base_filters.append(Incident.severity.in_(allowed_sevs))
     if verification:
-        filters.append(Incident.verification_status.in_(verification))
-    if region:
-        clean_region = region.strip()
-        if clean_region:
-            filters.append(Incident.region == clean_region)
+        base_filters.append(Incident.verification_status.in_(verification))
     if status:
-        filters.append(Incident.status.in_(status))
+        base_filters.append(Incident.status.in_(status))
     else:
         # Default status filter: ACTIVE and UPDATED
-        filters.append(Incident.status.in_([IncidentStatus.ACTIVE, IncidentStatus.UPDATED]))
+        base_filters.append(Incident.status.in_([IncidentStatus.ACTIVE, IncidentStatus.UPDATED]))
 
+    if window_hours is not None and window_hours > 0:
+        window_cutoff = utc_now() - timedelta(hours=int(window_hours))
+        base_filters.append(event_order_expr >= window_cutoff)
     if since:
         since_utc = ensure_utc(since)
         if since_utc:
-            filters.append(Incident.last_observed_at >= since_utc)
+            base_filters.append(Incident.last_observed_at >= since_utc)
     if until:
         until_utc = ensure_utc(until)
         if until_utc:
-            filters.append(Incident.last_observed_at <= until_utc)
+            base_filters.append(Incident.last_observed_at <= until_utc)
 
     # Filter by action if specified (requires subquery / correlation on EventAssessment)
     if action:
@@ -1829,47 +2347,151 @@ def list_incidents_paginated(
             .where(EventAssessment.action.in_(action))
             .distinct()
         )
-        filters.append(Incident.id.in_(latest_assessment_subq))
+        base_filters.append(Incident.id.in_(latest_assessment_subq))
 
-    # Keyset Cursor: (last_observed_at, id) < (cursor_dt, cursor_id)
-    if cursor:
-        cursor_dt, cursor_id = decode_incident_cursor(cursor)
-        cursor_cond = or_(
+    def _build_cursor_condition(active_cursor: str | None):
+        if not active_cursor:
+            return None
+        if effective_sort == "event_priority":
+            c_rank, c_dt, c_id = decode_priority_cursor(active_cursor)
+            return or_(
+                sev_rank_expr < c_rank,
+                and_(sev_rank_expr == c_rank, event_order_expr < c_dt),
+                and_(sev_rank_expr == c_rank, event_order_expr == c_dt, Incident.id < c_id),
+            )
+        cursor_dt, cursor_id = decode_incident_cursor(active_cursor)
+        return or_(
             Incident.last_observed_at < cursor_dt,
             and_(
                 Incident.last_observed_at == cursor_dt,
                 Incident.id < cursor_id,
             ),
         )
-        filters.append(cursor_cond)
 
-    if filters:
-        stmt = stmt.where(and_(*filters))
+    def _encode_row_cursor(row: Incident) -> str:
+        if effective_sort == "event_priority":
+            r_rank = _INCIDENT_SEVERITY_RANK.get(row.severity, 1)
+            r_dt = row.event_time if row.event_time is not None else row.last_observed_at
+            return encode_priority_cursor(r_rank, r_dt, row.id)
+        return encode_incident_cursor(row.last_observed_at, row.id)
 
-    # Deterministic order by last_observed_at DESC, id DESC
-    stmt = stmt.order_by(Incident.last_observed_at.desc(), Incident.id.desc())
-
-    # Pre-fetch assessments to determine latest_action and source links count without N+1
-    stmt = stmt.options(
-        selectinload(Incident.assessments),
-        selectinload(Incident.source_links),
+    chunk_size = (
+        (fetch_limit + 1)
+        if (scope_mode is None and not region_query and not domain_query)
+        else max(fetch_limit * 4, 80)
     )
+    matched_entries: list[
+        tuple[Incident, str | None, str | None, str | None, dict[str, Any] | None, str | None, SeverityLevel]
+    ] = []
+    active_cursor = cursor
 
-    # Fetch limit + 1 to detect has_more
-    stmt = stmt.limit(fetch_limit + 1)
+    while len(matched_entries) <= fetch_limit:
+        chunk_filters = list(base_filters)
+        cursor_cond = _build_cursor_condition(active_cursor)
+        if cursor_cond is not None:
+            chunk_filters.append(cursor_cond)
 
-    records = list(session.scalars(stmt).unique().all())
+        stmt = select(Incident)
+        if chunk_filters:
+            stmt = stmt.where(and_(*chunk_filters))
 
-    has_more = len(records) > fetch_limit
-    items_to_return = records[:fetch_limit]
+        if effective_sort == "event_priority":
+            stmt = stmt.order_by(sev_rank_expr.desc(), event_order_expr.desc(), Incident.id.desc())
+        else:
+            stmt = stmt.order_by(Incident.last_observed_at.desc(), Incident.id.desc())
+
+        # Pre-fetch assessments and source_links/source_record payloads without N+1
+        stmt = stmt.options(
+            selectinload(Incident.assessments),
+            selectinload(Incident.source_links).joinedload(IncidentSource.source_record),
+        ).limit(chunk_size)
+
+        batch = list(session.scalars(stmt).unique().all())
+        if not batch:
+            break
+
+        for inc in batch:
+            risk_domain, theater, location_role, ai_cls = _extract_incident_ai_fields(inc.source_links)
+            source_ids = [
+                link.source_record.source_id
+                for link in inc.source_links
+                if link.source_record is not None and link.source_record.source_id
+            ]
+            eff_theater = _resolve_effective_incident_theater(
+                theater,
+                inc.region,
+                title=inc.representative_title,
+                summary=inc.summary,
+                source_ids=source_ids,
+            )
+            if scope_mode is not None and not _matches_scope(eff_theater, inc.region, scope_mode):
+                continue
+
+            eff_severity = (
+                inc.severity
+                if isinstance(inc.severity, SeverityLevel)
+                else SeverityLevel(str(inc.severity).lower())
+            )
+            if (
+                scope_mode == "global"
+                and eff_severity == SeverityLevel.INFO
+                and (exclude_info or (severity and SeverityLevel.INFO not in severity))
+                and getattr(inc, "report_kind", "event") == "event"
+                and inc.incident_type in eligible_types
+                and (
+                    getattr(inc, "map_eligible", False)
+                    or getattr(inc, "map_exclusion_reason", None) == "location_unknown"
+                )
+            ):
+                recovered_sev, _, _ = evaluate_record_severity(
+                    f"{inc.representative_title}\n{inc.summary or ''}",
+                    base_incident_type=inc.incident_type,
+                    is_foreign_wire=False,
+                )
+                if recovered_sev != SeverityLevel.INFO:
+                    eff_severity = recovered_sev
+
+            if severity and eff_severity not in severity:
+                continue
+            if exclude_info and not severity and eff_severity == SeverityLevel.INFO:
+                continue
+            if exclude_low and not severity and eff_severity == SeverityLevel.LOW:
+                continue
+
+            eff_region = inc.region
+            if not eff_region and inc.incident_type in eligible_types:
+                eff_region = RecordNormalizer.extract_overseas_region(
+                    f"{inc.representative_title}\n{inc.summary or ''}".strip()
+                )
+
+            if region_query and not _matches_region_filter(
+                region_query, eff_region, inc.representative_title, inc.summary
+            ):
+                continue
+            if domain_query and not _matches_domain_filter(
+                domain_query, inc.incident_type, inc.representative_title, inc.summary, risk_domain
+            ):
+                continue
+
+            matched_entries.append(
+                (inc, risk_domain, eff_theater, location_role, ai_cls, eff_region, eff_severity)
+            )
+            if len(matched_entries) > fetch_limit:
+                break
+
+        if len(batch) < chunk_size:
+            break
+        active_cursor = _encode_row_cursor(batch[-1])
+
+    has_more = len(matched_entries) > fetch_limit
+    entries_to_return = matched_entries[:fetch_limit]
 
     next_cursor = None
-    if has_more and items_to_return:
-        last_item = items_to_return[-1]
-        next_cursor = encode_incident_cursor(last_item.last_observed_at, last_item.id)
+    if has_more and entries_to_return:
+        next_cursor = _encode_row_cursor(entries_to_return[-1][0])
 
     results = []
-    for inc in items_to_return:
+    for inc, risk_domain, theater, location_role, ai_cls, eff_region, eff_severity in entries_to_return:
         # Extract latest action from assessments
         latest_action = None
         if inc.assessments:
@@ -1882,8 +2504,12 @@ def list_incidents_paginated(
                 "representative_title": inc.representative_title,
                 "summary": inc.summary,
                 "incident_type": inc.incident_type,
-                "region": inc.region,
-                "severity": inc.severity,
+                "region": eff_region,
+                "risk_domain": risk_domain,
+                "theater": theater,
+                "location_role": location_role,
+                "ai_classification": ai_cls,
+                "severity": eff_severity,
                 "verification_status": inc.verification_status,
                 "status": inc.status,
                 "first_observed_at": inc.first_observed_at.isoformat(),
@@ -1897,6 +2523,35 @@ def list_incidents_paginated(
         )
 
     return results, next_cursor, has_more
+
+
+def get_incident_overview_counts(session: Session) -> dict[str, int]:
+    """Return high-level active incident breakdown counts for the operator admin console."""
+    active_statuses = [IncidentStatus.ACTIVE, IncidentStatus.UPDATED]
+    rows = session.execute(
+        select(Incident.severity, Incident.map_eligible, func.count(Incident.id))
+        .where(Incident.status.in_(active_statuses))
+        .group_by(Incident.severity, Incident.map_eligible)
+    ).all()
+    total_active = 0
+    alert_grade_count = 0
+    info_count = 0
+    map_eligible_count = 0
+    for sev, map_elig, cnt in rows:
+        count_val = int(cnt or 0)
+        total_active += count_val
+        if sev in (SeverityLevel.CRITICAL, SeverityLevel.HIGH, SeverityLevel.CAUTION):
+            alert_grade_count += count_val
+        else:
+            info_count += count_val
+        if map_elig:
+            map_eligible_count += count_val
+    return {
+        "total_active": total_active,
+        "alert_grade_count": alert_grade_count,
+        "info_count": info_count,
+        "map_eligible_count": map_eligible_count,
+    }
 
 
 def get_incident_detail_with_provenance(
@@ -1927,6 +2582,7 @@ def get_incident_detail_with_provenance(
     for link in sorted(incident.source_links, key=lambda l: l.linked_at):
         rec = link.source_record
         src = rec.source if rec else None
+        payload = rec.normalized_payload if (rec and isinstance(rec.normalized_payload, dict)) else {}
         provenance.append(
             {
                 "source_id": src.id if src else (rec.source_id if rec else "unknown"),
@@ -1939,8 +2595,13 @@ def get_incident_detail_with_provenance(
                 "published_at": rec.published_at.isoformat() if rec and rec.published_at else None,
                 "observed_at": rec.observed_at.isoformat() if rec else link.linked_at.isoformat(),
                 "link_reason": link.link_reason,
+                "risk_domain": payload.get("risk_domain"),
+                "theater": payload.get("theater"),
+                "location_role": payload.get("location_role"),
             }
         )
+
+    risk_domain, theater, location_role, ai_cls = _extract_incident_ai_fields(incident.source_links)
 
     # Map assessments
     assessments = []
@@ -1965,6 +2626,10 @@ def get_incident_detail_with_provenance(
         "summary": incident.summary,
         "incident_type": incident.incident_type,
         "region": incident.region,
+        "risk_domain": risk_domain,
+        "theater": theater,
+        "location_role": location_role,
+        "ai_classification": ai_cls,
         "severity": incident.severity,
         "verification_status": incident.verification_status,
         "status": incident.status,
@@ -2483,6 +3148,7 @@ def _incident_to_cluster_member(incident: Incident) -> Any:
             "report_kind": rep_kind,
         })
 
+    risk_domain, _, _, _ = _extract_incident_ai_fields(incident.source_links)
     return ClusterMember(
         item_id=incident.id,
         title=incident.representative_title,
@@ -2504,6 +3170,7 @@ def _incident_to_cluster_member(incident: Incident) -> Any:
         bigrams=extract_event_title_bigrams(incident.representative_title),
         weapons=extract_weapon_categories(incident.representative_title),
         map_exclusion_reason=getattr(incident, "map_exclusion_reason", None),
+        risk_domain=risk_domain,
         articles=member_articles,
     )
 
@@ -2515,14 +3182,16 @@ def query_clustered_map_incidents_and_unlocated(
     *,
     include_resolved: bool = False,
     now: datetime | None = None,
+    scope: str | None = None,
 ) -> tuple[list[MapIncidentRecord], list[MapIncidentRecord]]:
     """Query active incidents within the 7-day retention window, apply B'-3 / B''-1 event clustering,
     and return `(located_map_incidents, unlocated_event_clusters)` (B'-3, B'-5, B'-6, B''-4).
     """
     from war_alarm.config import get_settings
     from war_alarm.domain.coordinates import resolve_coordinate_details
+    from war_alarm.engine.rules import evaluate_record_severity
     from war_alarm.pipeline.clustering import EventClusterer
-    from war_alarm.pipeline.normalizer import truncate_summary
+    from war_alarm.pipeline.normalizer import RecordNormalizer, truncate_summary
 
     now_utc = ensure_utc(now) if now else utc_now()
     assert now_utc is not None
@@ -2538,10 +3207,20 @@ def query_clustered_map_incidents_and_unlocated(
     if not resolved_severities:
         return [], []
 
+    scope_mode = scope.strip().lower() if scope and scope.strip().lower() != "all" else None
+    include_info_out_of_theater = (
+        scope_mode == "global" and SeverityLevel.INFO not in resolved_severities
+    )
+    query_severities = (
+        list(dict.fromkeys([*resolved_severities, SeverityLevel.INFO]))
+        if include_info_out_of_theater
+        else resolved_severities
+    )
+
     filters = [
         Incident.event_time.is_not(None),
         Incident.event_time >= cutoff_utc,
-        Incident.severity.in_(resolved_severities),
+        Incident.severity.in_(query_severities),
     ]
     if not include_resolved:
         filters.append(
@@ -2564,6 +3243,7 @@ def query_clustered_map_incidents_and_unlocated(
         return [], []
 
     settings = get_settings()
+    eligible_types = frozenset(settings.map_eligible_incident_types)
     clusterer = EventClusterer(
         anchor_window_hours=settings.cluster_anchor_window_hours,
         title_window_hours=settings.cluster_title_window_hours,
@@ -2571,10 +3251,77 @@ def query_clustered_map_incidents_and_unlocated(
         cross_source_window_hours=settings.cluster_cross_source_window_hours,
         title_ngram_threshold=settings.cluster_title_ngram_threshold,
         near_miss_threshold=settings.cluster_near_miss_threshold,
-        eligible_types=frozenset(settings.map_eligible_incident_types),
+        eligible_types=eligible_types,
     )
 
-    members = [_incident_to_cluster_member(inc) for inc in incidents]
+    resolved_sev_set = set(resolved_severities)
+    members = []
+    for inc in incidents:
+        _, stored_theater, _, _ = _extract_incident_ai_fields(inc.source_links)
+        source_ids = [
+            link.source_record.source_id
+            for link in inc.source_links
+            if link.source_record is not None and link.source_record.source_id
+        ]
+        eff_theater = _resolve_effective_incident_theater(
+            stored_theater,
+            inc.region,
+            title=inc.representative_title,
+            summary=inc.summary,
+            source_ids=source_ids,
+        )
+        if scope_mode is not None and not _matches_scope(eff_theater, inc.region, scope_mode):
+            continue
+
+        inc_sev = (
+            inc.severity
+            if isinstance(inc.severity, SeverityLevel)
+            else SeverityLevel(str(inc.severity).lower())
+        )
+        override_sev: SeverityLevel | None = None
+        if inc_sev not in resolved_sev_set:
+            if (
+                include_info_out_of_theater
+                and getattr(inc, "report_kind", "event") == "event"
+                and inc.incident_type in eligible_types
+                and (
+                    getattr(inc, "map_eligible", False)
+                    or getattr(inc, "map_exclusion_reason", None) == "location_unknown"
+                )
+            ):
+                recovered_sev, _, _ = evaluate_record_severity(
+                    f"{inc.representative_title}\n{inc.summary or ''}",
+                    base_incident_type=inc.incident_type,
+                    is_foreign_wire=False,
+                )
+                if recovered_sev in resolved_sev_set:
+                    override_sev = recovered_sev
+            if override_sev is None:
+                continue
+
+        member = _incident_to_cluster_member(inc)
+        if override_sev is not None:
+            member.severity = override_sev.value
+            for art in member.articles:
+                art["severity"] = override_sev.value
+        elif (
+            inc_sev in (SeverityLevel.LOW, SeverityLevel.INFO)
+            and inc_sev in resolved_sev_set
+            and member.report_kind == "other"
+            and member.map_exclusion_reason not in (
+                "historical_event",
+                "ai_excluded_historical",
+                "digest_article",
+                "stale_article",
+                "published_at_missing",
+            )
+        ):
+            member.report_kind = "event"
+        members.append(member)
+
+    if not members:
+        return [], []
+
     clusters = clusterer.cluster_members(members)
     # Sort clusters by anchor_timestamp / event_time DESC, cluster_id DESC
     clusters.sort(key=lambda c: (c.anchor_timestamp or c.last_observed_at, c.cluster_id), reverse=True)
@@ -2584,60 +3331,109 @@ def query_clustered_map_incidents_and_unlocated(
     unlocated_results: list[MapIncidentRecord] = []
 
     for cl in clusters:
+        cl_ts = ensure_utc(cl.anchor_timestamp) if cl.anchor_timestamp is not None else None
+        if cl_ts is not None and cl_ts < cutoff_utc:
+            continue
+
         sev_enum = SeverityLevel(cl.severity.lower())
         ver_enum = VerificationStatus(cl.verification_status.lower())
+        text_hint = f"{cl.representative_title} {cl.summary}".strip()
 
-        if cl.map_eligible and cl.region:
-            text_hint = f"{cl.representative_title} {cl.summary}".strip()
+        resolved_region = cl.region
+        is_located_candidate = bool(cl.map_eligible and resolved_region)
+        promoted_from_unlocated = False
+        if (
+            not is_located_candidate
+            and sev_enum in resolved_sev_set
+            and sev_enum in (SeverityLevel.LOW, SeverityLevel.INFO)
+            and cl.map_exclusion_reason not in (
+                "historical_event",
+                "ai_excluded_historical",
+                "digest_article",
+                "stale_article",
+                "published_at_missing",
+            )
+        ):
+            if not resolved_region:
+                extracted_reg, _ = RecordNormalizer._extract_regions(text_hint)
+                if extracted_reg:
+                    resolved_region = extracted_reg
+                elif scope_mode in (None, "global"):
+                    resolved_region = RecordNormalizer.extract_overseas_region(text_hint)
+            if resolved_region and (
+                scope_mode is None or _matches_scope(None, resolved_region, scope_mode)
+            ):
+                is_located_candidate = True
+                promoted_from_unlocated = True
+        if (
+            not is_located_candidate
+            and cl.map_exclusion_reason == "location_unknown"
+            and cl.report_kind == "event"
+            and cl.incident_type in eligible_types
+        ):
+            inferred_overseas = RecordNormalizer.extract_overseas_region(text_hint)
+            if inferred_overseas is not None:
+                if scope_mode is None or _matches_scope("global", inferred_overseas, scope_mode):
+                    resolved_region = inferred_overseas
+                    is_located_candidate = True
+                    promoted_from_unlocated = True
+
+        if is_located_candidate and resolved_region:
             details = resolve_coordinate_details(
-                cl.region,
+                resolved_region,
                 text_hint=text_hint,
                 fallback_to_default=False,
             )
-            if details is None:
-                continue
-            lat, lon, precision, needs_review, coord_source = details
-            if (lat, lon) in seen_coords:
-                jittered = resolve_coordinate_details(
-                    cl.region,
-                    text_hint=text_hint,
-                    jitter_seed=cl.cluster_id,
-                    fallback_to_default=False,
-                )
-                if jittered is not None:
-                    lat, lon, precision, needs_review, coord_source = jittered
-            seen_coords.add((lat, lon))
+            if details is not None:
+                lat, lon, precision, needs_review, coord_source = details
+                if (lat, lon) in seen_coords:
+                    jittered = resolve_coordinate_details(
+                        resolved_region,
+                        text_hint=text_hint,
+                        jitter_seed=cl.cluster_id,
+                        fallback_to_default=False,
+                    )
+                    if jittered is not None:
+                        lat, lon, precision, needs_review, coord_source = jittered
+                seen_coords.add((lat, lon))
 
-            located_results.append(
-                MapIncidentRecord(
-                    incident_id=cl.cluster_id,
-                    title=cl.representative_title,
-                    severity=sev_enum.value,
-                    severity_label=sev_enum.value.upper(),
-                    verification_status=ver_enum.value,
-                    verification_label=VERIFICATION_LABELS_KO.get(ver_enum, "미검증"),
-                    region=cl.region,
-                    latitude=lat,
-                    longitude=lon,
-                    precision=precision,
-                    needs_review=needs_review,
-                    coord_source=coord_source,
-                    summary=truncate_summary(cl.summary),
-                    first_observed_at=_format_utc_z(cl.first_observed_at),
-                    last_observed_at=_format_utc_z(cl.last_observed_at),
-                    article_count=cl.article_count,
-                    source_count=cl.source_count,
-                    article_url=cl.article_url,
-                    report_kind=cl.report_kind,
-                    articles=cl.articles,
+                located_results.append(
+                    MapIncidentRecord(
+                        incident_id=cl.cluster_id,
+                        title=cl.representative_title,
+                        incident_type=cl.incident_type,
+                        risk_domain=getattr(cl, "risk_domain", None),
+                        severity=sev_enum.value,
+                        severity_label=sev_enum.value.upper(),
+                        verification_status=ver_enum.value,
+                        verification_label=VERIFICATION_LABELS_KO.get(ver_enum, "미검증"),
+                        region=resolved_region,
+                        latitude=lat,
+                        longitude=lon,
+                        precision=precision,
+                        needs_review=needs_review,
+                        coord_source=coord_source,
+                        summary=truncate_summary(cl.summary),
+                        first_observed_at=_format_utc_z(cl.first_observed_at),
+                        last_observed_at=_format_utc_z(cl.last_observed_at),
+                        article_count=cl.article_count,
+                        source_count=cl.source_count,
+                        article_url=cl.article_url,
+                        report_kind=cl.report_kind,
+                        articles=cl.articles,
+                    )
                 )
-            )
-        elif cl.map_exclusion_reason == "location_unknown":
+                continue
+            if not promoted_from_unlocated:
+                continue
+
+        if cl.map_exclusion_reason == "location_unknown":
             unlocated_results.append(
                 MapIncidentRecord(
                     incident_id=cl.cluster_id,
                     title=cl.representative_title,
                     incident_type=cl.incident_type,
+                    risk_domain=getattr(cl, "risk_domain", None),
                     severity=sev_enum.value,
                     severity_label=sev_enum.value.upper(),
                     verification_status=ver_enum.value,
@@ -2665,6 +3461,7 @@ def list_active_map_incidents(
     *,
     include_resolved: bool = False,
     now: datetime | None = None,
+    scope: str | None = None,
 ) -> list[MapIncidentRecord]:
     """Query active alert-grade incidents within the 7-day retention window for map visualization (T13, B'-3)."""
     located, _ = query_clustered_map_incidents_and_unlocated(
@@ -2673,6 +3470,7 @@ def list_active_map_incidents(
         severities=severities,
         include_resolved=include_resolved,
         now=now,
+        scope=scope,
     )
     return located
 
@@ -2684,6 +3482,7 @@ def list_unlocated_map_events(
     *,
     include_resolved: bool = False,
     now: datetime | None = None,
+    scope: str | None = None,
 ) -> list[MapIncidentRecord]:
     """Query active security event clusters lacking a specific location ('location_unknown', B'-6)."""
     _, unlocated = query_clustered_map_incidents_and_unlocated(
@@ -2692,6 +3491,7 @@ def list_unlocated_map_events(
         severities=severities,
         include_resolved=include_resolved,
         now=now,
+        scope=scope,
     )
     return unlocated
 
@@ -2710,6 +3510,7 @@ class _DualSessionMapMethod:
                 *,
                 include_resolved: bool = False,
                 now: datetime | None = None,
+                scope: str | None = None,
             ) -> list[MapIncidentRecord]:
                 assert instance.session is not None
                 return list_active_map_incidents(
@@ -2718,6 +3519,7 @@ class _DualSessionMapMethod:
                     severities=severities,
                     include_resolved=include_resolved,
                     now=now,
+                    scope=scope,
                 )
 
             return _bound
@@ -2729,6 +3531,7 @@ class _DualSessionMapMethod:
             *,
             include_resolved: bool = False,
             now: datetime | None = None,
+            scope: str | None = None,
         ) -> list[MapIncidentRecord]:
             return list_active_map_incidents(
                 session,
@@ -2736,6 +3539,7 @@ class _DualSessionMapMethod:
                 severities=severities,
                 include_resolved=include_resolved,
                 now=now,
+                scope=scope,
             )
 
         return _unbound
@@ -2756,6 +3560,7 @@ class IncidentRepository:
         *,
         include_resolved: bool = False,
         now: datetime | None = None,
+        scope: str | None = None,
     ) -> tuple[list[MapIncidentRecord], list[MapIncidentRecord]]:
         assert self.session is not None
         return query_clustered_map_incidents_and_unlocated(
@@ -2764,54 +3569,653 @@ class IncidentRepository:
             severities=severities,
             include_resolved=include_resolved,
             now=now,
+            scope=scope,
         )
 
 
-def recalculate_map_eligibility(session: Session) -> dict[str, int]:
-    """Re-evaluate `incident_type`, `region`, `report_kind`, `map_eligible`, and `map_exclusion_reason` for existing DB records (B-3, B'-5, B'-6).
+def _reconcile_recalculated_incident_severity(
+    inc: Incident,
+    best_cand: NormalizedIncidentCandidate,
+) -> None:
+    """Downgrade stale CAUTION/HIGH severity on localized fires, minor livestock fires, or routine weather advisories during recalculation."""
+    from war_alarm.engine.evaluator import _is_localized_building_fire_without_escalation
+    from war_alarm.engine.rules import (
+        evaluate_record_severity,
+        is_minor_property_or_livestock_fire,
+    )
 
-    Re-runs `RecordNormalizer` classification/region extraction on existing `Incident` rows
-    and persists updated values.
+    combined = f"{inc.representative_title}\n{inc.summary or ''}"
+    if (
+        inc.incident_type in ("major_fire", "general_alert")
+        and inc.severity in (SeverityLevel.CAUTION, SeverityLevel.HIGH)
+        and is_minor_property_or_livestock_fire(combined)
+    ):
+        re_sev, _, _ = evaluate_record_severity(
+            combined,
+            base_incident_type="major_fire",
+            source_id=best_cand.source_id,
+            regions=best_cand.regions,
+        )
+        if re_sev == SeverityLevel.LOW:
+            inc.severity = SeverityLevel.LOW
+            return
+    if inc.incident_type == "major_fire" and inc.severity == SeverityLevel.HIGH and _is_localized_building_fire_without_escalation(best_cand):
+        inc.severity = SeverityLevel.CAUTION
+    elif inc.incident_type == "natural_disaster" and inc.severity == SeverityLevel.CAUTION:
+        re_sev, _, _ = evaluate_record_severity(
+            combined,
+            base_incident_type=inc.incident_type,
+            source_id=best_cand.source_id,
+            regions=best_cand.regions,
+        )
+        if re_sev == SeverityLevel.LOW:
+            inc.severity = SeverityLevel.LOW
+
+
+def recalculate_map_eligibility(
+    session: Session,
+    *,
+    classifier_chain: Any | None = None,
+    max_article_age_hours: int | None = None,
+) -> dict[str, int]:
+    """Re-evaluate `incident_type`, `region`, `report_kind`, `map_eligible`, and `map_exclusion_reason` for existing DB records (B-3, B'-5, B'-6, T14-3).
+
+    When `classifier_chain` is provided (`cli.py incidents recalculate-map --use-llm`), classifies
+    linked `SourceRecord` rows individually so per-article provenance and location evidence are
+    preserved, updates each record's own `normalized_payload`, and aggregates incident-level
+    eligibility across its linked records (with direct classification fallback only for orphan
+    incidents that have no linked source records).
     """
+    from war_alarm.pipeline.base import NormalizedIncidentCandidate
+    from war_alarm.pipeline.classifier import (
+        ArticleClassificationInput,
+        ArticleClassificationResult,
+        apply_ai_classification,
+        should_classify_candidate,
+    )
     from war_alarm.pipeline.normalizer import (
+        MAP_ELIGIBLE_INCIDENT_TYPES,
         RecordNormalizer,
         classify_report_kind,
         evaluate_map_eligibility,
+        infer_location_role,
         is_digest_article,
+        is_historical_or_memorial_article,
+        is_non_security_lifestyle_article,
         strip_dateline,
     )
 
     normalizer = RecordNormalizer()
-    incidents = list(session.scalars(select(Incident)).all())
-    eligible_count = 0
-    excluded_count = 0
+    active_roles = ("occurred_at", "targeted", "affected")
+    hard_exclusions = frozenset(
+        {
+            "digest_article",
+            "historical_event",
+            "non_security_lifestyle",
+            "ai_excluded_historical",
+            "ai_excluded_non_risk",
+        }
+    )
 
-    for inc in incidents:
-        raw_text = f"{inc.representative_title}\n\n{inc.summary or ''}".strip()
-        cleaned_text, dl_loc = strip_dateline(raw_text)
-        digest_flag = is_digest_article(inc.representative_title)
+    def _build_baseline_candidate(
+        *,
+        record_id: int,
+        source_id: str,
+        raw_title: str | None,
+        raw_body: str | None,
+        published_at: datetime | None,
+        observed_at: datetime | None,
+        event_time: datetime | None,
+        source_obj: Source | None = None,
+    ) -> tuple[NormalizedIncidentCandidate, str]:
+        clean_title, title_dl = strip_dateline(raw_title or "")
+        clean_body, body_dl = strip_dateline(raw_body or "")
+        dl_loc = body_dl or title_dl
+        raw_text = f"{clean_title}\n\n{clean_body}".strip() if clean_body else clean_title
+        digest_flag = is_digest_article(clean_title)
+        hist_flag = (not digest_flag) and is_historical_or_memorial_article(clean_title, clean_body)
+        life_flag = (
+            (not digest_flag)
+            and (not hist_flag)
+            and is_non_security_lifestyle_article(clean_title)
+        )
         if digest_flag:
             inc_type = "general_alert"
             primary_reg = None
-            rep_kind = "event"
+            detected_regs: list[str] = []
+            rep_kind: Any = "event"
+            loc_role: Any = "none"
+        elif hist_flag or life_flag:
+            inc_type = "general_alert"
+            primary_reg = None
+            detected_regs = []
+            rep_kind = "other"
+            loc_role = "none"
         else:
-            inc_type, _ = normalizer._classify_incident_and_keywords(cleaned_text or raw_text)
-            primary_reg, _ = normalizer._extract_regions(cleaned_text or raw_text)
-            rep_kind = classify_report_kind(inc.representative_title, inc.summary)
-        inc.incident_type = inc_type
-        inc.region = primary_reg
-        inc.report_kind = rep_kind
+            inc_type, _ = normalizer._classify_incident_and_keywords(raw_text)
+            primary_reg, detected_regs, from_default = normalizer._extract_regions_detailed(
+                raw_text,
+                source=source_obj,
+                incident_type=inc_type,
+            )
+            rep_kind = classify_report_kind(clean_title, clean_body)
+            loc_role = infer_location_role(
+                clean_title,
+                clean_body,
+                primary_reg,
+                incident_type=inc_type,
+                from_source_default=from_default,
+            )
+
+        if max_article_age_hours is not None:
+            effective_age_hours: int | None = max_article_age_hours
+            use_age_gate = True
+        elif (
+            published_at is not None
+            and observed_at is not None
+            and (ensure_utc(observed_at) - ensure_utc(published_at)) > timedelta(days=14)
+        ):
+            effective_age_hours = 24 * 14
+            use_age_gate = True
+        else:
+            effective_age_hours = None
+            use_age_gate = False
+
         eligible, reason = evaluate_map_eligibility(
             incident_type=inc_type,
             primary_region=primary_reg,
             dateline_location=dl_loc,
+            location_role=loc_role,
             report_kind=rep_kind,
             is_digest=digest_flag,
-            check_age_gate=False,
+            is_historical=hist_flag,
+            is_lifestyle=life_flag,
+            published_at=published_at,
+            event_time=event_time,
+            observed_at=observed_at,
+            max_article_age_hours=effective_age_hours,
+            check_age_gate=use_age_gate,
         )
-        inc.map_eligible = eligible
-        inc.map_exclusion_reason = reason
-        if eligible:
+        candidate = NormalizedIncidentCandidate(
+            record_id=max(1, int(record_id)),
+            source_id=source_id,
+            title=clean_title or (raw_title or "Untitled Incident"),
+            summary=clean_body or None,
+            content_text=raw_text or (raw_title or "Untitled Incident"),
+            published_at=published_at,
+            observed_at=ensure_utc(observed_at) or utc_now(),
+            event_time=ensure_utc(event_time),
+            incident_type=inc_type,
+            primary_region=primary_reg,
+            regions=detected_regs,
+            dateline_location=dl_loc,
+            location_role=loc_role,
+            report_kind=rep_kind,
+            is_digest=digest_flag,
+            map_eligible=eligible,
+            map_exclusion_reason=reason,
+        )
+        return candidate, clean_body[:220]
+
+    stmt = (
+        select(Incident)
+        .options(
+            selectinload(Incident.source_links)
+            .joinedload(IncidentSource.source_record)
+            .joinedload(SourceRecord.source)
+        )
+        .order_by(Incident.id.asc())
+    )
+    incidents = list(session.scalars(stmt).unique().all())
+    eligible_count = 0
+    excluded_count = 0
+    ai_classified_count = 0
+
+    if classifier_chain is None:
+        def _persisted_ai_result(rec: SourceRecord) -> ArticleClassificationResult | None:
+            payload = getattr(rec, "normalized_payload", None)
+            if not isinstance(payload, dict):
+                return None
+            raw_ai = payload.get("ai_classification")
+            if not isinstance(raw_ai, dict):
+                return None
+            try:
+                return ArticleClassificationResult.model_validate({"id": rec.id, **raw_ai})
+            except Exception:
+                return None
+
+        for inc in incidents:
+            recs_for_inc = [
+                link.source_record
+                for link in sorted(
+                    inc.source_links,
+                    key=lambda item: (
+                        ensure_utc(item.linked_at) or datetime.min.replace(tzinfo=timezone.utc),
+                        item.id or 0,
+                    ),
+                )
+                if getattr(link, "source_record", None) is not None
+            ]
+            if recs_for_inc:
+                member_cands_offline: list[NormalizedIncidentCandidate] = []
+                for rec in recs_for_inc:
+                    rec_cand, _ = _build_baseline_candidate(
+                        record_id=rec.id,
+                        source_id=rec.source_id,
+                        raw_title=rec.title,
+                        raw_body=rec.body_or_summary,
+                        published_at=rec.published_at or rec.event_time or rec.observed_at,
+                        observed_at=rec.observed_at,
+                        event_time=rec.event_time,
+                        source_obj=getattr(rec, "source", None),
+                    )
+                    persisted_ai = _persisted_ai_result(rec)
+                    if persisted_ai is not None:
+                        rec_cand = apply_ai_classification(
+                            rec_cand,
+                            persisted_ai,
+                            max_article_age_hours=max_article_age_hours,
+                            check_age_gate=bool(max_article_age_hours is not None),
+                        )
+                        if (
+                            max_article_age_hours is None
+                            and rec.published_at is not None
+                            and rec.observed_at is not None
+                            and (ensure_utc(rec.observed_at) - ensure_utc(rec.published_at)) > timedelta(days=14)
+                        ):
+                            rec_cand = rec_cand.model_copy(
+                                update={"map_eligible": False, "map_exclusion_reason": "stale_article"}
+                            )
+                    updated_payload = (
+                        dict(rec.normalized_payload)
+                        if isinstance(rec.normalized_payload, dict)
+                        else {}
+                    )
+                    updated_payload["incident_type"] = rec_cand.incident_type
+                    updated_payload["primary_region"] = rec_cand.primary_region
+                    updated_payload["regions"] = list(rec_cand.regions)
+                    updated_payload["report_kind"] = rec_cand.report_kind
+                    updated_payload["location_role"] = rec_cand.location_role
+                    updated_payload["risk_domain"] = rec_cand.risk_domain
+                    updated_payload["theater"] = rec_cand.theater
+                    updated_payload["map_eligible"] = rec_cand.map_eligible
+                    updated_payload["map_exclusion_reason"] = rec_cand.map_exclusion_reason
+                    rec.normalized_payload = updated_payload
+                    member_cands_offline.append(rec_cand)
+
+                eligible_members = [c for c in member_cands_offline if c.map_eligible]
+                if eligible_members:
+                    best = next(
+                        (
+                            c
+                            for c in eligible_members
+                            if c.location_role in active_roles and bool(c.primary_region)
+                        ),
+                        eligible_members[0],
+                    )
+                    inc.incident_type = best.incident_type
+                    inc.region = best.primary_region
+                    inc.report_kind = "event"
+                    inc.map_eligible = True
+                    inc.map_exclusion_reason = None
+                    _reconcile_recalculated_incident_severity(inc, best)
+                else:
+                    active_members = [
+                        c
+                        for c in member_cands_offline
+                        if not (c.is_digest or c.map_exclusion_reason in hard_exclusions)
+                    ]
+                    if not active_members:
+                        first_hard = member_cands_offline[0]
+                        inc.incident_type = first_hard.incident_type
+                        inc.region = None
+                        inc.report_kind = first_hard.report_kind
+                        inc.map_eligible = False
+                        inc.map_exclusion_reason = first_hard.map_exclusion_reason
+                        # 비위협·단순사고 재분류 시 기존 CAUTION 이상 등급도 함께 강등한다.
+                        from war_alarm.pipeline.normalizer import (
+                            is_individual_accident as _is_ind_acc,
+                            is_routine_inspection_or_admin as _is_routine_adm,
+                        )
+
+                        is_acc = any(
+                            not _is_routine_adm(c.title, c.summary)
+                            and (
+                                (
+                                    isinstance(c.ai_classification, dict)
+                                    and c.ai_classification.get("exclude_reason") == "individual_accident"
+                                )
+                                or _is_ind_acc(c.title, c.summary)
+                            )
+                            for c in member_cands_offline
+                        )
+                        if is_acc:
+                            inc.severity = SeverityLevel.LOW
+                        elif first_hard.map_exclusion_reason in (
+                            "individual_accident",
+                            "historical_event",
+                            "non_security_lifestyle",
+                            "ai_excluded_historical",
+                            "ai_excluded_non_risk",
+                        ):
+                            inc.severity = SeverityLevel.INFO
+                    else:
+                        chosen_type = next(
+                            (c.incident_type for c in active_members if c.incident_type in MAP_ELIGIBLE_INCIDENT_TYPES),
+                            active_members[0].incident_type,
+                        )
+                        chosen_report_kind = (
+                            "event"
+                            if any(c.report_kind == "event" for c in active_members)
+                            else active_members[0].report_kind
+                        )
+                        active_loc_cand = next(
+                            (
+                                c
+                                for c in active_members
+                                if c.location_role in active_roles and bool(c.primary_region)
+                            ),
+                            None,
+                        )
+                        if active_loc_cand is not None:
+                            chosen_region = active_loc_cand.primary_region
+                            chosen_role = active_loc_cand.location_role
+                        else:
+                            any_reg_cand = next((c for c in active_members if c.primary_region), None)
+                            chosen_region = any_reg_cand.primary_region if any_reg_cand else None
+                            chosen_role = (
+                                any_reg_cand.location_role
+                                if any_reg_cand
+                                else active_members[0].location_role
+                            )
+
+                        agg_eligible, agg_excl = evaluate_map_eligibility(
+                            incident_type=chosen_type,
+                            primary_region=chosen_region,
+                            dateline_location=active_members[0].dateline_location,
+                            location_role=chosen_role,
+                            report_kind=chosen_report_kind,
+                            is_digest=False,
+                            is_historical=False,
+                            is_lifestyle=False,
+                            check_age_gate=False,
+                        )
+                        inc.incident_type = chosen_type
+                        inc.region = chosen_region
+                        inc.report_kind = chosen_report_kind
+                        inc.map_eligible = agg_eligible
+                        inc.map_exclusion_reason = agg_excl
+                        if inc.severity == SeverityLevel.CAUTION and (
+                            (
+                                chosen_type == "general_alert"
+                                and not any(
+                                    isinstance(c.ai_classification, dict)
+                                    and c.ai_classification.get("is_active_risk") is True
+                                    for c in active_members
+                                )
+                            )
+                            or chosen_type == "natural_disaster"
+                        ):
+                            from war_alarm.engine.rules import evaluate_record_severity
+
+                            re_sev, _, _ = evaluate_record_severity(
+                                f"{inc.representative_title}\n{inc.summary or ''}",
+                                base_incident_type=chosen_type,
+                                source_id=active_members[0].source_id,
+                                regions=active_members[0].regions,
+                            )
+                            if _INCIDENT_SEVERITY_RANK.get(re_sev, 1) < _INCIDENT_SEVERITY_RANK.get(SeverityLevel.CAUTION, 3):
+                                inc.severity = re_sev
+            else:
+                final_cand, _ = _build_baseline_candidate(
+                    record_id=inc.id,
+                    source_id="recalculate",
+                    raw_title=inc.representative_title,
+                    raw_body=inc.summary,
+                    published_at=inc.event_time or inc.last_observed_at,
+                    observed_at=inc.last_observed_at,
+                    event_time=inc.event_time,
+                )
+                inc.incident_type = final_cand.incident_type
+                inc.region = final_cand.primary_region
+                inc.report_kind = final_cand.report_kind
+                inc.map_eligible = final_cand.map_eligible
+                inc.map_exclusion_reason = final_cand.map_exclusion_reason
+                if final_cand.map_exclusion_reason == "individual_accident":
+                    inc.severity = SeverityLevel.LOW
+                elif final_cand.map_exclusion_reason in (
+                    "historical_event",
+                    "non_security_lifestyle",
+                    "ai_excluded_historical",
+                    "ai_excluded_non_risk",
+                ):
+                    inc.severity = SeverityLevel.INFO
+                else:
+                    _reconcile_recalculated_incident_severity(inc, final_cand)
+
+            if inc.map_eligible:
+                eligible_count += 1
+            else:
+                excluded_count += 1
+
+        session.flush()
+        return {
+            "total": len(incidents),
+            "map_eligible": eligible_count,
+            "map_excluded": excluded_count,
+        }
+
+    # With LLM: classify linked SourceRecord rows per-record and orphan incidents separately.
+    linked_records: dict[int, SourceRecord] = {}
+    orphan_incidents: list[Incident] = []
+    for inc in incidents:
+        recs_for_inc = [
+            link.source_record
+            for link in inc.source_links
+            if getattr(link, "source_record", None) is not None
+        ]
+        if not recs_for_inc:
+            orphan_incidents.append(inc)
+        else:
+            for rec in recs_for_inc:
+                linked_records[rec.id] = rec
+
+    record_baselines: dict[int, NormalizedIncidentCandidate] = {}
+    record_ai_inputs: list[ArticleClassificationInput] = []
+    for rec_id, rec in sorted(linked_records.items()):
+        rec_cand, rec_lead = _build_baseline_candidate(
+            record_id=rec.id,
+            source_id=rec.source_id,
+            raw_title=rec.title,
+            raw_body=rec.body_or_summary,
+            published_at=rec.published_at or rec.event_time or rec.observed_at,
+            observed_at=rec.observed_at,
+            event_time=rec.event_time,
+            source_obj=getattr(rec, "source", None),
+        )
+        record_baselines[rec_id] = rec_cand
+        if should_classify_candidate(rec_cand):
+            pub_dt = rec_cand.published_at or rec_cand.event_time
+            record_ai_inputs.append(
+                ArticleClassificationInput(
+                    id=rec.id,
+                    source_id=rec.source_id,
+                    published_at=pub_dt.isoformat() if pub_dt else None,
+                    title=rec_cand.title,
+                    lead=rec_lead,
+                )
+            )
+
+    record_ai_results = (
+        classifier_chain.classify_batch(record_ai_inputs) if record_ai_inputs else {}
+    )
+    final_record_cands: dict[int, NormalizedIncidentCandidate] = {}
+    for rec_id, rec in sorted(linked_records.items()):
+        final_rec = record_baselines[rec_id]
+        ai_res = record_ai_results.get(rec_id)
+        if ai_res is not None:
+            ai_classified_count += 1
+            final_rec = apply_ai_classification(
+                final_rec,
+                ai_res,
+                max_article_age_hours=max_article_age_hours,
+                check_age_gate=False,
+            )
+            updated_payload = (
+                dict(rec.normalized_payload)
+                if isinstance(rec.normalized_payload, dict)
+                else {}
+            )
+            updated_payload["incident_type"] = final_rec.incident_type
+            updated_payload["primary_region"] = final_rec.primary_region
+            updated_payload["regions"] = list(final_rec.regions)
+            updated_payload["report_kind"] = final_rec.report_kind
+            updated_payload["location_role"] = final_rec.location_role
+            updated_payload["risk_domain"] = final_rec.risk_domain
+            updated_payload["theater"] = final_rec.theater
+            updated_payload["ai_classification"] = final_rec.ai_classification
+            updated_payload["map_eligible"] = final_rec.map_eligible
+            updated_payload["map_exclusion_reason"] = final_rec.map_exclusion_reason
+            rec.normalized_payload = updated_payload
+        final_record_cands[rec_id] = final_rec
+
+    orphan_baselines: dict[int, NormalizedIncidentCandidate] = {}
+    orphan_ai_inputs: list[ArticleClassificationInput] = []
+    for inc in orphan_incidents:
+        inc_cand, inc_lead = _build_baseline_candidate(
+            record_id=inc.id,
+            source_id="recalculate",
+            raw_title=inc.representative_title,
+            raw_body=inc.summary,
+            published_at=inc.event_time or inc.last_observed_at,
+            observed_at=inc.last_observed_at,
+            event_time=inc.event_time,
+        )
+        orphan_baselines[inc.id] = inc_cand
+        if should_classify_candidate(inc_cand):
+            pub_dt = inc_cand.event_time or inc_cand.published_at
+            orphan_ai_inputs.append(
+                ArticleClassificationInput(
+                    id=inc.id,
+                    source_id="recalculate",
+                    published_at=pub_dt.isoformat() if pub_dt else None,
+                    title=inc_cand.title,
+                    lead=inc_lead,
+                )
+            )
+
+    orphan_ai_results = (
+        classifier_chain.classify_batch(orphan_ai_inputs) if orphan_ai_inputs else {}
+    )
+
+    for inc in incidents:
+        member_cands = [
+            final_record_cands[link.source_record.id]
+            for link in sorted(
+                inc.source_links,
+                key=lambda item: (
+                    ensure_utc(item.linked_at) or datetime.min.replace(tzinfo=timezone.utc),
+                    item.id or 0,
+                ),
+            )
+            if getattr(link, "source_record", None) is not None
+            and link.source_record.id in final_record_cands
+        ]
+
+        if member_cands:
+            eligible_members = [c for c in member_cands if c.map_eligible]
+            if eligible_members:
+                best = next(
+                    (
+                        c
+                        for c in eligible_members
+                        if c.location_role in active_roles and bool(c.primary_region)
+                    ),
+                    eligible_members[0],
+                )
+                inc.incident_type = best.incident_type
+                inc.region = best.primary_region
+                inc.report_kind = "event"
+                inc.map_eligible = True
+                inc.map_exclusion_reason = None
+                _reconcile_recalculated_incident_severity(inc, best)
+            else:
+                active_members = [
+                    c
+                    for c in member_cands
+                    if not (c.is_digest or c.map_exclusion_reason in hard_exclusions)
+                ]
+                if not active_members:
+                    first_hard = member_cands[0]
+                    inc.incident_type = first_hard.incident_type
+                    inc.region = None
+                    inc.report_kind = first_hard.report_kind
+                    inc.map_eligible = False
+                    inc.map_exclusion_reason = first_hard.map_exclusion_reason
+                else:
+                    chosen_type = next(
+                        (c.incident_type for c in active_members if c.incident_type in MAP_ELIGIBLE_INCIDENT_TYPES),
+                        active_members[0].incident_type,
+                    )
+                    chosen_report_kind = (
+                        "event"
+                        if any(c.report_kind == "event" for c in active_members)
+                        else active_members[0].report_kind
+                    )
+                    active_loc_cand = next(
+                        (
+                            c
+                            for c in active_members
+                            if c.location_role in active_roles and bool(c.primary_region)
+                        ),
+                        None,
+                    )
+                    if active_loc_cand is not None:
+                        chosen_region = active_loc_cand.primary_region
+                        chosen_role = active_loc_cand.location_role
+                    else:
+                        any_reg_cand = next((c for c in active_members if c.primary_region), None)
+                        chosen_region = any_reg_cand.primary_region if any_reg_cand else None
+                        chosen_role = (
+                            any_reg_cand.location_role
+                            if any_reg_cand
+                            else active_members[0].location_role
+                        )
+
+                    agg_eligible, agg_excl = evaluate_map_eligibility(
+                        incident_type=chosen_type,
+                        primary_region=chosen_region,
+                        dateline_location=active_members[0].dateline_location,
+                        location_role=chosen_role,
+                        report_kind=chosen_report_kind,
+                        is_digest=False,
+                        is_historical=False,
+                        is_lifestyle=False,
+                        check_age_gate=False,
+                    )
+                    inc.incident_type = chosen_type
+                    inc.region = chosen_region
+                    inc.report_kind = chosen_report_kind
+                    inc.map_eligible = agg_eligible
+                    inc.map_exclusion_reason = agg_excl
+        else:
+            final_cand = orphan_baselines[inc.id]
+            ai_res = orphan_ai_results.get(inc.id)
+            if ai_res is not None:
+                ai_classified_count += 1
+                final_cand = apply_ai_classification(
+                    final_cand,
+                    ai_res,
+                    max_article_age_hours=max_article_age_hours,
+                    check_age_gate=False,
+                )
+            inc.incident_type = final_cand.incident_type
+            inc.region = final_cand.primary_region
+            inc.report_kind = final_cand.report_kind
+            inc.map_eligible = final_cand.map_eligible
+            inc.map_exclusion_reason = final_cand.map_exclusion_reason
+
+        if inc.map_eligible:
             eligible_count += 1
         else:
             excluded_count += 1
@@ -2821,6 +4225,246 @@ def recalculate_map_eligibility(session: Session) -> dict[str, int]:
         "total": len(incidents),
         "map_eligible": eligible_count,
         "map_excluded": excluded_count,
+        "ai_classified": ai_classified_count,
     }
+
+
+# =============================================================================
+# T16: Outbound Notification Preferences (Discord / Channel Filtering)
+# =============================================================================
+
+NOTIFICATION_PREFERENCE_CHANNELS: tuple[str, ...] = (
+    "default",
+    "korea_security",
+    "disaster",
+    "hybrid",
+    "global",
+)
+
+
+def normalize_preference_channel(channel: str | None) -> str:
+    """Map runtime delivery channels (e.g. 'discord:korea_security') to preference keys."""
+    if not channel:
+        return "default"
+    cleaned = channel.strip().lower()
+    if cleaned.startswith("discord:"):
+        cleaned = cleaned.split(":", 1)[1].strip()
+    if cleaned in NOTIFICATION_PREFERENCE_CHANNELS:
+        return cleaned
+    return "default"
+
+
+DEFAULT_NOTIFICATION_PREFERENCES: dict[str, Any] = {
+    "id": "default",
+    "enabled": True,
+    "scope": "all",
+    "min_severity": "caution",
+    "allowed_domains": [],
+    "muted_keywords": [],
+    "allow_single_source_high": False,
+    "updated_at": None,
+}
+
+
+def _normalize_notification_preferences_row(
+    row: Any,
+    *,
+    channel_id: str | None = None,
+) -> dict[str, Any]:
+    updated = getattr(row, "updated_at", None)
+    resolved_id = channel_id or str(getattr(row, "id", "default") or "default")
+    return {
+        "id": resolved_id,
+        "enabled": bool(getattr(row, "enabled", True)),
+        "scope": str(getattr(row, "scope", "all") or "all").strip().lower(),
+        "min_severity": str(getattr(row, "min_severity", "caution") or "caution").strip().lower(),
+        "allowed_domains": [
+            str(d).strip()
+            for d in (getattr(row, "allowed_domains", None) or [])
+            if str(d).strip()
+        ],
+        "muted_keywords": [
+            str(k).strip()
+            for k in (getattr(row, "muted_keywords", None) or [])
+            if str(k).strip()
+        ],
+        "allow_single_source_high": bool(getattr(row, "allow_single_source_high", False)),
+        "updated_at": _format_utc_z(updated) if updated is not None else None,
+    }
+
+
+def get_notification_preferences(
+    session: Session,
+    *,
+    channel_id: str = "default",
+    fallback_to_default: bool = True,
+) -> dict[str, Any]:
+    """Load operator outbound alert filter preferences for a channel (safe in read-only sessions)."""
+    from sqlalchemy.exc import OperationalError, ProgrammingError
+    from war_alarm.db.models import NotificationPreference
+
+    norm_channel = normalize_preference_channel(channel_id)
+    try:
+        row = session.get(NotificationPreference, norm_channel)
+        if row is None and norm_channel != "default" and fallback_to_default:
+            row = session.get(NotificationPreference, "default")
+    except (OperationalError, ProgrammingError):
+        return {**DEFAULT_NOTIFICATION_PREFERENCES, "id": norm_channel}
+
+    if row is None:
+        return {**DEFAULT_NOTIFICATION_PREFERENCES, "id": norm_channel}
+    return _normalize_notification_preferences_row(row, channel_id=norm_channel)
+
+
+def get_all_notification_preferences(session: Session) -> dict[str, dict[str, Any]]:
+    """Return effective preferences for all supported channels, marking custom overrides."""
+    from sqlalchemy.exc import OperationalError, ProgrammingError
+    from war_alarm.db.models import NotificationPreference
+
+    rows_by_id: dict[str, Any] = {}
+    try:
+        rows = session.scalars(select(NotificationPreference)).all()
+        rows_by_id = {str(r.id): r for r in rows}
+    except (OperationalError, ProgrammingError):
+        rows_by_id = {}
+
+    default_row = rows_by_id.get("default")
+    result: dict[str, dict[str, Any]] = {}
+    for ch in NOTIFICATION_PREFERENCE_CHANNELS:
+        custom_row = rows_by_id.get(ch)
+        if custom_row is not None:
+            prefs = _normalize_notification_preferences_row(custom_row, channel_id=ch)
+            prefs["is_custom"] = True
+        elif default_row is not None:
+            prefs = _normalize_notification_preferences_row(default_row, channel_id=ch)
+            prefs["is_custom"] = False
+        else:
+            prefs = {**DEFAULT_NOTIFICATION_PREFERENCES, "id": ch, "is_custom": False}
+        result[ch] = prefs
+    return result
+
+
+def upsert_notification_preferences(
+    session: Session,
+    *,
+    channel_id: str = "default",
+    enabled: bool,
+    scope: str,
+    min_severity: str,
+    allowed_domains: Sequence[str],
+    muted_keywords: Sequence[str],
+    allow_single_source_high: bool,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Persist outbound alert filter preferences (creates table on first write if missing)."""
+    from war_alarm.db.models import NotificationPreference
+
+    bind = session.get_bind()
+    if bind is not None:
+        NotificationPreference.__table__.create(bind=bind, checkfirst=True)
+
+    norm_channel = normalize_preference_channel(channel_id)
+    clean_scope = (scope or "all").strip().lower()
+    if clean_scope not in ("all", "korea_impact", "global"):
+        clean_scope = "all"
+    clean_sev = (min_severity or "caution").strip().lower()
+    if clean_sev not in ("critical", "high", "caution"):
+        clean_sev = "caution"
+    clean_domains = list(dict.fromkeys(str(d).strip() for d in allowed_domains if str(d).strip()))
+    clean_keywords = list(dict.fromkeys(str(k).strip() for k in muted_keywords if str(k).strip()))
+    ts = ensure_utc(now) if now else utc_now()
+    assert ts is not None
+
+    row = session.get(NotificationPreference, norm_channel)
+    if row is None:
+        row = NotificationPreference(
+            id=norm_channel,
+            enabled=bool(enabled),
+            scope=clean_scope,
+            min_severity=clean_sev,
+            allowed_domains=clean_domains,
+            muted_keywords=clean_keywords,
+            allow_single_source_high=bool(allow_single_source_high),
+            updated_at=ts,
+        )
+        session.add(row)
+    else:
+        row.enabled = bool(enabled)
+        row.scope = clean_scope
+        row.min_severity = clean_sev
+        row.allowed_domains = clean_domains
+        row.muted_keywords = clean_keywords
+        row.allow_single_source_high = bool(allow_single_source_high)
+        row.updated_at = ts
+
+    session.flush()
+    return _normalize_notification_preferences_row(row)
+
+
+def matches_notification_preferences(
+    prefs: Mapping[str, Any],
+    *,
+    severity: SeverityLevel | str,
+    risk_domain: str | None = None,
+    incident_type: str | None = None,
+    theater: str | None = None,
+    region: str | None = None,
+    title: str = "",
+    summary: str | None = None,
+    source_ids: Sequence[str] = (),
+) -> tuple[bool, str | None]:
+    """Evaluate whether an outbound alert passes operator notification filter preferences."""
+    if not bool(prefs.get("enabled", True)):
+        return False, "notifications_disabled"
+
+    sev_str = severity.value if isinstance(severity, SeverityLevel) else str(severity or "info").strip().lower()
+    try:
+        sev_enum = SeverityLevel(sev_str)
+    except ValueError:
+        sev_enum = SeverityLevel.INFO
+
+    min_sev_str = str(prefs.get("min_severity") or "caution").strip().lower()
+    try:
+        min_sev_enum = SeverityLevel(min_sev_str)
+    except ValueError:
+        min_sev_enum = SeverityLevel.CAUTION
+
+    if _INCIDENT_SEVERITY_RANK.get(sev_enum, 1) < _INCIDENT_SEVERITY_RANK.get(min_sev_enum, 3):
+        return False, f"below_min_severity:{sev_enum.value}<{min_sev_enum.value}"
+
+    pref_scope = str(prefs.get("scope") or "all").strip().lower()
+    if pref_scope in ("korea_impact", "global"):
+        eff_theater = _resolve_effective_incident_theater(
+            theater,
+            region,
+            title=title,
+            summary=summary,
+            source_ids=source_ids,
+        )
+        if not _matches_scope(eff_theater, region, pref_scope):
+            return False, f"out_of_preferred_scope:{pref_scope}"
+
+    allowed_domains = [str(d).strip() for d in (prefs.get("allowed_domains") or []) if str(d).strip()]
+    if allowed_domains:
+        from war_alarm.web.router import classify_risk_domain
+
+        dom_meta = classify_risk_domain(
+            incident_type,
+            title,
+            summary,
+            ai_risk_domain=risk_domain,
+        )
+        dom_key = dom_meta.get("key")
+        if dom_key not in allowed_domains:
+            return False, f"domain_filtered:{dom_key}"
+
+    muted_keywords = [str(k).strip().lower() for k in (prefs.get("muted_keywords") or []) if str(k).strip()]
+    if muted_keywords:
+        haystack = f"{title or ''}\n{summary or ''}".lower()
+        for kw in muted_keywords:
+            if kw in haystack:
+                return False, f"muted_keyword:{kw}"
+
+    return True, None
 
 

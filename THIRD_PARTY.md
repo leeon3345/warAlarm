@@ -17,7 +17,7 @@
 | `alembic` | `1.20.1` (`>=1.13.1,<2.0.0`) | MIT | https://alembic.sqlalchemy.org | DB 스키마 마이그레이션 (`migrate` 컨테이너) |
 | `pydantic` | `2.14.1` (`>=2.7.0,<3.0.0`) | MIT | https://github.com/pydantic/pydantic | API 스키마 검증 및 JSON 직렬화 |
 | `pydantic-settings` | `2.16.2` (`>=2.2.1,<3.0.0`) | MIT | https://github.com/pydantic/pydantic-settings | 환경 변수 기반 `Settings` 로더 |
-| `httpx` | `0.28.1` (`>=0.27.0,<1.0.0`) | BSD-3-Clause | https://www.python-httpx.org | OSINT 피드 수집 및 Webhook HTTP 클라이언트 |
+| `httpx` | `0.28.1` (`>=0.27.0,<1.0.0`) | BSD-3-Clause | https://www.python-httpx.org | OSINT 피드 수집, Webhook 및 Gemini REST API 직접 호출 HTTP 클라이언트 |
 | `feedparser` | `6.0.14` (`>=6.0.11,<7.0.0`) | BSD-2-Clause | https://github.com/kurtmckee/feedparser | RSS/Atom 뉴스 피드 파싱 |
 | `trafilatura` | `2.3.1` (`>=1.8.0,<3.0.0`) | Apache-2.0 | https://github.com/adbar/trafilatura | 기사 본문 텍스트 추출 |
 | `jinja2` | `3.1.6` (`>=3.1.4,<4.0.0`) | BSD-3-Clause | https://jinja.palletsprojects.com/ | 상황판 HTML 템플릿 렌더링 |
@@ -27,6 +27,9 @@
 | `prometheus-client` | `>=0.20.0,<1.0.0` (pyproject) | Apache-2.0 | https://github.com/prometheus/client_python | `/metrics` Prometheus 메트릭 노출 (`metrics.py`) |
 | `paramiko` | `>=3.4.0,<4.0.0` (pyproject) | LGPL-2.1-only | https://github.com/paramiko/paramiko | 암호화 백업 아카이브 SFTP Chroot 전송/복원 (`sftp.py`) |
 | `pytest` (dev) | `8.4.2` (`>=8.2.0,<9.0.0`) | MIT | https://docs.pytest.org/ | 단위·거버넌스·인프라 정책 테스트 |
+| `ruff` (dev) | `0.17.6` (`>=0.8.0,<1.0.0`) | MIT | https://github.com/astral-sh/ruff | 정적 린트 및 보안(`S`) 규칙 검사 |
+| `mypy` (dev) | `1.20.2` (`>=1.13.0,<2.0.0`) | MIT | https://github.com/python/mypy | 핵심 모듈 정적 타입 검증 |
+| `hypothesis` (dev) | `6.170.17` (`>=6.115.0,<7.0.0`) | MPL-2.0 | https://github.com/HypothesisWorks/hypothesis | 속성 기반 불변량 퍼징 테스트(개발 검증 전용) |
 
 ---
 
@@ -73,7 +76,23 @@
 
 ---
 
-## 5. 라이선스 준수 및 재배포 유의사항
+## 5. 외부 무료 API 및 공식 공개 피드 연동 (`T14`)
+
+| 서비스 | 이용 티어 / 엔드포인트 | 추가 Python 패키지 | 출처 및 약관 | 사용 범위 및 데이터 정책 |
+| :--- | :--- | :--- | :--- | :--- |
+| `Google Gemini API` (`gemini-3.5-flash-lite`) | Google AI Studio 무료 티어 (`Interactions API v1`, `POST /v1/interactions`; `WAR_ALARM_GEMINI_API_BASE_URL`로 `/v1beta` 오버라이드 가능) | 없음 (`httpx` 직접 호출) | https://ai.google.dev/gemini-api/terms | 공개 OSINT 기사 제목·리드 배치 분류 전용 (비공개·개인정보 미전송, `store=false`, 기본 비활성 `WAR_ALARM_LLM_ENABLED=false`, 사전 실연동 검증은 `scripts/verify_gemini_live.py` 수동 실행) |
+| `WHO Health News & Emergencies` | 공식 무료 공개 RSS (`www.who.int`) | 없음 (`feedparser` + `httpx`) | https://www.who.int/about/policies/publishing/copyright | 글로벌 질병·보건·검역 위기 출처 메타데이터·링크 수집 (무인증 공개 피드) |
+| `U.S. CISA Cybersecurity Advisories` | 공식 무료 공개 XML/RSS (`www.cisa.gov`, 미 연방 퍼블릭 도메인) | 없음 (`feedparser` + `httpx`) | https://www.cisa.gov/website-policies | 글로벌 사이버 보안·인프라 취약점·랜섬웨어 경보 수집 (무인증 공개 피드) |
+| `U.S. Federal Reserve Press Releases` | 공식 무료 공개 RSS (`www.federalreserve.gov`, 미 연방 공식 보도) | 없음 (`feedparser` + `httpx`) | https://www.federalreserve.gov/disclaimer.htm | 글로벌 거시금융·긴급 유동성 스왑 정책 공지 수집 (무인증 공개 피드) |
+| `UN News (Peace & Security)` | 공식 무료 공개 RSS (`news.un.org`) | 없음 (`feedparser` + `httpx`) | https://www.un.org/en/about-us/terms-of-use | 글로벌 분쟁·안보·해상 초크포인트 공식 브리핑 수집 (무인증 공개 피드) |
+| `질병관리청 (KDCA) 보도자료 RSS` | 공식 무료 공개 RSS (`www.kdca.go.kr`, 공공누리 공개 보도자료) | 없음 (`feedparser` + `httpx`) | https://www.kdca.go.kr | 국내 감염병·콜레라·검역·공중보건 위기 보도자료 수집 (무인증 공개 피드) |
+| `KISA 보호나라 (KrCERT) 보안공지 RSS` | 공식 무료 공개 RSS (`knvd.krcert.or.kr`) | 없음 (`feedparser` + `httpx`) | https://www.boho.or.kr | 국내 사이버 침해·취약점·보안 업데이트 권고 수집 (무인증 공개 피드) |
+| `행정안전부 (MOIS) 보도자료 RSS` | 공식 무료 공개 RSS (`www.mois.go.kr`, 공공누리 공개 보도자료) | 없음 (`feedparser` + `httpx`) | https://www.mois.go.kr | 국내 재난안전·산불·대피·복구 공식 보도자료 수집 (무인증 공개 피드) |
+| `연합뉴스 사회·재난 RSS` | 공식 공개 RSS (`www.yna.co.kr`) | 없음 (`feedparser` + `httpx`) | https://www.yna.co.kr | 국내 기상특보(대설·호우·태풍)·지진·대형 화재·재난 속보 수집 (무인증 공개 피드) |
+
+---
+
+## 6. 라이선스 준수 및 재배포 유의사항
 
 1. **Source-Available / Copyleft 구성 요소 범위**: `Terraform`(BSL-1.1), `Redis 7.4`(RSALv2/SSPLv1), `Grafana`/`k6`(AGPL-3.0), `Tinyproxy`(GPL-2.0), `Paramiko`(LGPL-2.1), `psycopg`(LGPL-3.0)는 모두 내부 운영 인프라, CI 파이프라인 또는 비수정 런타임 컨테이너/패키지 형태로만 사용되며, 수정 바이너리나 호스팅 SaaS 형태로 재배포하지 않습니다.
 2. **지도 데이터 출처 표기**: [dashboard.html](src/war_alarm/web/templates/dashboard.html)에서 OpenStreetMap 타일 사용 시 필수 귀속 문구(`© OpenStreetMap contributors`)를 UI에 그대로 유지합니다.

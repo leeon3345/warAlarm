@@ -31,6 +31,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.2.0,<9.0.0",
+    "ruff>=0.8.0,<1.0.0",
+    "mypy>=1.13.0,<2.0.0",
+    "hypothesis>=6.115.0,<7.0.0",
 ]
 
 [project.scripts]
@@ -49,3 +52,60 @@ addopts = "-v --strict-markers"
 markers = [
     "postgres: marks tests that require a live PostgreSQL database instance",
 ]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E9", "F", "B", "S", "W"]
+ignore = ["B008", "S101", "W291", "W293"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108", "S311", "S314", "S603", "S607", "S608", "S110"]
+"scripts/verify_b_prime_stage.py" = ["F401", "S314"]
+"scripts/verify_gazetteer_wikidata.py" = ["F541", "S310"]
+"scripts/analyze_*.py" = ["S311", "S314"]
+"scripts/measure_*.py" = ["S314"]
+"scripts/run_local_mock.py" = ["S108"]
+"src/war_alarm/backup/**" = ["F401", "F841", "S108", "S110", "S603", "S607"]
+"src/war_alarm/collector/**" = ["F401", "S110"]
+"src/war_alarm/monitoring/security.py" = ["B007", "B904"]
+"src/war_alarm/monitoring/heartbeat.py" = ["F401"]
+"src/war_alarm/monitoring/lifecycle.py" = ["F401"]
+"src/war_alarm/notifier/base.py" = ["B904"]
+"src/war_alarm/notifier/worker.py" = ["F401", "F841"]
+"src/war_alarm/api/app.py" = ["S110"]
+"src/war_alarm/api/deps.py" = ["S110"]
+"src/war_alarm/api/errors.py" = ["F401"]
+"src/war_alarm/api/routes.py" = ["F401"]
+"src/war_alarm/cli.py" = ["F401"]
+"src/war_alarm/db/repositories.py" = ["F401"]
+"src/war_alarm/engine/rules.py" = ["F401"]
+"src/war_alarm/engine/service.py" = ["F401", "S110"]
+"src/war_alarm/orchestrator/**" = ["F401", "S110"]
+"src/war_alarm/pipeline/fulltext.py" = ["F401"]
+"tests/test_alert_outbox_and_notifier.py" = ["F401"]
+"tests/test_api_and_dashboard.py" = ["F401"]
+"tests/test_article_age_gate_and_map_filtering.py" = ["F401"]
+"tests/test_backup_and_recovery.py" = ["F401", "F841"]
+"tests/test_checkpoint_and_state.py" = ["F401"]
+"tests/test_collector.py" = ["F401"]
+"tests/test_cross_source_clustering.py" = ["F401"]
+"tests/test_engine_and_linking.py" = ["F401"]
+"tests/test_gazetteer_normalization.py" = ["F401"]
+"tests/test_heartbeat_and_watchdog.py" = ["F401"]
+"tests/test_integrated_fault_injection.py" = ["F401", "F841"]
+"tests/test_korea_theater_filter_and_discord.py" = ["F401"]
+"tests/test_ncp_app_extensions.py" = ["F401"]
+"tests/test_normalization_and_queue.py" = ["F401"]
+"tests/test_scheduler_and_orchestrator.py" = ["F401", "F841"]
+"tests/test_schema_and_constraints.py" = ["F401"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+ignore_missing_imports = true
+check_untyped_defs = true
+no_implicit_optional = true

@@ -320,3 +320,20 @@ docker compose -f deploy/docker-compose.yml stop
    - `k6`의 `waralarm_redis_cache_upstream_*` 카운터는 Nginx 캐시 재전송(`HIT`/`UPDATING`/`STALE`/`REVALIDATED`)을 제외한 업스트림 직접 통과 응답만 집계하며, 공식 Redis L2 적중률·구간 처리량은 Prometheus `war_alarm_map_cache_requests_total` / `war_alarm_http_requests_total`의 구간 증분(`evidence/prom_<mode>_cache_summary.json`) 및 `query_range` 시계열을 사용합니다.
    - `failover` 드릴은 HTTP 요청별 실패(`[FAILOVER_HTTP_FAILURE]`)를 `pre_fault` / `during_stop` / `post_stop`으로 분리해 **무중단 전환 여부(`zero_downtime_transition`)**를 장애 주입 시작(`fault_start_epoch_ms`) 이후 실패 건수로만 판정하고, 이와 별개로 `docker stop waralarm_web01_api` 완료 직후(`fault_done_epoch_ms`) 이후 시작된 `[FAILOVER_PROBE]`만으로 **첫 성공 시간(`fault_done_to_first_ok_ms`)**과 **연속 `RECOVERY_STREAK`(5회) 성공 확인 완료 시간(`fault_done_to_stabilized_confirmed_ms`)** 및 `post_stop_degraded_probe_count`(정지 중 지연 `during_stop_degraded_probe_count` 분리)를 기록합니다.
    - **Prometheus 시간축 오차**: `prometheus.yml`의 `scrape_interval: 15s`·`evaluation_interval: 15s`로 인해 `query_range`(`step=5s`)·주기 폴링(`10s`) 기반 `up`/`ALERTS` 시각은 실제 이벤트 대비 **최대 `+0~15초`의 관측 지연 오차**를 가집니다(`WarAlarmApiDown`은 `for: 1m` 규칙 대기 포함).
+
+### 6.6 `T14` Gemini 무료 API 키 관리 · `--use-llm` 백필 및 자동 검증
+
+1. **API 키 저장 및 시크릿 보호 원칙**:
+   - **커밋 금지**: API 키(`WAR_ALARM_GEMINI_API_KEY`)는 Git 추적 파일이나 `.env.example`에 절대 기입하지 않으며, 로컬 개발 시 루트 `.env`(gitignored), NCP 배포 시 `vm-web02-data`의 `/opt/waralarm/deploy/ncp/web02-data/.env`(`chmod 600`) 또는 환경 변수로만 주입합니다.
+   - **전송·마스킹 규약**: Gemini REST 호출은 HTTPS `x-goog-api-key` 헤더로만 전송하며 쿼리스트링(`?key=...`)은 사용하지 않습니다. 예외·로그 기록 전 `sanitize_error_message()`를 거치고 `llm_cache_dir`에는 기사 분류 결과 JSON만 저장하며 원문 인증 헤더/키는 저장하지 않습니다.
+   - **아키텍처 경계**: `vm-web02-data` 워커는 `HTTP_PROXY`/`HTTPS_PROXY=http://10.30.1.10:8888` 경유로만 `generativelanguage.googleapis.com` 및 12개 활성 OSINT 피드(`tinyproxy/allowlist.txt`)에 접근합니다. 기본값은 `WAR_ALARM_LLM_ENABLED=false`이며, 일일 한도(`WAR_ALARM_LLM_DAILY_MAX_REQUESTS`, 프로세스·호스트 단위 디스크 소프트 상한 `_daily_budget.json`) 초과 또는 오류 시 결정론적 규칙 엔진으로 무중단 폴백(Fail-Open)합니다.
+2. **기존 DB 사건 재계산 CLI (`war-alarm incidents recalculate-map`)**:
+   - 결정론적 규칙만 재계산(드라이런 기본값, `--apply`로 확정):
+     `war-alarm incidents recalculate-map --apply`
+   - LLM 시맨틱 재분류 병행 시(`WAR_ALARM_GEMINI_API_KEY` 필요):
+     `war-alarm incidents recalculate-map --use-llm --apply`
+   - **주의**: `--apply` 없이 `--use-llm`만 실행하는 드라이런 모드에서도 DB 변경 사항만 롤백될 뿐 **외부 Gemini API 요청과 로컬 LLM 디스크 캐시(`llm_cache_dir`) 쓰기는 실제로 수행되므로** 사전 테스트 시 건수 및 잔여 일일 한도를 확인하십시오.
+3. **자동 검증 및 사전 호환성 점검**:
+   - **5-Gate 전체 자동 검증 (오프라인)**: `PYTHONPATH=src .venv/bin/python scripts/verify_all.py` (`ruff` 린트 · `mypy` 타입 검사 · `AIza` 시크릿 스캔 · `pytest`+`Hypothesis` · `run_local_mock.py --smoke` 일괄 실행 후 `scripts/output/verification_summary.md` 생성).
+   - **오탐률 전/후 비교 측정**: `PYTHONPATH=src .venv/bin/python scripts/measure_t14_false_positive_reduction.py`.
+   - **수동 실연동 스모크 (2건, `WAR_ALARM_LLM_ENABLED=true` 전환 전 1회 점검 권장)**: `WAR_ALARM_GEMINI_API_KEY=... PYTHONPATH=src .venv/bin/python scripts/verify_gemini_live.py` (`--base-url https://generativelanguage.googleapis.com/v1beta` 오버라이드 지원).

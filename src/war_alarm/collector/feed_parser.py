@@ -14,8 +14,11 @@ import email.utils
 import html
 import re
 import time
+from collections.abc import Sequence
 from datetime import datetime, timezone
+import logging
 from typing import Any
+from urllib.parse import urljoin, urlsplit
 
 import feedparser
 
@@ -23,8 +26,114 @@ from war_alarm.domain.enums import CollectionFailureType
 from war_alarm.domain.keys import compute_dedupe_key, utc_now
 from war_alarm.domain.models import RawRecordCandidate
 
+logger = logging.getLogger(__name__)
+
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WHITESPACE_RE = re.compile(r"\s+")
+_TWO_LEVEL_PUBLIC_SUFFIXES: frozenset[str] = frozenset({
+    "co.kr", "or.kr", "go.kr", "ne.kr", "re.kr", "ac.kr", "pe.kr",
+    "co.uk", "org.uk", "gov.uk", "ac.uk", "net.uk",
+    "com.au", "org.au", "gov.au", "net.au",
+    "co.jp", "or.jp", "go.jp", "ne.jp", "ac.jp",
+    "europa.eu",
+})
+_KNOWN_PUBLISHER_DOMAIN_ALIASES: dict[str, tuple[str, ...]] = {
+    "bbci.co.uk": ("bbc.co.uk", "bbc.com"),
+    "defense.gov": ("defense.gov", "war.gov"),
+    "krcert.or.kr": ("krcert.or.kr", "boho.or.kr"),
+    "yna.co.kr": ("yna.co.kr", "yonhapnews.co.kr"),
+}
+
+
+def _registrable_domain(hostname: str) -> str:
+    """Return conservative eTLD+1 registrable domain label for host comparison."""
+    host = hostname.strip().lower().rstrip(".")
+    parts = [p for p in host.split(".") if p]
+    if len(parts) <= 2:
+        return host
+    last_two = ".".join(parts[-2:])
+    if last_two in _TWO_LEVEL_PUBLIC_SUFFIXES and len(parts) >= 3:
+        return ".".join(parts[-3:])
+    return last_two
+
+
+def validate_article_url(
+    raw_url: str | None,
+    *,
+    base_url: str | None = None,
+    allowed_domains: Sequence[str] | None = None,
+    pin_to_base_domain: bool = False,
+    source_id: str | None = None,
+) -> str | None:
+    """Validate an extracted article URL and optionally pin links to trusted publisher domains.
+
+    Always rejects non-HTTP(S) schemes (e.g. javascript:/data:), control chars, and userinfo
+    credential spoofing (https://trusted.com@evil.example). When ``pin_to_base_domain=True``
+    or ``allowed_domains`` is provided, cross-domain URLs outside the publisher's registered
+    domain / configured aliases are stripped as well.
+    """
+    if not raw_url or not isinstance(raw_url, str):
+        return None
+    cleaned = raw_url.strip()
+    if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+        return None
+
+    lowered = cleaned.lower()
+    if ":" in cleaned.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]:
+        if not lowered.startswith(("http://", "https://")):
+            return None
+    elif base_url:
+        cleaned = urljoin(base_url, cleaned)
+    else:
+        return None
+
+    try:
+        parsed = urlsplit(cleaned)
+    except ValueError:
+        return None
+
+    if parsed.scheme.lower() not in ("http", "https"):
+        return None
+    if parsed.username is not None or parsed.password is not None:
+        return None
+
+    article_host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not article_host:
+        return None
+
+    if (pin_to_base_domain and base_url) or allowed_domains:
+        permitted_domains: set[str] = set()
+        if pin_to_base_domain and base_url:
+            try:
+                base_host = (urlsplit(base_url).hostname or "").strip().lower().rstrip(".")
+            except ValueError:
+                base_host = ""
+            if base_host:
+                base_reg = _registrable_domain(base_host)
+                permitted_domains.add(base_reg)
+                permitted_domains.update(_KNOWN_PUBLISHER_DOMAIN_ALIASES.get(base_reg, ()))
+        if allowed_domains:
+            for item in allowed_domains:
+                item_clean = str(item or "").strip().lower().rstrip(".")
+                if item_clean:
+                    permitted_domains.add(_registrable_domain(item_clean))
+                    permitted_domains.add(item_clean)
+
+        article_reg = _registrable_domain(article_host)
+        if (
+            permitted_domains
+            and article_host not in permitted_domains
+            and article_reg not in permitted_domains
+        ):
+            logger.warning(
+                "Stripped cross-domain article URL from source=%s: %s (expected one of %s)",
+                source_id or "unknown",
+                article_host,
+                sorted(permitted_domains),
+            )
+            return None
+
+    return cleaned
 
 
 class FeedParseError(Exception):
@@ -126,6 +235,8 @@ class RSSFeedParser:
         *,
         source_id: str,
         base_url: str | None = None,
+        allowed_domains: Sequence[str] | None = None,
+        pin_to_base_domain: bool = False,
     ) -> list[RawRecordCandidate]:
         """Parse raw RSS/Atom XML bytes into a list of normalized `RawRecordCandidate` objects."""
         if not content_bytes or not content_bytes.strip():
@@ -156,12 +267,18 @@ class RSSFeedParser:
         now = utc_now()
         candidates: list[RawRecordCandidate] = []
 
-        for entry in parsed.entries:
+        for entry in parsed.entries[:100]:
             # 1. External ID extraction (id or guid)
             external_id = (entry.get("id") or entry.get("guid") or "").strip() or None
 
-            # 2. URL extraction (link)
-            url = (entry.get("link") or "").strip() or None
+            # 2. URL extraction (link) with scheme & optional publisher-domain pinning
+            url = validate_article_url(
+                entry.get("link"),
+                base_url=base_url,
+                allowed_domains=allowed_domains,
+                pin_to_base_domain=pin_to_base_domain,
+                source_id=source_id,
+            )
 
             # 3. Title extraction
             raw_title = clean_html_to_text(entry.get("title"))

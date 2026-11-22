@@ -10,6 +10,7 @@ Implements Blueprint Section 6.1, 6.2, 6.3 requirements:
 from __future__ import annotations
 
 from datetime import datetime
+import re
 from typing import Any
 
 from war_alarm.domain.enums import (
@@ -21,17 +22,20 @@ from war_alarm.domain.keys import ensure_utc, utc_now
 from war_alarm.domain.models import AssessmentDecision
 from war_alarm.engine.base import BaseRuleEvaluator
 from war_alarm.engine.rules import (
+    OUT_OF_THEATER_REASON,
     POLICY_VERSION,
     evaluate_record_severity,
+    is_minor_property_or_livestock_fire,
     match_rule_matrix,
 )
 from war_alarm.pipeline.base import NormalizedIncidentCandidate
 
 _SEVERITY_RANK: dict[SeverityLevel, int] = {
     SeverityLevel.INFO: 1,
-    SeverityLevel.CAUTION: 2,
-    SeverityLevel.HIGH: 3,
-    SeverityLevel.CRITICAL: 4,
+    SeverityLevel.LOW: 2,
+    SeverityLevel.CAUTION: 3,
+    SeverityLevel.HIGH: 4,
+    SeverityLevel.CRITICAL: 5,
 }
 
 _VERIFICATION_RANK: dict[VerificationStatus, int] = {
@@ -40,6 +44,94 @@ _VERIFICATION_RANK: dict[VerificationStatus, int] = {
     VerificationStatus.MULTI_SOURCE_CONFIRMED: 3,
     VerificationStatus.OFFICIAL_CONFIRMED: 4,
 }
+
+_NON_RISK_EXCLUSION_REASONS: frozenset[str] = frozenset(
+    {
+        "historical_event",
+        "non_security_lifestyle",
+        "individual_accident",
+        "ai_excluded_historical",
+        "ai_excluded_non_risk",
+    }
+)
+
+_AI_SEVERITY_HINT_CAPPED: dict[str, SeverityLevel] = {
+    "info": SeverityLevel.INFO,
+    "low": SeverityLevel.LOW,
+    "caution": SeverityLevel.CAUTION,
+    "high": SeverityLevel.HIGH,
+    "critical": SeverityLevel.HIGH,  # Safety ceiling: AI hint alone never mints CRITICAL
+}
+
+_EXPANDED_RISK_DOMAINS: frozenset[str] = frozenset(
+    {"cyber_security", "finance_macro", "disease_health", "disaster_safety"}
+)
+
+
+_LOCALIZED_STRUCTURE_FIRE_RE = re.compile(
+    r"(?:빌라|아파트|주택|단독주택|다세대|원룸|고시원|오피스텔|모텔|호텔|상가|식당|가게|점포|창고|차량|트럭|버스)"
+)
+_FIRE_ESCALATION_TO_HIGH_RE = re.compile(
+    r"(?:대응\s*[23]단계|대피령|주민\s*대피|주민대피|사망|숨져|숨졌|산불|산림청|정전|단전|단수|통신\s*마비|대형\s*물류|공장\s*전소)"
+)
+
+
+def _is_localized_building_fire_without_escalation(rec: NormalizedIncidentCandidate) -> bool:
+    """Return True for localized structure fires that should remain CAUTION unless wide escalation occurs."""
+    ai_cls = getattr(rec, "ai_classification", None)
+    ai_type = ai_cls.get("incident_type") if isinstance(ai_cls, dict) else None
+    if getattr(rec, "incident_type", None) != "major_fire" and ai_type != "major_fire":
+        return False
+    text = getattr(rec, "content_text", "") or ""
+    if not text:
+        return False
+    return (
+        _LOCALIZED_STRUCTURE_FIRE_RE.search(text) is not None
+        and _FIRE_ESCALATION_TO_HIGH_RE.search(text) is None
+    )
+
+
+def _is_non_risk_excluded(rec: NormalizedIncidentCandidate) -> bool:
+    from war_alarm.pipeline.normalizer import is_non_security_lifestyle_article
+
+    if getattr(rec, "map_exclusion_reason", None) in _NON_RISK_EXCLUSION_REASONS:
+        return True
+    if is_non_security_lifestyle_article(getattr(rec, "title", None), getattr(rec, "summary", None)):
+        return True
+    ai_cls = getattr(rec, "ai_classification", None)
+    return isinstance(ai_cls, dict) and ai_cls.get("is_active_risk") is False
+
+
+def _extract_primary_ai_metadata(
+    records: list[NormalizedIncidentCandidate],
+) -> dict[str, Any]:
+    """Extract compact AI audit fields from linked candidates for rule matched_conditions."""
+    chosen_rec: NormalizedIncidentCandidate | None = None
+    chosen_ai: dict[str, Any] | None = None
+    for rec in reversed(records):
+        ai_cls = getattr(rec, "ai_classification", None)
+        if not isinstance(ai_cls, dict):
+            continue
+        if chosen_ai is None or ai_cls.get("is_active_risk") is True:
+            chosen_rec = rec
+            chosen_ai = ai_cls
+            if ai_cls.get("is_active_risk") is True:
+                break
+    if chosen_ai is None or chosen_rec is None:
+        return {}
+    return {
+        "ai_provider": chosen_ai.get("provider"),
+        "ai_model": chosen_ai.get("model"),
+        "ai_prompt_version": chosen_ai.get("prompt_version"),
+        "ai_is_active_risk": chosen_ai.get("is_active_risk"),
+        "ai_exclude_reason": chosen_ai.get("exclude_reason"),
+        "ai_risk_domain": chosen_ai.get("risk_domain") or getattr(chosen_rec, "risk_domain", None),
+        "ai_theater": chosen_ai.get("theater") or getattr(chosen_rec, "theater", None),
+        "ai_severity_hint": chosen_ai.get("severity_hint"),
+        "ai_market_relevance": chosen_ai.get("market_relevance"),
+        "ai_affected_sectors": list(chosen_ai.get("affected_sectors") or []),
+        "ai_reason_ko": chosen_ai.get("reason_ko"),
+    }
 
 
 class RuleEvaluator(BaseRuleEvaluator):
@@ -112,18 +204,87 @@ class RuleEvaluator(BaseRuleEvaluator):
                 assessed_at=current_time,
             )
 
-        fresh_event_records = [r for r in fresh_records if getattr(r, "report_kind", "event") == "event"]
+        active_fresh_records = [r for r in fresh_records if not _is_non_risk_excluded(r)]
+        if not active_fresh_records:
+            verification, verification_reasons = self._resolve_verification_status(
+                fresh_records,
+                sources,
+                include_non_event_fallback=True,
+            )
+            ai_meta = _extract_primary_ai_metadata(fresh_records)
+            has_ai_excl = any(
+                getattr(r, "map_exclusion_reason", None) in ("ai_excluded_historical", "ai_excluded_non_risk")
+                or (
+                    isinstance(getattr(r, "ai_classification", None), dict)
+                    and (getattr(r, "ai_classification", None) or {}).get("is_active_risk") is False
+                )
+                for r in fresh_records
+            )
+            rule_id = "AI_NON_RISK_EXCLUDED" if has_ai_excl else "NON_RISK_EXCLUDED"
+            excl_tokens: set[str] = set()
+            is_individual_acc = False
+            from war_alarm.pipeline.normalizer import (
+                is_individual_accident as _is_ind_acc,
+                is_routine_inspection_or_admin as _is_routine_adm,
+            )
+            for rec in fresh_records:
+                excl_val = getattr(rec, "map_exclusion_reason", None)
+                if excl_val:
+                    excl_tokens.add(str(excl_val))
+                ai_cls = getattr(rec, "ai_classification", None)
+                ai_excl = ai_cls.get("exclude_reason") if isinstance(ai_cls, dict) else None
+                if ai_excl not in (None, "none"):
+                    excl_tokens.add(str(ai_excl))
+                if not _is_routine_adm(rec.title, rec.summary):
+                    if ai_excl == "individual_accident" or _is_ind_acc(rec.title, rec.summary):
+                        is_individual_acc = True
+            target_sev = SeverityLevel.LOW if is_individual_acc else SeverityLevel.INFO
+            excl_list = sorted(excl_tokens) or ["non_risk"]
+            ai_note = f" — {ai_meta['ai_reason_ko']}" if ai_meta.get("ai_reason_ko") else ""
+            decision_reason = (
+                f"[{rule_id}] Excluded non-active risk/historical/lifestyle records "
+                f"({', '.join(excl_list)}){ai_note}"
+            )
+            matched_conditions = {
+                "policy_version": POLICY_VERSION,
+                "verification_status": verification.value,
+                "severity": target_sev.value,
+                "linked_records_count": len(records),
+                "fresh_records_count": len(fresh_records),
+                "event_records_count": 0,
+                "fresh_event_records_count": 0,
+                "non_risk_excluded": True,
+                "exclusion_reasons": excl_list,
+                "matched_terms": [],
+                "verification_notes": verification_reasons,
+                **ai_meta,
+            }
+            return AssessmentDecision(
+                incident_id=incident_id,
+                rule_id=rule_id,
+                rule_version=POLICY_VERSION,
+                verification_status=verification,
+                severity=target_sev,
+                action=AssessmentAction.LOG_ONLY,
+                decision_reason=decision_reason,
+                matched_conditions=matched_conditions,
+                assessed_at=current_time,
+            )
+
+        fresh_event_records = [
+            r for r in active_fresh_records if getattr(r, "report_kind", "event") == "event"
+        ]
 
         # B''-6: When an Incident has zero fresh 'event' records (only fresh 'reaction' / 'analysis' records),
         # never dispatch URGENT_ALERT or STANDARD_ALERT.
         if not fresh_event_records:
             raw_sev, matched_terms, max_reason = self._resolve_high_water_severity(
-                fresh_records,
+                active_fresh_records,
                 prev_severity=prev_severity,
                 include_non_event_fallback=True,
             )
             verification, verification_reasons = self._resolve_verification_status(
-                fresh_records,
+                active_fresh_records,
                 sources,
                 include_non_event_fallback=True,
             )
@@ -142,7 +303,8 @@ class RuleEvaluator(BaseRuleEvaluator):
                     f"(Max Severity: {raw_sev.value} due to {max_reason})"
                 )
 
-            matched_conditions: dict[str, Any] = {
+            ai_meta = _extract_primary_ai_metadata(active_fresh_records)
+            matched_conditions = {
                 "policy_version": POLICY_VERSION,
                 "verification_status": verification.value,
                 "severity": raw_sev.value,
@@ -152,6 +314,7 @@ class RuleEvaluator(BaseRuleEvaluator):
                 "uncollected_event_check_required": raw_sev in (SeverityLevel.CRITICAL, SeverityLevel.HIGH),
                 "matched_terms": matched_terms,
                 "verification_notes": verification_reasons,
+                **ai_meta,
             }
             return AssessmentDecision(
                 incident_id=incident_id,
@@ -180,6 +343,7 @@ class RuleEvaluator(BaseRuleEvaluator):
         # 4. Check for duplicate reporting suppression (R007)
         decision_reason = f"[{rule_id}] {matrix_reason} (Max Severity: {severity.value} due to {max_reason})"
 
+        ai_meta = _extract_primary_ai_metadata(fresh_event_records)
         matched_conditions = {
             "policy_version": POLICY_VERSION,
             "verification_status": verification.value,
@@ -190,6 +354,7 @@ class RuleEvaluator(BaseRuleEvaluator):
             "fresh_event_records_count": len(fresh_event_records),
             "matched_terms": matched_terms,
             "verification_notes": verification_reasons,
+            **ai_meta,
         }
 
         return AssessmentDecision(
@@ -280,12 +445,88 @@ class RuleEvaluator(BaseRuleEvaluator):
         target_records = event_only if event_only else (records if include_non_event_fallback else [])
 
         for rec in target_records:
-            sev, terms, reason = evaluate_record_severity(
-                rec.content_text,
-                base_incident_type=rec.incident_type,
-                source_id=rec.source_id,
-                regions=rec.regions,
-            )
+            if _is_non_risk_excluded(rec):
+                from war_alarm.pipeline.normalizer import (
+                    is_individual_accident as _is_ind_acc,
+                    is_routine_inspection_or_admin as _is_routine_adm,
+                )
+
+                ai_cls_excl = (
+                    (getattr(rec, "ai_classification", None) or {}).get("exclude_reason")
+                    if isinstance(getattr(rec, "ai_classification", None), dict)
+                    else None
+                )
+                is_acc = (
+                    not _is_routine_adm(rec.title, rec.summary)
+                    and (
+                        ai_cls_excl == "individual_accident"
+                        or _is_ind_acc(rec.title, rec.summary)
+                    )
+                )
+                sev = SeverityLevel.LOW if is_acc else SeverityLevel.INFO
+                terms: list[str] = ["individual_accident"] if is_acc else []
+                reason = "Individual accident (LOW)" if is_acc else "Excluded non-active risk"
+            else:
+                sev, terms, reason = evaluate_record_severity(
+                    rec.content_text,
+                    base_incident_type=rec.incident_type,
+                    source_id=rec.source_id,
+                    regions=rec.regions,
+                )
+                ai_cls = getattr(rec, "ai_classification", None)
+                if isinstance(ai_cls, dict) and ai_cls.get("is_active_risk") is True:
+                    hint_raw = str(ai_cls.get("severity_hint") or "info").strip().lower()
+                    ai_sev = _AI_SEVERITY_HINT_CAPPED.get(hint_raw, SeverityLevel.INFO)
+                    risk_dom = str(
+                        ai_cls.get("risk_domain") or getattr(rec, "risk_domain", "") or ""
+                    ).strip().lower()
+                    is_expanded_domain = risk_dom in _EXPANDED_RISK_DOMAINS
+                    theater_val = str(
+                        ai_cls.get("theater") or getattr(rec, "theater", "") or ""
+                    ).strip().lower()
+                    blocked_by_theater = (
+                        reason == OUT_OF_THEATER_REASON
+                        and theater_val not in ("korea_peninsula", "both")
+                        and not is_expanded_domain
+                    )
+                    is_localized_fire = _is_localized_building_fire_without_escalation(rec)
+                    is_minor_livestock_fire = (
+                        (
+                            getattr(rec, "incident_type", None) == "major_fire"
+                            or ai_cls.get("incident_type") == "major_fire"
+                        )
+                        and is_minor_property_or_livestock_fire(getattr(rec, "content_text", "") or "")
+                    )
+                    if is_minor_livestock_fire and _SEVERITY_RANK[ai_sev] > _SEVERITY_RANK[SeverityLevel.LOW]:
+                        effective_ai_sev = SeverityLevel.LOW
+                    elif (
+                        is_localized_fire
+                        and risk_dom == "disaster_safety"
+                        and sev in (SeverityLevel.INFO, SeverityLevel.LOW, SeverityLevel.CAUTION)
+                        and _SEVERITY_RANK[ai_sev] > _SEVERITY_RANK[SeverityLevel.CAUTION]
+                    ):
+                        effective_ai_sev = SeverityLevel.CAUTION
+                    else:
+                        effective_ai_sev = ai_sev
+                    if (
+                        not blocked_by_theater
+                        and (is_expanded_domain or sev == SeverityLevel.INFO)
+                        and (_SEVERITY_RANK[effective_ai_sev] > _SEVERITY_RANK[sev])
+                    ):
+                        sev = effective_ai_sev
+                        ai_sectors = [
+                            f"ai:{str(s).strip()}"
+                            for s in (ai_cls.get("affected_sectors") or [])[:3]
+                            if str(s).strip()
+                        ]
+                        terms = [*terms, *ai_sectors]
+                        ai_reason = str(ai_cls.get("reason_ko") or "").strip()
+                        domain_label = risk_dom or "semantic"
+                        if ai_reason:
+                            reason = f"{reason}; AI({domain_label}, hint={hint_raw}): {ai_reason}"
+                        else:
+                            reason = f"{reason}; AI({domain_label}, hint={hint_raw})"
+
             rank = _SEVERITY_RANK[sev]
             if rank > current_max_rank:
                 current_max_rank = rank

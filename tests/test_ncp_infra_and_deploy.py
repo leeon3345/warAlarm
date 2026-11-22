@@ -332,6 +332,9 @@ def test_lb_mon_nginx_tinyproxy_prometheus_sshd_and_scripts() -> None:
     assert "FilterDefaultDeny Yes" in tiny_conf
     allowlist = (lb_dir / "tinyproxy" / "allowlist.txt").read_text(encoding="utf-8")
     assert "korea\\.kr" in allowlist and "discord\\.com" in allowlist
+    assert "stream\\.aisstream\\.io" in allowlist
+    assert "gateway\\.api\\.globalfishingwatch\\.org" in allowlist
+    assert "nasstatus\\.faa\\.gov" in allowlist
 
     # Prometheus alerts filter ext4|xfs and / or /var/backups/waralarm_jail/incoming at 70% / 85%
     prom_yml = (lb_dir / "prometheus" / "prometheus.yml").read_text(encoding="utf-8")

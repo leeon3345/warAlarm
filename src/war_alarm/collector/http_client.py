@@ -22,6 +22,26 @@ from war_alarm.domain.enums import CollectionFailureType
 DEFAULT_USER_AGENT = "WarAlarm-OSINT-Collector/0.1.0 (+https://github.com/leeon3345/warAlarm)"
 
 
+def _try_truncate_oversized_xml_feed(chunks: list[bytes]) -> bytes | None:
+    """Safely close a streamed RSS/Atom document at the last complete entry if truncated at max_bytes."""
+    raw = b"".join(chunks)
+    if not raw:
+        return None
+    head_lower = raw[:2048].lower()
+    if not any(tag in head_lower for tag in (b"<rss", b"<feed", b"<rdf:rdf")):
+        return None
+
+    item_end = raw.rfind(b"</item>")
+    if item_end != -1:
+        return raw[: item_end + len(b"</item>")] + b"\n</channel></rss>"
+
+    entry_end = raw.rfind(b"</entry>")
+    if entry_end != -1:
+        return raw[: entry_end + len(b"</entry>")] + b"\n</feed>"
+
+    return None
+
+
 class HTTPFetchError(Exception):
     """Normalized exception raised by HTTP fetcher with classified failure type."""
 
@@ -177,18 +197,30 @@ class SafeHTTPFetcher:
                     chunks: list[bytes] = []
                     total_bytes = 0
                     for chunk in response.iter_bytes(chunk_size=8192):
-                        total_bytes += len(chunk)
-                        if total_bytes > max_bytes:
+                        if total_bytes + len(chunk) > max_bytes:
+                            remaining = max_bytes - total_bytes
+                            if remaining > 0:
+                                chunks.append(chunk[:remaining])
+                            truncated_feed = _try_truncate_oversized_xml_feed(chunks)
+                            if truncated_feed is not None:
+                                return HTTPResponsePayload(
+                                    status_code=status,
+                                    headers=headers_dict,
+                                    content_bytes=truncated_feed,
+                                    etag=etag,
+                                    last_modified=last_modified,
+                                )
                             sample = (b"".join(chunks)[:512]).decode("utf-8", errors="replace")
                             raise HTTPFetchError(
                                 failure_type=CollectionFailureType.PARSE_ERROR,
                                 message=(
                                     f"Response body exceeded maximum allowed limit of "
-                                    f"{max_bytes} bytes (received > {total_bytes} bytes)"
+                                    f"{max_bytes} bytes (received > {total_bytes + len(chunk)} bytes)"
                                 ),
                                 status_code=status,
                                 raw_sample=sample,
                             )
+                        total_bytes += len(chunk)
                         chunks.append(chunk)
 
                     body = b"".join(chunks)

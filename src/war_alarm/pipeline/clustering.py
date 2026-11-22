@@ -31,6 +31,7 @@ from typing import Any
 from war_alarm.domain.keys import ensure_utc, utc_now
 from war_alarm.pipeline.normalizer import (
     DEFAULT_MAP_ELIGIBLE_INCIDENT_TYPES,
+    HARD_MAP_EXCLUSION_REASONS,
     classify_report_kind,
     evaluate_map_eligibility,
     is_digest_article,
@@ -318,6 +319,8 @@ class ClusterMember:
     bigrams: set[str] = field(default_factory=set)
     weapons: set[str] = field(default_factory=set)
     map_exclusion_reason: str | None = None
+    location_role: str | None = None
+    risk_domain: str | None = None
     articles: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -347,6 +350,7 @@ class EventCluster:
     severity: str
     verification_status: str
     anchor_timestamp: datetime | None = None
+    risk_domain: str | None = None
     weapons: set[str] = field(default_factory=set)
     members: list[ClusterMember] = field(default_factory=list)
     supplementary_members: list[ClusterMember] = field(default_factory=list)
@@ -370,9 +374,10 @@ class EventCluster:
 
 _SEVERITY_ORDER: dict[str, int] = {
     "info": 1,
-    "caution": 2,
-    "high": 3,
-    "critical": 4,
+    "low": 2,
+    "caution": 3,
+    "high": 4,
+    "critical": 5,
 }
 
 _VERIFICATION_ORDER: dict[str, int] = {
@@ -687,13 +692,14 @@ class EventClusterer:
                         best_cluster = cl
 
             if best_cluster is None:
-                if getattr(m, "map_exclusion_reason", None) in ("stale_article", "published_at_missing"):
+                if getattr(m, "map_exclusion_reason", None) in HARD_MAP_EXCLUSION_REASONS:
                     eligible, reason = False, m.map_exclusion_reason
                 else:
                     eligible, reason = evaluate_map_eligibility(
                         incident_type=m.incident_type,
                         primary_region=m.region,
                         dateline_location=m.dateline_location,
+                        location_role=m.location_role,
                         report_kind="event",
                         is_digest=False,
                         eligible_types=self.eligible_types,
@@ -716,6 +722,7 @@ class EventClusterer:
                     severity=m.severity,
                     verification_status=m.verification_status,
                     anchor_timestamp=m.timestamp,
+                    risk_domain=m.risk_domain,
                     weapons=set(m.weapons),
                     members=[m],
                     articles=list(m.articles),
@@ -790,9 +797,20 @@ class EventClusterer:
         )
 
         if not is_supplementary:
-            # Propagate location across event members (prefer specific regions over None)
-            if member.region and not cluster.region:
-                cluster.region = member.region
+            was_map_eligible = bool(cluster.map_eligible)
+            prior_exclusion = getattr(cluster, "map_exclusion_reason", None)
+            active_roles = ("occurred_at", "targeted", "affected")
+
+            # Propagate location across event members (prefer specific active roles over None)
+            if member.region:
+                if not cluster.region and member.location_role not in ("mentioned", "none"):
+                    cluster.region = member.region
+                elif (
+                    not was_map_eligible
+                    and prior_exclusion == "mentioned_only"
+                    and member.location_role in active_roles
+                ):
+                    cluster.region = member.region
 
             # Update representative article if member has higher comprehensive priority or same priority & newer
             best_member = max(
@@ -812,6 +830,10 @@ class EventClusterer:
                 cluster.article_url = best_member.article_url
             elif member.article_url and not cluster.article_url:
                 cluster.article_url = member.article_url
+            if best_member.risk_domain:
+                cluster.risk_domain = best_member.risk_domain
+            elif member.risk_domain and not cluster.risk_domain:
+                cluster.risk_domain = member.risk_domain
 
             # High-water severity (B-2: fresh event members only)
             stale_reasons = ("stale_article", "published_at_missing")
@@ -849,11 +871,22 @@ class EventClusterer:
                 cluster.verification_status = best_ver.verification_status
 
             # Re-evaluate map eligibility after region propagation
-            if getattr(cluster, "map_exclusion_reason", None) in ("stale_article", "published_at_missing"):
-                if getattr(member, "map_exclusion_reason", None) not in ("stale_article", "published_at_missing"):
+            effective_role = next(
+                (
+                    em.location_role
+                    for em in cluster.members
+                    if em.location_role in ("occurred_at", "targeted", "affected")
+                ),
+                "occurred_at"
+                if (was_map_eligible and cluster.region)
+                else member.location_role,
+            )
+            if getattr(cluster, "map_exclusion_reason", None) in HARD_MAP_EXCLUSION_REASONS:
+                if getattr(member, "map_exclusion_reason", None) not in HARD_MAP_EXCLUSION_REASONS:
                     eligible, reason = evaluate_map_eligibility(
                         incident_type=cluster.incident_type,
                         primary_region=cluster.region,
+                        location_role=effective_role,
                         report_kind="event",
                         is_digest=False,
                         eligible_types=self.eligible_types,
@@ -865,6 +898,7 @@ class EventClusterer:
                 eligible, reason = evaluate_map_eligibility(
                     incident_type=cluster.incident_type,
                     primary_region=cluster.region,
+                    location_role=effective_role,
                     report_kind="event",
                     is_digest=False,
                     eligible_types=self.eligible_types,
@@ -889,6 +923,7 @@ def candidate_to_cluster_member(
     inc_type = getattr(candidate, "incident_type", "general_alert") or "general_alert"
     region = getattr(candidate, "primary_region", None)
     dl_loc = getattr(candidate, "dateline_location", None)
+    loc_role = getattr(candidate, "location_role", None)
     rep_kind = getattr(candidate, "report_kind", None) or classify_report_kind(title, summary)
     digest_flag = bool(getattr(candidate, "is_digest", False)) or is_digest_article(title)
     src_id = getattr(candidate, "source_id", "unknown") or "unknown"
@@ -925,5 +960,6 @@ def candidate_to_cluster_member(
         bigrams=extract_event_title_bigrams(title),
         weapons=extract_weapon_categories(title),
         map_exclusion_reason=excl_reason,
+        location_role=loc_role,
         articles=[art_item],
     )

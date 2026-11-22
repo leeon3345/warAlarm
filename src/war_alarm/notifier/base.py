@@ -65,9 +65,21 @@ def _sanitize_article_url(url: Any) -> str | None:
     if not url or not isinstance(url, str):
         return None
     val = url.strip()
-    if val.startswith(("http://", "https://")):
-        return val
-    return None
+    if not val or any(ord(ch) < 32 or ord(ch) == 127 for ch in val):
+        return None
+    from urllib.parse import urlsplit
+
+    try:
+        parsed = urlsplit(val)
+    except ValueError:
+        return None
+    if parsed.scheme.lower() not in ("http", "https"):
+        return None
+    if parsed.username is not None or parsed.password is not None:
+        return None
+    if not parsed.hostname:
+        return None
+    return val
 
 _TELEGRAM_BOT_TOKEN_RE = re.compile(r"/bot[^/\s'\"]+")
 _DISCORD_WEBHOOK_RE = re.compile(r"(/api/(?:v\d+/)?webhooks/\d+/)[^/?#\s'\"]+")
@@ -75,6 +87,10 @@ _SLACK_WEBHOOK_RE = re.compile(r"(/services/)[^/\s'\"]+/[^/\s'\"]+/[^/?#\s'\"]+"
 _AUTH_HEADER_RE = re.compile(
     r"(?i)\b(authorization)\s*([:=])\s*(?:bearer\s+)?([^\s,;'\"]+)"
 )
+_API_KEY_HEADER_RE = re.compile(
+    r"(?i)\b(x-goog-api-key|x-api-key)\s*([:=])\s*([^\s,;'\"]+)"
+)
+_GOOGLE_API_KEY_VALUE_RE = re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b")
 _TOKEN_KV_RE = re.compile(
     r"(?i)\b(bearer|bot_token|token)\s*(?:([:=])\s*|\s+)([^\s,;'\"]+)"
 )
@@ -101,7 +117,7 @@ _GENERIC_WEBHOOK_TOKEN_RE = re.compile(
     r"""(?i)(/(?:api/v\d+/)?(?:heartbeat|telemetry|webhooks?|hooks?)/)[0-9a-zA-Z_-]{8,}(?=[/?#\s'"]|$)"""
 )
 _QUERY_SECRET_RE = re.compile(
-    r"""(?i)([?&](?:token|secret|key|api_key|password)=)[^&\s'"]+"""
+    r"""(?i)([?&](?:token|secret|key|api_key|password|servicekey|service_key)=)[^&\s'"]+"""
 )
 
 
@@ -132,6 +148,8 @@ def sanitize_error_message(
     sanitized = _GENERIC_WEBHOOK_TOKEN_RE.sub(r"\1***REDACTED_TOKEN***", sanitized)
     sanitized = _QUERY_SECRET_RE.sub(r"\1***REDACTED***", sanitized)
     sanitized = _AUTH_HEADER_RE.sub(r"\1\2 ***REDACTED***", sanitized)
+    sanitized = _API_KEY_HEADER_RE.sub(r"\1\2 ***REDACTED***", sanitized)
+    sanitized = _GOOGLE_API_KEY_VALUE_RE.sub("***REDACTED_GOOGLE_API_KEY***", sanitized)
     sanitized = _TOKEN_KV_RE.sub(
         lambda m: f"{m.group(1)}{m.group(2) or ''} ***REDACTED***",
         sanitized,

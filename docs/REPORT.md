@@ -13,6 +13,26 @@
   1. **네트워크 격리**: Public Subnet(`10.30.1.0/24`)의 `vm-lb-mon`에만 공인 IP 1개를 부여하고, Private Subnet(`10.30.2.0/24`)의 `vm-web01`·`vm-web02-data`는 IGW/NAT 없이 직접 인터넷 아웃바운드를 차단(`tinyproxy` 도메인 Allowlist 경유).
   2. **API 가용성 및 캐싱**: `Nginx` L7 `least_conn` 로드밸런싱(`10.30.2.11:8000`, `10.30.2.12:8000`) + L1 `proxy_cache`(5초) + `Redis 7.4` L2 캐시(30초, `0.5s` 타임아웃 Fail-Open).
   3. **암호화 오프사이트 백업·복구**: PostgreSQL 16 논리 덤프 + HKDF/AES-256-GCM 암호화(`.enc`) → Paramiko SFTP Chroot 전송 → `systemd` 타이머 기반 무결성·보존 아카이브 및 격리 컨테이너 스테이징 복원.
+  4. **정보 제공 전용 4대 위험 분야 확대 (`T14`)**: 종목·투자 추천을 일절 배제하고 **전쟁·지정학 / 금융·거시 / 사이버·해킹 / 질병·보건** 4대 분야의 한반도 및 글로벌 위험 신호만 구조화·시각화함.
+
+### 1.1 서비스 타깃 정의 · 설계 우선순위(1순위 가용성, 2순위 성능·확장) 및 트레이드오프 분석
+
+- **고객·타깃 및 제공 범위**: 한반도 지정학·공급망·사이버·보건 리스크를 실시간으로 추적해야 하는 **일반 사용자·금융/물류 실무자 및 공공기관 관제 담당자**를 타깃으로 하며, 매수/매도 의견이나 종목 추천 없이 **사실 기반 경보·출처 프로비넌스·영향 분야(섹터) 메타데이터만 제공**하는 **순수 정보 제공 전용** 서비스입니다.
+- **설계 우선순위 선정 근거**: 위기·재난·안보 경보 서비스는 돌발 사건 발생 시 **서비스가 멈추거나 알림·상황판이 중단되면 피해가 직결**되므로 **1순위를 가용성(Availability)**으로, 경보 직후 동시 접속 트래픽과 피드 수집량이 몰릴 때 **응답 지연을 억제하고 API·DB 병목을 차단하기 위해 2순위를 성능·확장(Performance & Scalability)**으로 결정했습니다.
+
+| 순위 | 우선순위 축 | 설계의 중심 (구현 반영) | 주요 측정 지표 |
+| :--- | :--- | :--- | :--- |
+| **1순위** | **가용성 (Availability)** | `Nginx` `least_conn` 이중 업스트림(`web01`, `web02-data`) + `proxy_next_upstream` 자동 페일오버 + `proxy_cache_use_stale updating`, `Redis` L2(`0.5s` 타임아웃 Fail-Open), **Gemini AI 장애·쿼터 초과 시 결정론적 규칙 엔진으로 무중단 Fail-Open**, 일일 HKDF/AES-256-GCM 암호화 SFTP 오프사이트 백업 및 격리 복원 드릴 | 가용성(%), 단일 서버 장애 시 무중단 전환 여부(`zero_downtime_transition`) 및 안정화 RTO, 백업 복원 RPO·RTO, 워커 스테이지 Heartbeat 정상률 |
+| **2순위** | **성능·확장 (Performance & Scalability)** | `Nginx` L1 5s 마이크로 캐시 + `Redis` L2 30s 지도 응답 캐시, PostgreSQL partial index·커서 페이지네이션, `worker`의 **3-Pass 비차단 AI 파이프라인**(DB 트랜잭션 외부 HTTP 배치 호출), **SHA-256 7일 AI 로컬 캐시 + 결정론적 사전 스킵**(무료 티어 일일 요청 예산 보호) | `RPS`, `/api/v1/map/incidents` `p95`·`p99` 지연, HTTP 오류율, L1/L2 캐시 히트율, AI 캐시 히트율·배치 지연 |
+
+- **우선순위 간 트레이드오프 (무엇을 얻고 무엇을 양보했는가)**:
+
+| 트레이드오프 항목 | 선택한 방향 (얻은 것) | 양보한 것 (제약·완화책) |
+| :--- | :--- | :--- |
+| **즉시 일관성 vs 가용성·성능 (L1/L2 캐시)** | Nginx L1(`5s`) + Redis L2(`30s`) + `proxy_cache_use_stale updating`으로 급격한 읽기 부하·일시 장애에서도 상황판 지도 가용성과 낮은 `p95` 지연을 확보함. | 지도 마커 갱신에 **최대 5~30초의 최종 일관성(Eventual Consistency) 지연**이 발생함. 반대로 `/api/v1/incidents`·`/health/ready`는 비캐시 경로로 유지해 최신 사건 감사·장애 감지가 마스킹되지 않도록 분리함. |
+| **상용 유료 LLM·로컬 GPU vs 무료 API·규칙 하이브리드** | 노트북/소형 VM(`c2-g3`, `s2-g3`) 상시 추론 비용 없이 **Google Gemini 무료 티어(`gemini-3.5-flash-lite`) + 결정론적 규칙 엔진**만으로 0원 추가 비용과 Fail-Open 가용성을 동시에 달성함. | 프로세스·호스트 단위 무료 일일 한도(`llm_daily_max_requests`) 제약이 있어, 일일 한도 초과 시 추가 기사는 즉시 규칙 엔진으로 폴백됨(사전 하드 스킵 + 7일 디스크 캐시 + 배치 호출로 RPM/RPD 소모를 최소화). |
+| **개방형 직접 아웃바운드 vs 사설망 `tinyproxy` Allowlist** | `vm-web02-data`에 공인 IP·IGW·NAT를 두지 않고 `vm-lb-mon:8888` (`FilterDefaultDeny Yes` + IMDS `169.254.0.0/16` DROP)을 경유시켜 SSRF·키 유출 아웃바운드 표면을 차단함. | 신규 피드나 외부 API(`generativelanguage.googleapis.com` 등) 추가 시 `tinyproxy/allowlist.txt`를 1:1 동기화해야 하는 운영 절차가 추가되며, `tests/test_t14_4_global_feeds_and_coordinates.py`로 불일치를 자동 차단함. |
+| **네트워크·비용 제약 vs 다중 리전·클러스터 DB** | 단일 리전 3-VM(`100 GB` `CB1` 상한) 내 웹/API 이중화 + 암호화 SFTP 오프사이트 백업으로 학내·예산 범위 내에서 가용성을 극대화함. | PostgreSQL 자체는 `vm-web02-data` 단일 인스턴스이므로 DB 노드 완전 소실 시 무중단이 아닌 SFTP 백업 복원(RPO/RTO)에 의존함(`§6.2` 격리 복구 드릴로 완화). |
 
 ---
 
@@ -112,3 +132,34 @@
 
 - **예상 vs 실측 과금 비교** (`KR` 리전 `c2-g3` × 2, `s2-g3` × 1, `CB1` 100 GB, 공인 IP × 1, Object Storage): `[Stage 4 실측 후 NCP 과금 콘솔 대조표 기입 예정]`
 - **실습 종료 자원 정리 (`terraform destroy`)**: `[공인 IP 반납 및 버킷/상태 정리 캡처 기입 예정]`
+
+---
+
+## 9. 하이브리드 AI 오탐 제거 · 4대 분야 글로벌 확장 및 자동 검증 아키텍처 (`T14`)
+
+### 9.1 2-Tier 하이브리드 오탐 방어 및 제로 비용 LLM 연동 (`T14-0` ~ `T14-2`)
+- **사전 배경**: 기존 규칙 기반 파이프라인은 본문에 `"포격"`, `"유해"`, `"미사일"`, `"서울"` 등이 포함되면 70년 전 6·25 전사자 유해 신원 확인, 마식령스키장 시찰 등 생활·선전 보도, 학술 포럼/브리핑의 배경 지명(`location_role="mentioned"`)까지 고위험 지도 마커·경보로 오탐하는 한계가 있었습니다.
+- **2단계 방어 구조**:
+  1. **Tier 1 (결정론적 안전망, 지연 0ms)**: `is_historical_or_memorial_article`, `is_non_security_lifestyle_article`, `infer_location_role`(`occurred_at`/`targeted`/`affected` vs `mentioned`/`none`) 및 `link_record_to_incident()`의 연결 레코드 위치 역할 집계를 통해 후속 `mentioned` 기사로 인한 기존 적격 사건 강등을 방지함.
+  2. **Tier 2 (무료 Gemini REST 직접 호출 배치 분류기)**: 별도 AI SDK 의존성 추가 없이 기존 `httpx`만으로 Google Gemini Interactions API (`POST /v1/interactions`, `gemini-3.5-flash-lite`, `x-goog-api-key` 헤더 전송, `store=false`)를 호출함. 워커는 **3-Pass 비차단 패턴**(짧은 읽기 TX → DB TX 밖 배치 HTTP → 레코드별 커밋 TX)과 SHA-256 7일 디스크 캐시(`llm_cache_dir`), 호스트 단위 일일 예산 캡(`_daily_budget.json`), Gazetteer 역검증(`overlay.py`: 미등록 AI 제안 지명은 비활성 배경 지명을 승격시키지 못하도록 차단)을 적용함.
+- **라이브 호환성 실측 (`scripts/verify_gemini_live.py`)**: 2026-11-20 실제 Google Gemini 무료 티어 계정 연동 검증에서 `https://generativelanguage.googleapis.com/v1/interactions` (`gemini-3.5-flash-lite`) 응답 시간 **`7,748ms`**, HTTP `200`, 한국전쟁 70년 전사자 유해 기사를 `is_active_risk=false` (`historical_event`)·평양 순안 탄도미사일 발사를 `is_active_risk=true` (`war_geopolitics`, `occurred_at`, `평양 순안 일대`)로 정확히 판정함을 확인함. (운영 환경 기본값은 `WAR_ALARM_LLM_ENABLED=false`로 안전하게 유지되며, `scripts/verify_all.py` 시크릿 스캔으로 `AIza` 리터럴 하드코딩을 원천 차단함.)
+
+### 9.2 4대 위험 분야 통합 · 글로벌 무료 공식 피드 및 좌표 확장 (`T14-3` ~ `T14-4`)
+- **평가·API·UI 통합 (`T14-3`)**: `RuleEvaluator`에 `AI_NON_RISK_EXCLUDED` / `NON_RISK_EXCLUDED` 가드를 추가하고, `cyber_security`·`finance_macro`·`disease_health` 활성 AI 사건을 최대 `HIGH` 상한까지 하이브리드 승격함. `IncidentListItemResponse`·`IncidentDetailResponse` 모두 `risk_domain`, `theater`, `location_role`, `ai_classification` 4개 필드를 노출하며, 대시보드 상황판(`dashboard.html`)과 상세 감사 카드(`#incident-ai-audit-card`)에서 **"정보 제공 전용 · 투자/종목 추천 아님"** 고지와 AI 판정 사유(`reason_ko`), 영향 분야(`affected_sectors`)를 투명하게 제공함.
+- **글로벌 4대 분야 공식 무료 피드 4종 추가 & `tinyproxy` Allowlist 동기화 (`T14-4`)**:
+  - `intl-who-news-rss` (`www.who.int`, 질병·보건), `us-cisa-advisories-rss` (`www.cisa.gov`, 사이버 보안), `us-fed-press-rss` (`www.federalreserve.gov`, 금융·거시), `intl-un-peace-security-rss` (`news.un.org`, 글로벌 분쟁·안보) 총 4개 무인증 공식 피드를 추가해 `DEFAULT_OSINT_SOURCES`를 14개(활성 12개 + 폐기 2개)로 확장하고, `deploy/ncp/lb-mon/tinyproxy/allowlist.txt`에 4개 정규식을 1:1 반영함.
+- **2계층 글로벌 전략 좌표 가제티어 & 지도 뷰포트 전환**: 기존 `KOREA_THEATER_GAZETTEER`(한반도 WGS84 경계·Wikidata 감사 보존)와 분리된 `GLOBAL_STRATEGIC_GAZETTEER`(해상 초크포인트 6곳 + 글로벌 분쟁·정책 거점 12곳, 총 18곳)를 신설하고, `is_theater_filter_applicable()`에서 글로벌 초크포인트 단독 언급으로 한국 관련 필터가 우회되지 않도록 보호함. 대시보드 `Leaflet` 지도는 `minZoom: 2` 및 **한반도 / 글로벌** 원클릭 전환 버튼을 제공함.
+
+### 9.3 오탐률 개선 실측 (`measure_t14_false_positive_reduction.py`) 및 자동 검증 스택 (`T14-5`)
+
+> 측정 스크립트: [`scripts/measure_t14_false_positive_reduction.py`](../scripts/measure_t14_false_positive_reduction.py) · 결과 JSON: [`scripts/output/t14_false_positive_benchmark.json`](../scripts/output/t14_false_positive_benchmark.json) (오프라인 16건 적대적·4대 분야 벤치마크 + 실수집 `yonhap_northkorea_83.xml` 83건 대조, AI 모드는 `httpx.MockTransport` 기반 오프라인 재현)
+
+| 비교 모드 | 오탐 트랩 지도 노출 (`map_eligible`) | 전체 오탐·오경보율 (지도 또는 비-INFO) | 실제 위기 지도 재현율 (위치 포함) | 4대 분야 비물리 지표 정확도 |
+| :--- | :--- | :--- | :--- | :--- |
+| **`pre_t14_baseline`** (T14 이전 기준선) | `4/6` (**`66.7%`**) | `5/6` (**`83.3%`**) | `6/6` (`100.0%`) | `4/4` (`100.0%`) |
+| **`t14_deterministic`** (T14 규칙 안전망, `LLM OFF`) | `1/6` (**`16.7%`**) | `3/6` (**`50.0%`**) | `6/6` (`100.0%`) | `4/4` (`100.0%`) |
+| **`t14_hybrid_gemini`** (T14 규칙 + Gemini AI 오버레이) | **`0/6` (`0.0%`)** | **`0/6` (`0.0%`)** | **`6/6` (`100.0%`)** | **`4/4` (`100.0%`)** |
+
+- **오프라인 `yonhap_northkorea_83.xml`(83건 실기사) 대조**: `historical_event` 1건·`non_security_lifestyle` 2건·`digest_article` 3건·`non_event_report` 4건·`location_unknown` 7건·`non_security_type` 61건을 결정론적으로 선별하고 실제 위기 사건 5건만 지도에 유지함.
+- **5-Gate 자동 검증 파이프라인 (`scripts/verify_all.py`)**: `ruff` 린트(보안 `S` 규칙 포함), `mypy` 정적 타입 검사, `AIza` 시크릿 리터럴 스캔, `pytest` 전체 비-PG 스위트(Hypothesis 속성 기반 불변량 테스트 5종 포함), `scripts/run_local_mock.py --smoke` 오프라인 E2E 스모크 테스트를 단일 명령으로 자동 실행·기록함.
+- **오픈소스·외부 API 라이선스 준수 (`THIRD_PARTY.md`)**: 신규 런타임 Python 패키지 `0개` 추가 원칙을 유지했고, 개발 검증 도구(`ruff`, `mypy`, `hypothesis`) 및 신규 무료 공개 피드 4종·Gemini API 약관 출처를 [`THIRD_PARTY.md`](../THIRD_PARTY.md)에 전수 등재함.

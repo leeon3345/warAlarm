@@ -60,6 +60,8 @@ class _FallbackMetricsStore:
         self._duration_sum: dict[tuple[str, str], float] = {}
         self._duration_count: dict[tuple[str, str], int] = {}
         self._cache_requests: dict[tuple[str,], int] = {}
+        self._llm_requests: dict[tuple[str, str], int] = {}
+        self._llm_fallbacks: dict[tuple[str,], int] = {}
 
     def inc_http_request(self, method: str, path: str, status_code: int) -> None:
         key = (method.upper(), path, str(status_code))
@@ -85,6 +87,16 @@ class _FallbackMetricsStore:
         key = (outcome,)
         with self._lock:
             self._cache_requests[key] = self._cache_requests.get(key, 0) + 1
+
+    def inc_llm_request(self, provider: str, outcome: str) -> None:
+        key = (provider, outcome)
+        with self._lock:
+            self._llm_requests[key] = self._llm_requests.get(key, 0) + 1
+
+    def inc_llm_fallback(self, reason: str) -> None:
+        key = (reason,)
+        with self._lock:
+            self._llm_fallbacks[key] = self._llm_fallbacks.get(key, 0) + 1
 
     def render(self) -> bytes:
         with self._lock:
@@ -132,6 +144,26 @@ class _FallbackMetricsStore:
                 lbl = _format_labels((("outcome", outcome),))
                 lines.append(f"war_alarm_map_cache_requests_total{lbl} {float(val)}")
 
+            lines.extend(
+                [
+                    "# HELP war_alarm_llm_requests_total Batch LLM article classifier call outcomes.",
+                    "# TYPE war_alarm_llm_requests_total counter",
+                ]
+            )
+            for (provider, outcome), val in sorted(self._llm_requests.items()):
+                lbl = _format_labels((("provider", provider), ("outcome", outcome)))
+                lines.append(f"war_alarm_llm_requests_total{lbl} {float(val)}")
+
+            lines.extend(
+                [
+                    "# HELP war_alarm_llm_fallback_total Deterministic fallback events in LLM article classifier.",
+                    "# TYPE war_alarm_llm_fallback_total counter",
+                ]
+            )
+            for (reason,), val in sorted(self._llm_fallbacks.items()):
+                lbl = _format_labels((("reason", reason),))
+                lines.append(f"war_alarm_llm_fallback_total{lbl} {float(val)}")
+
         return ("\n".join(lines) + "\n").encode("utf-8")
 
 
@@ -160,6 +192,18 @@ class MetricsCollector:
                 ["outcome"],
                 registry=self.registry,
             )
+            self._llm_requests = Counter(
+                "war_alarm_llm_requests_total",
+                "Batch LLM article classifier call outcomes.",
+                ["provider", "outcome"],
+                registry=self.registry,
+            )
+            self._llm_fallbacks = Counter(
+                "war_alarm_llm_fallback_total",
+                "Deterministic fallback events in LLM article classifier.",
+                ["reason"],
+                registry=self.registry,
+            )
             self._fallback = None
         else:
             self.registry = None
@@ -186,6 +230,18 @@ class MetricsCollector:
             self._fallback.inc_cache_outcome(outcome)
             return
         self._map_cache_requests.labels(outcome=outcome).inc()
+
+    def record_llm_request(self, *, provider: str, outcome: str) -> None:
+        if self._fallback is not None:
+            self._fallback.inc_llm_request(provider, outcome)
+            return
+        self._llm_requests.labels(provider=provider, outcome=outcome).inc()
+
+    def record_llm_fallback(self, *, reason: str) -> None:
+        if self._fallback is not None:
+            self._fallback.inc_llm_fallback(reason)
+            return
+        self._llm_fallbacks.labels(reason=reason).inc()
 
     def export_prometheus_bytes(self) -> bytes:
         if self._fallback is not None:

@@ -118,6 +118,93 @@ CANONICAL_ROOT_MAP: dict[str, str] = {
     "왜관": "경북",
     "왜관읍": "경북",
     "캠프 캐롤": "경북",
+    # 주요 시·군 확장 매핑 (T15-2)
+    "수원": "경기",
+    "수원시": "경기",
+    "안양": "경기",
+    "안양시": "경기",
+    "성남": "경기",
+    "성남시": "경기",
+    "용인": "경기",
+    "용인시": "경기",
+    "부천": "경기",
+    "부천시": "경기",
+    "안산": "경기",
+    "안산시": "경기",
+    "남양주": "경기",
+    "남양주시": "경기",
+    "시흥": "경기",
+    "시흥시": "경기",
+    "의정부": "경기",
+    "의정부시": "경기",
+    "광명": "경기",
+    "광명시": "경기",
+    "하남": "경기",
+    "하남시": "경기",
+    "이천": "경기",
+    "이천시": "경기",
+    "군포": "경기",
+    "군포시": "경기",
+    "양주": "경기",
+    "양주시": "경기",
+    "춘천": "강원",
+    "춘천시": "강원",
+    "원주": "강원",
+    "원주시": "강원",
+    "강릉": "강원",
+    "강릉시": "강원",
+    "속초": "강원",
+    "속초시": "강원",
+    "청주": "충북",
+    "청주시": "충북",
+    "충주": "충북",
+    "충주시": "충북",
+    "천안": "충남",
+    "천안시": "충남",
+    "아산": "충남",
+    "아산시": "충남",
+    "서산": "충남",
+    "서산시": "충남",
+    "전주": "전북",
+    "전주시": "전북",
+    "익산": "전북",
+    "익산시": "전북",
+    "고창": "전북",
+    "고창군": "전북",
+    "부안": "전북",
+    "부안군": "전북",
+    "여수": "전남",
+    "여수시": "전남",
+    "순천": "전남",
+    "순천시": "전남",
+    "목포": "전남",
+    "목포시": "전남",
+    "영광": "전남",
+    "영광군": "전남",
+    "포항": "경북",
+    "포항시": "경북",
+    "경주": "경북",
+    "경주시": "경북",
+    "구미": "경북",
+    "구미시": "경북",
+    "경산": "경북",
+    "경산시": "경북",
+    "안동": "경북",
+    "안동시": "경북",
+    "의성": "경북",
+    "의성군": "경북",
+    "창원": "경남",
+    "창원시": "경남",
+    "김해": "경남",
+    "김해시": "경남",
+    "진주": "경남",
+    "진주시": "경남",
+    "거제": "경남",
+    "거제시": "경남",
+    "양산": "경남",
+    "양산시": "경남",
+    "서귀포": "제주",
+    "서귀포시": "제주",
     # 기타 광역 시·도
     "서울": "서울",
     "서울특별시": "서울",
@@ -199,7 +286,85 @@ CANONICAL_ROOT_MAP: dict[str, str] = {
     "양강도": "양강도",
     "삼지연": "양강도",
     "라선": "라선",
+    # 글로벌 전략 해협·주요 분쟁·정책 거점 (T14-4)
+    "대만해협": "대만해협",
+    "남중국해": "남중국해",
+    "호르무즈 해협": "호르무즈 해협",
+    "홍해": "홍해",
+    "수에즈 운하": "수에즈 운하",
+    "말라카 해협": "말라카 해협",
+    "키이우": "키이우",
+    "모스크바": "모스크바",
+    "텔아비브": "텔아비브",
+    "테헤란": "테헤란",
+    "타이베이": "대만해협",
+    "오키나와": "오키나와",
+    "괌": "괌",
+    "워싱턴 D.C.": "워싱턴 D.C.",
+    "베이징": "베이징",
+    "도쿄": "도쿄",
+    "프랑크푸르트": "프랑크푸르트",
+    "제네바": "제네바",
+    "사우디아라비아": "사우디아라비아",
+    "런던": "런던",
+    "파리": "파리",
+    "브뤼셀": "브뤼셀",
+    "베를린": "베를린",
+    "카이로": "카이로",
+    "앙카라": "앙카라",
+    "베이루트": "베이루트",
+    "다마스쿠스": "다마스쿠스",
+    "바그다드": "바그다드",
+    "뉴델리": "뉴델리",
+    "캔버라": "캔버라",
+    "바르샤바": "바르샤바",
+    "암스테르담": "암스테르담",
+    "로마": "로마",
+    "마드리드": "마드리드",
+    "로스앤젤레스": "로스앤젤레스",
+    "하르툼": "하르툼",
 }
+
+GLOBAL_STRATEGIC_REGIONS: frozenset[str] = frozenset(
+    {
+        "대만해협",
+        "남중국해",
+        "호르무즈 해협",
+        "홍해",
+        "수에즈 운하",
+        "말라카 해협",
+        "키이우",
+        "모스크바",
+        "텔아비브",
+        "테헤란",
+        "타이베이",
+        "오키나와",
+        "괌",
+        "워싱턴 D.C.",
+        "베이징",
+        "도쿄",
+        "프랑크푸르트",
+        "제네바",
+        "사우디아라비아",
+        "런던",
+        "파리",
+        "브뤼셀",
+        "베를린",
+        "카이로",
+        "앙카라",
+        "베이루트",
+        "다마스쿠스",
+        "바그다드",
+        "뉴델리",
+        "캔버라",
+        "바르샤바",
+        "암스테르담",
+        "로마",
+        "마드리드",
+        "로스앤젤레스",
+        "하르툼",
+    }
+)
 
 # Incident type compatibility groups (e.g. missile launch -> air raid siren -> evacuation)
 RELATED_TYPE_GROUPS: list[frozenset[str]] = [
@@ -246,6 +411,16 @@ HIGH_KEYWORDS: tuple[str, ...] = (
     "drone incursion",
     "live fire",
     "military provocation",
+    "산불 대응 2단계",
+    "산불 대응 3단계",
+    "화재 대응 2단계",
+    "화재 대응 3단계",
+    "태풍경보",
+    "호우경보",
+    "지진해일",
+    "산사태 경보",
+    "홍수경보",
+    "화학물질 유출",
 )
 
 CAUTION_KEYWORDS: tuple[str, ...] = (
@@ -254,7 +429,12 @@ CAUTION_KEYWORDS: tuple[str, ...] = (
     "이동 제한",
     "경계 강화",
     "훈련",
-    "모의",
+    "모의훈련",
+    "모의 훈련",
+    "모의사격",
+    "모의 사격",
+    "모의전",
+    "모의시험",
     "연습",
     "drill",
     "exercise",
@@ -262,12 +442,91 @@ CAUTION_KEYWORDS: tuple[str, ...] = (
     "curfew",
     "travel restriction",
     "courageous channel",  # USFK noncombatant evacuation operation (NEO) exercise
+    "호우주의보",
+    "태풍주의보",
+    "산불 대응 1단계",
+    "화재 대응 1단계",
+    "대형 화재",
+    "대형화재",
+    "산불 확산",
+    "지진 발생",
+    "산사태 주의보",
+    "홍수주의보",
 )
+
+# 일상 건조·기상 특보(산불·태풍·호우·홍수 등 심각한 복합 재난 없는 순수 기상특보)는 경미(LOW) 등급으로 분류한다.
+# (태풍·호우·홍수·산사태 특보 및 여타 '*경보'는 CAUTION/HIGH 유지)
+ROUTINE_WEATHER_ADVISORY_KEYWORDS: tuple[str, ...] = (
+    "건조경보",
+    "건조 경보",
+    "건조주의보",
+    "건조 주의보",
+    "풍랑주의보",
+    "풍랑 주의보",
+    "대설주의보",
+    "대설 주의보",
+    "강풍주의보",
+    "강풍 주의보",
+    "한파주의보",
+    "한파 주의보",
+    "폭염주의보",
+    "폭염 주의보",
+    "안개주의보",
+    "황사주의보",
+    "미세먼지 주의보",
+    "오존주의보",
+)
+
+_SERIOUS_WEATHER_OR_DISASTER_CUES: tuple[str, ...] = (
+    "탈선",
+    "단전",
+    "운행 중지",
+    "붕괴",
+    "침수",
+    "고립",
+    "산불",
+    "화재",
+    "지진",
+    "태풍",
+    "호우",
+    "홍수",
+    "산사태",
+    "대피",
+    "경보",
+)
+
+# 인명 피해·대피·대형 확산 없는 소규모 농축산/외부 창고 화재(돼지우리·돈사·축사 등)는 LOW로 분류한다.
+_MINOR_PROPERTY_OR_LIVESTOCK_FIRE_RE = re.compile(
+    r"(?:돼지우리|돈사|축사|우사|계사|양계장|오리농장|농막|비닐하우스|폐차장|고물상|공터|야적장|잡초)"
+)
+_FIRE_NON_MINOR_ESCALATION_RE = re.compile(
+    r"(?:"
+    r"대응\s*[123]단계|대피령|주민\s*대피|주민대피|"
+    r"사망|숨져|숨졌|중상|경상|부상|다쳐|실종|"
+    r"산불|산림청|정전|단전|단수|통신\s*마비|"
+    r"대형\s*물류|공장|아파트|빌라|주택|화학|폭발|유독"
+    r")"
+)
+
+
+def is_minor_property_or_livestock_fire(text: str | None) -> bool:
+    """Return True for contained minor livestock/agricultural/outbuilding fires without casualties or wide escalation."""
+    if not text:
+        return False
+    return (
+        _MINOR_PROPERTY_OR_LIVESTOCK_FIRE_RE.search(text) is not None
+        and _FIRE_NON_MINOR_ESCALATION_RE.search(text) is None
+    )
 
 # Contextual modifiers that adjust severity downwards
 MODIFIERS_DOWNGRADE_TO_CAUTION: tuple[str, ...] = (
     "훈련",
-    "모의",
+    "모의훈련",
+    "모의 훈련",
+    "모의사격",
+    "모의 사격",
+    "모의전",
+    "모의시험",
     "연습",
     "시험",
     "drill",
@@ -286,6 +545,10 @@ MODIFIERS_DOWNGRADE_TO_INFO: tuple[str, ...] = (
     "오보",
     "사실무근",
     "착오",
+    "완진",
+    "초진",
+    "진화 완료",
+    "불길 잡",
     "all clear",
     "lifted",
 )
@@ -305,6 +568,8 @@ KOREA_THEATER_ENTITIES: tuple[str, ...] = (
 
 # Source id prefix designating international (foreign) wire services
 INTERNATIONAL_SOURCE_PREFIX = "intl-"
+# Domestic Korean-language sources that primarily report international/global news
+GLOBAL_NEWS_SOURCE_IDS: frozenset[str] = frozenset({"kr-yonhap-intl-rss"})
 
 OUT_OF_THEATER_REASON = "Out-of-theater crisis keywords without Korean peninsula context: downgraded to INFO"
 
@@ -317,11 +582,16 @@ _KOREA_THEATER_LATIN_RE = re.compile(
 )
 _KOREA_THEATER_HANGUL: tuple[str, ...] = tuple(e for e in KOREA_THEATER_ENTITIES if not e.isascii())
 _HANGUL_RE = re.compile(r"[\uac00-\ud7a3]")
+_KST_TIMEZONE_NOISE_RE = re.compile(r"한국\s*(?:시간|시각|표준시)")
+_FOREIGN_MOD_NOISE_RE = re.compile(
+    r"(?:러시아|사우디(?:아라비아)?|미국|미|중국|중|우크라이나|이스라엘|이란|영국|프랑스|독일|시리아|레바논|예멘|이라크|인도|파키스탄|대만|튀르키예|터키|벨라루스|폴란드|이집트|호주)\s*국방부"
+)
 
 
 def has_korea_theater_context(content_text: str) -> bool:
     """Return True if the text mentions at least one Korean peninsula security identifier."""
-    if any(e in content_text for e in _KOREA_THEATER_HANGUL):
+    sanitized_hangul_text = _FOREIGN_MOD_NOISE_RE.sub(" ", _KST_TIMEZONE_NOISE_RE.sub(" ", content_text))
+    if any(e in sanitized_hangul_text for e in _KOREA_THEATER_HANGUL):
         return True
     return _KOREA_THEATER_LATIN_RE.search(content_text.lower()) is not None
 
@@ -336,7 +606,7 @@ def is_theater_filter_applicable(
     """Decide whether the Korea Theater Filter applies to a record.
 
     Applies to:
-    1. International wire sources (`intl-*`), always.
+    1. International wire sources (`intl-*`) and Korean-language global news feeds (`GLOBAL_NEWS_SOURCE_IDS`), always.
     2. Other foreign-language articles (no Hangul) whose record carries no mapped domestic region
        (neither detected in the text nor provided by the source's `default_region`).
 
@@ -348,9 +618,9 @@ def is_theater_filter_applicable(
         return False
     if not source_id:
         return False
-    if source_id.startswith(INTERNATIONAL_SOURCE_PREFIX):
+    if source_id.startswith(INTERNATIONAL_SOURCE_PREFIX) or source_id in GLOBAL_NEWS_SOURCE_IDS:
         return True
-    if regions:
+    if regions and any(r not in GLOBAL_STRATEGIC_REGIONS for r in regions):
         return False
     return _HANGUL_RE.search(content_text) is None
 
@@ -488,6 +758,42 @@ def evaluate_record_severity(
     Israeli Iron Dome, Ukrainian drone strikes, or U.S. congressional missile-aid debates must
     never page operators merely because they contain "missile".
     """
+    from war_alarm.pipeline.normalizer import (
+        is_historical_or_memorial_article,
+        is_individual_accident,
+        is_non_security_lifestyle_article,
+        is_routine_inspection_or_admin,
+        strip_dateline,
+    )
+
+    first_line, _, rest_body = content_text.partition("\n")
+    clean_first, _ = strip_dateline(first_line)
+    clean_rest, _ = strip_dateline(rest_body)
+    if is_historical_or_memorial_article(clean_first, clean_rest):
+        return (
+            SeverityLevel.INFO,
+            [],
+            "Historical/memorial/remains article (not an active security threat): downgraded to INFO",
+        )
+    if is_non_security_lifestyle_article(clean_first, clean_rest):
+        return (
+            SeverityLevel.INFO,
+            [],
+            "Non-security lifestyle/sports/tourism article: downgraded to INFO",
+        )
+    if is_individual_accident(clean_first, clean_rest):
+        return (
+            SeverityLevel.LOW,
+            ["individual_accident"],
+            "Individual accident or routine patient transfer: classified as LOW",
+        )
+    if is_routine_inspection_or_admin(clean_first, clean_rest):
+        return (
+            SeverityLevel.INFO,
+            [],
+            "Routine administrative inspection or briefing: downgraded to INFO",
+        )
+
     severity, terms, reason = _evaluate_keyword_severity(content_text, base_incident_type=base_incident_type)
     if (
         severity != SeverityLevel.INFO
@@ -641,8 +947,28 @@ def _evaluate_keyword_severity(
                 f"Routine informational clearance/retraction notice: '{mod}'",
             )
 
-    # Check for caution keywords or drill
+    # Check routine weather advisories (건조경보·건조주의보·풍랑주의보·대설주의보 등 -> LOW)
+    # 단, 탈선·산불·태풍·호우 등 심각한 복합 재난 키워드가 없는 순수 일상 기상특보만 LOW로 분리한다.
+    matched_routine_weather = [
+        kw for kw in ROUTINE_WEATHER_ADVISORY_KEYWORDS if kw in content_text
+    ]
     matched_caution: list[str] = [kw for kw in CAUTION_KEYWORDS if kw in content_text or kw.lower() in lower]
+    non_generic_caution = [kw for kw in matched_caution if kw != "주의보"]
+    residual_cue_text = content_text
+    for kw in matched_routine_weather:
+        residual_cue_text = residual_cue_text.replace(kw, " ")
+    if (
+        matched_routine_weather
+        and not non_generic_caution
+        and not any(cue in residual_cue_text for cue in _SERIOUS_WEATHER_OR_DISASTER_CUES)
+    ):
+        return (
+            SeverityLevel.LOW,
+            matched_routine_weather,
+            f"Routine weather advisory classified as LOW: '{matched_routine_weather[0]}'",
+        )
+
+    # Check for caution keywords or drill
     if matched_caution:
         return (
             SeverityLevel.CAUTION,
@@ -668,9 +994,26 @@ def _evaluate_keyword_severity(
             eff_incident_type = "border_clash"
             fallback_terms = ["drone"]
 
+    if eff_incident_type == "major_fire" and is_minor_property_or_livestock_fire(content_text):
+        return (
+            SeverityLevel.LOW,
+            fallback_terms,
+            f"Minor livestock/rural property fire classified as LOW: '{eff_incident_type}'",
+        )
     if eff_incident_type in ("air_raid", "nuclear_cbrn"):
         return SeverityLevel.HIGH, fallback_terms, f"Fallback severity for '{eff_incident_type}'"
-    if eff_incident_type in ("missile", "satellite_launch", "border_clash", "evacuation", "military_exercise"):
+    if eff_incident_type in (
+        "missile",
+        "satellite_launch",
+        "border_clash",
+        "evacuation",
+        "military_exercise",
+        "cyber_attack",
+        "disease_outbreak",
+        "market_shock",
+        "natural_disaster",
+        "major_fire",
+    ):
         return SeverityLevel.CAUTION, fallback_terms, f"Fallback severity for '{eff_incident_type}'"
 
     return SeverityLevel.INFO, [], "Default informational severity"

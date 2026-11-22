@@ -20,7 +20,16 @@ MAX_JITTER_DEG: float = 0.005
 # Default fallback center (Seoul metropolitan center) when explicitly requested
 DEFAULT_KOREA_COORDINATES: tuple[float, float] = (37.5665, 126.9780)
 
-LocationType = Literal["sea_area", "admin", "admin_north", "island", "facility", "military_site"]
+LocationType = Literal[
+    "sea_area",
+    "admin",
+    "admin_north",
+    "island",
+    "facility",
+    "military_site",
+    "global_chokepoint",
+    "global_hub",
+]
 # TODO: 'area' 폴리곤(Polygon) 지오메트리 렌더링은 추후 구현 예정 (현재 해역은 'representative' 대표 좌표로 동작)
 PrecisionType = Literal["exact", "representative", "area"]
 
@@ -112,6 +121,50 @@ KOREA_THEATER_GAZETTEER: dict[str, GazetteerEntry] = {
     "동해시": GazetteerEntry("동해시", 37.5247, 129.1143, "admin", "representative", "강원특별자치도 동해시청"),
     "남해군": GazetteerEntry("남해군", 34.8377, 127.8924, "admin", "representative", "경상남도 남해군청"),
     "화성시": GazetteerEntry("화성시", 37.1995, 126.8315, "admin", "representative", "경기도 화성시청"),
+    "수원": GazetteerEntry("수원", 37.2636, 127.0286, "admin", "representative", "경기도 수원시청"),
+    "안양": GazetteerEntry("안양", 37.3943, 126.9568, "admin", "representative", "경기도 안양시청"),
+    "성남": GazetteerEntry("성남", 37.4201, 127.1265, "admin", "representative", "경기도 성남시청"),
+    "용인": GazetteerEntry("용인", 37.2411, 127.1776, "admin", "representative", "경기도 용인시청"),
+    "부천": GazetteerEntry("부천", 37.5034, 126.7660, "admin", "representative", "경기도 부천시청"),
+    "안산": GazetteerEntry("안산", 37.3219, 126.8309, "admin", "representative", "경기도 안산시청"),
+    "고양": GazetteerEntry("고양", 37.6584, 126.8320, "admin", "representative", "경기도 고양시청"),
+    "남양주": GazetteerEntry("남양주", 37.6360, 127.2165, "admin", "representative", "경기도 남양주시청"),
+    "시흥": GazetteerEntry("시흥", 37.3800, 126.8029, "admin", "representative", "경기도 시흥시청"),
+    "의정부": GazetteerEntry("의정부", 37.7381, 127.0337, "admin", "representative", "경기도 의정부시청"),
+    "광명": GazetteerEntry("광명", 37.4786, 126.8644, "admin", "representative", "경기도 광명시청"),
+    "하남": GazetteerEntry("하남", 37.5393, 127.2149, "admin", "representative", "경기도 하남시청"),
+    "이천": GazetteerEntry("이천", 37.2723, 127.4350, "admin", "representative", "경기도 이천시청"),
+    "군포": GazetteerEntry("군포", 37.3617, 126.9352, "admin", "representative", "경기도 군포시청"),
+    "양주": GazetteerEntry("양주", 37.7853, 127.0458, "admin", "representative", "경기도 양주시청"),
+    "춘천": GazetteerEntry("춘천", 37.8813, 127.7298, "admin", "representative", "강원특별자치도 춘천시청"),
+    "원주": GazetteerEntry("원주", 37.3422, 127.9202, "admin", "representative", "강원특별자치도 원주시청"),
+    "강릉": GazetteerEntry("강릉", 37.7519, 128.8761, "admin", "representative", "강원특별자치도 강릉시청"),
+    "속초": GazetteerEntry("속초", 38.2070, 128.5918, "admin", "representative", "강원특별자치도 속초시청"),
+    "청주": GazetteerEntry("청주", 36.6424, 127.4890, "admin", "representative", "충청북도 청주시청"),
+    "충주": GazetteerEntry("충주", 36.9910, 127.9259, "admin", "representative", "충청북도 충주시청"),
+    "천안": GazetteerEntry("천안", 36.8151, 127.1139, "admin", "representative", "충청남도 천안시청"),
+    "아산": GazetteerEntry("아산", 36.7898, 127.0018, "admin", "representative", "충청남도 아산시청"),
+    "서산": GazetteerEntry("서산", 36.7845, 126.4503, "admin", "representative", "충청남도 서산시청"),
+    "전주": GazetteerEntry("전주", 35.8242, 127.1480, "admin", "representative", "전북특별자치도 전주시청"),
+    "익산": GazetteerEntry("익산", 35.9483, 126.9576, "admin", "representative", "전북특별자치도 익산시청"),
+    "고창": GazetteerEntry("고창", 35.4358, 126.7019, "admin", "representative", "전북특별자치도 고창군청"),
+    "부안": GazetteerEntry("부안", 35.7317, 126.7332, "admin", "representative", "전북특별자치도 부안군청"),
+    "여수": GazetteerEntry("여수", 34.7604, 127.6622, "admin", "representative", "전라남도 여수시청"),
+    "순천": GazetteerEntry("순천", 34.9507, 127.4872, "admin", "representative", "전라남도 순천시청"),
+    "목포": GazetteerEntry("목포", 34.8118, 126.3922, "admin", "representative", "전라남도 목포시청"),
+    "영광": GazetteerEntry("영광", 35.2772, 126.5120, "admin", "representative", "전라남도 영광군청"),
+    "포항": GazetteerEntry("포항", 36.0190, 129.3435, "admin", "representative", "경상북도 포항시청"),
+    "경주": GazetteerEntry("경주", 35.8562, 129.2247, "admin", "representative", "경상북도 경주시청"),
+    "구미": GazetteerEntry("구미", 36.1195, 128.3446, "admin", "representative", "경상북도 구미시청"),
+    "경산": GazetteerEntry("경산", 35.8251, 128.7415, "admin", "representative", "경상북도 경산시청"),
+    "안동": GazetteerEntry("안동", 36.5684, 128.7294, "admin", "representative", "경상북도 안동시청"),
+    "의성": GazetteerEntry("의성", 36.3527, 128.6970, "admin", "representative", "경상북도 의성군청"),
+    "창원": GazetteerEntry("창원", 35.2280, 128.6811, "admin", "representative", "경상남도 창원시청"),
+    "김해": GazetteerEntry("김해", 35.2285, 128.8894, "admin", "representative", "경상남도 김해시청"),
+    "진주": GazetteerEntry("진주", 35.1800, 128.1076, "admin", "representative", "경상남도 진주시청"),
+    "거제": GazetteerEntry("거제", 34.8806, 128.6211, "admin", "representative", "경상남도 거제시청"),
+    "양산": GazetteerEntry("양산", 35.3350, 129.0372, "admin", "representative", "경상남도 양산시청"),
+    "서귀포": GazetteerEntry("서귀포", 33.2541, 126.5601, "admin", "representative", "제주특별자치도 서귀포시청"),
 
     # 5. 광역 자치단체 중심 (admin, precision="representative")
     "서울": GazetteerEntry("서울", 37.5665, 126.9780, "admin", "representative", "서울특별시청"),
@@ -426,6 +479,53 @@ DIRECT_REGION_ALIASES: dict[str, str] = {
     "동해항": "동해시",
     "묵호항": "동해시",
     "묵호": "동해시",
+    "수원시": "수원",
+    "수원시청": "수원",
+    "안양시": "안양",
+    "안양시청": "안양",
+    "경기 안양": "안양",
+    "성남시": "성남",
+    "용인시": "용인",
+    "부천시": "부천",
+    "안산시": "안산",
+    "고양시": "고양",
+    "남양주시": "남양주",
+    "시흥시": "시흥",
+    "의정부시": "의정부",
+    "광명시": "광명",
+    "하남시": "하남",
+    "이천시": "이천",
+    "군포시": "군포",
+    "양주시": "양주",
+    "춘천시": "춘천",
+    "원주시": "원주",
+    "강릉시": "강릉",
+    "속초시": "속초",
+    "청주시": "청주",
+    "충주시": "충주",
+    "천안시": "천안",
+    "아산시": "아산",
+    "서산시": "서산",
+    "전주시": "전주",
+    "익산시": "익산",
+    "고창군": "고창",
+    "부안군": "부안",
+    "여수시": "여수",
+    "순천시": "순천",
+    "목포시": "목포",
+    "영광군": "영광",
+    "포항시": "포항",
+    "경주시": "경주",
+    "구미시": "구미",
+    "경산시": "경산",
+    "안동시": "안동",
+    "의성군": "의성",
+    "창원시": "창원",
+    "김해시": "김해",
+    "진주시": "진주",
+    "거제시": "거제",
+    "양산시": "양산",
+    "서귀포시": "서귀포",
     "서울특별시": "서울",
     "서울/수도권": "서울",
     " 수도권": "서울",
@@ -647,6 +747,218 @@ DIRECT_REGION_ALIASES: dict[str, str] = {
     "changsangot": "장산곶",
 }
 
+# 글로벌 전략 해협(6) 및 주요 분쟁·정책 거점(12) 가제티어 (WGS84, T14-4)
+# NOTE: `KOREA_THEATER_GAZETTEER`와 분리 유지하여 기존 한반도 좌표 범위 및 Wikidata 감사 검증을 보존한다.
+GLOBAL_STRATEGIC_GAZETTEER: dict[str, GazetteerEntry] = {
+    # 6 Maritime Chokepoints
+    "대만해협": GazetteerEntry("대만해협", 24.8000, 119.9000, "global_chokepoint", "representative", "동아시아 핵심 해상 수송로 대만해협"),
+    "남중국해": GazetteerEntry("남중국해", 14.5000, 114.5000, "global_chokepoint", "representative", "남중국해 분쟁·항행 수역 대표점"),
+    "호르무즈 해협": GazetteerEntry("호르무즈 해협", 26.5667, 56.2500, "global_chokepoint", "representative", "원유·에너지 수송 핵심 호르무즈 해협"),
+    "홍해": GazetteerEntry("홍해", 13.0000, 43.3000, "global_chokepoint", "representative", "홍해·바브엘만데브 해협 해상 운송로"),
+    "수에즈 운하": GazetteerEntry("수에즈 운하", 30.5852, 32.2654, "global_chokepoint", "representative", "이집트 수에즈 운하 해상 관문"),
+    "말라카 해협": GazetteerEntry("말라카 해협", 2.5000, 101.2000, "global_chokepoint", "representative", "동북아 에너지·교역 수송로 말라카 해협"),
+    # 24 Global Conflict / Crisis / Policy Hubs
+    "키이우": GazetteerEntry("키이우", 50.4501, 30.5234, "global_hub", "representative", "우크라이나 수도 키이우"),
+    "모스크바": GazetteerEntry("모스크바", 55.7558, 37.6173, "global_hub", "representative", "러시아 수도 모스크바"),
+    "텔아비브": GazetteerEntry("텔아비브", 32.0853, 34.7818, "global_hub", "representative", "이스라엘 텔아비브 안보·경제 중심지"),
+    "테헤란": GazetteerEntry("테헤란", 35.6892, 51.3890, "global_hub", "representative", "이란 수도 테헤란"),
+    "타이베이": GazetteerEntry("타이베이", 25.0330, 121.5654, "global_hub", "representative", "대만 타이베이"),
+    "오키나와": GazetteerEntry("오키나와", 26.2124, 127.6809, "global_hub", "representative", "일본 오키나와 주일미군·방위 거점"),
+    "괌": GazetteerEntry("괌", 13.4443, 144.7937, "global_hub", "representative", "미국 괌 인도·태평양 전략 거점"),
+    "워싱턴 D.C.": GazetteerEntry("워싱턴 D.C.", 38.9072, -77.0369, "global_hub", "representative", "미국 워싱턴 D.C. 안보·통화 정책 거점"),
+    "베이징": GazetteerEntry("베이징", 39.9042, 116.4074, "global_hub", "representative", "중국 수도 베이징"),
+    "도쿄": GazetteerEntry("도쿄", 35.6762, 139.6503, "global_hub", "representative", "일본 수도 도쿄"),
+    "프랑크푸르트": GazetteerEntry("프랑크푸르트", 50.1109, 8.6821, "global_hub", "representative", "유럽중앙은행·유럽 금융 중심 프랑크푸르트"),
+    "제네바": GazetteerEntry("제네바", 46.2044, 6.1432, "global_hub", "representative", "WHO 본부 소재 스위스 제네바"),
+    "사우디아라비아": GazetteerEntry("사우디아라비아", 24.7136, 46.6753, "global_hub", "representative", "사우디아라비아 리야드 중동 에너지·안보 거점"),
+    "런던": GazetteerEntry("런던", 51.5074, -0.1278, "global_hub", "representative", "영국 수도 런던"),
+    "파리": GazetteerEntry("파리", 48.8566, 2.3522, "global_hub", "representative", "프랑스 수도 파리"),
+    "브뤼셀": GazetteerEntry("브뤼셀", 50.8503, 4.3517, "global_hub", "representative", "벨기에 브뤼셀 EU·NATO 본부 거점"),
+    "베를린": GazetteerEntry("베를린", 52.5200, 13.4050, "global_hub", "representative", "독일 수도 베를린"),
+    "카이로": GazetteerEntry("카이로", 30.0444, 31.2357, "global_hub", "representative", "이집트 수도 카이로"),
+    "앙카라": GazetteerEntry("앙카라", 39.9334, 32.8597, "global_hub", "representative", "튀르키예 수도 앙카라"),
+    "베이루트": GazetteerEntry("베이루트", 33.8938, 35.5018, "global_hub", "representative", "레바논 수도 베이루트"),
+    "다마스쿠스": GazetteerEntry("다마스쿠스", 33.5138, 36.2765, "global_hub", "representative", "시리아 수도 다마스쿠스"),
+    "바그다드": GazetteerEntry("바그다드", 33.3152, 44.3661, "global_hub", "representative", "이라크 수도 바그다드"),
+    "뉴델리": GazetteerEntry("뉴델리", 28.6139, 77.2090, "global_hub", "representative", "인도 수도 뉴델리"),
+    "캔버라": GazetteerEntry("캔버라", -35.2809, 149.1300, "global_hub", "representative", "호주 수도 캔버라"),
+    "바르샤바": GazetteerEntry("바르샤바", 52.2297, 21.0122, "global_hub", "representative", "폴란드 수도 바르샤바"),
+    "암스테르담": GazetteerEntry("암스테르담", 52.3676, 4.9041, "global_hub", "representative", "네덜란드 암스테르담"),
+    "로마": GazetteerEntry("로마", 41.9028, 12.4964, "global_hub", "representative", "이탈리아 수도 로마"),
+    "마드리드": GazetteerEntry("마드리드", 40.4168, -3.7038, "global_hub", "representative", "스페인 수도 마드리드"),
+    "로스앤젤레스": GazetteerEntry("로스앤젤레스", 34.0522, -118.2437, "global_hub", "representative", "미국 캘리포니아 로스앤젤레스"),
+    "하르툼": GazetteerEntry("하르툼", 15.5007, 32.5599, "global_hub", "representative", "수단 수도 하르툼"),
+}
+
+GLOBAL_STRATEGIC_ALIASES: dict[str, str] = {
+    "대만 해협": "대만해협",
+    "taiwan strait": "대만해협",
+    "formosa strait": "대만해협",
+    "south china sea": "남중국해",
+    "호르무즈": "호르무즈 해협",
+    "호르무즈해협": "호르무즈 해협",
+    "strait of hormuz": "호르무즈 해협",
+    "hormuz": "호르무즈 해협",
+    "게슘섬": "호르무즈 해협",
+    "qeshm": "호르무즈 해협",
+    "qeshm island": "호르무즈 해협",
+    "바브엘만데브": "홍해",
+    "바브엘만데브 해협": "홍해",
+    "red sea": "홍해",
+    "bab el-mandeb": "홍해",
+    "예멘": "홍해",
+    "후티": "홍해",
+    "yemen": "홍해",
+    "houthi": "홍해",
+    "수에즈": "수에즈 운하",
+    "수에즈운하": "수에즈 운하",
+    "suez canal": "수에즈 운하",
+    "suez": "수에즈 운하",
+    "말라카해협": "말라카 해협",
+    "strait of malacca": "말라카 해협",
+    "malacca strait": "말라카 해협",
+    "키예프": "키이우",
+    "kyiv": "키이우",
+    "kiev": "키이우",
+    "하르키우": "키이우",
+    "오데사": "키이우",
+    "크림반도": "키이우",
+    "크림대교": "키이우",
+    "케르치": "키이우",
+    "crimea": "키이우",
+    "kerch": "키이우",
+    "moscow": "모스크바",
+    "쿠르스크": "모스크바",
+    "크렘린": "모스크바",
+    "kursk": "모스크바",
+    "kremlin": "모스크바",
+    "tel aviv": "텔아비브",
+    "이스라엘 텔아비브": "텔아비브",
+    "tehran": "테헤란",
+    "taipei": "타이베이",
+    "okinawa": "오키나와",
+    "guam": "괌",
+    "워싱턴": "워싱턴 D.C.",
+    "워싱턴dc": "워싱턴 D.C.",
+    "washington": "워싱턴 D.C.",
+    "washington d.c.": "워싱턴 D.C.",
+    "washington, d.c.": "워싱턴 D.C.",
+    "washington dc": "워싱턴 D.C.",
+    "beijing": "베이징",
+    "tokyo": "도쿄",
+    "일본": "도쿄",
+    "japan": "도쿄",
+    "yokota": "도쿄",
+    "frankfurt": "프랑크푸르트",
+    "geneva": "제네바",
+    # Expanded global country/capital/forum aliases mapped to 36 strategic hubs
+    "ukraine": "키이우",
+    "우크라이나": "키이우",
+    "russia": "모스크바",
+    "러시아": "모스크바",
+    "israel": "텔아비브",
+    "이스라엘": "텔아비브",
+    "gaza": "텔아비브",
+    "가자지구": "텔아비브",
+    "iran": "테헤란",
+    "이란": "테헤란",
+    "taiwan": "타이베이",
+    "대만": "타이베이",
+    "davos": "제네바",
+    "다보스": "제네바",
+    "스위스": "제네바",
+    "wef": "제네바",
+    "world economic forum": "제네바",
+    "국제경제포럼": "제네바",
+    "사우디": "사우디아라비아",
+    "리야드": "사우디아라비아",
+    "saudi arabia": "사우디아라비아",
+    "saudi": "사우디아라비아",
+    "riyadh": "사우디아라비아",
+    "중동": "사우디아라비아",
+    "middle east": "사우디아라비아",
+    "영국": "런던",
+    "uk": "런던",
+    "united kingdom": "런던",
+    "britain": "런던",
+    "london": "런던",
+    "프랑스": "파리",
+    "france": "파리",
+    "paris": "파리",
+    "벨기에": "브뤼셀",
+    "belgium": "브뤼셀",
+    "brussels": "브뤼셀",
+    "nato": "브뤼셀",
+    "나토": "브뤼셀",
+    "독일": "베를린",
+    "germany": "베를린",
+    "berlin": "베를린",
+    "이집트": "카이로",
+    "egypt": "카이로",
+    "cairo": "카이로",
+    "튀르키예": "앙카라",
+    "터키": "앙카라",
+    "이스탄불": "앙카라",
+    "turkey": "앙카라",
+    "turkiye": "앙카라",
+    "ankara": "앙카라",
+    "istanbul": "앙카라",
+    "레바논": "베이루트",
+    "헤즈볼라": "베이루트",
+    "lebanon": "베이루트",
+    "beirut": "베이루트",
+    "hezbollah": "베이루트",
+    "시리아": "다마스쿠스",
+    "syria": "다마스쿠스",
+    "damascus": "다마스쿠스",
+    "이라크": "바그다드",
+    "iraq": "바그다드",
+    "baghdad": "바그다드",
+    "인도": "뉴델리",
+    "india": "뉴델리",
+    "new delhi": "뉴델리",
+    "호주": "캔버라",
+    "시드니": "캔버라",
+    "australia": "캔버라",
+    "canberra": "캔버라",
+    "sydney": "캔버라",
+    "폴란드": "바르샤바",
+    "poland": "바르샤바",
+    "warsaw": "바르샤바",
+    "네덜란드": "암스테르담",
+    "헤이그": "암스테르담",
+    "netherlands": "암스테르담",
+    "amsterdam": "암스테르담",
+    "hague": "암스테르담",
+    "dutch": "암스테르담",
+    "이탈리아": "로마",
+    "italy": "로마",
+    "rome": "로마",
+    "스페인": "마드리드",
+    "spain": "마드리드",
+    "madrid": "마드리드",
+    "캘리포니아": "로스앤젤레스",
+    "샌디에이고": "로스앤젤레스",
+    "los angeles": "로스앤젤레스",
+    "california": "로스앤젤레스",
+    "san diego": "로스앤젤레스",
+    "수단": "하르툼",
+    "아비에이": "하르툼",
+    "sudan": "하르툼",
+    "khartoum": "하르툼",
+    "abyei": "하르툼",
+    "유럽": "프랑크푸르트",
+    "europe": "프랑크푸르트",
+    "pentagon": "워싱턴 D.C.",
+    "펜타곤": "워싱턴 D.C.",
+    "백악관": "워싱턴 D.C.",
+    "white house": "워싱턴 D.C.",
+    "뉴욕": "워싱턴 D.C.",
+    "new york": "워싱턴 D.C.",
+    "미국": "워싱턴 D.C.",
+    "united states": "워싱턴 D.C.",
+}
+
 _BROAD_PROVINCIAL_REGIONS: frozenset[str] = frozenset(
     {
         "경기",
@@ -719,17 +1031,47 @@ def _refine_from_text_hint(text_hint: str) -> str | None:
     return None
 
 
+def _lookup_gazetteer(clean_key: str) -> tuple[str, GazetteerEntry] | None:
+    """Resolve exact canonical name or alias across Korea theater and global strategic gazetteers."""
+    if clean_key in KOREA_THEATER_GAZETTEER:
+        return clean_key, KOREA_THEATER_GAZETTEER[clean_key]
+    kr_alias = DIRECT_REGION_ALIASES.get(clean_key) or DIRECT_REGION_ALIASES.get(clean_key.lower())
+    if kr_alias and kr_alias in KOREA_THEATER_GAZETTEER:
+        return kr_alias, KOREA_THEATER_GAZETTEER[kr_alias]
+    if clean_key in GLOBAL_STRATEGIC_GAZETTEER:
+        return clean_key, GLOBAL_STRATEGIC_GAZETTEER[clean_key]
+    gl_alias = GLOBAL_STRATEGIC_ALIASES.get(clean_key) or GLOBAL_STRATEGIC_ALIASES.get(clean_key.lower())
+    if gl_alias and gl_alias in GLOBAL_STRATEGIC_GAZETTEER:
+        return gl_alias, GLOBAL_STRATEGIC_GAZETTEER[gl_alias]
+    return None
+
+
+def _format_entry_details(
+    entry: GazetteerEntry,
+    *,
+    jitter_key: str | None = None,
+    jitter_seed: str | int | None = None,
+) -> tuple[float, float, PrecisionType, bool, str]:
+    base_lat, base_lon = entry.latitude, entry.longitude
+    if jitter_seed is not None:
+        token_prefix = jitter_key if jitter_key is not None else entry.name
+        dlat, dlon = compute_coordinate_jitter(f"{token_prefix}:{jitter_seed}")
+        return (
+            round(base_lat + dlat, 6),
+            round(base_lon + dlon, 6),
+            entry.precision,
+            entry.needs_review,
+            entry.source,
+        )
+    return base_lat, base_lon, entry.precision, entry.needs_review, entry.source
+
+
 def get_gazetteer_entry(key: str | None) -> GazetteerEntry | None:
-    """Retrieve the canonical GazetteerEntry for a region name or alias."""
+    """Retrieve the canonical GazetteerEntry for a Korea-theater or global strategic region/alias."""
     if not key:
         return None
-    clean = key.strip()
-    if clean in KOREA_THEATER_GAZETTEER:
-        return KOREA_THEATER_GAZETTEER[clean]
-    alias = DIRECT_REGION_ALIASES.get(clean) or DIRECT_REGION_ALIASES.get(clean.lower())
-    if alias and alias in KOREA_THEATER_GAZETTEER:
-        return KOREA_THEATER_GAZETTEER[alias]
-    return None
+    found = _lookup_gazetteer(key.strip())
+    return found[1] if found is not None else None
 
 
 def resolve_coordinate_details(
@@ -739,7 +1081,7 @@ def resolve_coordinate_details(
     jitter_seed: str | int | None = None,
     fallback_to_default: bool = False,
 ) -> tuple[float, float, PrecisionType, bool, str] | None:
-    """Resolve a region string to `(latitude, longitude, precision, needs_review, coord_source)` (B''-4)."""
+    """Resolve a region string to `(latitude, longitude, precision, needs_review, coord_source)` (B''-4, T14-4)."""
     clean = (region or "").strip()
     if clean in ("미지정", "unassigned", GLOBAL_UNASSIGNED_ROOT):
         clean = ""
@@ -748,45 +1090,42 @@ def resolve_coordinate_details(
     if text_hint and (not clean or clean in _BROAD_PROVINCIAL_REGIONS or DIRECT_REGION_ALIASES.get(clean) in _BROAD_PROVINCIAL_REGIONS):
         refined = _refine_from_text_hint(text_hint)
         if refined and refined in KOREA_THEATER_GAZETTEER:
-            entry = KOREA_THEATER_GAZETTEER[refined]
-            base_lat, base_lon = entry.latitude, entry.longitude
-            if jitter_seed is not None:
-                dlat, dlon = compute_coordinate_jitter(f"{refined}:{jitter_seed}")
-                return round(base_lat + dlat, 6), round(base_lon + dlon, 6), entry.precision, entry.needs_review, entry.source
-            return base_lat, base_lon, entry.precision, entry.needs_review, entry.source
+            return _format_entry_details(
+                KOREA_THEATER_GAZETTEER[refined],
+                jitter_key=refined,
+                jitter_seed=jitter_seed,
+            )
 
-    # 2. Direct coordinate registry match
-    if clean in KOREA_THEATER_GAZETTEER:
-        entry = KOREA_THEATER_GAZETTEER[clean]
-        base_lat, base_lon = entry.latitude, entry.longitude
-        if jitter_seed is not None:
-            dlat, dlon = compute_coordinate_jitter(f"{clean}:{jitter_seed}")
-            return round(base_lat + dlat, 6), round(base_lon + dlon, 6), entry.precision, entry.needs_review, entry.source
-        return base_lat, base_lon, entry.precision, entry.needs_review, entry.source
-
-    # 3. Direct alias match
-    alias_key = DIRECT_REGION_ALIASES.get(clean) or DIRECT_REGION_ALIASES.get(clean.lower())
-    if alias_key and alias_key in KOREA_THEATER_GAZETTEER:
-        entry = KOREA_THEATER_GAZETTEER[alias_key]
-        base_lat, base_lon = entry.latitude, entry.longitude
-        if jitter_seed is not None:
-            dlat, dlon = compute_coordinate_jitter(f"{alias_key}:{jitter_seed}")
-            return round(base_lat + dlat, 6), round(base_lon + dlon, 6), entry.precision, entry.needs_review, entry.source
-        return base_lat, base_lon, entry.precision, entry.needs_review, entry.source
+    # 2 & 3. Direct coordinate registry & alias match (Korea first, then global strategic hubs)
+    if clean:
+        direct_match = _lookup_gazetteer(clean)
+        if direct_match is not None:
+            resolved_key, entry = direct_match
+            return _format_entry_details(
+                entry,
+                jitter_key=resolved_key,
+                jitter_seed=jitter_seed,
+            )
 
     # 4. Fallback for unmapped sub-regions (e.g., "포천시", "강원도 홍천군", "옹진군")
     matched_entry: GazetteerEntry | None = None
     if clean:
         canonical_root = resolve_canonical_root(clean)
-        if canonical_root != GLOBAL_UNASSIGNED_ROOT and canonical_root in KOREA_THEATER_GAZETTEER:
-            matched_entry = KOREA_THEATER_GAZETTEER[canonical_root]
+        if canonical_root != GLOBAL_UNASSIGNED_ROOT:
+            matched_entry = (
+                KOREA_THEATER_GAZETTEER.get(canonical_root)
+                or GLOBAL_STRATEGIC_GAZETTEER.get(canonical_root)
+            )
 
     if matched_entry is None and clean:
         from war_alarm.pipeline.normalizer import RecordNormalizer
 
         extracted_primary, _ = RecordNormalizer._extract_regions(clean)
-        if extracted_primary and extracted_primary in KOREA_THEATER_GAZETTEER:
-            matched_entry = KOREA_THEATER_GAZETTEER[extracted_primary]
+        if extracted_primary:
+            matched_entry = (
+                KOREA_THEATER_GAZETTEER.get(extracted_primary)
+                or GLOBAL_STRATEGIC_GAZETTEER.get(extracted_primary)
+            )
 
     if matched_entry is None:
         if not fallback_to_default:

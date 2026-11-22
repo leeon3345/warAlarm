@@ -21,6 +21,10 @@ class IncidentListItemResponse(BaseModel):
     summary: str | None = None
     incident_type: str
     region: str | None = None
+    risk_domain: str | None = None
+    theater: str | None = None
+    location_role: str | None = None
+    ai_classification: dict[str, Any] | None = None
     severity: SeverityLevel
     verification_status: VerificationStatus
     status: IncidentStatus
@@ -79,6 +83,10 @@ class IncidentDetailResponse(BaseModel):
     summary: str | None = None
     incident_type: str
     region: str | None = None
+    risk_domain: str | None = None
+    theater: str | None = None
+    location_role: str | None = None
+    ai_classification: dict[str, Any] | None = None
     severity: SeverityLevel
     verification_status: VerificationStatus
     status: IncidentStatus
@@ -112,6 +120,8 @@ class GeoIncidentFeature(BaseModel):
 
     incident_id: int
     title: str
+    incident_type: str = "general_alert"
+    risk_domain: str | None = None
     severity: str
     severity_label: str
     verification_status: str
@@ -140,6 +150,7 @@ class UnlocatedEventFeature(BaseModel):
     incident_id: int
     title: str
     incident_type: str = "general_alert"
+    risk_domain: str | None = None
     severity: str
     severity_label: str
     verification_status: str

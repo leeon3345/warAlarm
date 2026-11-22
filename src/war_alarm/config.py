@@ -99,6 +99,10 @@ class Settings(BaseSettings):
     telegram_chat_id: str | None = Field(default=None)
     telegram_api_base_url: str = Field(default="https://api.telegram.org")
     discord_webhook_url: SecretStr | None = Field(default=None)
+    discord_korea_security_webhook_url: SecretStr | None = Field(default=None)
+    discord_disaster_webhook_url: SecretStr | None = Field(default=None)
+    discord_hybrid_webhook_url: SecretStr | None = Field(default=None)
+    discord_global_webhook_url: SecretStr | None = Field(default=None)
     slack_webhook_url: SecretStr | None = Field(default=None)
 
     # Incident Linking & Rule Engine settings (T05)
@@ -272,6 +276,11 @@ class Settings(BaseSettings):
             "nuclear_cbrn",
             "force_protection",
             "military_exercise",
+            "natural_disaster",
+            "major_fire",
+            "cyber_attack",
+            "disease_outbreak",
+            "market_shock",
         ],
         description="Incident types eligible for crisis map marking (WAR_ALARM_MAP_ELIGIBLE_INCIDENT_TYPES).",
     )
@@ -338,6 +347,103 @@ class Settings(BaseSettings):
         gt=0.0,
         le=5.0,
         description="Redis socket read/write timeout in seconds (WAR_ALARM_REDIS_SOCKET_TIMEOUT_SEC).",
+    )
+
+    # Batch LLM article classification settings (Gemini REST Direct Call, T14)
+    llm_enabled: bool = Field(
+        default=False,
+        description="Enable batch LLM article classification gate during normalization (WAR_ALARM_LLM_ENABLED).",
+    )
+    llm_providers: list[str] = Field(
+        default_factory=lambda: ["gemini"],
+        description="Ordered LLM provider fallback chain (WAR_ALARM_LLM_PROVIDERS).",
+    )
+    gemini_api_key: SecretStr | None = Field(
+        default=None,
+        description="Google AI Studio Gemini API key sent via x-goog-api-key header only (WAR_ALARM_GEMINI_API_KEY).",
+    )
+    gemini_model: str = Field(
+        default="gemini-3.5-flash-lite",
+        min_length=1,
+        description="Gemini model identifier for Interactions API v1 (WAR_ALARM_GEMINI_MODEL).",
+    )
+    gemini_api_base_url: str = Field(
+        default="https://generativelanguage.googleapis.com",
+        description="Base URL for Gemini Interactions REST API v1 (WAR_ALARM_GEMINI_API_BASE_URL).",
+    )
+    llm_batch_size: int = Field(
+        default=15,
+        ge=1,
+        le=30,
+        description="Maximum number of articles grouped per LLM API request (WAR_ALARM_LLM_BATCH_SIZE).",
+    )
+    llm_timeout_sec: float = Field(
+        default=15.0,
+        gt=0.0,
+        le=60.0,
+        description="Wall-clock HTTP timeout in seconds per LLM batch request (WAR_ALARM_LLM_TIMEOUT_SEC).",
+    )
+    llm_min_interval_sec: float = Field(
+        default=5.0,
+        ge=0.0,
+        le=60.0,
+        description="Minimum interval in seconds between outbound LLM API requests (WAR_ALARM_LLM_MIN_INTERVAL_SEC).",
+    )
+    llm_max_daily_requests: int = Field(
+        default=400,
+        ge=1,
+        le=10000,
+        description=(
+            "Per-host/per-cache-dir soft daily outbound request budget per provider persisted across restarts "
+            "(WAR_ALARM_LLM_MAX_DAILY_REQUESTS)."
+        ),
+    )
+    llm_cooldown_sec: int = Field(
+        default=300,
+        ge=10,
+        le=86400,
+        description="Cooldown duration in seconds after HTTP 429 rate-limit before retrying a provider (WAR_ALARM_LLM_COOLDOWN_SEC).",
+    )
+    llm_cache_dir: Path = Field(
+        default=Path("./.cache/llm_classifier"),
+        description="Directory for SHA-256 content-keyed LLM classification cache (WAR_ALARM_LLM_CACHE_DIR).",
+    )
+    llm_cache_ttl_days: int = Field(
+        default=7,
+        ge=1,
+        le=90,
+        description="TTL in days for cached LLM article classifications (WAR_ALARM_LLM_CACHE_TTL_DAYS).",
+    )
+    # Optional GICOMS KODIS Open-API coastal AIS vessel statistics telemetry
+    kodis_api_key: SecretStr | None = Field(
+        default=None,
+        description="GICOMS KODIS Open-API key for Korean coastal AIS vessel telemetry (WAR_ALARM_KODIS_API_KEY).",
+    )
+    kodis_domain: str = Field(
+        default="http://localhost:8001",
+        min_length=1,
+        description="Registered application URL/domain submitted when requesting the KODIS Open-API key (WAR_ALARM_KODIS_DOMAIN).",
+    )
+    kodis_obs_code: str = Field(
+        default="DT_0001",
+        min_length=1,
+        description="Optional station/layer code override for KODIS telemetry (WAR_ALARM_KODIS_OBS_CODE).",
+    )
+    # Optional AISStream.io WebSocket MMSI vessel nationality telemetry (free GitHub signup key)
+    aisstream_api_key: SecretStr | None = Field(
+        default=None,
+        description="AISStream.io WebSocket API key for live MMSI vessel flag/nationality telemetry (WAR_ALARM_AISSTREAM_API_KEY).",
+    )
+    aisstream_sample_seconds: float = Field(
+        default=3.0,
+        ge=0.5,
+        le=10.0,
+        description="Snapshot sampling window in seconds for AISStream.io bursts (WAR_ALARM_AISSTREAM_SAMPLE_SECONDS).",
+    )
+    # Optional Global Fishing Watch (GFW) v3 REST API Bearer token (free signup, Chinese fishing & SAR dark vessels)
+    gfw_api_token: SecretStr | None = Field(
+        default=None,
+        description="Global Fishing Watch v3 API access token for fishing effort & SAR vessel detection (WAR_ALARM_GFW_API_TOKEN).",
     )
 
     @property
@@ -472,6 +578,50 @@ class Settings(BaseSettings):
                 raise ValueError(
                     f"restore_drill_admin_url server ({admin_host}:{admin_port}) must not point to test database server ({test_host}:{test_port})"
                 )
+
+        return self
+
+    @model_validator(mode="after")
+    def validate_llm_settings(self) -> "Settings":
+        if not self.gemini_model.strip():
+            raise ValueError("gemini_model must not be empty or whitespace")
+
+        base_url = self.gemini_api_base_url.strip()
+        parsed = urlsplit(base_url)
+        allowed_schemes = {"https", "http"} if self.environment == "testing" else {"https"}
+        if parsed.scheme.lower() not in allowed_schemes:
+            raise ValueError(
+                f"gemini_api_base_url must use HTTPS (got scheme {parsed.scheme!r}); "
+                "plain HTTP is only permitted in testing environment"
+            )
+        if not parsed.hostname:
+            raise ValueError("gemini_api_base_url must include a valid hostname")
+        if parsed.username is not None or parsed.password is not None:
+            raise ValueError("gemini_api_base_url must not contain embedded user credentials")
+        if parsed.query or parsed.fragment:
+            raise ValueError(
+                "gemini_api_base_url must not include query parameters or fragments "
+                "(API keys must be sent via x-goog-api-key header, never URL query)"
+            )
+
+        allowed_providers = {"gemini", "groq"}
+        normalized_providers: list[str] = []
+        for raw_provider in self.llm_providers:
+            clean_provider = raw_provider.strip().lower()
+            if not clean_provider or clean_provider not in allowed_providers:
+                raise ValueError(
+                    f"Unsupported LLM provider {raw_provider!r}. Allowed providers: {sorted(allowed_providers)}"
+                )
+            normalized_providers.append(clean_provider)
+
+        if self.llm_enabled:
+            if not normalized_providers:
+                raise ValueError("llm_providers must contain at least one provider when llm_enabled is True")
+            if "gemini" in normalized_providers:
+                if not self.gemini_api_key or not self.gemini_api_key.get_secret_value().strip():
+                    raise ValueError(
+                        "gemini_api_key must be provided when llm_enabled is True and 'gemini' is configured"
+                    )
 
         return self
 

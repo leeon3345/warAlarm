@@ -43,3 +43,9 @@ terraform.tfvars
 backend.hcl
 *.pem
 *.key
+
+# Local caches & verification artifacts
+.cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/

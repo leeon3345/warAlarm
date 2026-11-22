@@ -4,39 +4,34 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}WAR-ALARM Situation Room{% endblock %}</title>
-  <link rel="stylesheet" href="/static/css/dashboard.css">
+  <link rel="stylesheet" href="/static/css/dashboard.css?v=20261121c">
 </head>
 <body>
   <header class="header-bar">
-    <a href="/" class="header-title">
-      <span>🚨 WAR-ALARM SITUATION ROOM</span>
-    </a>
+    <div style="display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;">
+      <a href="/" class="header-title" style="display:inline-flex;align-items:center;gap:0.55rem;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink:0;filter:drop-shadow(0 0 6px rgba(56,189,248,0.45));">
+          <path d="M12 2L4 5.5V11.2C4 16.4 7.4 20.9 12 22.3C16.6 20.9 20 16.4 20 11.2V5.5L12 2Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6"/>
+          <circle cx="12" cy="11.5" r="4.8" stroke="#0284c7" stroke-width="1.2" stroke-dasharray="2.5 2"/>
+          <path d="M12 11.5L15.4 8.1" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="12" cy="11.5" r="1.7" fill="#ef4444"/>
+        </svg>
+        <span>WAR-ALARM SITUATION ROOM</span>
+      </a>
+      {% set _current_path = request.url.path if request is defined and request.url is defined else '/' %}
+      {% set _is_admin_page = _current_path.startswith('/admin') %}
+      <nav class="header-nav" aria-label="주 메뉴">
+        <a href="/" id="nav-dashboard-link" class="nav-pill {% if not _is_admin_page %}is-active{% endif %}">상황판</a>
+        <a href="/admin" id="nav-admin-link" class="nav-pill {% if _is_admin_page %}is-active{% endif %}">관리자 콘솔</a>
+      </nav>
+    </div>
     <div class="header-gauges">
-      <div class="gauge-item">
-        <span id="status-dot" class="status-dot status-{{ system_status.status|default('healthy') }}"></span>
-        <span id="status-text" style="font-weight:700;">{{ system_status.status|default('HEALTHY')|upper }}</span>
-      </div>
-      <div class="gauge-item">
-        <span style="color:var(--text-muted);">DB:</span>
-        <span id="db-latency">{{ system_status.database.latency_ms|default('0.0') }}ms</span>
-      </div>
-      <div class="gauge-item">
-        <span style="color:var(--text-muted);">Freshness:</span>
-        <span id="sources-summary">{{ system_status.collectors.healthy_sources|default(0) }}/{{ system_status.collectors.active_sources|default(0) }} Fresh</span>
-      </div>
-      <div class="gauge-item">
-        <span style="color:var(--text-muted);">Outbox:</span>
-        <span id="outbox-pending">{{ system_status.alert_pipeline.pending_count|default(0) }}</span> pend
-      </div>
-      <div class="gauge-item" {% if system_status.alert_pipeline.dead_letter_count > 0 %}style="border-color:var(--badge-crit);"{% endif %}>
-        <span style="color:var(--text-muted);">Dead-Letter:</span>
-        <span id="dead-letter-count" style="color:{% if system_status.alert_pipeline.dead_letter_count > 0 %}var(--badge-crit){% else %}var(--text-main){% endif %};font-weight:700;">{{ system_status.alert_pipeline.dead_letter_count|default(0) }}</span>
-      </div>
-      <div id="poll-gauge-box" class="gauge-item">
-        <span id="poll-status-dot" class="status-dot status-healthy"></span>
-        <span style="color:var(--text-muted);">Sync:</span>
-        <span id="poll-last-updated">SSR 초기값</span>
-      </div>
+      {% block header_gauges %}
+        <div class="gauge-item">
+          <span class="status-dot status-{{ system_status.status|default('healthy') }}"></span>
+          <span style="font-weight:600;color:#e2e8f0;">한반도 중심 안보·재난·하이브리드 위기 조기경보</span>
+        </div>
+      {% endblock %}
     </div>
   </header>
 
@@ -44,6 +39,6 @@
     {% block content %}{% endblock %}
   </main>
 
-  <script src="/static/js/dashboard.js"></script>
+  <script src="/static/js/dashboard.js?v=20261121b"></script>
 </body>
 </html>

@@ -1,0 +1,407 @@
+{% extends "base.html" %}
+
+{% block title %}관리자 콘솔 — WAR-ALARM{% endblock %}
+
+{% block header_gauges %}
+  <div class="gauge-item">
+    <span id="status-dot" class="status-dot status-{{ system_status.status|default('healthy') }}"></span>
+    <span id="status-text" style="font-weight:700;">{{ system_status.status|default('HEALTHY')|upper }}</span>
+  </div>
+  <div class="gauge-item">
+    <span style="color:var(--text-muted);">DB:</span>
+    <span id="db-latency">{{ system_status.database.latency_ms|default('0.0') }}ms</span>
+  </div>
+  <div class="gauge-item">
+    <span style="color:var(--text-muted);">Freshness:</span>
+    <span id="sources-summary">{{ system_status.collectors.healthy_sources|default(0) }}/{{ system_status.collectors.active_sources|default(0) }} Fresh</span>
+  </div>
+  <div class="gauge-item">
+    <span style="color:var(--text-muted);">Outbox:</span>
+    <span id="outbox-pending">{{ system_status.alert_pipeline.pending_count|default(0) }}</span> pend
+  </div>
+  <div class="gauge-item" {% if system_status.alert_pipeline.dead_letter_count > 0 %}style="border-color:var(--badge-crit);"{% endif %}>
+    <span style="color:var(--text-muted);">Dead-Letter:</span>
+    <span id="dead-letter-count" style="color:{% if system_status.alert_pipeline.dead_letter_count > 0 %}var(--badge-crit){% else %}var(--text-main){% endif %};font-weight:700;">{{ system_status.alert_pipeline.dead_letter_count|default(0) }}</span>
+  </div>
+  <div id="poll-gauge-box" class="gauge-item">
+    <span id="poll-status-dot" class="status-dot status-healthy"></span>
+    <span style="color:var(--text-muted);">Sync:</span>
+    <span id="poll-last-updated">SSR 초기값</span>
+  </div>
+{% endblock %}
+
+{% block content %}
+<style>
+  .admin-llm-on {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+  .admin-llm-off {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: rgba(148, 163, 184, 0.14);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+  }
+  .admin-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+  @media (max-width: 900px) {
+    .admin-kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
+
+<section class="card" aria-label="AI 분류 파이프라인 및 DB 현황">
+  <div class="card-header">
+    <h1 class="card-title">운영자 시스템 콘솔 (Admin Operations Console)</h1>
+    {% set _llm = llm_status|default({}) %}
+    {% if _llm.enabled %}
+      <span id="dashboard-llm-status-badge" class="admin-llm-on">AI 분류 ON ({{ _llm.model|default('gemini') }} · 표본 {{ _llm.ai_evaluated_count|default(0) }}/{{ _llm.sample_count|default(0) }}건 판정)</span>
+    {% else %}
+      <span id="dashboard-llm-status-badge" class="admin-llm-off">AI 분류 OFF (규칙 전용 · .env WAR_ALARM_LLM_ENABLED=true로 활성화)</span>
+    {% endif %}
+  </div>
+  <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:0.9rem;">
+    프롬프트 버전: <code>{{ _llm.prompt_version|default('t15-v1') }}</code> · 활성 피드 {{ system_status.collectors.active_sources|default(0) }}개 · 사용자 상황판(<a href="/" style="color:#60a5fa;">/</a>)은 기본 72시간/한국 영향·경보급(CAUTION+) 중심으로 필터링됩니다.
+  </p>
+  <div class="admin-kpi-grid">
+    <div style="background:var(--surface-card);padding:0.8rem;border-radius:6px;border:1px solid var(--border-color);">
+      <div style="font-size:0.75rem;color:var(--text-muted);">전체 활성 사건 DB</div>
+      <div style="font-size:1.3rem;font-weight:700;">{{ incident_overview.total_active|default(0) }}건</div>
+    </div>
+    <div style="background:var(--surface-card);padding:0.8rem;border-radius:6px;border:1px solid var(--border-color);">
+      <div style="font-size:0.75rem;color:var(--text-muted);">경보급 (CAUTION+)</div>
+      <div style="font-size:1.3rem;font-weight:700;color:#fde047;">{{ incident_overview.alert_grade_count|default(0) }}건</div>
+    </div>
+    <div style="background:var(--surface-card);padding:0.8rem;border-radius:6px;border:1px solid var(--border-color);">
+      <div style="font-size:0.75rem;color:var(--text-muted);">참고 등급 (INFO · 홍보/일반)</div>
+      <div style="font-size:1.3rem;font-weight:700;color:#93c5fd;">{{ incident_overview.info_count|default(0) }}건</div>
+    </div>
+    <div style="background:var(--surface-card);padding:0.8rem;border-radius:6px;border:1px solid var(--border-color);">
+      <div style="font-size:0.75rem;color:var(--text-muted);">지도 적격 마커</div>
+      <div style="font-size:1.3rem;font-weight:700;color:#6ee7b7;">{{ incident_overview.map_eligible_count|default(0) }}건</div>
+    </div>
+  </div>
+</section>
+
+<div class="grid-dashboard">
+  <!-- Left Column: Active Sources Freshness Table -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">수집 출처 신선도 (Sources Freshness · 활성 출처만 표시)</h2>
+    </div>
+    <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.75rem;">
+      상태 기준 — <strong style="color:#6ee7b7;">FRESH</strong>: 마지막 수집 성공 후 수집 주기(<code>poll_interval</code>) 2배 이내 정상 ·
+      <strong style="color:#fcd34d;">STALE</strong>: 수집 주기 2~5배 경과(<code>--once</code> 1회 실행 후 6~15분 이상 추가 수집이 없으면 정상적으로 표시) ·
+      <strong style="color:#fca5a5;">DOWN</strong>: 수집 주기 5배 초과 또는 연속 실패 누적
+    </p>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>출처명</th>
+            <th>지연</th>
+            <th>실패</th>
+            <th>상태</th>
+          </tr>
+        </thead>
+        <tbody id="sources-freshness-tbody">
+          {% for src in sources %}
+            <tr>
+              <td>
+                <strong>{{ src.name }}</strong>
+                {% if src.is_official %}<span style="font-size:0.7rem;color:var(--badge-info);">[공식]</span>{% endif %}
+              </td>
+              <td>{{ src.staleness_seconds }}s</td>
+              <td>{{ src.consecutive_failures }}</td>
+              <td>
+                {% if src.health_status.value == 'healthy' %}
+                  <span class="status-dot status-healthy"></span> <small>FRESH</small>
+                {% elif src.health_status.value == 'degraded' %}
+                  <span class="status-dot status-degraded"></span> <small>STALE</small>
+                {% elif src.health_status.value == 'down' %}
+                  <span class="status-dot status-unhealthy"></span> <small>DOWN</small>
+                {% else %}
+                  <small style="color:var(--text-muted);">OFF</small>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Right Column: Alert Queue Summary -->
+  <aside class="card">
+    <div class="card-header">
+      <h2 class="card-title">알림 아웃박스 현황 (Alert Outbox)</h2>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:1rem;">
+      <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
+        <div style="font-size:0.75rem;color:var(--text-muted);">Pending</div>
+        <div id="outbox-card-pending" style="font-size:1.25rem;font-weight:700;">{{ alert_summary.queue_status.pending|default(0) }}</div>
+      </div>
+      <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
+        <div style="font-size:0.75rem;color:var(--text-muted);">Processing</div>
+        <div id="outbox-card-processing" style="font-size:1.25rem;font-weight:700;">{{ alert_summary.queue_status.processing|default(0) }}</div>
+      </div>
+      <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
+        <div style="font-size:0.75rem;color:var(--text-muted);">Retry Wait</div>
+        <div id="outbox-card-retry-wait" style="font-size:1.25rem;font-weight:700;">{{ alert_summary.queue_status.retry_wait|default(0) }}</div>
+      </div>
+      <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
+        <div style="font-size:0.75rem;color:var(--text-muted);">Sent (Total)</div>
+        <div id="outbox-card-sent" style="font-size:1.25rem;font-weight:700;color:var(--color-healthy);">{{ alert_summary.queue_status.sent|default(0) }}</div>
+      </div>
+    </div>
+
+    <div id="outbox-card-dead-letter-box" style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid {% if alert_summary.queue_status.dead_letter > 0 %}var(--badge-crit){% else %}var(--border-color){% endif %};display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-size:0.75rem;color:var(--text-muted);">Dead-Letter (수동 격리)</div>
+        <div id="outbox-card-dead-letter" style="font-size:1.25rem;font-weight:700;color:{% if alert_summary.queue_status.dead_letter > 0 %}var(--badge-crit){% else %}var(--text-main){% endif %};">
+          {{ alert_summary.queue_status.dead_letter|default(0) }}
+        </div>
+      </div>
+      <span style="font-size:0.75rem;color:var(--text-muted);">조회 전용 모니터</span>
+    </div>
+  </aside>
+</div>
+
+{% set _alert_prefs = alert_preferences|default({"enabled": true, "scope": "all", "min_severity": "caution", "allowed_domains": [], "muted_keywords": [], "allow_single_source_high": false, "discord_configured": false, "discord_topics": {}, "active_channels": [], "channel_preferences": {}}) %}
+{% set _topics = _alert_prefs.discord_topics|default({}) %}
+{% set _channel_prefs = _alert_prefs.channel_preferences|default({}) %}
+<section id="alert-preferences-drawer" class="card" aria-label="운영자 알림 수신 필터 및 Discord 채널별 설정">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">🔔 운영자 알림 수신 필터 &amp; Discord 채널별 설정</h2>
+      <p style="font-size:0.78rem;color:var(--text-muted);margin-top:0.2rem;">
+        각 Discord 토픽 채널별로 알림 활성화, 최소 등급, 한반도/글로벌 범위, 위험 분야 및 제외 키워드를 개별 설정할 수 있습니다. (개별 저장 전에는 기본 공통 설정을 따릅니다.)
+      </p>
+    </div>
+    <span style="font-size:0.76rem;padding:0.2rem 0.65rem;border-radius:999px;border:1px solid var(--border-color);color:{{ '#6ee7b7' if _alert_prefs.discord_configured else '#fcd34d' }};">
+      {{ 'Discord 알림 활성화됨' if _alert_prefs.discord_configured else 'Discord 미연결 (.env ALERT_CHANNELS·WEBHOOK_URL 확인)' }}
+    </span>
+  </div>
+
+  <div id="pref-channel-pills" style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.9rem;font-size:0.76rem;">
+    <button type="button" class="pref-channel-btn active" data-channel="default" style="padding:0.28rem 0.65rem;border-radius:6px;border:1px solid #3b82f6;background:rgba(37,99,235,0.22);color:#e2e8f0;cursor:pointer;font-size:0.76rem;">
+      기본 공통 (default) · {{ '연결됨' if _topics.default else '미설정' }}
+    </button>
+    <button type="button" class="pref-channel-btn" data-channel="korea_security" style="padding:0.28rem 0.65rem;border-radius:6px;border:1px solid var(--border-color);background:var(--surface-card);color:{{ '#6ee7b7' if _topics.korea_security else '#94a3b8' }};cursor:pointer;font-size:0.76rem;">
+      한반도 안보 (korea_security) · {{ '연결됨' if _topics.korea_security else '미설정' }}
+    </button>
+    <button type="button" class="pref-channel-btn" data-channel="disaster" style="padding:0.28rem 0.65rem;border-radius:6px;border:1px solid var(--border-color);background:var(--surface-card);color:{{ '#6ee7b7' if _topics.disaster else '#94a3b8' }};cursor:pointer;font-size:0.76rem;">
+      재난·사고 (disaster) · {{ '연결됨' if _topics.disaster else '미설정' }}
+    </button>
+    <button type="button" class="pref-channel-btn" data-channel="hybrid" style="padding:0.28rem 0.65rem;border-radius:6px;border:1px solid var(--border-color);background:var(--surface-card);color:{{ '#6ee7b7' if _topics.hybrid else '#94a3b8' }};cursor:pointer;font-size:0.76rem;">
+      사이버·보건·경제 (hybrid) · {{ '연결됨' if _topics.hybrid else '미설정' }}
+    </button>
+    <button type="button" class="pref-channel-btn" data-channel="global" style="padding:0.28rem 0.65rem;border-radius:6px;border:1px solid var(--border-color);background:var(--surface-card);color:{{ '#6ee7b7' if _topics.global else '#94a3b8' }};cursor:pointer;font-size:0.76rem;">
+      글로벌 (global) · {{ '연결됨' if _topics.global else '미설정' }}
+    </button>
+  </div>
+
+  <form id="alert-preferences-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.85rem;align-items:start;">
+    <div>
+      <label for="pref-channel" style="display:block;font-size:0.75rem;color:var(--text-muted);margin-bottom:0.25rem;">설정 대상 채널</label>
+      <select id="pref-channel" style="width:100%;padding:0.4rem 0.5rem;background:var(--surface-card);color:var(--text-main);border:1px solid var(--border-color);border-radius:4px;">
+        <option value="default" selected>기본 공통 (default)</option>
+        <option value="korea_security">한반도 안보 (#한반도-안보경보)</option>
+        <option value="disaster">재난·사고 (#재난-경보)</option>
+        <option value="hybrid">사이버·보건·경제 (#사이버-보건-경제)</option>
+        <option value="global">글로벌 (#글로벌-안보)</option>
+      </select>
+      <div id="pref-channel-inherit-badge" style="font-size:0.72rem;color:#94a3b8;margin-top:0.25rem;">전체 채널 공통 기본 설정 편집 중</div>
+    </div>
+    <div>
+      <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.82rem;color:#e2e8f0;margin-bottom:0.5rem;cursor:pointer;">
+        <input type="checkbox" id="pref-enabled" {% if _alert_prefs.enabled %}checked{% endif %} />
+        이 채널 알림 발송 활성화
+      </label>
+      <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.78rem;color:#cbd5e1;cursor:pointer;" title="기본 규칙(R005)은 공식확인·다중출처만 발송합니다. 단일출처 CRITICAL/HIGH 속보도 받으려면 선택하세요.">
+        <input type="checkbox" id="pref-allow-single-high" {% if _alert_prefs.allow_single_source_high %}checked{% endif %} />
+        단일 출처 HIGH·CRITICAL 속보도 수신
+      </label>
+    </div>
+    <div>
+      <label for="pref-scope" style="display:block;font-size:0.75rem;color:var(--text-muted);margin-bottom:0.25rem;">수신 대상 범위</label>
+      <select id="pref-scope" style="width:100%;padding:0.4rem 0.5rem;background:var(--surface-card);color:var(--text-main);border:1px solid var(--border-color);border-radius:4px;">
+        <option value="korea_impact" {% if _alert_prefs.scope == 'korea_impact' %}selected{% endif %}>한반도·한국 영향만</option>
+        <option value="all" {% if _alert_prefs.scope == 'all' %}selected{% endif %}>전체 (한반도 + 글로벌)</option>
+        <option value="global" {% if _alert_prefs.scope == 'global' %}selected{% endif %}>글로벌만</option>
+      </select>
+    </div>
+    <div>
+      <label for="pref-min-severity" style="display:block;font-size:0.75rem;color:var(--text-muted);margin-bottom:0.25rem;">최소 알림 등급</label>
+      <select id="pref-min-severity" style="width:100%;padding:0.4rem 0.5rem;background:var(--surface-card);color:var(--text-main);border:1px solid var(--border-color);border-radius:4px;">
+        <option value="critical" {% if _alert_prefs.min_severity == 'critical' %}selected{% endif %}>CRITICAL (심각)만</option>
+        <option value="high" {% if _alert_prefs.min_severity == 'high' %}selected{% endif %}>HIGH (경계) 이상</option>
+        <option value="caution" {% if _alert_prefs.min_severity == 'caution' %}selected{% endif %}>CAUTION (주의) 이상</option>
+      </select>
+    </div>
+    <div>
+      <label for="pref-muted-keywords" style="display:block;font-size:0.75rem;color:var(--text-muted);margin-bottom:0.25rem;">제외(음소거) 키워드 (쉼표 구분)</label>
+      <input type="text" id="pref-muted-keywords" style="width:100%;padding:0.4rem 0.5rem;background:var(--surface-card);color:var(--text-main);border:1px solid var(--border-color);border-radius:4px;" placeholder="예: 대설주의보, 풍랑주의보, 예산안" value="{{ (_alert_prefs.muted_keywords | default([])) | join(', ') }}" />
+    </div>
+    <div style="grid-column:1 / -1;">
+      <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.35rem;">수신할 위험 분야 (아무것도 선택하지 않으면 모든 분야 수신)</div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.55rem 0.9rem;">
+        {% for dom in risk_domain_catalog|default([]) %}
+          <label style="display:inline-flex;align-items:center;gap:0.32rem;font-size:0.78rem;color:#cbd5e1;cursor:pointer;">
+            <input type="checkbox" class="pref-domain-checkbox" value="{{ dom.key }}" {% if dom.key in (_alert_prefs.allowed_domains | default([])) %}checked{% endif %} />
+            {{ dom.label }}
+          </label>
+        {% endfor %}
+      </div>
+    </div>
+    <div style="grid-column:1 / -1;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+      <button type="submit" id="pref-save-btn" style="padding:0.42rem 0.9rem;border-radius:6px;border:1px solid #3b82f6;background:#2563eb;color:#fff;font-size:0.8rem;font-weight:600;cursor:pointer;">선택 채널 설정 저장</button>
+      <span id="pref-save-status" style="font-size:0.78rem;color:var(--text-muted);"></span>
+    </div>
+  </form>
+</section>
+
+<script id="alert-channel-prefs-data" type="application/json">{{ _channel_prefs | tojson }}</script>
+<script>
+  (function initAdminAlertPreferences() {
+    const form = document.getElementById("alert-preferences-form");
+    const channelSelect = document.getElementById("pref-channel");
+    const channelBtns = Array.from(document.querySelectorAll(".pref-channel-btn"));
+    const inheritBadge = document.getElementById("pref-channel-inherit-badge");
+    const enabledEl = document.getElementById("pref-enabled");
+    const allowSingleEl = document.getElementById("pref-allow-single-high");
+    const scopeEl = document.getElementById("pref-scope");
+    const minSevEl = document.getElementById("pref-min-severity");
+    const mutedEl = document.getElementById("pref-muted-keywords");
+    const domainBoxes = Array.from(document.querySelectorAll(".pref-domain-checkbox"));
+    const saveBtn = document.getElementById("pref-save-btn");
+    const statusEl = document.getElementById("pref-save-status");
+    const prefsDataEl = document.getElementById("alert-channel-prefs-data");
+    if (!form || !channelSelect) return;
+
+    let channelPrefsMap = {};
+    try {
+      channelPrefsMap = prefsDataEl ? JSON.parse(prefsDataEl.textContent || "{}") : {};
+    } catch (e) {
+      channelPrefsMap = {};
+    }
+
+    function applyChannelToForm(channelKey) {
+      const cfg = channelPrefsMap[channelKey] || channelPrefsMap["default"] || {};
+      channelSelect.value = channelKey;
+      channelBtns.forEach((btn) => {
+        const active = btn.getAttribute("data-channel") === channelKey;
+        btn.style.borderColor = active ? "#3b82f6" : "var(--border-color)";
+        btn.style.background = active ? "rgba(37,99,235,0.22)" : "var(--surface-card)";
+      });
+      if (enabledEl) enabledEl.checked = cfg.enabled !== false;
+      if (allowSingleEl) allowSingleEl.checked = Boolean(cfg.allow_single_source_high);
+      if (scopeEl) scopeEl.value = cfg.scope || "all";
+      if (minSevEl) minSevEl.value = cfg.min_severity || "caution";
+      if (mutedEl) mutedEl.value = Array.isArray(cfg.muted_keywords) ? cfg.muted_keywords.join(", ") : "";
+      const allowed = new Set(Array.isArray(cfg.allowed_domains) ? cfg.allowed_domains : []);
+      domainBoxes.forEach((box) => {
+        box.checked = allowed.has(box.value);
+      });
+      if (inheritBadge) {
+        if (channelKey === "default") {
+          inheritBadge.textContent = "전체 채널 공통 기본 설정 편집 중";
+          inheritBadge.style.color = "#94a3b8";
+        } else if (cfg.is_custom) {
+          inheritBadge.textContent = "이 채널 전용 맞춤 설정이 적용되어 있습니다.";
+          inheritBadge.style.color = "#6ee7b7";
+        } else {
+          inheritBadge.textContent = "개별 설정 전 — 현재 기본 공통(default) 값을 상속 중";
+          inheritBadge.style.color = "#fcd34d";
+        }
+      }
+      if (statusEl) statusEl.textContent = "";
+    }
+
+    channelBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ch = btn.getAttribute("data-channel") || "default";
+        applyChannelToForm(ch);
+      });
+    });
+
+    channelSelect.addEventListener("change", () => {
+      applyChannelToForm(channelSelect.value || "default");
+    });
+
+    applyChannelToForm(channelSelect.value || "default");
+
+    form.addEventListener("submit", async (evt) => {
+      evt.preventDefault();
+      const targetChannel = channelSelect.value || "default";
+      const allowedDomains = domainBoxes
+        .filter((b) => b.checked)
+        .map((b) => b.value);
+      const mutedKeywords = (mutedEl && mutedEl.value ? mutedEl.value : "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      if (saveBtn) saveBtn.disabled = true;
+      if (statusEl) {
+        statusEl.style.color = "var(--text-muted)";
+        statusEl.textContent = "저장 중...";
+      }
+      try {
+        const resp = await fetch("/api/v1/alerts/preferences", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            channel: targetChannel,
+            enabled: Boolean(enabledEl && enabledEl.checked),
+            scope: scopeEl ? scopeEl.value : "all",
+            min_severity: minSevEl ? minSevEl.value : "caution",
+            allowed_domains: allowedDomains,
+            muted_keywords: mutedKeywords,
+            allow_single_source_high: Boolean(allowSingleEl && allowSingleEl.checked),
+          }),
+        });
+        if (!resp.ok) {
+          if (statusEl) {
+            statusEl.style.color = "#fca5a5";
+            statusEl.textContent = "저장 실패 (HTTP " + resp.status + ")";
+          }
+          return;
+        }
+        const saved = await resp.json();
+        if (saved && saved.channel_preferences) {
+          channelPrefsMap = saved.channel_preferences;
+          applyChannelToForm(targetChannel);
+        }
+        if (statusEl) {
+          statusEl.style.color = "#6ee7b7";
+          statusEl.textContent = "[" + targetChannel + "] 채널 알림 설정이 저장되었습니다. 다음 수집/발송부터 즉시 적용됩니다.";
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.style.color = "#fca5a5";
+          statusEl.textContent = "저장 중 네트워크 오류가 발생했습니다.";
+        }
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+  })();
+</script>
+{% endblock %}

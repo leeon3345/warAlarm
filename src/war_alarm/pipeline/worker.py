@@ -16,6 +16,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 import logging
 import time
+from typing import Any
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -40,6 +41,14 @@ from war_alarm.pipeline.base import (
     PermanentRecordError,
     WorkerBatchResult,
 )
+from war_alarm.pipeline.classifier import (
+    ArticleClassificationInput,
+    ArticleClassificationResult,
+    FallbackClassifierChain,
+    apply_ai_classification,
+    build_classifier_chain_from_settings,
+    should_classify_candidate,
+)
 from war_alarm.pipeline.normalizer import RecordNormalizer
 
 logger = logging.getLogger(__name__)
@@ -55,11 +64,83 @@ class RecordProcessingWorker:
         settings: Settings | None = None,
         *,
         watchdog: Any = None,
+        classifier_chain: FallbackClassifierChain | None = None,
+        metrics: Any = None,
     ) -> None:
         self._session_factory = session_factory
         self._normalizer = normalizer or RecordNormalizer()
         self._settings = settings or get_settings()
         self._watchdog = watchdog
+        self._metrics = metrics
+        if classifier_chain is not None:
+            self._classifier_chain: FallbackClassifierChain | None = classifier_chain
+        elif self._settings.llm_enabled:
+            self._classifier_chain = build_classifier_chain_from_settings(
+                self._settings,
+                metrics=metrics,
+            )
+        else:
+            self._classifier_chain = None
+
+    def _quarantine_failed_record(
+        self,
+        record_id: int,
+        exc: Exception,
+        current_time: datetime,
+    ) -> None:
+        sanitized_perm = sanitize_error_message(f"{exc.__class__.__name__}: {exc}") or "PermanentRecordError"
+        logger.warning(
+            "Permanent error normalizing record %s; quarantining as failed: %s",
+            record_id,
+            sanitized_perm,
+        )
+        try:
+            with session_scope(self._session_factory) as fail_session:
+                fail_source_record_processing(
+                    fail_session,
+                    record_id=record_id,
+                    error_message=sanitized_perm,
+                    now=current_time,
+                )
+        except Exception as fail_exc:
+            clean_fail = sanitize_error_message(f"{fail_exc.__class__.__name__}: {fail_exc}")
+            logger.error("Failed to quarantine record %s: %s", record_id, clean_fail)
+
+    def _schedule_retry_record(
+        self,
+        record_id: int,
+        exc: Exception,
+        current_time: datetime,
+        rng: Callable[[float, float], float] | None,
+    ) -> None:
+        sanitized_trans = sanitize_error_message(f"{exc.__class__.__name__}: {exc}") or "TransientError"
+        logger.error(
+            "Transient error processing record %s; scheduling backoff retry: %s",
+            record_id,
+            sanitized_trans,
+        )
+        try:
+            with session_scope(self._session_factory) as retry_session:
+                rec = retry_session.get(SourceRecord, record_id)
+                current_attempts = getattr(rec, "attempt_count", 0) if rec else 0
+                attempt_number = (current_attempts or 0) + 1
+                delay = calculate_backoff_delay(
+                    attempt=attempt_number,
+                    base_delay=self._settings.backoff_base_delay_sec,
+                    max_delay=self._settings.backoff_max_delay_sec,
+                    rng=rng,
+                )
+                next_retry = current_time + timedelta(seconds=delay)
+                retry_source_record_processing(
+                    retry_session,
+                    record_id=record_id,
+                    error_message=sanitized_trans,
+                    next_retry_at=next_retry,
+                    now=current_time,
+                )
+        except Exception as retry_exc:
+            clean_retry = sanitize_error_message(f"{retry_exc.__class__.__name__}: {retry_exc}")
+            logger.error("Failed to record retry for record %s: %s", record_id, clean_retry)
 
     def _record_heartbeat(
         self,
@@ -158,6 +239,7 @@ class RecordProcessingWorker:
 
             if not claimed_ids:
                 completion_time = ensure_utc(now, field_name="now") if now else utc_now()
+                assert completion_time is not None
                 self._record_heartbeat(completion_time, status="healthy", error_code=None)
                 return WorkerBatchResult(
                     claimed_count=0,
@@ -171,71 +253,108 @@ class RecordProcessingWorker:
             failed_count = 0
             retry_count = 0
 
-            for record_id in claimed_ids:
-                try:
-                    with session_scope(self._session_factory) as exec_session:
-                        self.process_single_record(
-                            exec_session,
-                            record_id,
+            if self._classifier_chain is None:
+                for record_id in claimed_ids:
+                    try:
+                        with session_scope(self._session_factory) as exec_session:
+                            self.process_single_record(
+                                exec_session,
+                                record_id,
+                                now=current_time,
+                            )
+                            processed_count += 1
+                    except PermanentRecordError as exc:
+                        self._quarantine_failed_record(record_id, exc, current_time)
+                        failed_count += 1
+                    except Exception as exc:
+                        self._schedule_retry_record(record_id, exc, current_time, rng)
+                        retry_count += 1
+            else:
+                # Pass 1: Short per-record read TX -> deterministic normalization
+                candidates_by_id: dict[int, NormalizedIncidentCandidate] = {}
+                for record_id in claimed_ids:
+                    try:
+                        with session_scope(self._session_factory) as read_session:
+                            rec = read_session.get(SourceRecord, record_id)
+                            if rec is None:
+                                raise ValueError(f"SourceRecord {record_id} not found")
+                            src = read_session.get(Source, rec.source_id) if rec.source_id else None
+                            candidates_by_id[record_id] = self._normalizer.normalize(
+                                rec,
+                                source=src,
+                                now=current_time,
+                            )
+                    except PermanentRecordError as exc:
+                        self._quarantine_failed_record(record_id, exc, current_time)
+                        failed_count += 1
+                    except Exception as exc:
+                        self._schedule_retry_record(record_id, exc, current_time, rng)
+                        retry_count += 1
+
+                # Pass 2: External LLM HTTP classification OUTSIDE any DB transaction
+                ai_inputs: list[ArticleClassificationInput] = []
+                for rec_id, cand in candidates_by_id.items():
+                    if not should_classify_candidate(cand):
+                        continue
+                    lead_text = (
+                        cand.summary
+                        if cand.summary
+                        else (cand.content_text if cand.content_text != cand.title else "")
+                    )
+                    pub_iso = cand.published_at.isoformat() if cand.published_at else None
+                    ai_inputs.append(
+                        ArticleClassificationInput(
+                            id=rec_id,
+                            source_id=cand.source_id,
+                            published_at=pub_iso,
+                            title=cand.title,
+                            lead=(lead_text or "")[:220],
+                        )
+                    )
+
+                ai_results: dict[int, ArticleClassificationResult] = {}
+                if ai_inputs:
+                    try:
+                        ai_results = self._classifier_chain.classify_batch(
+                            ai_inputs,
                             now=current_time,
                         )
-                        processed_count += 1
-                except PermanentRecordError as exc:
-                    sanitized_perm = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
-                    logger.warning(
-                        "Permanent error normalizing record %s; quarantining as failed: %s",
-                        record_id,
-                        sanitized_perm,
-                    )
+                    except Exception as exc:
+                        clean_llm_err = sanitize_error_message(
+                            f"{exc.__class__.__name__}: {exc}"
+                        )
+                        logger.warning(
+                            "LLM batch classification failed open; using deterministic rules: %s",
+                            clean_llm_err,
+                        )
+                        ai_results = {}
+
+                # Pass 3: Apply AI overlay and commit each record in its own isolated TX
+                for rec_id, cand in candidates_by_id.items():
+                    final_cand = cand
+                    ai_res = ai_results.get(rec_id)
+                    if ai_res is not None:
+                        final_cand = apply_ai_classification(
+                            cand,
+                            ai_res,
+                            max_article_age_hours=self._settings.max_article_age_hours,
+                        )
                     try:
-                        with session_scope(self._session_factory) as fail_session:
-                            fail_source_record_processing(
-                                fail_session,
-                                record_id=record_id,
-                                error_message=sanitized_perm,
+                        with session_scope(self._session_factory) as exec_session:
+                            complete_source_record_processing(
+                                exec_session,
+                                record_id=rec_id,
+                                candidate=final_cand,
                                 now=current_time,
                             )
-                    except Exception as fail_exc:
-                        clean_fail = sanitize_error_message(
-                            f"{fail_exc.__class__.__name__}: {fail_exc}"
-                        )
-                        logger.error("Failed to quarantine record %s: %s", record_id, clean_fail)
-                    failed_count += 1
-                except Exception as exc:
-                    sanitized_trans = sanitize_error_message(f"{exc.__class__.__name__}: {exc}")
-                    logger.error(
-                        "Transient error processing record %s; scheduling backoff retry: %s",
-                        record_id,
-                        sanitized_trans,
-                    )
-                    try:
-                        with session_scope(self._session_factory) as retry_session:
-                            rec = retry_session.get(SourceRecord, record_id)
-                            current_attempts = getattr(rec, "attempt_count", 0) if rec else 0
-                            attempt_number = (current_attempts or 0) + 1
-                            delay = calculate_backoff_delay(
-                                attempt=attempt_number,
-                                base_delay=self._settings.backoff_base_delay_sec,
-                                max_delay=self._settings.backoff_max_delay_sec,
-                                rng=rng,
-                            )
-                            next_retry = current_time + timedelta(seconds=delay)
-                            retry_source_record_processing(
-                                retry_session,
-                                record_id=record_id,
-                                error_message=sanitized_trans,
-                                next_retry_at=next_retry,
-                                now=current_time,
-                            )
-                    except Exception as retry_exc:
-                        clean_retry = sanitize_error_message(
-                            f"{retry_exc.__class__.__name__}: {retry_exc}"
-                        )
-                        logger.error("Failed to record retry for record %s: %s", record_id, clean_retry)
-                    retry_count += 1
+                            processed_count += 1
+                    except Exception as exc:
+                        self._schedule_retry_record(rec_id, exc, current_time, rng)
+                        retry_count += 1
 
             duration_ms = max(0, int((time.perf_counter() - t_start) * 1000))
             completion_time = ensure_utc(now, field_name="now") if now else utc_now()
+            assert completion_time is not None
             self._record_heartbeat(completion_time, status="healthy", error_code=None)
 
             return WorkerBatchResult(
@@ -248,6 +367,7 @@ class RecordProcessingWorker:
 
         except Exception as unhandled_exc:
             completion_time = ensure_utc(now, field_name="now") if now else utc_now()
+            assert completion_time is not None
             self._record_heartbeat(
                 completion_time,
                 status="error",

@@ -59,9 +59,9 @@ def _make_record(title: str, body: str | None = None, source_id: str = "us-osan-
 def test_seed_default_sources_idempotent_and_immediately_claimable(
     sqlite_session_factory: sessionmaker[Session],
 ) -> None:
-    assert len(DEFAULT_OSINT_SOURCES) == 10
+    assert len(DEFAULT_OSINT_SOURCES) == 30
     expected_ids = [spec["id"] for spec in DEFAULT_OSINT_SOURCES]
-    assert len(set(expected_ids)) == 10
+    assert len(set(expected_ids)) == 30
 
     with session_scope(sqlite_session_factory) as session:
         first = seed_default_sources(session)
@@ -72,8 +72,8 @@ def test_seed_default_sources_idempotent_and_immediately_claimable(
     assert second == expected_ids
 
     with session_scope(sqlite_session_factory) as session:
-        assert session.scalar(select(func.count()).select_from(Source)) == 10
-        assert session.scalar(select(func.count()).select_from(SourceState)) == 10
+        assert session.scalar(select(func.count()).select_from(Source)) == 30
+        assert session.scalar(select(func.count()).select_from(SourceState)) == 30
 
         for spec in DEFAULT_OSINT_SOURCES:
             src = session.get(Source, spec["id"])
@@ -89,9 +89,13 @@ def test_seed_default_sources_idempotent_and_immediately_claimable(
 
         assert session.get(Source, "us-osan-ab-news-rss").default_region == "경기"  # type: ignore[union-attr]
 
-        # T13 보정 3: 상류가 404/서비스 종료로 폐기된 피드는 행을 남기고 비활성 상태로 시드된다.
+        # T13 보정 3: 상류가 404/서비스 종료/WAF 차단으로 폐기된 피드는 행을 남기고 비활성 상태로 시드된다.
         retired_ids = {spec["id"] for spec in DEFAULT_OSINT_SOURCES if spec["is_enabled"] is False}
-        assert retired_ids == {"us-osan-ab-news-rss", "kr-korea-policy-briefing-rss"}
+        assert retired_ids == {
+            "us-osan-ab-news-rss",
+            "kr-korea-policy-briefing-rss",
+            "intl-wef-agenda-rss",
+        }
 
     # Every seeded source is reachable through the Source ⋈ SourceState INNER JOIN claim path
     scheduler = CollectionScheduler(session_factory=sqlite_session_factory)
@@ -178,8 +182,8 @@ def test_worker_cli_seed_only_seeds_and_exits_without_running_worker(
     assert worker_module.main(["--seed-only"]) == 0
 
     with session_scope(sqlite_session_factory) as session:
-        assert session.scalar(select(func.count()).select_from(Source)) == 10
-        assert session.scalar(select(func.count()).select_from(SourceState)) == 10
+        assert session.scalar(select(func.count()).select_from(Source)) == 30
+        assert session.scalar(select(func.count()).select_from(SourceState)) == 30
 
 
 # 2. English USFK base articles: region mapping and real-world vs. exercise severity

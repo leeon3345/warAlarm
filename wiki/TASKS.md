@@ -1,6 +1,6 @@
 # WAR-ALARM Task 목록 (TASKS)
 
-- 최종 갱신: 2026-11-15 (Task N1-a 대안 A 위험 수용 근거 확정 · Task N1-b 버킷/자격 증명 준비 전 `.tflock` 검증 보류 반영)
+- 최종 갱신: 2026-11-20 (`T14-5` 오탐률 전/후 실측·`REPORT.md` 우선순위·트레이드오프·`ai-log.md`·`OPERATIONS.md` 마감 완료)
 - 상태 표준: `wiki/PROJECT_GUIDELINE.md` 제13.2절 (`PROPOSED` / `APPROVED` / `IN_PROGRESS` / `BLOCKED` / `REVIEW_REQUIRED` / `DONE` / `DEFERRED`)
 
 > [!NOTE]
@@ -29,6 +29,12 @@
 | N1-a | NCP KVM `g3`+`CB1` At-Rest 비암호화 수용 결정 | DONE | NCP 확장 | `wiki/OPERATIONS.md` §6.2 (공개 스크랩 데이터 전제 대안 A 수용, RHV/LUKS 현 단계 미진행, 비공개·민감·개인정보 추가 또는 암호화 요구 시 보류·재검토) | `tests/test_deployment_and_governance.py` | — (정책 결정) |
 | N1-b | NCP Object Storage 원격 상태 잠금(`.tflock`) 검증 | DEFERRED | N1-a | `terraform/backend.hcl.example`(가이드 보강) | (버킷·자격 증명 준비 전 미진행; 준비 후 첫 `terraform apply` 전에 실행 완료) | — (클라우드 환경 준비 전) |
 | N2~N3 | `terraform plan/apply` 재현성 검증 및 3-VM 기동 | PROPOSED | N1-b | `terraform/`, `deploy/ncp/*` (`terraform apply` 미실행 상태 유지) | (N1-b 통과 후 세션 2 진행) | — |
+| T14-0 | LLM 분류기 설정·시크릿 마스킹·프록시·거버넌스 기반 | DONE | T13 | `config.py`, `notifier/base.py`, `.env.example`, `deploy/.env.example`, `deploy/ncp/web02-data/.env.example`, `tinyproxy/allowlist.txt`, `THIRD_PARTY.md`, `wiki/DECISIONS.md` (`ADR-0006`) | `tests/test_llm_config_and_security.py`, `tests/test_deployment_and_governance.py`, `tests/test_ncp_infra_and_deploy.py` | — (정적·단위) |
+| T14-1 | 규칙 기반 오탐 안전망 및 `location_role` 지도 게이트 활성화 | DONE | T14-0 | `pipeline/normalizer.py`, `pipeline/base.py`, `pipeline/clustering.py`, `engine/rules.py`, `db/repositories.py`, `web/router.py` | `tests/test_false_positive_safety_net.py`, 오프라인 전체 회귀 및 `run_local_mock.py --smoke` | — |
+| T14-2 | `httpx` 직접 호출 Gemini 배치 분류기 및 워커 통합 | DONE | T14-1 | `pipeline/classifier/{base,cache,gemini,overlay,chain}.py`, `pipeline/worker.py`, `worker.py`, `api/metrics.py` | `tests/test_llm_classifier_pipeline.py`, 오프라인 전체 회귀 및 `run_local_mock.py --smoke` | — |
+| T14-3 | 4대 분야·글로벌/한반도 판정 통합 및 대시보드/CLI 반영 | DONE | T14-2 | `engine/evaluator.py`, `db/repositories.py`, `api/schemas/incidents.py`, `web/router.py`, `web/templates/`, `cli.py` | `tests/test_t14_3_domain_evaluator_and_ui.py`, `scripts/verify_all.py` (5-gate PASS) | — |
+| T14-4 | 글로벌 4대 분야(전쟁·질병·사이버·금융) 무료 피드 및 좌표 확장 | DONE | T14-3 | `collector/seed.py`, `domain/coordinates.py`, `tinyproxy/allowlist.txt`, `pipeline/normalizer.py`, `dashboard.html` | `tests/test_t14_4_global_feeds_and_coordinates.py`, `run_local_mock.py --smoke` | — |
+| T14-5 | AI 활용·오탐 개선 측정 및 `REPORT.md` / `ai-log.md` 실증 마감 | DONE | T14-4 | `scripts/measure_t14_false_positive_reduction.py`, `docs/REPORT.md`, `ai-log.md`, `wiki/OPERATIONS.md` | `tests/test_t14_5_benchmark_and_governance_docs.py`, `scripts/verify_all.py` (5-gate PASS) | — |
 
 ## 2. Task 보고서
 

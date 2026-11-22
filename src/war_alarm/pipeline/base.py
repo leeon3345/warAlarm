@@ -19,6 +19,17 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from war_alarm.domain.keys import ensure_utc, utc_now
 
+LocationRole = Literal["occurred_at", "targeted", "affected", "mentioned", "none"]
+RiskDomain = Literal[
+    "war_geopolitics",
+    "finance_macro",
+    "cyber_security",
+    "disease_health",
+    "disaster_safety",
+    "irrelevant",
+]
+TheaterScope = Literal["korea_peninsula", "global", "both"]
+
 
 class NormalizedIncidentCandidate(BaseModel):
     """Standard DTO passed from T04 normalization pipeline to T05 Incident Linking and Rule Engine.
@@ -45,19 +56,35 @@ class NormalizedIncidentCandidate(BaseModel):
     primary_region: str | None = Field(default=None, max_length=128, description="Primary detected geographic region")
     regions: list[str] = Field(default_factory=list, description="All detected geographic regions")
     dateline_location: str | None = Field(default=None, max_length=128, description="Extracted press dateline location (excluded from crisis map marking)")
-    report_kind: Literal["event", "reaction", "analysis"] = Field(
+    location_role: LocationRole | None = Field(
+        default=None,
+        description="Geographic role of primary_region ('occurred_at'/'targeted'/'affected' vs 'mentioned'/'none', C-stage / T14-1)",
+    )
+    report_kind: Literal["event", "reaction", "analysis", "other"] = Field(
         default="event",
-        description="Article reporting kind ('event' occurrence vs 'reaction' commentary vs 'analysis' outlook, B'-5)",
+        description="Article reporting kind ('event' occurrence vs 'reaction' commentary vs 'analysis' outlook vs 'other', B'-5 / T14-1)",
     )
     is_digest: bool = Field(
         default=False,
         description="Whether this article is a multi-topic news digest/headline roundup (B'-3)",
     )
+    risk_domain: RiskDomain | None = Field(
+        default=None,
+        description="4-domain risk classification ('war_geopolitics', 'finance_macro', 'cyber_security', 'disease_health', 'irrelevant', T14)",
+    )
+    theater: TheaterScope | None = Field(
+        default=None,
+        description="Geographic theater scope ('korea_peninsula', 'global', 'both', T14)",
+    )
+    ai_classification: dict[str, Any] | None = Field(
+        default=None,
+        description="Structured AI classifier audit payload when LLM gate ran (T14)",
+    )
     map_eligible: bool = Field(default=False, description="Whether this candidate passes the crisis map marking gate (B-3)")
     map_exclusion_reason: str | None = Field(
         default=None,
         max_length=64,
-        description="Exclusion reason when map_eligible is False ('digest_article', 'non_security_type', 'non_event_report', 'location_unknown', 'mentioned_only')",
+        description="Exclusion reason when map_eligible is False ('digest_article', 'non_security_type', 'non_event_report', 'location_unknown', 'mentioned_only', 'historical_event', 'non_security_lifestyle', 'ai_excluded_historical', 'ai_excluded_non_risk')",
     )
     keywords: list[str] = Field(default_factory=list, description="Extracted crisis keywords")
     normalized_at: datetime = Field(default_factory=utc_now, description="UTC timestamp when normalization occurred")
@@ -71,14 +98,21 @@ class NormalizedIncidentCandidate(BaseModel):
             inc_type = str(data.get("incident_type") or "general_alert")
             primary_reg = data.get("primary_region")
             dateline_loc = data.get("dateline_location")
+            location_role = data.get("location_role")
             rep_kind = str(data.get("report_kind") or "event")
             digest_flag = bool(data.get("is_digest") or False)
+            ai_cls = data.get("ai_classification")
+            ai_exclude_reason: str | None = None
+            if isinstance(ai_cls, dict) and ai_cls.get("is_active_risk") is False:
+                ai_exclude_reason = str(ai_cls.get("exclude_reason") or "non_risk")
             eligible, reason = evaluate_map_eligibility(
                 incident_type=inc_type,
                 primary_region=primary_reg,
                 dateline_location=dateline_loc,
+                location_role=location_role,
                 report_kind=rep_kind,
                 is_digest=digest_flag,
+                ai_exclude_reason=ai_exclude_reason,
                 check_age_gate=False,
             )
             data = dict(data)

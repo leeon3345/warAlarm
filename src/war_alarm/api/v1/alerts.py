@@ -6,16 +6,29 @@ import logging
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from war_alarm.api.deps import get_readonly_db_session
+from war_alarm.api.deps import (
+    get_app_settings,
+    get_readonly_db_session,
+    get_writable_db_session,
+)
 from war_alarm.api.schemas.alerts import (
     AlertDeliveryItemResponse,
     AlertOutboxItemResponse,
     AlertStatusSummaryResponse,
+    NotificationChannelPreferenceItem,
+    NotificationPreferenceChannel,
+    NotificationPreferencesResponse,
+    NotificationPreferencesUpdateRequest,
 )
+from war_alarm.config import Settings
 from war_alarm.db.repositories import (
     get_alert_outbox_summary,
+    get_all_notification_preferences,
+    get_notification_preferences,
     list_alert_deliveries_records,
     list_alert_outbox_records,
+    normalize_preference_channel,
+    upsert_notification_preferences,
 )
 from war_alarm.domain.enums import AlertDeliveryResult, AlertOutboxStatus
 
@@ -83,3 +96,79 @@ def list_deliveries(
         offset=offset,
     )
     return [AlertDeliveryItemResponse(**it) for it in items]
+
+
+def _build_discord_status(settings: Settings) -> tuple[bool, dict[str, bool]]:
+    topics = {
+        "default": settings.discord_webhook_url is not None,
+        "korea_security": getattr(settings, "discord_korea_security_webhook_url", None) is not None,
+        "disaster": getattr(settings, "discord_disaster_webhook_url", None) is not None,
+        "hybrid": getattr(settings, "discord_hybrid_webhook_url", None) is not None,
+        "global": getattr(settings, "discord_global_webhook_url", None) is not None,
+    }
+    configured = any(topics.values()) and ("discord" in settings.alert_channels)
+    return configured, topics
+
+
+def _build_preferences_response(
+    session: Session,
+    settings: Settings,
+    *,
+    channel: str,
+) -> NotificationPreferencesResponse:
+    norm_channel = normalize_preference_channel(channel)
+    prefs = get_notification_preferences(session, channel_id=norm_channel)
+    all_prefs = get_all_notification_preferences(session)
+    discord_ok, topics = _build_discord_status(settings)
+    channel_models = {
+        ch: NotificationChannelPreferenceItem(**vals)
+        for ch, vals in all_prefs.items()
+    }
+    return NotificationPreferencesResponse(
+        **prefs,
+        discord_configured=discord_ok,
+        discord_topics=topics,
+        active_channels=list(settings.alert_channels),
+        channel_preferences=channel_models,
+    )
+
+
+@router.get(
+    "/preferences",
+    response_model=NotificationPreferencesResponse,
+    summary="Retrieve outbound notification filter preferences (Discord/channels)",
+)
+def read_notification_preferences(
+    channel: NotificationPreferenceChannel = Query(
+        "default",
+        description="Channel preference slot ('default', 'korea_security', 'disaster', 'hybrid', 'global')",
+    ),
+    session: Session = Depends(get_readonly_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> NotificationPreferencesResponse:
+    """Return current notification filter preferences and per-channel configurations."""
+    return _build_preferences_response(session, settings, channel=channel)
+
+
+@router.put(
+    "/preferences",
+    response_model=NotificationPreferencesResponse,
+    summary="Update outbound notification filter preferences (Discord/channels)",
+)
+def update_notification_preferences(
+    body: NotificationPreferencesUpdateRequest,
+    session: Session = Depends(get_writable_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> NotificationPreferencesResponse:
+    """Persist operator outbound alert filter preferences for the selected channel."""
+    upsert_notification_preferences(
+        session,
+        channel_id=body.channel,
+        enabled=body.enabled,
+        scope=body.scope,
+        min_severity=body.min_severity,
+        allowed_domains=body.allowed_domains,
+        muted_keywords=body.muted_keywords,
+        allow_single_source_high=body.allow_single_source_high,
+    )
+    return _build_preferences_response(session, settings, channel=body.channel)

@@ -36,12 +36,14 @@ def _unwrap_secret(value: SecretStr | str | None) -> str | None:
 def build_map_incidents_cache_key(
     *,
     days: int,
+    hours: int | None = None,
     severities: Iterable[SeverityLevel | str],
     include_resolved: bool,
+    scope: str | None = None,
 ) -> str:
-    """Build normalized L2 cache key encoding all 3 query parameters.
+    """Build normalized L2 cache key encoding query parameters.
 
-    Format: ``map:v1:d{days}:sev{sorted_csv}:res{0|1}``
+    Format: ``map:v1:d{days}[:h{hours}]:sev{sorted_csv}:res{0|1}`` (or with ``:scope={scope}`` when scoped).
     """
     normalized_sevs = sorted(
         {
@@ -52,7 +54,12 @@ def build_map_incidents_cache_key(
     )
     sev_csv = ",".join(normalized_sevs)
     res_flag = 1 if include_resolved else 0
-    return f"map:v1:d{int(days)}:sev{sev_csv}:res{res_flag}"
+    win_part = f"h{int(hours)}" if hours is not None else f"d{int(days)}"
+    base_key = f"map:v1:{win_part}:sev{sev_csv}:res{res_flag}"
+    clean_scope = scope.strip().lower() if scope else ""
+    if clean_scope and clean_scope != "all":
+        return f"{base_key}:scope={clean_scope}"
+    return base_key
 
 
 class InMemoryRedisClient:

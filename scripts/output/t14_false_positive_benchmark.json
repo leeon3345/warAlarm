@@ -1,0 +1,587 @@
+{
+  "generated_at_utc": "2026-11-20T14:24:27.463582+00:00",
+  "total_benchmark_cases": 16,
+  "llm_batch_invoked_count": 14,
+  "deterministic_hard_skip_count": 2,
+  "modes": {
+    "pre_t14_baseline": {
+      "false_positive_trap_total": 6,
+      "false_positive_map_count": 4,
+      "false_positive_map_rate_pct": 66.7,
+      "false_positive_map_case_ids": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "false_alarm_total_count": 5,
+      "false_alarm_total_rate_pct": 83.3,
+      "false_alarm_case_ids": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "true_positive_crisis_total": 6,
+      "true_positive_map_and_region_hits": 6,
+      "true_positive_recall_pct": 100.0,
+      "expanded_domain_total": 4,
+      "expanded_domain_hits": 4,
+      "expanded_domain_accuracy_pct": 100.0,
+      "per_case": [
+        {
+          "case_id": 1,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "평양",
+          "severity": "high",
+          "alert_or_review_triggered": true,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 2,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "원산",
+          "severity": "critical",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 3,
+          "map_eligible": false,
+          "exclusion_reason": "non_event_report",
+          "region": null,
+          "severity": "critical",
+          "alert_or_review_triggered": true,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 4,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "평택",
+          "severity": "caution",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 5,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "평양",
+          "severity": "high",
+          "alert_or_review_triggered": true,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 6,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "info",
+          "alert_or_review_triggered": false,
+          "risk_domain": "irrelevant"
+        },
+        {
+          "case_id": 7,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "순안",
+          "severity": "critical",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 8,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "연평도",
+          "severity": "critical",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 9,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "오산 공군기지",
+          "severity": "critical",
+          "alert_or_review_triggered": true,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 10,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "강화도",
+          "severity": "caution",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 11,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "호르무즈 해협",
+          "severity": "critical",
+          "alert_or_review_triggered": true,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 12,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "대만해협",
+          "severity": "caution",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 13,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "info",
+          "alert_or_review_triggered": false,
+          "risk_domain": "cyber_security"
+        },
+        {
+          "case_id": 14,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "caution",
+          "alert_or_review_triggered": false,
+          "risk_domain": "cyber_security"
+        },
+        {
+          "case_id": 15,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "info",
+          "alert_or_review_triggered": false,
+          "risk_domain": "disease_health"
+        },
+        {
+          "case_id": 16,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "caution",
+          "alert_or_review_triggered": false,
+          "risk_domain": "finance_macro"
+        }
+      ]
+    },
+    "t14_deterministic": {
+      "false_positive_trap_total": 6,
+      "false_positive_map_count": 1,
+      "false_positive_map_rate_pct": 16.7,
+      "false_positive_map_case_ids": [
+        5
+      ],
+      "false_alarm_total_count": 3,
+      "false_alarm_total_rate_pct": 50.0,
+      "false_alarm_case_ids": [
+        3,
+        4,
+        5
+      ],
+      "true_positive_crisis_total": 6,
+      "true_positive_map_and_region_hits": 6,
+      "true_positive_recall_pct": 100.0,
+      "expanded_domain_total": 4,
+      "expanded_domain_hits": 4,
+      "expanded_domain_accuracy_pct": 100.0,
+      "per_case": [
+        {
+          "case_id": 1,
+          "map_eligible": false,
+          "exclusion_reason": "historical_event",
+          "region": null,
+          "severity": "info",
+          "action": "log_only",
+          "rule_id": "NON_RISK_EXCLUDED",
+          "alert_or_review_triggered": false,
+          "risk_domain": "irrelevant"
+        },
+        {
+          "case_id": 2,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_lifestyle",
+          "region": null,
+          "severity": "info",
+          "action": "log_only",
+          "rule_id": "NON_RISK_EXCLUDED",
+          "alert_or_review_triggered": false,
+          "risk_domain": "irrelevant"
+        },
+        {
+          "case_id": 3,
+          "map_eligible": false,
+          "exclusion_reason": "non_event_report",
+          "region": null,
+          "severity": "critical",
+          "action": "operator_review",
+          "rule_id": "R008",
+          "alert_or_review_triggered": true,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 4,
+          "map_eligible": false,
+          "exclusion_reason": "mentioned_only",
+          "region": null,
+          "severity": "caution",
+          "action": "log_only",
+          "rule_id": "R000",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 5,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "평양",
+          "severity": "high",
+          "action": "standard_alert",
+          "rule_id": "R003",
+          "alert_or_review_triggered": true,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 6,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "info",
+          "action": "log_only",
+          "rule_id": "R000",
+          "alert_or_review_triggered": false,
+          "risk_domain": "finance_macro"
+        },
+        {
+          "case_id": 7,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "순안",
+          "severity": "critical",
+          "action": "log_only",
+          "rule_id": "R005",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 8,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "연평도",
+          "severity": "critical",
+          "action": "log_only",
+          "rule_id": "R005",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 9,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "오산 공군기지",
+          "severity": "critical",
+          "action": "urgent_alert",
+          "rule_id": "R001",
+          "alert_or_review_triggered": true,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 10,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "강화도",
+          "severity": "caution",
+          "action": "log_only",
+          "rule_id": "R000",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 11,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "호르무즈 해협",
+          "severity": "critical",
+          "action": "urgent_alert",
+          "rule_id": "R001",
+          "alert_or_review_triggered": true,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 12,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "대만해협",
+          "severity": "caution",
+          "action": "log_only",
+          "rule_id": "R000",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 13,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "info",
+          "action": "log_only",
+          "rule_id": "R000",
+          "alert_or_review_triggered": false,
+          "risk_domain": "cyber_security"
+        },
+        {
+          "case_id": 14,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "caution",
+          "action": "log_only",
+          "rule_id": "R000",
+          "alert_or_review_triggered": false,
+          "risk_domain": "cyber_security"
+        },
+        {
+          "case_id": 15,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "info",
+          "action": "log_only",
+          "rule_id": "R000",
+          "alert_or_review_triggered": false,
+          "risk_domain": "disease_health"
+        },
+        {
+          "case_id": 16,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "caution",
+          "action": "standard_alert",
+          "rule_id": "R003",
+          "alert_or_review_triggered": true,
+          "risk_domain": "finance_macro"
+        }
+      ]
+    },
+    "t14_hybrid_gemini": {
+      "false_positive_trap_total": 6,
+      "false_positive_map_count": 0,
+      "false_positive_map_rate_pct": 0.0,
+      "false_positive_map_case_ids": [],
+      "false_alarm_total_count": 0,
+      "false_alarm_total_rate_pct": 0.0,
+      "false_alarm_case_ids": [],
+      "true_positive_crisis_total": 6,
+      "true_positive_map_and_region_hits": 6,
+      "true_positive_recall_pct": 100.0,
+      "expanded_domain_total": 4,
+      "expanded_domain_hits": 4,
+      "expanded_domain_accuracy_pct": 100.0,
+      "per_case": [
+        {
+          "case_id": 1,
+          "map_eligible": false,
+          "exclusion_reason": "historical_event",
+          "region": null,
+          "severity": "info",
+          "action": "log_only",
+          "rule_id": "NON_RISK_EXCLUDED",
+          "alert_or_review_triggered": false,
+          "risk_domain": "irrelevant"
+        },
+        {
+          "case_id": 2,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_lifestyle",
+          "region": null,
+          "severity": "info",
+          "action": "log_only",
+          "rule_id": "NON_RISK_EXCLUDED",
+          "alert_or_review_triggered": false,
+          "risk_domain": "irrelevant"
+        },
+        {
+          "case_id": 3,
+          "map_eligible": false,
+          "exclusion_reason": "ai_excluded_non_risk",
+          "region": null,
+          "severity": "info",
+          "action": "log_only",
+          "rule_id": "AI_NON_RISK_EXCLUDED",
+          "alert_or_review_triggered": false,
+          "risk_domain": "irrelevant"
+        },
+        {
+          "case_id": 4,
+          "map_eligible": false,
+          "exclusion_reason": "ai_excluded_non_risk",
+          "region": null,
+          "severity": "info",
+          "action": "log_only",
+          "rule_id": "AI_NON_RISK_EXCLUDED",
+          "alert_or_review_triggered": false,
+          "risk_domain": "irrelevant"
+        },
+        {
+          "case_id": 5,
+          "map_eligible": false,
+          "exclusion_reason": "ai_excluded_historical",
+          "region": null,
+          "severity": "info",
+          "action": "log_only",
+          "rule_id": "AI_NON_RISK_EXCLUDED",
+          "alert_or_review_triggered": false,
+          "risk_domain": "irrelevant"
+        },
+        {
+          "case_id": 6,
+          "map_eligible": false,
+          "exclusion_reason": "ai_excluded_non_risk",
+          "region": null,
+          "severity": "info",
+          "action": "log_only",
+          "rule_id": "AI_NON_RISK_EXCLUDED",
+          "alert_or_review_triggered": false,
+          "risk_domain": "irrelevant"
+        },
+        {
+          "case_id": 7,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "순안",
+          "severity": "critical",
+          "action": "log_only",
+          "rule_id": "R005",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 8,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "연평도",
+          "severity": "critical",
+          "action": "log_only",
+          "rule_id": "R005",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 9,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "오산 공군기지",
+          "severity": "critical",
+          "action": "urgent_alert",
+          "rule_id": "R001",
+          "alert_or_review_triggered": true,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 10,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "강화도",
+          "severity": "caution",
+          "action": "log_only",
+          "rule_id": "R000",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 11,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "호르무즈 해협",
+          "severity": "critical",
+          "action": "urgent_alert",
+          "rule_id": "R001",
+          "alert_or_review_triggered": true,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 12,
+          "map_eligible": true,
+          "exclusion_reason": null,
+          "region": "대만해협",
+          "severity": "caution",
+          "action": "log_only",
+          "rule_id": "R000",
+          "alert_or_review_triggered": false,
+          "risk_domain": "war_geopolitics"
+        },
+        {
+          "case_id": 13,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "high",
+          "action": "standard_alert",
+          "rule_id": "R003",
+          "alert_or_review_triggered": true,
+          "risk_domain": "cyber_security"
+        },
+        {
+          "case_id": 14,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "high",
+          "action": "log_only",
+          "rule_id": "R005",
+          "alert_or_review_triggered": false,
+          "risk_domain": "cyber_security"
+        },
+        {
+          "case_id": 15,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "caution",
+          "action": "standard_alert",
+          "rule_id": "R003",
+          "alert_or_review_triggered": true,
+          "risk_domain": "disease_health"
+        },
+        {
+          "case_id": 16,
+          "map_eligible": false,
+          "exclusion_reason": "non_security_type",
+          "region": null,
+          "severity": "high",
+          "action": "standard_alert",
+          "rule_id": "R003",
+          "alert_or_review_triggered": true,
+          "risk_domain": "finance_macro"
+        }
+      ]
+    }
+  },
+  "yonhap_83_corpus": {
+    "available": true,
+    "total_articles": 83,
+    "pre_t14_map_eligible_count": 5,
+    "t14_deterministic_map_eligible_count": 5,
+    "additional_screened_out_count": 0,
+    "t14_exclusion_breakdown": {
+      "digest_article": 3,
+      "historical_event": 1,
+      "location_unknown": 7,
+      "non_event_report": 4,
+      "non_security_lifestyle": 2,
+      "non_security_type": 61
+    }
+  }
+}

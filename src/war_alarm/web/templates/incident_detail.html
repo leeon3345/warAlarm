@@ -23,6 +23,8 @@
         <span class="badge badge-high">HIGH</span>
       {% elif incident.severity.value == 'caution' %}
         <span class="badge badge-caut">CAUTION</span>
+      {% elif incident.severity.value == 'low' %}
+        <span class="badge badge-low">LOW</span>
       {% else %}
         <span class="badge badge-info">INFO</span>
       {% endif %}
@@ -98,6 +100,60 @@
       </div>
     </div>
   {% endif %}
+
+  {% if ai_meta %}
+    <div id="incident-ai-audit-card" style="background:rgba(15,23,42,0.68);border:1px solid var(--border-color);border-radius:6px;padding:0.85rem 1rem;margin-top:0.85rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem;">
+        <h3 style="font-size:0.82rem;color:var(--text-muted);text-transform:uppercase;">AI 의미 분류 및 위험 영향 근거 (T14)</h3>
+        <span style="font-size:0.72rem;color:var(--text-muted);">정보 제공 전용 · 투자/종목 추천 아님</span>
+      </div>
+      {% if ai_meta.ai_evaluated %}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:0.65rem;font-size:0.84rem;color:var(--text-main);margin-bottom:0.55rem;">
+          <div>
+            <span style="color:var(--text-muted);">분류 모델:</span>
+            <strong>{{ ai_meta.provider or 'llm' }} / {{ ai_meta.model or 'unknown' }}</strong>
+            <span style="font-size:0.74rem;color:var(--text-muted);">({{ ai_meta.prompt_version or 'v1' }}{% if ai_meta.cached %} · 캐시{% endif %})</span>
+          </div>
+          <div>
+            <span style="color:var(--text-muted);">활성 위험 판정:</span>
+            {% if ai_meta.is_active_risk %}
+              <span class="badge badge-multi">활성 위험 사건</span>
+            {% else %}
+              <span class="badge badge-unverified">제외: {{ ai_meta.exclude_reason_label }}</span>
+            {% endif %}
+          </div>
+          <div>
+            <span style="color:var(--text-muted);">위험 분야:</span>
+            <strong>{{ ai_meta.risk_domain_label }}</strong>
+          </div>
+          <div>
+            <span style="color:var(--text-muted);">전구 범위:</span>
+            <strong>{{ ai_meta.theater_label }}</strong>
+          </div>
+          <div>
+            <span style="color:var(--text-muted);">위치 역할:</span>
+            <strong>{{ ai_meta.location_role_label }}</strong>
+          </div>
+          <div>
+            <span style="color:var(--text-muted);">거시·시장 연관도:</span>
+            <strong>{{ ai_meta.market_relevance_label }}</strong>
+            {% if ai_meta.affected_sectors %}
+              <span style="font-size:0.76rem;color:var(--text-muted);">({{ ai_meta.affected_sectors|join(', ') }})</span>
+            {% endif %}
+          </div>
+        </div>
+        {% if ai_meta.reason_ko %}
+          <div style="font-size:0.85rem;color:#e2e8f0;background:rgba(0,0,0,0.22);padding:0.55rem 0.7rem;border-radius:4px;">
+            <strong>AI 분류 근거:</strong> {{ ai_meta.reason_ko }}
+          </div>
+        {% endif %}
+      {% else %}
+        <p style="font-size:0.82rem;color:var(--text-muted);margin:0;">
+          AI 의미 분류 미적용 — 결정론적 규칙 기반 판정 (권역·전구: {{ ai_meta.theater_label }})
+        </p>
+      {% endif %}
+    </div>
+  {% endif %}
 </div>
 
 <div class="grid-dashboard">
@@ -121,8 +177,9 @@
               <span style="font-size:0.75rem;color:var(--text-muted);">{{ prov.observed_at }}</span>
             </div>
             <div style="font-size:0.9rem;margin-bottom:0.4rem;color:#e2e8f0;">
-              {% if prov.url and (prov.url.startswith('http://') or prov.url.startswith('https://')) %}
-                <a href="{{ prov.url }}" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:none;">
+              {% set _prov_url = (prov.url or '') | trim %}
+              {% if _prov_url and (_prov_url.startswith('http://') or _prov_url.startswith('https://')) and '@' not in _prov_url.split('/', 3)[2] %}
+                <a href="{{ _prov_url }}" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:none;">
                   {{ prov.original_title }} ↗
                 </a>
               {% else %}

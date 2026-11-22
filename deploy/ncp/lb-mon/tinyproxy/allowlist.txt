@@ -32,3 +32,42 @@
 (^|\.)pkg\.dev$
 (^|\.)pypi\.org$
 ^files\.pythonhosted\.org$
+
+# LLM Classification API (Gemini REST Direct Call, T14)
+^generativelanguage\.googleapis\.com$
+
+# Global 4-Domain Official Feeds (T14-4)
+^www\.who\.int$
+^www\.cisa\.gov$
+^www\.federalreserve\.gov$
+^news\.un\.org$
+
+# Global News (Europe / DW / CNN) & European Central Bank
+^rss\.dw\.com$
+^rss\.cnn\.com$
+^www\.weforum\.org$
+^www\.ecb\.europa\.eu$
+^www\.france24\.com$
+^www\.euronews\.com$
+
+# Domestic Korean Official & Major Media Feeds (KDCA, KISA KrCERT, MOIS, SBS, Dong-A, Channel A via Google News RSS)
+^www\.kdca\.go\.kr$
+^knvd\.krcert\.or\.kr$
+^www\.mois\.go\.kr$
+^news\.sbs\.co\.kr$
+^rss\.donga\.com$
+^news\.google\.com$
+
+# Free OSINT Quantitative Telemetry Signals (Market, ADS-B, Military ADS-B, Seismic, Space Weather)
+^query1\.finance\.yahoo\.com$
+^opensky-network\.org$
+^opendata\.adsb\.fi$
+^api\.adsb\.lol$
+^earthquake\.usgs\.gov$
+^services\.swpc\.noaa\.gov$
+^www\.khoa\.go\.kr$
+^www\.gicoms\.go\.kr$
+^gicoms\.go\.kr$
+^stream\.aisstream\.io$
+^gateway\.api\.globalfishingwatch\.org$
+^nasstatus\.faa\.gov$

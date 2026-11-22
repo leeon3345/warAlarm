@@ -19,7 +19,7 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
-from war_alarm.config import Settings
+from war_alarm.config import Settings, get_settings
 from war_alarm.db.base import Base
 from war_alarm.db.session import create_db_engine
 
@@ -50,8 +50,29 @@ def _ensure_test_database_exists(test_db_url: str) -> None:
         admin_engine.dispose()
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_pytest_from_local_dotenv() -> Iterator[None]:
+    """Prevent local developer `.env` files from leaking into automated test Settings()."""
+    original_env_file = Settings.model_config.get("env_file")
+    Settings.model_config["env_file"] = None
+    get_settings.cache_clear()
+    try:
+        yield
+    finally:
+        Settings.model_config["env_file"] = original_env_file
+        get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _clear_settings_cache_per_test() -> Iterator[None]:
+    """Ensure monkeypatch env changes are never masked by cached get_settings()."""
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
 @pytest.fixture(scope="session")
-def test_settings() -> Settings:
+def test_settings(_isolate_pytest_from_local_dotenv: None) -> Settings:
     """Return Settings forced into `testing` environment."""
     return Settings(environment="testing")
 

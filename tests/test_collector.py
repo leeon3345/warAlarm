@@ -692,3 +692,103 @@ def test_source_collection_service_dispatches_json_sources() -> None:
         engine.dispose()
         for col, orig in modified_cols:
             col.type = orig
+
+
+def test_rss_feed_parser_pins_article_urls_and_strips_poisoned_links() -> None:
+    """Reject cross-domain hijacked URLs, credentials, and script schemes while allowing aliases."""
+    from war_alarm.collector.feed_parser import validate_article_url
+
+    poisoned_rss = b"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Korea News</title>
+    <link>https://www.yna.co.kr</link>
+    <item>
+      <title>Valid article</title>
+      <guid>ITEM-VALID</guid>
+      <link>https://www.yna.co.kr/view/AKR202611210001</link>
+      <pubDate>Sat, 21 Nov 2026 11:00:00 +0900</pubDate>
+    </item>
+    <item>
+      <title>Cross-domain phishing link</title>
+      <guid>ITEM-PHISH</guid>
+      <link>https://evil-exfil.example/steal?token=1</link>
+      <pubDate>Sat, 21 Nov 2026 11:01:00 +0900</pubDate>
+    </item>
+    <item>
+      <title>Userinfo spoof link</title>
+      <guid>ITEM-USERINFO</guid>
+      <link>https://www.yna.co.kr@evil-exfil.example/login</link>
+      <pubDate>Sat, 21 Nov 2026 11:02:00 +0900</pubDate>
+    </item>
+    <item>
+      <title>JavaScript XSS link</title>
+      <guid>ITEM-XSS</guid>
+      <link>javascript:fetch('https://evil.example')</link>
+      <pubDate>Sat, 21 Nov 2026 11:03:00 +0900</pubDate>
+    </item>
+  </channel>
+</rss>
+"""
+    parser = RSSFeedParser()
+    records = parser.parse(
+        poisoned_rss,
+        source_id="kr-yonhap-society-rss",
+        base_url="https://www.yna.co.kr/rss/society.xml",
+        pin_to_base_domain=True,
+    )
+    assert [r.url for r in records] == [
+        "https://www.yna.co.kr/view/AKR202611210001",
+        None,
+        None,
+        None,
+    ]
+    # Also verify RSSCollectorAdapter enables domain pinning by default
+    transport = httpx.MockTransport(lambda req: httpx.Response(200, content=poisoned_rss))
+    adapter = RSSCollectorAdapter(http_fetcher=SafeHTTPFetcher(transport=transport))
+    collected = adapter.collect(
+        CollectorTarget(
+            source_id="kr-yonhap-society-rss",
+            url="https://www.yna.co.kr/rss/society.xml",
+        )
+    )
+    assert collected.ok is True
+    assert [r.url for r in collected.records] == [
+        "https://www.yna.co.kr/view/AKR202611210001",
+        None,
+        None,
+        None,
+    ]
+    # Legitimate publisher alias pairs must remain valid
+    assert (
+        validate_article_url(
+            "https://www.bbc.co.uk/news/world-123",
+            base_url="http://feeds.bbci.co.uk/news/world/rss.xml",
+            pin_to_base_domain=True,
+        )
+        == "https://www.bbc.co.uk/news/world-123"
+    )
+    assert (
+        validate_article_url(
+            "https://www.war.gov/News/Releases/Release/Article/1/",
+            base_url="https://www.defense.gov/DesktopModules/ArticleCS/RSS.ashx",
+            pin_to_base_domain=True,
+        )
+        == "https://www.war.gov/News/Releases/Release/Article/1/"
+    )
+    assert (
+        validate_article_url(
+            "https://www.donga.com/news/Society/article/all/20261121/1/1",
+            base_url="https://rss.donga.com/national.xml",
+            pin_to_base_domain=True,
+        )
+        == "https://www.donga.com/news/Society/article/all/20261121/1/1"
+    )
+    assert (
+        validate_article_url(
+            "https://www.lendingtree.com/sponsored-ad",
+            base_url="http://rss.cnn.com/rss/edition_world.rss",
+            pin_to_base_domain=True,
+        )
+        is None
+    )

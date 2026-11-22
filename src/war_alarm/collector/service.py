@@ -36,6 +36,22 @@ from war_alarm.domain.enums import (
 )
 from war_alarm.domain.keys import ensure_utc, utc_now
 
+# 출처별 본문 상한 오버라이드의 절대 천장 (설정 실수로 무제한 다운로드가 되지 않도록).
+_MAX_RESPONSE_BYTES_CEILING = 16 * 1024 * 1024
+
+
+def _resolve_max_response_bytes(config_json: dict[str, Any] | None, default: int) -> int:
+    """Per-source `config_json.max_response_bytes` override, clamped to [1 KiB, 16 MiB].
+
+    Some official feeds (e.g. MOIS) embed full press-release HTML in every <item>, so a 27-item
+    feed is ~3 MB and trips the global 2 MiB guard. Raising the global limit would weaken the
+    memory guard for every feed; a per-source override keeps the default tight.
+    """
+    raw = (config_json or {}).get("max_response_bytes")
+    if isinstance(raw, bool) or not isinstance(raw, int):
+        return default
+    return max(1024, min(raw, _MAX_RESPONSE_BYTES_CEILING))
+
 
 class CollectionExecutionResult(BaseModel):
     """Result of an individual source collection execution."""
@@ -110,7 +126,9 @@ class SourceCollectionService:
             pagination_cursor=state.pagination_cursor,
             http_connect_timeout_sec=self._settings.http_connect_timeout_sec,
             http_read_timeout_sec=self._settings.http_read_timeout_sec,
-            max_response_bytes=self._settings.max_response_bytes,
+            max_response_bytes=_resolve_max_response_bytes(
+                source.config_json, self._settings.max_response_bytes
+            ),
             config=source.config_json or {},
         )
 

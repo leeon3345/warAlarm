@@ -70,6 +70,11 @@ services:
       WAR_ALARM_REDIS_CACHE_ENABLED: "true"
       WAR_ALARM_REDIS_URL: redis://redis:6379/0
       WAR_ALARM_MAP_CACHE_TTL_SEC: "30"
+      WAR_ALARM_LLM_ENABLED: ${WAR_ALARM_LLM_ENABLED:-false}
+      WAR_ALARM_GEMINI_API_KEY: ${WAR_ALARM_GEMINI_API_KEY:-}
+      WAR_ALARM_GEMINI_MODEL: ${WAR_ALARM_GEMINI_MODEL:-gemini-3.5-flash-lite}
+      WAR_ALARM_LLM_BATCH_SIZE: ${WAR_ALARM_LLM_BATCH_SIZE:-10}
+      WAR_ALARM_LLM_TIMEOUT_SEC: ${WAR_ALARM_LLM_TIMEOUT_SEC:-30.0}
     depends_on:
       postgres:
         condition: service_healthy
@@ -99,6 +104,11 @@ services:
       WAR_ALARM_TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@postgres:5432/${POSTGRES_DB:-war_alarm}_test
       WAR_ALARM_RESTORE_DRILL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-war_alarm}:${POSTGRES_PASSWORD:-war_alarm_dev_password}@localhost:5433/war_alarm_drill_test
       WAR_ALARM_ALERT_CHANNELS: '["mock"]'
+      WAR_ALARM_LLM_ENABLED: ${WAR_ALARM_LLM_ENABLED:-false}
+      WAR_ALARM_GEMINI_API_KEY: ${WAR_ALARM_GEMINI_API_KEY:-}
+      WAR_ALARM_GEMINI_MODEL: ${WAR_ALARM_GEMINI_MODEL:-gemini-3.5-flash-lite}
+      WAR_ALARM_LLM_BATCH_SIZE: ${WAR_ALARM_LLM_BATCH_SIZE:-10}
+      WAR_ALARM_LLM_TIMEOUT_SEC: ${WAR_ALARM_LLM_TIMEOUT_SEC:-30.0}
     depends_on:
       postgres:
         condition: service_healthy

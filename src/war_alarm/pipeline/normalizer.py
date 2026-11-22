@@ -20,8 +20,11 @@ from typing import Any, Literal
 from war_alarm.domain.keys import ensure_utc, normalize_url, utc_now
 from war_alarm.pipeline.base import (
     BaseNormalizer,
+    LocationRole,
     NormalizedIncidentCandidate,
     PermanentRecordError,
+    RiskDomain,
+    TheaterScope,
 )
 
 logger = logging.getLogger(__name__)
@@ -45,6 +48,11 @@ DEFAULT_MAP_ELIGIBLE_INCIDENT_TYPES: frozenset[str] = frozenset(
         "nuclear_cbrn",
         "force_protection",
         "military_exercise",
+        "natural_disaster",
+        "major_fire",
+        "cyber_attack",
+        "disease_outbreak",
+        "market_shock",
     }
 )
 MAP_ELIGIBLE_INCIDENT_TYPES: frozenset[str] = DEFAULT_MAP_ELIGIBLE_INCIDENT_TYPES
@@ -312,6 +320,123 @@ _CRISIS_TAXONOMY: list[tuple[str, list[str]]] = [
             "freedom shield",
         ],
     ),
+    (
+        "cyber_attack",
+        [
+            "랜섬웨어",
+            "제로데이",
+            "전산망 마비",
+            "디도스 공격",
+            "사이버 공격",
+            "악성코드 유포",
+            "보안 업데이트 권고",
+            "긴급 보안 권고",
+            "원격 코드 실행",
+            "ransomware",
+            "zero-day",
+            "cyberattack",
+            "cyber attack",
+            "cybersecurity advisory",
+            "bgp hijacking",
+            "critical vulnerability",
+        ],
+    ),
+    (
+        "disease_outbreak",
+        [
+            "공중보건 비상",
+            "신종 감염병",
+            "고병원성 조류인플루엔자",
+            "감염병 경보",
+            "전염병 경보",
+            "팬데믹 경보",
+            "출입국 검역 강화",
+            "콜레라 환자",
+            "법정감염병",
+            "감염병 유행",
+            "검역 관리지역",
+            "disease outbreak",
+            "public health emergency",
+            "pandemic alert",
+            "avian influenza",
+            "cholera outbreak",
+            "mpox outbreak",
+            "ebola outbreak",
+            "pathogen threat",
+        ],
+    ),
+    (
+        "market_shock",
+        [
+            "긴급 유동성 스왑",
+            "금융위기 경보",
+            "금융시장 충격",
+            "서킷브레이커 발동",
+            "유가 급등",
+            "호르무즈 봉쇄",
+            "긴급 금리 인상",
+            "긴급 통화 스왑",
+            "emergency liquidity swap",
+            "emergency liquidity facility",
+            "market shock",
+            "circuit breaker",
+            "oil supply shock",
+            "sovereign debt crisis",
+            "systemic financial risk",
+            "dollar funding squeeze",
+        ],
+    ),
+    (
+        "natural_disaster",
+        [
+            "대설주의보",
+            "대설 주의보",
+            "대설경보",
+            "호우주의보",
+            "호우경보",
+            "태풍주의보",
+            "태풍경보",
+            "강풍주의보",
+            "강풍 주의보",
+            "강풍경보",
+            "한파주의보",
+            "한파 주의보",
+            "한파경보",
+            "건조주의보",
+            "건조 주의보",
+            "건조경보",
+            "풍랑주의보",
+            "풍랑 주의보",
+            "폭염주의보",
+            "폭염경보",
+            "안개주의보",
+            "지진 발생",
+            "지진해일",
+            "쓰나미",
+            "산사태 경보",
+            "산사태 주의보",
+            "홍수경보",
+            "홍수주의보",
+            "긴급재난문자",
+        ],
+    ),
+    (
+        "major_fire",
+        [
+            "대형 화재",
+            "대형화재",
+            "산불 대응 1단계",
+            "산불 대응 2단계",
+            "산불 대응 3단계",
+            "화재 대응 1단계",
+            "화재 대응 2단계",
+            "화재 대응 3단계",
+            "산불 확산",
+            "가스 폭발",
+            "화학물질 유출",
+            "공장 대형 화재",
+        ],
+    ),
 ]
 
 # Recognized geographic entities (Korean crisis regions and administrative divisions)
@@ -342,7 +467,7 @@ _RECOGNIZED_REGIONS: list[tuple[str, list[str]]] = [
     ("순안", ["평양 순안", "순안 일대", "순안비행장", "순안공항", "순안국제공항", "평양국제비행장", "순안", "sunan"]),
     ("동창리", ["철산군 동창리", "평북 동창리", "동창리", "서해위성발사장", "소해위성발사장", "sohae", "tongchang-ri", "dongchang-ri"]),
     ("풍계리", ["길주군 풍계리", "함북 풍계리", "풍계리 핵실험장", "풍계리", "punggye-ri", "punggyeri"]),
-    ("영변", ["영변 핵시설", "녕변 핵시설", "영변", "녕변", "yongbyon"]),
+    ("영변", ["영변 핵시설", "녕변 핵시설", "영변", "녕변", "yongbyon", "main nuclear complex"]),
     ("신포", ["신포 조선소", "신포조선소", "신포 일대", "신포시", "신포", "sinpo"]),
     ("원산", ["원산 갈마", "갈마비행장", "갈마반도", "호도반도", "원산 일대", "원산시", "원산", "wonsan", "kalma", "hodo peninsula"]),
     ("선덕", ["정평군 선덕", "함남 선덕", "선덕비행장", "선덕 일대", "sondok", "seondeok"]),
@@ -390,6 +515,50 @@ _RECOGNIZED_REGIONS: list[tuple[str, list[str]]] = [
     ("군산", ["군산시", "군산시청", "전북 군산", "군산", "gunsan", "kunsan"]),
     ("동두천", ["동두천시", "동두천시청", "경기 동두천", "동두천", "dongducheon"]),
     ("왜관", ["왜관읍", "칠곡 왜관", "왜관", "waegwan"]),
+    ("수원", ["수원시", "수원시청", "경기 수원", "수원특례시", "수원 영통", "수원 팔달", "수원 권선", "수원 장안", "suwon"]),
+    ("안양", ["안양시", "안양시청", "경기 안양", "안양 만안", "안양 동안", "anyang"]),
+    ("성남", ["성남시", "성남시청", "경기 성남", "성남 분당", "성남 수정", "성남 중원"]),
+    ("용인", ["용인시", "용인시청", "경기 용인", "용인특례시", "용인 수지", "용인 기흥", "용인 처인"]),
+    ("부천", ["부천시", "부천시청", "경기 부천", "bucheon"]),
+    ("안산", ["안산시", "안산시청", "경기 안산", "안산 단원", "안산 상록"]),
+    ("고양", ["고양시", "고양시청", "경기 고양", "고양특례시", "고양 일산"]),
+    ("남양주", ["남양주시", "남양주시청", "경기 남양주", "남양주"]),
+    ("시흥", ["시흥시", "시흥시청", "경기 시흥"]),
+    ("의정부", ["의정부시", "의정부시청", "경기 의정부", "의정부"]),
+    ("광명", ["광명시", "광명시청", "경기 광명"]),
+    ("하남", ["하남시", "하남시청", "경기 하남"]),
+    ("이천", ["이천시", "이천시청", "경기 이천"]),
+    ("군포", ["군포시", "군포시청", "경기 군포"]),
+    ("양주", ["양주시", "양주시청", "경기 양주"]),
+    ("춘천", ["춘천시", "춘천시청", "강원 춘천", "춘천"]),
+    ("원주", ["원주시", "원주시청", "강원 원주"]),
+    ("강릉", ["강릉시", "강릉시청", "강원 강릉", "강릉"]),
+    ("속초", ["속초시", "속초시청", "강원 속초", "속초"]),
+    ("청주", ["청주시", "청주시청", "충북 청주", "청주"]),
+    ("충주", ["충주시", "충주시청", "충북 충주", "충주"]),
+    ("천안", ["천안시", "천안시청", "충남 천안", "천안"]),
+    ("아산", ["아산시", "아산시청", "충남 아산"]),
+    ("서산", ["서산시", "서산시청", "충남 서산"]),
+    ("전주", ["전주시", "전주시청", "전북 전주"]),
+    ("익산", ["익산시", "익산시청", "전북 익산", "익산"]),
+    ("고창", ["고창군", "고창군청", "전북 고창", "고창·부안", "고창읍"]),
+    ("부안", ["부안군", "부안군청", "전북 부안", "부안해경", "부안읍"]),
+    ("여수", ["여수시", "여수시청", "전남 여수", "여수산단"]),
+    ("순천", ["순천시", "순천시청", "전남 순천"]),
+    ("목포", ["목포시", "목포시청", "전남 목포", "목포항"]),
+    ("영광", ["영광군", "영광군청", "전남 영광", "한빛원전"]),
+    ("포항", ["포항시", "포항시청", "경북 포항", "포항"]),
+    ("경주", ["경주시", "경주시청", "경북 경주"]),
+    ("구미", ["구미시", "구미시청", "경북 구미"]),
+    ("경산", ["경산시", "경산시청", "경북 경산"]),
+    ("안동", ["안동시", "안동시청", "경북 안동"]),
+    ("의성", ["의성군", "의성군청", "경북 의성"]),
+    ("창원", ["창원시", "창원시청", "경남 창원", "창원특례시", "창원"]),
+    ("김해", ["김해시", "김해시청", "경남 김해", "김해공항"]),
+    ("진주", ["진주시", "진주시청", "경남 진주"]),
+    ("거제", ["거제시", "거제시청", "경남 거제", "거제도"]),
+    ("양산", ["양산시", "양산시청", "경남 양산"]),
+    ("서귀포", ["서귀포시", "서귀포시청", "제주 서귀포", "서귀포"]),
 
     # 3. 해역 (sea_area)
     # 해역 별칭은 '동해상/동해안'처럼 접미가 붙은 형태만 인정한다(맨 '동해'는 '동해고속도로/동해남부선' 등
@@ -397,7 +566,7 @@ _RECOGNIZED_REGIONS: list[tuple[str, list[str]]] = [
     ("동해", [
         "동해상", "동해안", "동해 해역", "동해 해상", "동해 공해상", "동해 상공",
         "동해 방향", "동해 쪽", "동해로", "동해에", "동해를",
-        "east sea", "sea of japan",
+        "east sea", "sea of japan", "off its eastern coast", "off the east coast",
     ]),
     ("서해", [
         "서해상", "서해안", "서해 해역", "서해 해상", "서해 공해상", "서해 상공",
@@ -411,21 +580,21 @@ _RECOGNIZED_REGIONS: list[tuple[str, list[str]]] = [
 
     # 4. 남한 광역 시·도 (admin, Tier 2)
     ("서울", ["서울", "서울특별시", "yongsan", "seoul"]),
-    ("경기", ["경기", "경기도", "gyeonggi"]),
+    ("경기", ["경기도", "경기 광주", "광주시청", "구리시", "안성시", "의왕시", "양평군", "여주시", "가평군", "과천시", "경기", "gyeonggi"]),
     ("인천", ["인천", "인천광역시", "incheon"]),
-    ("강원", ["강원", "강원도", "강원특별자치도", "gangwon"]),
+    ("강원", ["강원특별자치도", "강원도", "태백시", "삼척시", "홍천군", "횡성군", "영월군", "평창군", "정선군", "강원", "gangwon"]),
     ("부산", ["부산", "부산광역시", "busan", "pier 8"]),
     ("대구", ["대구", "대구광역시", "camp walker", "camp henry", "camp george", "daegu"]),
     ("광주", ["광주", "광주광역시"]),
     ("대전", ["대전", "대전광역시"]),
     ("울산", ["울산", "울산광역시"]),
-    ("세종", ["세종", "세종특별자치시"]),
-    ("충북", ["충북", "충청북도"]),
-    ("충남", ["충남", "충청남도"]),
-    ("전북", ["전북", "전라북도", "전북특별자치도", "jeonbuk"]),
-    ("전남", ["전남", "전라남도"]),
-    ("경북", ["경북", "경상북도", "gyeongbuk"]),
-    ("경남", ["경남", "경상남도", "chinhae", "jinhae", "gyeongnam"]),
+    ("세종", ["세종특별자치시", "세종시", "소정리역", "소정면", "조치원", "세종"]),
+    ("충북", ["충청북도", "제천시", "보은군", "옥천군", "영동군", "진천군", "괴산군", "음성군", "단양군", "충북"]),
+    ("충남", ["충청남도", "보령시", "서천군", "공주시", "논산시", "당진시", "홍성군", "예산군", "태안군", "부여군", "청양군", "금산군", "충남 보령", "충남 서천", "보령", "서천", "충남"]),
+    ("전북", ["전북특별자치도", "전라북도", "정읍시", "남원시", "김제시", "김제", "완주군", "무주군", "임실군", "순창군", "전북", "jeonbuk"]),
+    ("전남", ["전라남도", "전남광주", "구례군", "장성군", "장성읍", "전남 장성", "나주시", "광양시", "담양군", "고흥군", "해남군", "무안군", "완도군", "진도군", "신안군", "구례", "전남"]),
+    ("경북", ["경상북도", "김천시", "영주시", "영천시", "상주시", "문경시", "청송군", "영양군", "영덕군", "청도군", "고령군", "성주군", "예천군", "봉화군", "울진군", "경북", "gyeongbuk"]),
+    ("경남", ["경상남도", "통영시", "사천시", "밀양시", "함안군", "창녕군", "하동군", "산청군", "함양군", "거창군", "합천군", "경남", "chinhae", "jinhae", "gyeongnam"]),
     ("제주", ["제주", "제주도", "제주특별자치도"]),
 
     # 5. 북한 도 단위·직할시·특별시 (admin_north, Tier 2) - B-1
@@ -441,6 +610,14 @@ _RECOGNIZED_REGIONS: list[tuple[str, list[str]]] = [
     ("양강도", ["양강도", "량강도", "ryanggang"]),
     ("라선", ["라선특별시", "라선시", "라선", "나선", "나진", "rason"]),
     ("군사분계선", ["군사분계선", "비무장지대", "mdl", "dmz"]),
+    # 6. 글로벌 핵심 해상 요충지·초크포인트 (Tier 2, T14-4)
+    # 한반도 전술 거점이 함께 등장하면 항상 한반도 거점이 우선되며, 외교 수도 오탐을 막기 위해 해상 초크포인트만 등록한다.
+    ("대만해협", ["대만해협", "대만 해협", "taiwan strait", "formosa strait"]),
+    ("남중국해", ["남중국해", "south china sea"]),
+    ("호르무즈 해협", ["호르무즈 해협", "호르무즈해협", "게슘섬", "strait of hormuz", "hormuz", "qeshm island", "qeshm"]),
+    ("홍해", ["홍해상", "홍해 해역", "바브엘만데브", "바브엘만데브 해협", "red sea", "bab el-mandeb"]),
+    ("수에즈 운하", ["수에즈 운하", "수에즈운하", "suez canal"]),
+    ("말라카 해협", ["말라카 해협", "말라카해협", "strait of malacca", "malacca strait"]),
 ]
 
 
@@ -459,6 +636,164 @@ _REGION_MATCHERS: list[tuple[str, list[tuple[str, re.Pattern[str] | None]]]] = [
     (canonical, [(variant, _compile_latin_variant(variant)) for variant in variants])
     for canonical, variants in _RECOGNIZED_REGIONS
 ]
+_CANONICAL_REGION_MATCHERS: dict[str, list[tuple[str, re.Pattern[str] | None]]] = dict(
+    _REGION_MATCHERS
+)
+
+# 7. 해외 주요 국가·수도·분쟁 거점 폴백 (한반도 지역 미검출 + DPRK 주체 아님 + MAP_ELIGIBLE_INCIDENT_TYPES 전용)
+_OVERSEAS_CRISIS_REGIONS: list[tuple[str, list[str]]] = [
+    ("키이우", ["키이우", "키예프", "하르키우", "오데사", "크림반도", "크림대교", "우크라이나", "kyiv", "kiev", "kharkiv", "odessa", "crimea", "ukraine"]),
+    ("모스크바", ["모스크바", "쿠르스크", "크렘린", "러시아", "러 드론", "러 미사일", "러군", "푸틴", "moscow", "kursk", "kremlin", "russia"]),
+    ("텔아비브", ["텔아비브", "가자지구", "이스라엘", "tel aviv", "gaza", "israel"]),
+    ("테헤란", ["테헤란", "이란", "tehran", "iran"]),
+    ("사우디아라비아", ["사우디아라비아", "사우디", "리야드", "saudi arabia", "saudi", "riyadh"]),
+    ("베이루트", ["베이루트", "레바논", "헤즈볼라", "beirut", "lebanon", "hezbollah"]),
+    ("다마스쿠스", ["다마스쿠스", "시리아", "damascus", "syria"]),
+    ("바그다드", ["바그다드", "이라크", "baghdad", "iraq"]),
+    ("카이로", ["카이로", "이집트", "cairo", "egypt"]),
+    ("앙카라", ["앙카라", "이스탄불", "튀르키예", "터키", "ankara", "istanbul", "turkey", "turkiye"]),
+    ("바르샤바", ["바르샤바", "폴란드", "warsaw", "poland"]),
+    ("암스테르담", ["암스테르담", "헤이그", "네덜란드", "amsterdam", "hague", "netherlands", "dutch"]),
+    ("로마", ["로마", "이탈리아", "rome", "italy"]),
+    ("마드리드", ["마드리드", "스페인", "madrid", "spain"]),
+    ("하르툼", ["하르툼", "아비에이", "수단", "khartoum", "abyei", "sudan"]),
+    ("로스앤젤레스", ["로스앤젤레스", "캘리포니아", "샌디에이고", "美 la", "미국 la", "los angeles", "california", "san diego"]),
+    ("홍해", ["예멘", "후티", "yemen", "houthi"]),
+    ("타이베이", ["타이베이", "대만", "taipei", "taiwan"]),
+    ("오키나와", ["오키나와", "okinawa"]),
+    ("괌", ["괌", "guam"]),
+    ("도쿄", ["도쿄", "일본", "tokyo", "japanese airspace", "yokota"]),
+    ("베이징", ["베이징", "중국", "beijing", "china"]),
+    (
+        "워싱턴 D.C.",
+        [
+            "워싱턴 D.C.",
+            "워싱턴dc",
+            "워싱턴",
+            "펜타곤",
+            "백악관",
+            "뉴욕",
+            "미국",
+            "미니트맨",
+            "美 icbm",
+            "美icbm",
+            "washington d.c.",
+            "washington, d.c.",
+            "washington dc",
+            "washington",
+            "pentagon",
+            "white house",
+            "new york",
+            "united states",
+            "minuteman",
+        ],
+    ),
+    ("런던", ["런던", "영국", "london", "united kingdom", "britain", "uk"]),
+    ("파리", ["파리", "프랑스", "paris", "france"]),
+    ("브뤼셀", ["브뤼셀", "벨기에", "나토", "brussels", "belgium", "nato"]),
+    ("베를린", ["베를린", "독일", "berlin", "germany"]),
+    ("프랑크푸르트", ["프랑크푸르트", "유럽연합", "유럽", "frankfurt", "eu", "europe"]),
+    ("제네바", ["제네바", "다보스", "스위스", "국제경제포럼", "geneva", "davos", "wef", "world economic forum"]),
+    ("뉴델리", ["뉴델리", "인도", "new delhi", "india"]),
+    ("캔버라", ["캔버라", "시드니", "호주", "canberra", "sydney", "australia"]),
+]
+
+_OVERSEAS_HANGUL_PATTERNS: dict[str, re.Pattern[str]] = {
+    "이란": re.compile(r"(?<![\uac00-\ud7a3])이란"),
+    "인도": re.compile(r"(?<![\uac00-\ud7a3])인도(?!(?:적|네시아|하|되|받|한|해))"),
+    "파리": re.compile(r"(?<![\uac00-\ud7a3])파리(?=(?:$|[\s,·•]|시|정부|당국|주재|외교|에|에서|의|은|는|이|가|을|를|로|발))"),
+    "일본": re.compile(r"(?<![\uac00-\ud7a3])일본(?!(?:뇌염))"),
+}
+
+_OVERSEAS_BROAD_COUNTRY_VARIANTS: frozenset[str] = frozenset(
+    {
+        "우크라이나",
+        "ukraine",
+        "러시아",
+        "russia",
+        "러 드론",
+        "러 미사일",
+        "러군",
+        "푸틴",
+        "이스라엘",
+        "israel",
+        "이란",
+        "iran",
+        "사우디아라비아",
+        "사우디",
+        "saudi arabia",
+        "saudi",
+        "레바논",
+        "lebanon",
+        "시리아",
+        "syria",
+        "이라크",
+        "iraq",
+        "이집트",
+        "egypt",
+        "튀르키예",
+        "터키",
+        "turkey",
+        "turkiye",
+        "폴란드",
+        "poland",
+        "네덜란드",
+        "netherlands",
+        "dutch",
+        "이탈리아",
+        "italy",
+        "스페인",
+        "spain",
+        "수단",
+        "sudan",
+        "예멘",
+        "yemen",
+        "대만",
+        "taiwan",
+        "중국",
+        "china",
+        "미국",
+        "united states",
+        "미니트맨",
+        "美 icbm",
+        "美icbm",
+        "minuteman",
+        "일본",
+        "영국",
+        "united kingdom",
+        "britain",
+        "uk",
+        "프랑스",
+        "france",
+        "벨기에",
+        "belgium",
+        "독일",
+        "germany",
+        "유럽연합",
+        "eu",
+        "유럽",
+        "europe",
+        "스위스",
+        "인도",
+        "india",
+        "호주",
+        "australia",
+    }
+)
+
+
+def _compile_overseas_matcher(variant: str) -> re.Pattern[str] | None:
+    if variant in _OVERSEAS_HANGUL_PATTERNS:
+        return _OVERSEAS_HANGUL_PATTERNS[variant]
+    return _compile_latin_variant(variant)
+
+
+_OVERSEAS_REGION_MATCHERS: list[tuple[str, list[tuple[str, re.Pattern[str] | None]]]] = [
+    (canonical, [(variant, _compile_overseas_matcher(variant)) for variant in variants])
+    for canonical, variants in _OVERSEAS_CRISIS_REGIONS
+]
+for _ov_can, _ov_matchers in _OVERSEAS_REGION_MATCHERS:
+    _CANONICAL_REGION_MATCHERS.setdefault(_ov_can, []).extend(_ov_matchers)
 
 # 해역과 이름이 겹치는 지자체 (T13 보정 3)
 # '동해시'(강원 지자체)와 '동해'(해역)는 canonical root가 각각 '강원'/'동해'로 갈라지므로,
@@ -530,6 +865,13 @@ _BROAD_PROVINCIAL_ENTITIES: frozenset[str] = frozenset(
         "양강도",
         "라선",
         "군사분계선",
+        # 글로벌 핵심 해상 요충지 (Tier 2: 한반도 거점보다 항상 후순위)
+        "대만해협",
+        "남중국해",
+        "호르무즈 해협",
+        "홍해",
+        "수에즈 운하",
+        "말라카 해협",
     }
 )
 
@@ -793,7 +1135,170 @@ def clean_and_normalize_text(raw_text: str | None) -> str:
     return text.strip()
 
 
-ReportKind = Literal["event", "reaction", "analysis"]
+ReportKind = Literal["event", "reaction", "analysis", "other"]
+
+HARD_MAP_EXCLUSION_REASONS: frozenset[str] = frozenset(
+    {
+        "stale_article",
+        "published_at_missing",
+        "historical_event",
+        "non_security_lifestyle",
+        "mentioned_only",
+        "ai_excluded_historical",
+        "ai_excluded_non_risk",
+    }
+)
+
+_HISTORICAL_PHRASES_KO: tuple[str, ...] = (
+    "유해 발굴",
+    "유해발굴",
+    "유해 송환",
+    "유해 봉환",
+    "전사자 유해",
+    "전사자 신원",
+    "미군 유해",
+    "국군 유해",
+    "유해 발견",
+    "유해가 발견",
+    "납북 인정",
+    "전후 납북",
+    "참전용사",
+    "참전 용사",
+    "추모식",
+    "현충일",
+)
+
+_HISTORICAL_PHRASES_EN: tuple[str, ...] = (
+    "accounted for from korean war",
+    "accounted for from the korean war",
+    "accounted for from world war",
+    "soldier accounted for",
+    "airman accounted for",
+    "marine accounted for",
+    "sailor accounted for",
+    "defense pow/mia",
+    "pow/mia",
+    "dpaa",
+    "human remains",
+    "remains identified",
+    "remains recovered",
+    "remains exhumed",
+    "exhumed in project",
+    "missing from the korean war",
+    "killed during the korean war",
+    "killed in the korean war",
+    "korean war vet",
+    "korean war veteran",
+    "world war ii veteran",
+    "wwii veteran",
+    "repatriation of remains",
+    "buried with full military honors",
+    "memorial ceremony",
+    "memorial service",
+    "uss arizona",
+)
+
+_HISTORICAL_YEARS_AGO_KO_RE = re.compile(
+    r"(?:[2-9]\d|1\d\d)\s*여?\s*년\s*(?:전|만에)[^\n]{0,60}(?:전사|숨진|죽은|사망|실종|유해|발견|납북|신원)"
+)
+_HISTORICAL_YEARS_AGO_EN_RE = re.compile(
+    r"(?:"
+    r"\b(?:[2-9]\d|1\d\d)\s+years?\s+(?:ago|later|after)[^\n]{0,80}(?:killed|died|missing|remains|korean war|world war|veteran|vet)\b"
+    r"|"
+    r"\b(?:remains|killed|died|missing|accounted\s+for)[^\n]{0,80}\b(?:[2-9]\d|1\d\d)\s+years?\s+(?:ago|later)\b"
+    r")",
+    re.IGNORECASE,
+)
+_HISTORICAL_WAR_REMAINS_RE = re.compile(
+    r"(?:"
+    r"(?:6[·\.]25|한국\s*전쟁|195[0-3]년?|194[0-5]년?|\bkorean\s+war\b|\bworld\s+war\b|\bwwii\b)"
+    r".{0,250}"
+    r"(?:유해|발굴|송환|봉환|전사자|참전|추모|신원\s*확인|신원이\s*확인|\bremains\b|\baccounted\s+for\b|\bexhumed\b|\bveteran\b|\bmemorial\b|\bburial\b)"
+    r"|"
+    r"(?:유해|발굴|송환|봉환|전사자|참전|추모|신원\s*확인|신원이\s*확인|\bremains\b|\baccounted\s+for\b|\bexhumed\b|\bveteran\b|\bmemorial\b|\bburial\b)"
+    r".{0,250}"
+    r"(?:6[·\.]25|한국\s*전쟁|195[0-3]년?|194[0-5]년?|\bkorean\s+war\b|\bworld\s+war\b|\bwwii\b)"
+    r")",
+    re.IGNORECASE | re.DOTALL,
+)
+
+_LIVE_TITLE_BREAK_GUARD_RE = re.compile(
+    r"(?:"
+    r"(?:탄도미사일|순항미사일|미사일|발사체)\s*(?:을|를)?\s*발사(?!\s*에)"
+    r"|시험발사(?!\s*에)"
+    r"|공습경보\s*발령(?!\s*에)"
+    r"|대피령\s*발령(?!\s*에)"
+    r"|경고사격(?!\s*에)"
+    r"|경고\s*사격(?!\s*에)"
+    r"|(?:mdl|군사분계선|nll|북방한계선|영공|영해)\s*침범(?!\s*에)"
+    r"|\b(?:ballistic\s+missile\s+launch|fires?\s+(?:ballistic|cruise)?\s*missile|launches?\s+(?:ballistic|cruise)?\s*missile|fpcon\s+(?:charlie|delta)|air\s+raid\s+siren)\b"
+    r")",
+    re.IGNORECASE,
+)
+
+_TITLE_ACTIVE_CRISIS_RE = re.compile(
+    r"(?:미사일|발사체|탄도|순항|방사포|포격|교전|공습|경계경보|대피령|핵실험|정찰위성|오물풍선|쓰레기풍선|침범|경고사격|드론|무인기|화생방|잠수함|사이버|해킹|전염병)"
+    r"|\b(?:missile|artillery|shelling|air\s*raid|evacuation|nuclear\s*test|fpcon|drone|border\s*clash|live\s*fire|ballistic|icbm|slbm|cyber|hacking)\b",
+    re.IGNORECASE,
+)
+
+_LIFESTYLE_KEYWORDS_KO: tuple[str, ...] = (
+    "스키장",
+    "스키",
+    "마식령",
+    "관광지구",
+    "리조트",
+    "해수욕장",
+    "워터파크",
+    "역도",
+    "세계신기록",
+    "금메달",
+    "은메달",
+    "동메달",
+    "올림픽",
+    "아시안게임",
+    "선수권",
+    "콘서트",
+    "결혼",
+    "출산",
+    "패션",
+    "옷차림",
+    "명품",
+    "기념사진",
+    "살림집",
+    "온실농장",
+    "양식장",
+    "휴양",
+)
+
+_LIFESTYLE_EN_RE = re.compile(
+    r"\b(?:skiing|ski\s+resort|ski|holiday\s+meal|comedian|weightlifting|gold\s+medal|olympic|theme\s+park|water\s+park|fashion|wedding)\b",
+    re.IGNORECASE,
+)
+
+_SENTENCE_SPLIT_RE = re.compile(r"[.\n!?。]+")
+_TARGET_DIRECTION_RE = re.compile(
+    r"(?:방향|향해|상으로|쪽으로|\btoward\b|\btowards\b|\btargeting\b)",
+    re.IGNORECASE,
+)
+_ACTIVE_LOCATION_OCCURRENCE_RE = re.compile(
+    r"(?:발사|시험발사|포격|침범|교전|경고사격|경고\s*사격|공습|대피|낙하|발령|훈련|연습|부양|살포|교란|탐지|포착|폭발물|지뢰|수색)"
+    r"|\b(?:launch|launched|fires?|fired|firing|shelling|artillery|incursion|clash|evacuation|air\s*raid|exercise|drill|strike|jamming|fpcon|order\s+issued)\b",
+    re.IGNORECASE,
+)
+_BACKGROUND_MENTION_RE = re.compile(
+    r"(?:앞서|과거|지난해|지난달|작년|당시|세미나|토론회|포럼|회담|기자회견|브리핑|방문|관광|전시|기념)"
+    r"|\b(?:previously|earlier\s+this\s+year|last\s+year|last\s+month|during\s+a\s+visit|press\s+conference|briefing|summit|seminar|forum)\b",
+    re.IGNORECASE,
+)
+_VENUE_CONFERENCE_NOUN_RE = re.compile(
+    r"(?:세미나|토론회|포럼|회담|기자회견|브리핑|전시|기념식|행사|seminar|forum|summit|briefing|press\s+conference)",
+    re.IGNORECASE,
+)
+_PAST_FRAME_RE = re.compile(
+    r"(?:앞서|과거|지난해|지난달|작년|당시|\bpreviously\b|\bearlier\s+this\s+year\b|\blast\s+year\b|\blast\s+month\b|\bduring\s+a\s+visit\b)",
+    re.IGNORECASE,
+)
 
 # 다주제 요약·헤드라인 모음 기사(digest) 감지 패턴 (B'-3)
 _DIGEST_TITLE_RE = re.compile(
@@ -976,6 +1481,262 @@ def classify_report_kind(title: str | None, body: str | None = None) -> ReportKi
     return "event"
 
 
+def is_historical_or_memorial_article(
+    title: str | None,
+    body: str | None = None,
+) -> bool:
+    """Return True if the article reports historical casualties, remains ID, or memorial/veteran retrospection."""
+    clean_title = (title or "").strip()
+    clean_body = (body or "").strip()
+    if not clean_title and not clean_body:
+        return False
+
+    title_has_hist_marker = bool(
+        clean_title
+        and (
+            any(p in clean_title for p in ("유해", "전사자", "참전", "추모", "납북 인정", "전후 납북"))
+            or re.search(
+                r"(?:\d+\s*여?\s*년\s*(?:전|만에)|\b(?:remains|accounted\s+for|exhumed|korean\s+war\s+vet|veteran|memorial|pow/mia|dpaa)\b)",
+                clean_title,
+                re.IGNORECASE,
+            )
+            is not None
+        )
+    )
+    if not title_has_hist_marker and _LIVE_TITLE_BREAK_GUARD_RE.search(clean_title):
+        return False
+
+    combined = f"{clean_title}\n{clean_body}".strip() if clean_body else clean_title
+    lower = combined.lower()
+    if any(p in combined for p in _HISTORICAL_PHRASES_KO):
+        return True
+    if any(p in lower for p in _HISTORICAL_PHRASES_EN):
+        return True
+    if _HISTORICAL_YEARS_AGO_KO_RE.search(combined) or _HISTORICAL_YEARS_AGO_EN_RE.search(combined):
+        return True
+    if _HISTORICAL_WAR_REMAINS_RE.search(combined):
+        return True
+    return False
+
+
+_ENTERTAINMENT_HUMAN_INTEREST_CONTEXT_RE = re.compile(
+    r"(?:배우|가수|아이돌|개그맨|탤런트|방송인|영화배우|넷플릭스|드라마|시리즈|예능|촬영\s*(?:간|중|후|을\s*마치고)|촬영장)"
+)
+_HEROIC_ANECDOTE_OR_MEDIA_RE = re.compile(
+    r"(?:막았다|막아낸|진화한|진화했|몸\s*던져|투혼|선행|미담|시청률|흥행|개봉|첫\s*방|예고편|제작발표회)"
+)
+
+
+def is_non_security_lifestyle_article(
+    title: str | None,
+    body: str | None = None,
+) -> bool:
+    """Return True if the article is clearly human-interest/entertainment/lifestyle rather than an active crisis."""
+    clean_title = (title or "").strip()
+    if not clean_title:
+        return False
+    combined = " ".join(part for part in (clean_title, (body or "").strip()[:500]) if part)
+    if (
+        _TITLE_ACTIVE_CRISIS_RE.search(clean_title) is None
+        and _AREA_WIDE_DISASTER_CRISIS_OVERRIDE_RE.search(combined) is None
+        and _ENTERTAINMENT_HUMAN_INTEREST_CONTEXT_RE.search(combined) is not None
+        and _HEROIC_ANECDOTE_OR_MEDIA_RE.search(combined) is not None
+    ):
+        return True
+    if _TITLE_ACTIVE_CRISIS_RE.search(clean_title) is not None:
+        return False
+    if any(kw in clean_title for kw in _LIFESTYLE_KEYWORDS_KO):
+        return True
+    if _LIFESTYLE_EN_RE.search(clean_title) is not None:
+        return True
+    return False
+
+
+_AREA_WIDE_DISASTER_CRISIS_OVERRIDE_RE = re.compile(
+    r"(?:"
+    r"대피령|주민\s*대피|산불\s*대응\s*[123]단계|화재\s*대응\s*[123]단계|"
+    r"태풍경보|호우경보|대설주의보|대설경보|호우주의보|지진\s*발생|지진해일|"
+    r"화학물질\s*유출|가스\s*폭발|탄도미사일|공습경보|핵실험"
+    r")"
+)
+_INDIVIDUAL_ACCIDENT_RE = re.compile(
+    r"(?:"
+    r"추락사|추락한|추락해|깔려\s*숨|감전사|돌연사|"
+    r"작업\s*근로자|공사\s*현장서|공사현장서|근로자\s*사망|노동자\s*사망|하루\s*만에\s*숨져|"
+    r"응급환자.{0,12}이송"
+    r")"
+)
+_ROUTINE_INSPECTION_OR_ADMIN_RE = re.compile(
+    r"(?:"
+    r"안전점검|안전\s*점검|실태\s*점검|"
+    r"재난특교세|특교세|업무협약|기념행사|성과공유회|공청회|참여기관\s*공모"
+    r")"
+)
+
+
+def is_individual_accident(
+    title: str | None,
+    body: str | None = None,
+) -> bool:
+    """Return True for individual workplace accidents or routine patient transfers (LOW tier)."""
+    combined = " ".join(part for part in ((title or "").strip(), (body or "").strip()[:300]) if part)
+    if not combined:
+        return False
+    if _AREA_WIDE_DISASTER_CRISIS_OVERRIDE_RE.search(combined) is not None:
+        return False
+    return _INDIVIDUAL_ACCIDENT_RE.search(combined) is not None
+
+
+def is_routine_inspection_or_admin(
+    title: str | None,
+    body: str | None = None,
+) -> bool:
+    """Return True for routine administrative safety inspections or public briefings (INFO tier)."""
+    combined = " ".join(part for part in ((title or "").strip(), (body or "").strip()[:300]) if part)
+    if not combined:
+        return False
+    if _AREA_WIDE_DISASTER_CRISIS_OVERRIDE_RE.search(combined) is not None:
+        return False
+    return _ROUTINE_INSPECTION_OR_ADMIN_RE.search(combined) is not None
+
+
+def is_individual_accident_or_routine_inspection(
+    title: str | None,
+    body: str | None = None,
+) -> bool:
+    """Return True for individual workplace accidents, routine patient transfers, or administrative inspections."""
+    return is_individual_accident(title, body) or is_routine_inspection_or_admin(title, body)
+
+
+def _find_region_alias_spans(
+    segment: str,
+    matchers: list[tuple[str, re.Pattern[str] | None]],
+) -> list[tuple[int, int]]:
+    if not segment:
+        return []
+    excluded_spans: list[tuple[int, int]] = []
+    for _, pat in _EXCLUSION_PATTERNS:
+        for m in pat.finditer(segment):
+            excluded_spans.append((m.start(), m.end()))
+
+    lower_seg = segment.lower()
+    spans: list[tuple[int, int]] = []
+    for variant, latin_pattern in matchers:
+        if latin_pattern is not None:
+            for m in latin_pattern.finditer(lower_seg):
+                st, en = m.start(), m.end()
+                if not any(ex_st <= st and en <= ex_en for ex_st, ex_en in excluded_spans):
+                    spans.append((st, en))
+        else:
+            idx = 0
+            while True:
+                found = segment.find(variant, idx)
+                if found == -1:
+                    break
+                st, en = found, found + len(variant)
+                idx = st + 1
+                if not any(ex_st <= st and en <= ex_en for ex_st, ex_en in excluded_spans):
+                    spans.append((st, en))
+    return spans
+
+
+def _is_alias_background_framed(sentence: str, st: int, en: int) -> bool:
+    prefix = sentence[max(0, st - 32) : st]
+    suffix = sentence[en : min(len(sentence), en + 32)]
+    if re.search(
+        r"(?:^\s*|[\s,])(?:에서\s*(?:열린|개최된|진행된)|[에서]?\s*(?:세미나|토론회|포럼|회담|기자회견|브리핑|방문|관광|전시|기념식))",
+        suffix,
+        re.IGNORECASE,
+    ):
+        return True
+    if re.search(
+        r"(?:앞서|과거|지난해|지난달|작년|당시)\s*(?:\S+\s+){0,2}$",
+        prefix,
+        re.IGNORECASE,
+    ):
+        return True
+    if re.search(
+        r"(?:\b(?:seminar|forum|summit|briefing|press\s+conference|visit)\s+(?:in|at)\s+$"
+        r"|\b(?:previously|last\s+year|last\s+month|earlier\s+this\s+year)\b[^.;]{0,30}$)",
+        prefix,
+        re.IGNORECASE,
+    ):
+        return True
+    return False
+
+
+def infer_location_role(
+    title: str,
+    body: str,
+    primary_region: str | None,
+    *,
+    incident_type: str,
+    is_historical: bool = False,
+    is_lifestyle: bool = False,
+    from_source_default: bool = False,
+) -> LocationRole:
+    """Infer whether `primary_region` is an occurrence/target site vs. merely mentioned in background text."""
+    if not primary_region or is_historical or is_lifestyle:
+        return "none"
+    if incident_type not in MAP_ELIGIBLE_INCIDENT_TYPES:
+        return "mentioned"
+    if from_source_default:
+        return "occurred_at"
+
+    matchers = _CANONICAL_REGION_MATCHERS.get(primary_region) or [
+        (primary_region, _compile_latin_variant(primary_region))
+    ]
+
+    clean_title, _ = strip_dateline(title or "")
+    title_spans = _find_region_alias_spans(clean_title, matchers)
+    if title_spans:
+        for st, en in title_spans:
+            if _TARGET_DIRECTION_RE.search(clean_title[st : min(len(clean_title), en + 15)]):
+                return "targeted"
+        return "occurred_at"
+
+    clean_body, _ = strip_dateline(body or "")
+    if not clean_body:
+        return "occurred_at"
+
+    sentences = [s.strip() for s in _SENTENCE_SPLIT_RE.split(clean_body) if s.strip()]
+    mentioning: list[tuple[str, list[tuple[int, int]]]] = []
+    for sent in sentences:
+        spans = _find_region_alias_spans(sent, matchers)
+        if spans:
+            mentioning.append((sent, spans))
+
+    if not mentioning:
+        return "occurred_at"
+
+    saw_background_only = False
+    for sent, spans in mentioning:
+        has_active = _ACTIVE_LOCATION_OCCURRENCE_RE.search(sent) is not None
+        has_background = _BACKGROUND_MENTION_RE.search(sent) is not None
+        non_framed_spans = [
+            (st, en) for st, en in spans if not _is_alias_background_framed(sent, st, en)
+        ]
+
+        if non_framed_spans and has_active:
+            for st, en in non_framed_spans:
+                if _TARGET_DIRECTION_RE.search(sent[st : min(len(sent), en + 15)]):
+                    return "targeted"
+            return "occurred_at"
+
+        if not non_framed_spans or (has_background and not has_active):
+            saw_background_only = True
+        else:
+            # Normal body sentence without background framing (preserves short-body test behavior)
+            for st, en in non_framed_spans:
+                if _TARGET_DIRECTION_RE.search(sent[st : min(len(sent), en + 15)]):
+                    return "targeted"
+            return "occurred_at"
+
+    if saw_background_only:
+        return "mentioned"
+    return "occurred_at"
+
+
 def evaluate_map_eligibility(
     *,
     incident_type: str,
@@ -984,6 +1745,10 @@ def evaluate_map_eligibility(
     location_role: str | None = None,
     report_kind: str = "event",
     is_digest: bool = False,
+    is_historical: bool = False,
+    is_lifestyle: bool = False,
+    is_individual_accident: bool = False,
+    ai_exclude_reason: str | None = None,
     eligible_types: frozenset[str] | set[str] | None = None,
     published_at: datetime | None = None,
     event_time: datetime | None = None,
@@ -991,7 +1756,7 @@ def evaluate_map_eligibility(
     max_article_age_hours: int | None = None,
     check_age_gate: bool = True,
 ) -> tuple[bool, str | None]:
-    """Evaluate whether a normalized record/incident passes the crisis map marking gate (B-3, B'-3, B'-5, B'-6, T13).
+    """Evaluate whether a normalized record/incident passes the crisis map marking gate (B-3, B'-3, B'-5, B'-6, T13, T14).
 
     Gate conditions (ALL must hold):
     1. Not a multi-topic digest/headline roundup ('digest_article').
@@ -999,13 +1764,16 @@ def evaluate_map_eligibility(
        - Reference time: `published_at` if present, else extracted `event_time`.
        - If both are missing: returns (False, 'published_at_missing').
        - If reference time is older than observed_at - max_article_age_hours: returns (False, 'stale_article').
-    3. `incident_type` is an allowed security event type (`MAP_ELIGIBLE_INCIDENT_TYPES`).
+    3. Not excluded by structured AI classifier ('ai_excluded_historical' / 'ai_excluded_non_risk').
+    4. Not a historical casualty/remains/memorial retrospection ('historical_event').
+    5. Not a non-security lifestyle/sports/tourism article ('non_security_lifestyle').
+    6. `incident_type` is an allowed security event type (`MAP_ELIGIBLE_INCIDENT_TYPES`).
        Excludes `general_alert` and `military_talks` ('non_security_type').
-    4. `report_kind == "event"`. Excludes 'reaction' and 'analysis' ('non_event_report').
-    5. A valid `primary_region` was extracted from body/title after dateline stripping.
+    7. `report_kind == "event"`. Excludes 'reaction', 'analysis', and 'other' ('non_event_report').
+    8. A valid `primary_region` was extracted from body/title after dateline stripping.
        When `incident_type` is an allowed security type and `report_kind == "event"` but `primary_region` is None,
        returns `(False, "location_unknown")` so the event cluster can be surfaced in `unlocated_events` (B'-6).
-    6. (C단계) `location_role` is not 'mentioned' ('mentioned_only').
+    9. (C단계 / T14-1) `location_role` is not 'mentioned' or 'none' ('mentioned_only').
     """
     if is_digest:
         return False, "digest_article"
@@ -1020,6 +1788,20 @@ def evaluate_map_eligibility(
             if reference_time < cutoff:
                 return False, "stale_article"
 
+    if ai_exclude_reason and ai_exclude_reason != "none":
+        if ai_exclude_reason == "historical_event":
+            return False, "ai_excluded_historical"
+        return False, "ai_excluded_non_risk"
+
+    if is_historical:
+        return False, "historical_event"
+
+    if is_lifestyle:
+        return False, "non_security_lifestyle"
+
+    if is_individual_accident:
+        return False, "individual_accident"
+
     allowed = eligible_types if eligible_types is not None else MAP_ELIGIBLE_INCIDENT_TYPES
     if incident_type not in allowed:
         return False, "non_security_type"
@@ -1031,7 +1813,7 @@ def evaluate_map_eligibility(
     if not clean_region or clean_region in ("미지정", "unassigned", "__global_unassigned__"):
         return False, "location_unknown"
 
-    if location_role == "mentioned":
+    if location_role in ("mentioned", "none"):
         return False, "mentioned_only"
 
     return True, None
@@ -1045,6 +1827,9 @@ class RecordNormalizer(BaseNormalizer):
     evaluate_map_eligibility = staticmethod(evaluate_map_eligibility)
     classify_report_kind = staticmethod(classify_report_kind)
     is_digest_article = staticmethod(is_digest_article)
+    is_historical_or_memorial_article = staticmethod(is_historical_or_memorial_article)
+    is_non_security_lifestyle_article = staticmethod(is_non_security_lifestyle_article)
+    infer_location_role = staticmethod(infer_location_role)
 
     def __init__(
         self,
@@ -1121,23 +1906,59 @@ class RecordNormalizer(BaseNormalizer):
 
         # Keyword matching and incident classification
         digest_flag = is_digest_article(cleaned_title)
+        historical_flag = (not digest_flag) and is_historical_or_memorial_article(cleaned_title, cleaned_body)
+        lifestyle_flag = (
+            (not digest_flag)
+            and (not historical_flag)
+            and is_non_security_lifestyle_article(cleaned_title, cleaned_body)
+        )
+        individual_accident_flag = (
+            (not digest_flag)
+            and (not historical_flag)
+            and (not lifestyle_flag)
+            and is_individual_accident_or_routine_inspection(cleaned_title, cleaned_body)
+        )
+
         if digest_flag:
             incident_type, matched_keywords = "general_alert", []
-            primary_region, detected_regions = None, []
+            primary_region, detected_regions, from_source_default = None, [], False
             report_kind: ReportKind = "event"
+            location_role: LocationRole = "none"
+        elif historical_flag or lifestyle_flag or individual_accident_flag:
+            incident_type, matched_keywords = "general_alert", []
+            primary_region, detected_regions, from_source_default = None, [], False
+            report_kind = "other"
+            location_role = "none"
         else:
             incident_type, matched_keywords = self._classify_incident_and_keywords(content_text)
-            primary_region, detected_regions = self._extract_regions(
+            primary_region, detected_regions, from_source_default = self._extract_regions_detailed(
                 content_text, source=source, incident_type=incident_type
             )
             report_kind = classify_report_kind(cleaned_title, cleaned_body)
+            location_role = infer_location_role(
+                cleaned_title,
+                cleaned_body,
+                primary_region,
+                incident_type=incident_type,
+                is_historical=False,
+                is_lifestyle=False,
+                from_source_default=from_source_default,
+            )
 
         source_id = getattr(record, "source_id", "unknown")
         url = getattr(record, "url", None)
         normalized_url = getattr(record, "normalized_url", None) or normalize_url(url)
 
         # A''-2: Selective public-domain full-text enrichment when region is unresolved
-        if not digest_flag and self._fulltext_fetcher is not None and primary_region is None and url:
+        if (
+            not digest_flag
+            and not historical_flag
+            and not lifestyle_flag
+            and not individual_accident_flag
+            and self._fulltext_fetcher is not None
+            and primary_region is None
+            and url
+        ):
             from war_alarm.engine.rules import evaluate_record_severity, has_korea_theater_context
 
             sev, _, _ = evaluate_record_severity(content_text, base_incident_type=incident_type)
@@ -1164,11 +1985,27 @@ class RecordNormalizer(BaseNormalizer):
                         content_text = f"{cleaned_title}\n\n{clean_full}"
                         if not final_summary:
                             final_summary = truncate_summary(clean_full)
-                        incident_type, matched_keywords = self._classify_incident_and_keywords(content_text)
-                        primary_region, detected_regions = self._extract_regions(
-                            content_text, source=source, incident_type=incident_type
-                        )
-                        report_kind = classify_report_kind(cleaned_title, clean_full)
+                        historical_flag = is_historical_or_memorial_article(cleaned_title, clean_full)
+                        if historical_flag:
+                            incident_type, matched_keywords = "general_alert", []
+                            primary_region, detected_regions, from_source_default = None, [], False
+                            report_kind = "other"
+                            location_role = "none"
+                        else:
+                            incident_type, matched_keywords = self._classify_incident_and_keywords(content_text)
+                            primary_region, detected_regions, from_source_default = self._extract_regions_detailed(
+                                content_text, source=source, incident_type=incident_type
+                            )
+                            report_kind = classify_report_kind(cleaned_title, clean_full)
+                            location_role = infer_location_role(
+                                cleaned_title,
+                                clean_full,
+                                primary_region,
+                                incident_type=incident_type,
+                                is_historical=False,
+                                is_lifestyle=False,
+                                from_source_default=from_source_default,
+                            )
 
         # Timestamp validation & synchronization
         published_at = ensure_utc(getattr(record, "published_at", None), field_name="published_at")
@@ -1185,12 +2022,26 @@ class RecordNormalizer(BaseNormalizer):
             incident_type=incident_type,
             primary_region=primary_region,
             dateline_location=dateline_location,
+            location_role=location_role,
             report_kind=report_kind,
             is_digest=digest_flag,
+            is_historical=historical_flag,
+            is_lifestyle=lifestyle_flag,
+            is_individual_accident=individual_accident_flag,
             published_at=published_at,
             event_time=event_time,
             observed_at=observed_at,
             max_article_age_hours=self._max_article_age_hours,
+        )
+
+        risk_domain, theater = self._derive_deterministic_domain_and_theater(
+            incident_type=incident_type,
+            content_text=content_text,
+            source_id=source_id,
+            source=source,
+            detected_regions=detected_regions,
+            is_historical=historical_flag,
+            is_lifestyle=lifestyle_flag,
         )
 
         return NormalizedIncidentCandidate(
@@ -1210,13 +2061,82 @@ class RecordNormalizer(BaseNormalizer):
             primary_region=primary_region,
             regions=detected_regions,
             dateline_location=dateline_location,
+            location_role=location_role,
             report_kind=report_kind,
             is_digest=digest_flag,
+            risk_domain=risk_domain,
+            theater=theater,
             map_eligible=map_eligible,
             map_exclusion_reason=map_exclusion_reason,
             keywords=matched_keywords,
             normalized_at=current_time,
         )
+
+    @staticmethod
+    def _derive_deterministic_domain_and_theater(
+        *,
+        incident_type: str,
+        content_text: str,
+        source_id: str,
+        source: Any | None,
+        detected_regions: list[str],
+        is_historical: bool,
+        is_lifestyle: bool,
+    ) -> tuple[RiskDomain | None, TheaterScope | None]:
+        """Derive deterministic 4-domain & theater defaults from incident_type, source config, and regions."""
+        cfg = getattr(source, "config_json", None) if source is not None else None
+        cfg_domain = cfg.get("risk_domain") if isinstance(cfg, dict) else None
+        cfg_theater = cfg.get("theater") if isinstance(cfg, dict) else None
+
+        valid_active_domains: dict[str, RiskDomain] = {
+            "war_geopolitics": "war_geopolitics",
+            "finance_macro": "finance_macro",
+            "cyber_security": "cyber_security",
+            "disease_health": "disease_health",
+            "disaster_safety": "disaster_safety",
+        }
+
+        risk_domain: RiskDomain | None = None
+        if is_historical or is_lifestyle:
+            risk_domain = "irrelevant"
+        elif incident_type == "cyber_attack":
+            risk_domain = "cyber_security"
+        elif incident_type == "disease_outbreak":
+            risk_domain = "disease_health"
+        elif incident_type == "market_shock":
+            risk_domain = "finance_macro"
+        elif incident_type in ("natural_disaster", "major_fire"):
+            risk_domain = "disaster_safety"
+        elif incident_type != "general_alert":
+            risk_domain = "war_geopolitics"
+        elif isinstance(cfg_domain, str) and cfg_domain in valid_active_domains:
+            risk_domain = valid_active_domains[cfg_domain]
+
+        from war_alarm.engine.rules import (
+            GLOBAL_NEWS_SOURCE_IDS,
+            GLOBAL_STRATEGIC_REGIONS,
+            has_korea_theater_context,
+        )
+
+        has_korea_region = any(r not in GLOBAL_STRATEGIC_REGIONS for r in detected_regions)
+        has_global_region = any(r in GLOBAL_STRATEGIC_REGIONS for r in detected_regions)
+        has_korea = has_korea_region or has_korea_theater_context(content_text)
+        has_global = (
+            has_global_region
+            or cfg_theater == "global"
+            or source_id.startswith("intl-")
+            or source_id in GLOBAL_NEWS_SOURCE_IDS
+        )
+
+        theater: TheaterScope | None = None
+        if has_korea and has_global:
+            theater = "both"
+        elif has_korea:
+            theater = "korea_peninsula"
+        elif has_global:
+            theater = "global"
+
+        return risk_domain, theater
 
     @staticmethod
     def _resolve_reliability(source: Any | None) -> float | None:
@@ -1326,7 +2246,62 @@ class RecordNormalizer(BaseNormalizer):
         *,
         incident_type: str | None = None,
     ) -> tuple[str | None, list[str]]:
-        """Extract geographic regions grounded in text content and source default region.
+        """Extract geographic regions grounded in text content and source default region."""
+        primary_region, detected_regions, _ = RecordNormalizer._extract_regions_detailed(
+            text, source=source, incident_type=incident_type
+        )
+        return primary_region, detected_regions
+
+    @staticmethod
+    def extract_overseas_region(text: str) -> str | None:
+        """Extract an overseas conflict hub or country for non-DPRK map-eligible crisis text.
+
+        Guards against Korean peninsula DPRK-launch reporting (e.g. '北, 美본토 겨냥 ICBM 발사')
+        and Hangul false positives, and prefers specific city/hub mentions over broad countries.
+        """
+        clean_text, _ = strip_dateline(text or "")
+        if not clean_text.strip():
+            return None
+        lower_text = clean_text.lower()
+        if any(stem in lower_text for stem in _DPRK_LAUNCH_SUBJECT_STEMS) or "北" in clean_text:
+            return None
+
+        from war_alarm.engine.rules import has_korea_theater_context
+
+        if has_korea_theater_context(clean_text):
+            return None
+
+        matches: list[tuple[int, int, int, str]] = []
+        for canonical_name, matchers in _OVERSEAS_REGION_MATCHERS:
+            for variant, pat in matchers:
+                tier = 1 if variant in _OVERSEAS_BROAD_COUNTRY_VARIANTS else 0
+                if pat is not None:
+                    search_target = lower_text if variant.isascii() else clean_text
+                    for m in pat.finditer(search_target):
+                        st, en = m.start(), m.end()
+                        matches.append((tier, st, -(en - st), canonical_name))
+                else:
+                    idx = 0
+                    while True:
+                        found = clean_text.find(variant, idx)
+                        if found == -1:
+                            break
+                        matches.append((tier, found, -len(variant), canonical_name))
+                        idx = found + 1
+
+        if not matches:
+            return None
+        matches.sort()
+        return matches[0][3]
+
+    @staticmethod
+    def _extract_regions_detailed(
+        text: str,
+        source: Any | None = None,
+        *,
+        incident_type: str | None = None,
+    ) -> tuple[str | None, list[str], bool]:
+        """Extract geographic regions and flag whether primary_region fell back to source.default_region.
 
         Strips press datelines first (A'-1), employs Longest Match First, suppresses non-geographic
         homonyms / weapons / transport corridors, and prioritizes specific tactical localities over
@@ -1441,21 +2416,36 @@ class RecordNormalizer(BaseNormalizer):
             )
 
         default_region = getattr(source, "default_region", None) if source else None
+        from_source_default = False
         if detected_regions:
             primary_region = detected_regions[0]
         elif default_region:
             primary_region = default_region
             detected_regions.append(default_region)
+            from_source_default = True
             logger.info(
                 "Region match: raw=%r span=(-1, -1) rule=%r canonical=%r",
                 "",
                 "source_default_region",
                 default_region,
             )
+        elif incident_type in MAP_ELIGIBLE_INCIDENT_TYPES:
+            overseas_region = RecordNormalizer.extract_overseas_region(text)
+            if overseas_region:
+                primary_region = overseas_region
+                detected_regions.append(overseas_region)
+                logger.info(
+                    "Region match: raw=%r span=(-1, -1) rule=%r canonical=%r",
+                    overseas_region,
+                    "overseas_crisis_region",
+                    overseas_region,
+                )
+            else:
+                primary_region = None
         else:
             primary_region = None
 
-        return primary_region, detected_regions
+        return primary_region, detected_regions, from_source_default
 
     @staticmethod
     def _apply_maritime_sea_area_priority(
