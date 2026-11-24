@@ -1554,3 +1554,114 @@ def test_p1_domestic_institution_gazetteer_overseas_hub_and_duplicate_consolidat
 
 
 
+
+
+# ---------------------------------------------------------------------------
+# T19 Step 3: abbreviated headlines (北/南, SRBM/SLBM/KN-n/화성-n, colloquial launch verbs) + two false positives
+# ---------------------------------------------------------------------------
+
+
+def _t19_normalize(title: str, body: str | None = None, *, rec_id: int = 19000) -> Any:
+    now = utc_now()
+    record = SimpleNamespace(
+        id=rec_id,
+        source_id="kr-yonhap-nk-rss",
+        title=title,
+        body_or_summary=body or title,
+        published_at=now - timedelta(minutes=10),
+        observed_at=now,
+        event_time=None,
+        url=f"https://www.yna.co.kr/view/AKR20261124{rec_id}",
+    )
+    return RecordNormalizer().normalize(record, now=now)
+
+
+def _t19_severity(cand: Any) -> SeverityLevel:
+    sev, _, _ = evaluate_record_severity(cand.content_text, base_incident_type=cand.incident_type)
+    return sev
+
+
+@pytest.mark.parametrize(
+    ("title", "min_severity"),
+    [
+        ("北, 동해로 SRBM 수발 쏴", SeverityLevel.HIGH),  # was general_alert/info and LLM priority 0
+        ("北, 동해상으로 단거리탄도탄 발사", SeverityLevel.HIGH),  # was caution
+        ("북 SLBM 발사", SeverityLevel.HIGH),  # was caution
+        ("北, 화성-18형 동해상으로 발사", SeverityLevel.HIGH),
+        ("북한 KN-23 쏴…합참 '포착'", SeverityLevel.HIGH),
+        ("北 ICBM 동해로 발사", SeverityLevel.CRITICAL),
+    ],
+)
+def test_t19_abbreviated_missile_headlines_are_not_missed_or_underrated(title: str, min_severity: SeverityLevel) -> None:
+    from war_alarm.pipeline.classifier import classify_candidate_priority, should_classify_candidate
+
+    cand = _t19_normalize(title)
+    assert cand.incident_type == "missile"
+    assert cand.report_kind == "event"
+    order = [SeverityLevel.INFO, SeverityLevel.CAUTION, SeverityLevel.HIGH, SeverityLevel.CRITICAL]
+    assert order.index(_t19_severity(cand)) >= order.index(min_severity)
+    assert classify_candidate_priority(cand) == 1 and should_classify_candidate(cand)
+
+
+def test_t19_abbreviated_north_korea_alone_no_longer_skips_the_llm() -> None:
+    """北 is an ambiguous security cue now, so unclassified 北 headlines reach the LLM instead of priority 0."""
+    from war_alarm.pipeline.classifier import classify_candidate_priority
+
+    cand = _t19_normalize("北, 새해 맞아 평양서 열병식")
+    assert cand.incident_type == "general_alert"
+    assert classify_candidate_priority(cand) == 1
+
+
+def test_t19_matching_copy_keeps_original_text_and_protects_compound_hanja() -> None:
+    from war_alarm.pipeline.normalizer import normalize_for_matching
+
+    assert normalize_for_matching("北, 南 연락사무소") == "북한, 남한 연락사무소"
+    assert normalize_for_matching("北京 南京 越南 北海道") == "北京 南京 越南 北海道"
+    cand = _t19_normalize("北, 동해로 SRBM 수발 쏴")
+    assert "北" in cand.title  # the stored/displayed original is untouched
+
+
+def test_t19_retrospective_trial_and_game_promo_false_positives_are_excluded() -> None:
+    from war_alarm.pipeline.classifier import classify_candidate_priority
+
+    trial = _t19_normalize(
+        "2023년 북한 무인기 침범 … 책임자 1심 선고",
+        "2023년 북한 무인기가 영공을 침범한 사건과 관련해 군 책임자에 대한 1심 선고가 내려졌다.",
+        rec_id=19001,
+    )
+    assert trial.map_eligible is False
+    assert trial.map_exclusion_reason == "historical_event"
+    assert _t19_severity(trial) == SeverityLevel.INFO
+    assert classify_candidate_priority(trial) == 0
+
+    game = _t19_normalize(
+        "신작 FPS '탄도미사일 발사' 이벤트",
+        "신작 FPS 게임이 이용자 대상 탄도미사일 발사 이벤트를 진행한다. 업데이트 후 참여할 수 있다.",
+        rec_id=19002,
+    )
+    assert game.map_eligible is False
+    assert game.map_exclusion_reason == "non_security_lifestyle"
+    assert _t19_severity(game) == SeverityLevel.INFO
+    assert classify_candidate_priority(game) == 0
+
+
+def test_t19_new_rules_do_not_overreach() -> None:
+    # Capability claims and launcher reveals are not launches.
+    claim = _t19_normalize("北, SRBM 개발 성공 주장…남한 위협 가능성", rec_id=19003)
+    assert _t19_severity(claim) in (SeverityLevel.INFO, SeverityLevel.CAUTION)
+    launcher = _t19_normalize("北, SRBM 발사대 공개", "북한이 신형 SRBM 발사대를 공개했다.", rec_id=19004)
+    assert _t19_severity(launcher) in (SeverityLevel.INFO, SeverityLevel.CAUTION)
+    # A drill is still a drill.
+    drill = _t19_normalize("北, SLBM 모의 발사 훈련 실시", rec_id=19005)
+    assert _t19_severity(drill) == SeverityLevel.CAUTION
+    # A genuine game-company breach must not be swallowed by the game-promotion rule.
+    breach = _t19_normalize(
+        "게임사 이용자 개인정보 해킹 유출",
+        "게임 이용자 계정 정보가 해킹으로 유출됐다. 업데이트 이벤트가 중단됐다.",
+        rec_id=19006,
+    )
+    assert breach.map_exclusion_reason != "non_security_lifestyle"
+    assert breach.incident_type == "cyber_attack"
+    # Hwaseong city is not the missile family.
+    city = _t19_normalize("경기 화성시 공장 화재", "경기 화성시 소재 공장에서 불이 났다.", rec_id=19007)
+    assert city.incident_type != "missile"

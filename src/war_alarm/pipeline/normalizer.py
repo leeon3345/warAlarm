@@ -137,6 +137,64 @@ CIVILIAN_NUCLEAR_EXCLUSION_KEYWORDS: tuple[str, ...] = (
     "소형모듈원전",
 )
 
+# ---------------------------------------------------------------------------
+# Abbreviated-headline support (T19 Step 3)
+# ---------------------------------------------------------------------------
+# Matching-only normalisation: Korean wire headlines abbreviate 北/南. The ORIGINAL text is never altered;
+# only the copy handed to keyword matching is rewritten. Neighbouring ideographs (北京, 南京, 越南, ...) are protected.
+_HANJA_NORTH_RE = re.compile(r"(?<![一-鿿])北(?![一-鿿])")
+_HANJA_SOUTH_RE = re.compile(r"(?<![一-鿿])南(?![一-鿿])")
+
+
+def normalize_for_matching(text: str | None) -> str:
+    """Return a matching-only copy of ``text`` with standalone 北/南 expanded to 북한/남한."""
+    if not text:
+        return ""
+    return _HANJA_SOUTH_RE.sub("남한", _HANJA_NORTH_RE.sub("북한", text))
+
+
+# Ballistic-missile designators that headlines use instead of the generic word "미사일".
+_MISSILE_DESIGNATOR_RE = re.compile(
+    r"\b(?:srbm|mrbm|irbm|icbm|slbm|kn-\d{1,3})\b"
+    r"|화성(?:-\d{1,2}|\d{1,2}(?:형|호))"
+    r"|단거리\s*탄도탄|중거리\s*탄도탄|장거리\s*탄도탄|탄도탄"
+    r"|(?<![가-힣])순항\s*미사일",
+    re.IGNORECASE,
+)
+_MISSILE_NOUN_RE = re.compile(r"미사일|탄도|순항|방사포|\bmissile\b", re.IGNORECASE)
+# 발사 + colloquial/inflected launch verbs (발사대·발사관·발사장·발사체·발사지 are NOT a launch)
+_LAUNCH_VERB_RE = re.compile(r"발사(?![대관장체지])|쏴|쏘[아았]|쐈|쏜")
+_LAUNCH_CLAUSE_SPLIT_RE = re.compile(r"[\n\r.!?；;,~]")
+_MISSILE_LAUNCH_NON_ACTUAL_RE = re.compile(
+    r"(?:\b(?:claims|claimed|warns|could|may|threatens?)\b|발사\s*(?:가능성|능력|준비|계획|임박)|(?:가능성|우려|위협)\s*(?:이|은|을)?\s*)",
+    re.IGNORECASE,
+)
+
+
+def find_missile_launch_terms(text: str | None) -> list[str]:
+    """Return missile designators/nouns that share a clause with a launch verb (matching copy is built internally).
+
+    Used for severity calibration: ``SRBM``/``SLBM``/``단거리탄도탄``/``화성-n`` + 발사·쏴·쐈다 etc. are launch events
+    even when the headline never says the literal "미사일 발사".
+    """
+    norm = normalize_for_matching(text)
+    if not norm:
+        return []
+    terms: list[str] = []
+    for clause in _LAUNCH_CLAUSE_SPLIT_RE.split(norm):
+        if _LAUNCH_VERB_RE.search(clause) is None:
+            continue
+        if _MISSILE_LAUNCH_NON_ACTUAL_RE.search(clause) is not None:
+            continue
+        designators = [m.group(0) for m in _MISSILE_DESIGNATOR_RE.finditer(clause)]
+        nouns = [m.group(0) for m in _MISSILE_NOUN_RE.finditer(clause)]
+        for term in designators + nouns:
+            if term not in terms:
+                terms.append(term)
+    # drop terms that are substrings of a longer matched term ("탄도탄" within "단거리탄도탄")
+    return [t for t in terms if not any(t != other and t.lower() in other.lower() for other in terms)]
+
+
 _MISSILE_WEAPON_STEMS: tuple[str, ...] = (
     "탄도미사일",
     "순항미사일",
@@ -162,6 +220,10 @@ _MISSILE_WEAPON_STEMS: tuple[str, ...] = (
     "kn-",
     "slbm",
     "icbm",
+    "srbm",
+    "mrbm",
+    "irbm",
+    "탄도탄",
     "ballistic missile",
     "cruise missile",
     "missile",
@@ -226,6 +288,12 @@ _CRISIS_TAXONOMY: list[tuple[str, list[str]]] = [
             "방사포",
             "포격",
             "slbm",
+            "srbm",
+            "mrbm",
+            "irbm",
+            "단거리탄도탄",
+            "탄도탄",
+            "kn-",
             "ballistic missile",
             "cruise missile",
             "icbm",
@@ -1460,6 +1528,8 @@ _POST_INCIDENT_LEGAL_TITLE_KO_RE = re.compile(
     r"(?:"
     r"(?:^|[^가-힣])(?:불구속|구속|무더기|일괄|추가|약식|집단)?\s*기소(?:\s|했|하|되|된|돼|로|까지|에|…|\.|,|·|\"|'|$)"
     r"|재판(?:에\s*넘겨|행)|첫\s*공판|결심\s*공판|선고\s*공판|항소심|상고심|파기환송|대법원\s*확정"
+    r"|(?:19|20)\d{2}\s*년[^\n]{0,60}?(?:[1-3]심|항소심|상고심|선고|판결)"
+    r"|[1-3]심\s*(?:선고|판결|재판|에서|서)"
     r"|(?:징역\s*\d+|금고\s*\d+|벌금\s*\d+|실형|집행유예|무죄|유죄)[^\n]{0,16}(?:선고|확정|구형|판결)"
     r"|검찰[^\n]{0,16}(?:징역|벌금|금고|법정\s*최고형)[^\n]{0,8}구형"
     r"|구속영장\s*(?:청구|신청|발부|기각|심사)|영장\s*실질심사"
@@ -1991,6 +2061,36 @@ _SPORTS_OR_GOSSIP_CONTEXT_RE = re.compile(
 )
 
 
+_GAME_PROMO_CUE_RES: tuple[re.Pattern[str], ...] = (
+    re.compile(r"신작"),
+    re.compile(r"\b(?:fps|rpg|mmorpg|e스포츠|esports)\b", re.IGNORECASE),
+    re.compile(r"게임"),
+    re.compile(r"이벤트"),
+    re.compile(r"업데이트"),
+    re.compile(r"이용자"),
+)
+# Real-world security subjects: when present the article is NOT a game promotion, whatever else it says.
+_GAME_PROMO_REAL_SECURITY_SUBJECT_RE = re.compile(
+    r"(?:북한|합참|합동참모본부|국방부|주한미군|인민군|군\s*당국|우리\s*군|영공|영해|\bnll\b|\bdmz\b|\bmdl\b|경계경보|공습경보|대피령)"
+    r"|(?:해킹|랜섬웨어|디도스|악성코드|개인정보|정보\s*유출|침해\s*사고|계정\s*탈취|서버\s*마비)",
+    re.IGNORECASE,
+)
+
+
+def is_game_or_event_promotion(title: str | None, body: str | None = None) -> bool:
+    """True for game/promotional-event copy that merely borrows crisis vocabulary (e.g. FPS '탄도미사일 발사' event).
+
+    Requires at least two distinct game/promotion cues and NO real-world security or cyber-incident subject,
+    so a genuine game-company breach ("게임 이용자 정보 유출") or a DPRK launch is never suppressed.
+    """
+    combined = " ".join(part for part in ((title or "").strip(), (body or "").strip()[:500]) if part)
+    if not combined:
+        return False
+    if _GAME_PROMO_REAL_SECURITY_SUBJECT_RE.search(combined) is not None:
+        return False
+    return sum(1 for cue in _GAME_PROMO_CUE_RES if cue.search(combined) is not None) >= 2
+
+
 def is_non_security_lifestyle_article(
     title: str | None,
     body: str | None = None,
@@ -2002,6 +2102,9 @@ def is_non_security_lifestyle_article(
     combined = " ".join(part for part in (clean_title, (body or "").strip()[:500]) if part)
     sanitized_title = strip_figurative_crisis_metaphors(clean_title)
     sanitized_combined = strip_figurative_crisis_metaphors(combined)
+
+    if is_game_or_event_promotion(clean_title, body):
+        return True
 
     if (
         _CIVIC_HUMAN_INTEREST_ANECDOTE_RE.search(combined) is not None
@@ -2733,13 +2836,15 @@ class RecordNormalizer(BaseNormalizer):
         - '정보 유출' / '데이터 유출': excluded for non-cyber political/secret/exam/spoiler leaks unless technical cyber cues exist.
         - '침투' in border_clash: excluded when context is cyber/network intrusion rather than physical border infiltration.
         """
-        raw_sanitized_text = strip_figurative_crisis_metaphors(text)
+        raw_sanitized_text = strip_figurative_crisis_metaphors(normalize_for_matching(text))
         title_line, active_sentences, sanitized_text = _filter_active_crisis_sentences(raw_sanitized_text)
         lower_text = sanitized_text.lower()
         matched_keywords: list[str] = []
         primary_incident_type = "general_alert"
 
-        has_missile_weapon = any(stem in sanitized_text or stem in lower_text for stem in _MISSILE_WEAPON_STEMS)
+        has_missile_weapon = any(stem in sanitized_text or stem in lower_text for stem in _MISSILE_WEAPON_STEMS) or (
+            _MISSILE_DESIGNATOR_RE.search(sanitized_text) is not None
+        )
         has_dprk_subject = any(sub in sanitized_text or sub in lower_text for sub in _DPRK_LAUNCH_SUBJECT_STEMS)
         has_recon_satellite = any(
             sat in sanitized_text or sat in lower_text
@@ -2875,6 +2980,16 @@ class RecordNormalizer(BaseNormalizer):
 
             if category_matched and primary_incident_type == "general_alert":
                 primary_incident_type = category
+
+        # Designators the keyword table cannot express as plain words (화성-18형, KN-23, 화성18호 ...)
+        if primary_incident_type == "general_alert" and not has_civilian_launch:
+            designator = _MISSILE_DESIGNATOR_RE.search(sanitized_text)
+            if designator is not None and _sentence_supports_polysemous_keyword(
+                designator.group(0).lower(), "missile", title_line, active_sentences
+            ):
+                primary_incident_type = "missile"
+                if designator.group(0).lower() not in matched_keywords:
+                    matched_keywords.append(designator.group(0).lower())
 
         return primary_incident_type, matched_keywords
 
