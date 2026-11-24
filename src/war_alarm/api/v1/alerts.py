@@ -10,6 +10,7 @@ from war_alarm.api.deps import (
     get_app_settings,
     get_readonly_db_session,
     get_writable_db_session,
+    require_admin,
 )
 from war_alarm.api.schemas.alerts import (
     AlertDeliveryItemResponse,
@@ -31,6 +32,7 @@ from war_alarm.db.repositories import (
     upsert_notification_preferences,
 )
 from war_alarm.domain.enums import AlertDeliveryResult, AlertOutboxStatus
+from war_alarm.notifier.base import sanitize_error_message
 
 logger = logging.getLogger(__name__)
 
@@ -157,10 +159,23 @@ def read_notification_preferences(
 )
 def update_notification_preferences(
     body: NotificationPreferencesUpdateRequest,
+    operator: str = Depends(require_admin),  # first: authenticate before opening a writable session
     session: Session = Depends(get_writable_db_session),
     settings: Settings = Depends(get_app_settings),
 ) -> NotificationPreferencesResponse:
-    """Persist operator outbound alert filter preferences for the selected channel."""
+    """Persist operator outbound alert filter preferences for the selected channel (operator-only)."""
+    changed = (
+        f"enabled={body.enabled},scope={body.scope},min_severity={body.min_severity},"
+        f"allowed_domains={list(body.allowed_domains or [])},"
+        f"muted_keywords={list(body.muted_keywords or [])},"
+        f"allow_single_source_high={body.allow_single_source_high}"
+    )
+    logger.warning(
+        "PREFS_CHANGED channel=%s by=%s fields=%s",
+        sanitize_error_message(str(body.channel)),
+        sanitize_error_message(operator),
+        sanitize_error_message(changed),
+    )
     upsert_notification_preferences(
         session,
         channel_id=body.channel,

@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from war_alarm.api.deps import get_readonly_db_session
+from war_alarm.api.deps import get_readonly_db_session, require_admin
 from war_alarm.config import get_settings
 from war_alarm.db.models import Incident
 from war_alarm.db.repositories import (
@@ -744,6 +744,7 @@ def render_dashboard(
 @web_router.get("/admin", response_class=HTMLResponse)
 def render_admin_dashboard(
     request: Request,
+    _operator: str = Depends(require_admin),  # first: authenticate before opening a DB session
     session: Session = Depends(get_readonly_db_session),
 ) -> HTMLResponse:
     """Render the operator-only Admin Console (sources freshness, outbox queue, AI telemetry, alert prefs)."""

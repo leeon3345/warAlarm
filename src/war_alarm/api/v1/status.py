@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from war_alarm.api.deps import get_readonly_db_session
+from war_alarm.api.deps import get_readonly_db_session, optional_admin
 from war_alarm.api.errors import DatabaseUnavailableError
 from war_alarm.api.schemas.status import (
     HealthProbeResponse,
@@ -120,12 +120,17 @@ def get_live_telemetry_signals(
         "chokepoints",
         description="Global vessel coverage area when scope=global (chokepoints vs world)",
     ),
+    is_operator: bool = Depends(optional_admin),
 ) -> LiveTelemetrySignalsResponse:
-    """Return cached or freshly fetched quantitative market/sensor early-warning signals."""
+    """Return cached or freshly fetched quantitative market/sensor early-warning signals.
+
+    ``refresh=true`` bypasses the cache and calls external APIs synchronously, so it is honoured
+    only for authenticated operators; anonymous callers silently receive the cached payload.
+    """
     cfg = getattr(request.app.state, "settings", None) or get_settings()
     payload = collect_live_telemetry_signals(
         settings=cfg,
-        force_refresh=refresh,
+        force_refresh=bool(refresh and is_operator),
         scope=scope,
         vessel_area=vessel_area,
     )

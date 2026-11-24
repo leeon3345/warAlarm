@@ -7,11 +7,14 @@ from contextlib import contextmanager
 import inspect
 import logging
 import re
+import secrets
 
-from fastapi import Request
+from fastapi import Depends, Request
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from sqlalchemy import event, text
 from sqlalchemy.orm import Session
 
+from war_alarm.api.errors import AdminAuthRequiredError, AdminNotConfiguredError
 from war_alarm.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -137,3 +140,75 @@ def get_writable_db_session(request: Request) -> Iterator[Session]:
 def get_app_settings() -> Settings:
     """Provide application configuration settings instance."""
     return get_settings()
+
+
+# ---------------------------------------------------------------------------
+# Operator (admin) access control (T19)
+# ---------------------------------------------------------------------------
+
+_basic_scheme = HTTPBasic(auto_error=False)
+_open_admin_warned = False
+
+
+def _resolve_settings(request: Request) -> Settings:
+    return getattr(request.app.state, "settings", None) or get_settings()
+
+
+def _credentials_match(settings: Settings, credentials: HTTPBasicCredentials | None) -> bool:
+    """Constant-time comparison of both username and password (never short-circuits)."""
+    if credentials is None or settings.admin_password is None:
+        return False
+    user_ok = secrets.compare_digest(
+        credentials.username.encode("utf-8"), settings.admin_username.encode("utf-8")
+    )
+    pass_ok = secrets.compare_digest(
+        credentials.password.encode("utf-8"), settings.admin_password.get_secret_value().encode("utf-8")
+    )
+    return user_ok and pass_ok
+
+
+def _admin_password_configured(settings: Settings) -> bool:
+    return settings.admin_password is not None and bool(settings.admin_password.get_secret_value())
+
+
+def require_admin(
+    request: Request,
+    credentials: HTTPBasicCredentials | None = Depends(_basic_scheme),
+) -> str:
+    """Operator-only guard (HTTP Basic). Returns the authenticated username.
+
+    Fail-closed policy:
+    - production without ``admin_password`` -> 503 (a missing setting must not look like a bad login).
+    - development/testing without ``admin_password`` -> allowed, with a one-time warning.
+    - otherwise credentials must match, else 401 with a Basic challenge.
+    """
+    global _open_admin_warned
+    settings = _resolve_settings(request)
+    if not _admin_password_configured(settings):
+        if settings.environment == "production":
+            logger.error("Operator endpoint refused: admin_password is not configured in production.")
+            raise AdminNotConfiguredError()
+        if not _open_admin_warned:
+            logger.warning(
+                "admin_password is not set (environment=%s): operator endpoints are OPEN. "
+                "Set WAR_ALARM_ADMIN_PASSWORD before exposing this instance.",
+                settings.environment,
+            )
+            _open_admin_warned = True
+        return "anonymous"
+    if not _credentials_match(settings, credentials):
+        raise AdminAuthRequiredError()
+    return settings.admin_username
+
+
+def optional_admin(
+    request: Request,
+    credentials: HTTPBasicCredentials | None = Depends(_basic_scheme),
+) -> bool:
+    """Return True only for an authenticated operator; never raises (used for soft gating).
+
+    Unlike :func:`require_admin`, an unconfigured password never grants access here,
+    so anonymous callers cannot trigger privileged side effects (e.g. forced refresh).
+    """
+    settings = _resolve_settings(request)
+    return _admin_password_configured(settings) and _credentials_match(settings, credentials)

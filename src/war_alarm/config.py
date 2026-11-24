@@ -94,6 +94,17 @@ class Settings(BaseSettings):
     alert_safety_margin_sec: float = Field(default=2.0, ge=0.5, le=30.0)
     alert_max_retry_after_sec: int = Field(default=900, ge=1, le=3600)
 
+    # Operator (admin) access: HTTP Basic guarding preference writes, /admin and forced signal refresh (T19)
+    admin_username: str = Field(
+        default="operator",
+        min_length=1,
+        description="HTTP Basic username for operator-only endpoints.",
+    )
+    admin_password: SecretStr | None = Field(
+        default=None,
+        description="HTTP Basic password for operator-only endpoints. Required when environment=production.",
+    )
+
     # Multi-channel notification adapter credentials (T06, SecretStr prevents plain-text log leaks)
     telegram_bot_token: SecretStr | None = Field(default=None)
     telegram_chat_id: str | None = Field(default=None)
