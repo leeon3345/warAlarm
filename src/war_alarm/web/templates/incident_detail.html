@@ -45,17 +45,17 @@
   {% if incident.summary %}
     <div style="background:var(--surface-card);padding:1rem;border-radius:6px;border:1px solid var(--border-color);margin-bottom:1rem;">
       <h3 style="font-size:0.85rem;color:var(--text-muted);margin-bottom:0.35rem;text-transform:uppercase;">대표 요약 (Summary)</h3>
-      <p style="font-size:0.95rem;color:var(--text-main);">{{ incident.summary }}</p>
+      <p style="font-size:0.95rem;color:var(--text-main);">{{ incident.summary|display_text }}</p>
     </div>
   {% endif %}
 
   <div class="incident-meta" style="margin-bottom:1rem;">
-    <span>권역: <strong>{{ incident.region|default('전국/미지정') }}</strong></span>
+    <span>권역: <strong>{{ incident.region|display_value }}</strong></span>
     <span>사건 유형: <strong>{{ incident.incident_type }}</strong></span>
     <span>상태: <strong>{{ incident.status.value|upper }}</strong></span>
-    <span>최초 관측: {{ incident.first_observed_at }}</span>
-    <span>최종 관측: {{ incident.last_observed_at }}</span>
-    {% if incident.event_time %}<span>발생 시각: {{ incident.event_time }}</span>{% endif %}
+    <span>최초 관측: {{ incident.first_observed_at|kst_time }}</span>
+    <span>최종 관측: {{ incident.last_observed_at|kst_time }}</span>
+    {% if incident.event_time %}<span>발생 시각: {{ incident.event_time|kst_time }}</span>{% endif %}
   </div>
 
   {% if geo_meta %}
@@ -174,7 +174,7 @@
                 {{ prov.source_name }}
                 {% if prov.is_official %}<span style="font-size:0.7rem;color:var(--badge-info);">[공식]</span>{% endif %}
               </span>
-              <span style="font-size:0.75rem;color:var(--text-muted);">{{ prov.observed_at }}</span>
+              <span style="font-size:0.75rem;color:var(--text-muted);">{{ prov.observed_at|kst_time }}</span>
             </div>
             <div style="font-size:0.9rem;margin-bottom:0.4rem;color:#e2e8f0;">
               {% set _prov_url = (prov.url or '') | trim %}
@@ -226,7 +226,7 @@
         {% endif %}
 
         <div style="font-size:0.7rem;color:var(--text-muted);margin-top:0.4rem;text-align:right;">
-          평가 시각: {{ asm.assessed_at }}
+          평가 시각: {{ asm.assessed_at|kst_time }}
         </div>
       </div>
     {% endfor %}

@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from war_alarm.api.deps import get_readonly_db_session, require_admin
+from war_alarm.web.display import DISPLAY_NOISE_RULES, clean_display_text, display_value, format_kst
 from war_alarm.config import get_settings
 from war_alarm.db.models import Incident
 from war_alarm.db.repositories import (
@@ -31,6 +32,10 @@ BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+templates.env.filters["display_text"] = clean_display_text
+templates.env.filters["display_value"] = display_value
+templates.env.filters["kst_time"] = format_kst
+templates.env.globals["DISPLAY_NOISE_RULES"] = [list(rule) for rule in DISPLAY_NOISE_RULES]
 
 web_router = APIRouter(include_in_schema=False)
 

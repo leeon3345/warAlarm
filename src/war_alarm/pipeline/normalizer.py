@@ -1130,6 +1130,67 @@ def strip_dateline(text: str | None) -> tuple[str, str | None]:
     return cleaned, dateline_loc
 
 
+# ---------------------------------------------------------------------------
+# Display-noise scrubbing (T19 Step 2): RSS copyright/redistribution notices, app-download promos,
+# escaped-markdown residue and KISA-style bullet markers.
+#
+# SINGLE SOURCE OF TRUTH: these rules are applied at ingest (strip_boilerplate_sections), at render time
+# for rows stored before this fix (Jinja filter) and in the dashboard JavaScript (the rules are injected
+# as JSON). Therefore every pattern must be valid in BOTH Python `re` and JavaScript `RegExp` (no inline
+# flags, no named groups, no variable-width lookbehind) and every replacement must be a literal string.
+# Each rule is (pattern, replacement, required_literal_or_empty); a rule with a non-empty third element
+# only runs when that literal occurs in the ORIGINAL text.
+# ---------------------------------------------------------------------------
+DISPLAY_NOISE_RULES: tuple[tuple[str, str, str], ...] = (
+    # "ⓒ SBS & SBS i / RSS 피드는 개인 리더 이용 목적으로 허용 되어 있습니다. 피드를 이용한 ... 금지 되어 있습니다."
+    (
+        r"(?:[©ⓒ]\s*[^/\n.]{1,30}/\s*)?RSS\s*피드는\s*개인\s*리더[^.。\n]*[.。](?:\s*피드를\s*이용한[^.。\n]*[.。])?",
+        "",
+        "",
+    ),
+    # "▶ SBS 뉴스 앱 다운로드", "▶ 뉴스에 지식을 담다 - 스브스프리미엄 앱 다운로드"
+    (r"[▶▷]\s*[^▶▷\n]{0,40}앱\s*다운로드", "", ""),
+    # "ⓒ SBS & SBS i : 무단복제 및 재배포 금지", "ⓒ 동아일보 무단 전재 및 재배포 금지"
+    (r"[©ⓒ]\s*[^:：\n]{1,40}?[:：]?\s*무단\s*(?:전재|복제)\s*(?:및|,|·)?\s*(?:재?배포\s*)?금지\s*(?:되어\s*있습니다)?\.?", "", ""),
+    (r"무단\s*(?:전재|복제)\s*(?:및|,|·)?\s*(?:재?배포\s*)?금지", "", ""),
+    # "'SBS '를 정확히 밝혀주시기 바랍니다.", "저작권은 SBS에 있습니다."
+    (r"(?:['‘][^'’\n]{0,20})?['’]?\s*를\s*정확히\s*밝혀주시기\s*바랍니다\.?", "", ""),
+    (r"저작권은\s*[가-힣A-Za-z&\s]{1,20}에\s*있습니다\.?", "", ""),
+    # Escaped markdown punctuation -> literal characters
+    (r"\\\[", "[", ""),
+    (r"\\\]", "]", ""),
+    (r"\\\(", "(", ""),
+    (r"\\\)", ")", ""),
+    # Footnote markers such as [1], [2](3)
+    (r"\[\d{1,2}\](?:\(\d{1,2}\))?", "", ""),
+    # KISA security-notice outline: "□ 개요 o 항목 o 항목 □ 설명 o ..."
+    (r"□\s*", "", "□"),
+    (r"(?:^|(?<=\s))[oO○ㅇ]\s+(?=[가-힣A-Za-z0-9\[(])", "· ", "□"),
+    # Leftover runs of blanks
+    (r"[ \t]{2,}", " ", ""),
+)
+_DISPLAY_NOISE_COMPILED: tuple[tuple[re.Pattern[str], str, str], ...] = tuple(
+    (re.compile(pattern), repl, required) for pattern, repl, required in DISPLAY_NOISE_RULES
+)
+
+
+def scrub_display_noise(text: str | None) -> str:
+    """Remove copyright/redistribution notices, app promos and markdown/bullet residue from article text.
+
+    Idempotent and conservative: only fixed, source-specific phrases and escaped punctuation are touched.
+    """
+    if not text:
+        return ""
+    cleaned = text
+    for pattern, replacement, required in _DISPLAY_NOISE_COMPILED:
+        # `required` is evaluated against the ORIGINAL text so an earlier rule (which may delete the
+        # marker itself) cannot disable the later rules that depend on it.
+        if required and required not in text:
+            continue
+        cleaned = pattern.sub(replacement, cleaned)
+    return cleaned.strip()
+
+
 def strip_boilerplate_sections(text: str | None) -> str:
     """Strip out-of-body boilerplate (e.g. [관련기사], [많이 본 뉴스]) from article body.
 
@@ -1137,6 +1198,10 @@ def strip_boilerplate_sections(text: str | None) -> str:
     preventing accidental truncation of normal body sentences mentioning '관련 기사' or '주요 뉴스'.
     Emits a warning log if more than 50% of the original body length is removed.
     """
+    if not text:
+        return ""
+
+    text = scrub_display_noise(text)
     if not text:
         return ""
 
