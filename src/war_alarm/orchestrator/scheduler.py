@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from war_alarm.backup.service import BackupService, BackupServiceError
 from war_alarm.config import Settings, get_settings
-from war_alarm.db.repositories import record_pipeline_stage_heartbeat
+from war_alarm.db.repositories import consolidate_duplicate_incidents, record_pipeline_stage_heartbeat
 from war_alarm.db.session import session_scope
 from war_alarm.domain.keys import ensure_utc, utc_now
 from war_alarm.monitoring.heartbeat import BackgroundHeartbeatPinger
@@ -174,9 +174,42 @@ class PipelineOrchestrator:
             )
         )
 
+        # 4. Duplicate-incident consolidation (T19; default 600s, 0 disables). One transaction per pass: a failure
+        #    rolls everything back and the next pass retries. Needs a database session factory.
+        if self.session_factory is not None and self.settings.incident_consolidation_interval_sec > 0:
+            self.add_job(
+                ScheduledJob(
+                    name="consolidate_incidents",
+                    interval_seconds=float(self.settings.incident_consolidation_interval_sec),
+                    action=self._run_consolidate_incidents_action,
+                    run_on_startup=False,
+                    on_failure=self._on_consolidate_failure,
+                    clock=self._clock,
+                )
+            )
+
     # -------------------------------------------------------------------------
     # Job Action Implementations
     # -------------------------------------------------------------------------
+
+    def _run_consolidate_incidents_action(self) -> Any:
+        """Merge fragmented duplicate incidents (single transaction; rolled back on any error)."""
+        assert self.session_factory is not None
+        with session_scope(self.session_factory) as session:
+            result = consolidate_duplicate_incidents(
+                session,
+                since_hours=self.settings.incident_consolidation_since_hours,
+                max_incidents=self.settings.incident_consolidation_max_incidents,
+                now=self.get_now(),
+            )
+        summary = {k: v for k, v in result.items() if k != "plan"}
+        if result["merged_incidents"] or result["skipped_processing"]:
+            logger.info("Incident consolidation pass: %s", summary)
+        return summary
+
+    def _on_consolidate_failure(self, finished_at: datetime, exc: Exception) -> None:
+        clean_err = sanitize_error_message(f"{exc.__class__.__name__}: {exc}", extra_secrets=self._secrets_to_mask)
+        logger.warning("Incident consolidation pass failed and was rolled back; retrying next interval: %s", clean_err)
 
     def _run_backup_action(self) -> Any:
         """Execute automated database backup and retention pruning."""

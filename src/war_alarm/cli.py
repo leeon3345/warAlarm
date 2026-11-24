@@ -232,6 +232,26 @@ def backfill_ai_incidents(
     }
 
 
+def consolidate_incidents(
+    session: Session,
+    *,
+    hours: int = 72,
+    max_incidents: int = 500,
+    window_hours: int = 24,
+    apply: bool = False,
+) -> dict[str, Any]:
+    """Plan (or perform) duplicate-incident consolidation; the caller commits on `apply` and rolls back otherwise (T19)."""
+    from war_alarm.db.repositories import consolidate_duplicate_incidents
+
+    stats = consolidate_duplicate_incidents(
+        session,
+        window_hours=window_hours,
+        since_hours=hours,
+        max_incidents=max_incidents,
+    )
+    return {"apply": apply, **stats}
+
+
 def requeue_dead_letter_alerts(
     session: Session,
     *,
@@ -420,6 +440,31 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=False,
         help="Execute live LLM classification and persist updates to the database (defaults to dry-run inspection)",
+    )
+
+    consolidate_cmd = incidents_sub.add_parser(
+        "consolidate",
+        help="Merge fragmented duplicate incidents (recent ACTIVE incidents only; never creates alerts)",
+    )
+    consolidate_cmd.add_argument("--hours", type=int, default=72, help="Lookback window in hours (default: 72)")
+    consolidate_cmd.add_argument(
+        "--max-incidents", type=int, default=500, help="Maximum incidents examined in one pass (default: 500)"
+    )
+    consolidate_cmd.add_argument(
+        "--window-hours", type=int, default=24, help="Maximum observation gap between mergeable incidents (default: 24)"
+    )
+    mode_group = consolidate_cmd.add_mutually_exclusive_group()
+    mode_group.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        help="Print the merge plan and roll everything back (this is also the default)",
+    )
+    mode_group.add_argument(
+        "--apply",
+        action="store_true",
+        default=False,
+        help="Persist the merges (deletes the merged duplicate incidents; defaults to dry-run like the other commands)",
     )
 
     alerts_parser = subparsers.add_parser("alerts", help="Alert outbox operations")
@@ -621,6 +666,45 @@ def main(argv: Sequence[str] | None = None) -> int:
                 session.rollback()
                 print(
                     f"[ERROR] Failed to execute recalculate-map: {sanitize_error_message(str(e))}",
+                    file=sys.stderr,
+                )
+                return 1
+
+    if args.subcommand == "incidents" and args.incident_command == "consolidate":
+        settings = get_settings()
+        session_factory = create_session_factory(settings.database_url)
+        with session_factory() as session:
+            try:
+                res = consolidate_incidents(
+                    session,
+                    hours=int(args.hours),
+                    max_incidents=int(args.max_incidents),
+                    window_hours=int(args.window_hours),
+                    apply=bool(args.apply),
+                )
+                header = (
+                    f"scanned {res['scanned']} incidents, merges {res['merged_incidents']}, "
+                    f"re-pointed links {res['repointed_links']}, skipped (PROCESSING outbox) {res['skipped_processing']}, "
+                    f"remaining {res['remaining_incidents']}"
+                )
+                if args.apply:
+                    session.commit()
+                    print(f"[APPLIED] {header}.")
+                else:
+                    session.rollback()
+                    print(f"[DRY-RUN] {header}.")
+                for item in res["plan"]:
+                    print(
+                        f"  - #{item['merged_id']} -> #{item['into_id']} [{item['incident_type']}/{item['region'] or '-'}] "
+                        f"'{(item['title'] or '')[:50]}' (links {item['links']}, alerts {item['alerts']})"
+                    )
+                if not args.apply:
+                    print("Nothing was changed. Run with '--apply' to persist these merges.")
+                return 0
+            except Exception as e:
+                session.rollback()
+                print(
+                    f"[ERROR] Failed to execute consolidate: {sanitize_error_message(str(e))}",
                     file=sys.stderr,
                 )
                 return 1

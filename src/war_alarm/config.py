@@ -212,6 +212,24 @@ class Settings(BaseSettings):
         le=3600,
         description="Interval between periodic watchdog health evaluations (default 60s).",
     )
+    incident_consolidation_interval_sec: int = Field(
+        default=600,
+        ge=0,
+        le=86400,
+        description="Interval of the duplicate-incident consolidation job (default 600s; 0 disables the job) (T19).",
+    )
+    incident_consolidation_since_hours: int = Field(
+        default=72,
+        ge=1,
+        le=720,
+        description="Only incidents observed within this many hours are considered for consolidation (T19).",
+    )
+    incident_consolidation_max_incidents: int = Field(
+        default=500,
+        ge=10,
+        le=5000,
+        description="Upper bound of incidents examined per consolidation pass (T19).",
+    )
     scheduler_tick_interval_sec: float = Field(
         default=1.0,
         gt=0.0,
