@@ -474,6 +474,71 @@ def recover_stale_record_locks(
     return len(stale_records)
 
 
+CORRECTION_LINK_WINDOW_HOURS = 48
+CORRECTION_NOTE_MAX_CHARS = 500
+
+
+def find_correction_target_incidents(
+    session: Session,
+    *,
+    candidate: NormalizedIncidentCandidate,
+    window_hours: int = CORRECTION_LINK_WINDOW_HOURS,
+) -> list[Incident]:
+    """Find earlier ACTIVE *event* incidents that a correction/false-alarm report refers to (T19 Step 4).
+
+    A correction targets incidents in the SAME canonical region observed within `window_hours` before the
+    correction and of the same (or a related: air_raid/missile/evacuation/...) incident type. Reports without a
+    resolvable region never match: guessing a target would silence the wrong alert.
+    """
+    from war_alarm.engine.rules import GLOBAL_UNASSIGNED_ROOT, RELATED_TYPE_GROUPS, resolve_canonical_root
+
+    root = resolve_canonical_root(candidate.primary_region)
+    if root == GLOBAL_UNASSIGNED_ROOT:
+        return []
+
+    reference = candidate.event_time or candidate.observed_at
+    since = reference - timedelta(hours=window_hours)
+    rows = session.scalars(
+        select(Incident)
+        .where(
+            Incident.status == IncidentStatus.ACTIVE,
+            Incident.report_kind == "event",
+            Incident.region.is_not(None),
+            Incident.last_observed_at >= since,
+            Incident.first_observed_at <= candidate.observed_at,
+        )
+        .order_by(Incident.last_observed_at.desc(), Incident.id.desc())
+    ).all()
+
+    def _related(a: str, b: str) -> bool:
+        return a == b or any(a in group and b in group for group in RELATED_TYPE_GROUPS)
+
+    return [
+        inc
+        for inc in rows
+        if resolve_canonical_root(inc.region) == root and _related(inc.incident_type, candidate.incident_type)
+    ]
+
+
+def mark_incidents_corrected(
+    session: Session,
+    incidents: Sequence[Incident],
+    *,
+    note: str,
+    now: datetime | None = None,
+) -> int:
+    """Record a correction on each incident (`correction_note`, `corrected_at`). Never touches alert rows."""
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+    clean_note = " ".join((note or "").split())[:CORRECTION_NOTE_MAX_CHARS] or "정정 보도"
+    for inc in incidents:
+        if inc.corrected_at is None:
+            inc.corrected_at = current_time
+        inc.correction_note = clean_note
+    session.flush()
+    return len(incidents)
+
+
 def record_assessment_and_enqueue_alerts(
     session: Session,
     *,
@@ -511,6 +576,16 @@ def record_assessment_and_enqueue_alerts(
     resolved_now = now() if callable(now) else now
     enqueued_at = ensure_utc(resolved_now) or decision.assessed_at or utc_now()
     created_alerts: list[AlertOutbox] = []
+    if incident.corrected_at is not None and alert_inputs:
+        # T19 Step 4: a correction / false-alarm report is linked to this incident, so no NEW outbound alert may be
+        # created. The assessment is still recorded for audit; alerts that were already sent stay untouched.
+        logger.info(
+            "Suppressed %d new alert(s) for incident %d: correction recorded at %s",
+            len(alert_inputs),
+            incident.id,
+            incident.corrected_at.isoformat(),
+        )
+        alert_inputs = ()
     for item in alert_inputs:
         if item.incident_id != decision.incident_id:
             raise ValueError(
@@ -2521,12 +2596,28 @@ def list_incidents_paginated(
                 "event_time": inc.event_time.isoformat() if inc.event_time else None,
                 "sources_count": len(inc.source_links),
                 "latest_action": latest_action,
+                "correction_note": inc.correction_note,
+                "corrected_at": inc.corrected_at.isoformat() if inc.corrected_at else None,
                 "created_at": inc.created_at.isoformat(),
                 "updated_at": inc.updated_at.isoformat(),
             }
         )
 
     return results, next_cursor, has_more
+
+
+def list_corrected_incident_ids(session: Session, *, window_hours: int = 168, limit: int = 500) -> list[int]:
+    """IDs of recently observed incidents that carry a correction (used to dim their map markers; T19 Step 4)."""
+    since = utc_now() - timedelta(hours=window_hours)
+    return [
+        int(row)
+        for row in session.scalars(
+            select(Incident.id)
+            .where(Incident.corrected_at.is_not(None), Incident.last_observed_at >= since)
+            .order_by(Incident.id.desc())
+            .limit(limit)
+        ).all()
+    ]
 
 
 def get_incident_overview_counts(session: Session) -> dict[str, int]:
@@ -2640,6 +2731,8 @@ def get_incident_detail_with_provenance(
         "first_observed_at": incident.first_observed_at.isoformat(),
         "last_observed_at": incident.last_observed_at.isoformat(),
         "event_time": incident.event_time.isoformat() if incident.event_time else None,
+        "correction_note": incident.correction_note,
+        "corrected_at": incident.corrected_at.isoformat() if incident.corrected_at else None,
         "created_at": incident.created_at.isoformat(),
         "updated_at": incident.updated_at.isoformat(),
         "provenance": provenance,

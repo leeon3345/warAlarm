@@ -1405,7 +1405,7 @@ def clean_and_normalize_text(raw_text: str | None) -> str:
     return text.strip()
 
 
-ReportKind = Literal["event", "reaction", "analysis", "other"]
+ReportKind = Literal["event", "reaction", "analysis", "other", "correction"]
 
 HARD_MAP_EXCLUSION_REASONS: frozenset[str] = frozenset(
     {
@@ -1904,6 +1904,44 @@ def is_digest_article(title: str | None) -> bool:
     return _DIGEST_TITLE_RE.search(title) is not None
 
 
+# ---------------------------------------------------------------------------
+# Correction / false-alarm reports (T19 Step 4)
+# ---------------------------------------------------------------------------
+# A report whose headline/lead says the earlier alert was wrong ("오발령", "재난문자 오류", "정정", "오보", ...)
+# AND that talks about an alert channel (경보/재난문자/사이렌/대피/공습 ...) is a CORRECTION of an earlier event,
+# not a new event. Negations ("오류가 아니라 실제 상황") are never corrections.
+_CORRECTION_CUE_RE = re.compile(
+    r"(?:오발령|오류로\s*발송|잘못\s*발송|잘못\s*발령|오발송|정정|오보|사실무근|해프닝"
+    r"|(?:재난\s*)?문자\s*(?:오류|혼선|오발송)|경보\s*(?:오류|오작동|혼선)|사이렌\s*(?:오류|오작동)|시스템\s*오류"
+    r"|['‘\"]오류['’\"])"
+)
+_CORRECTION_ALERT_CONTEXT_RE = re.compile(
+    r"(?:경보|재난\s*문자|긴급\s*문자|위급\s*문자|사이렌|대피|공습|안전\s*안내\s*문자|문자\s*발송|문자\s*(?:오류|혼선|오발송))"
+)
+_CORRECTION_NEGATION_RE = re.compile(
+    r"(?:오류가\s*아(?:니|닌)|오발령이\s*아(?:니|닌)|오보가\s*아(?:니|닌)|오발령은\s*아(?:니|닌)|실제\s*상황|사실로\s*확인|정정\s*(?:요구|요청|보도\s*요청)\s*(?:을\s*)?거부)"
+)
+
+
+def is_correction_report(title: str | None, body: str | None = None) -> bool:
+    """True when the headline or lead reports that an earlier alert/notice was erroneous (false alarm / correction)."""
+    clean_title = (title or "").strip()
+    lead = (body or "").strip()[:240]
+    probe = f"{clean_title}\n{lead}" if lead else clean_title
+    if not probe:
+        return False
+    if _CORRECTION_NEGATION_RE.search(probe) is not None:
+        return False
+    # The cue must be in the headline, or in the lead when the headline itself already names an alert channel.
+    cue_in_title = _CORRECTION_CUE_RE.search(clean_title) is not None
+    cue_in_lead = bool(lead) and _CORRECTION_CUE_RE.search(lead) is not None
+    if not (cue_in_title or cue_in_lead):
+        return False
+    if not cue_in_title and _CORRECTION_ALERT_CONTEXT_RE.search(clean_title) is None:
+        return False
+    return _CORRECTION_ALERT_CONTEXT_RE.search(probe) is not None
+
+
 def classify_report_kind(title: str | None, body: str | None = None) -> ReportKind:
     """Classify an article into 'event' (actual occurrence), 'reaction' (commentary/condemnation), or 'analysis' (B'-5, B''-3).
 
@@ -1921,6 +1959,9 @@ def classify_report_kind(title: str | None, body: str | None = None) -> ReportKi
     """
     clean_title = (title or "").strip()
     lower_title = clean_title.lower()
+
+    if is_correction_report(clean_title, body):
+        return "correction"
 
     if clean_title and _HEADLINE_CLEARANCE_OR_DISPLAY_OTHER_RE.search(clean_title) is not None:
         return "other"

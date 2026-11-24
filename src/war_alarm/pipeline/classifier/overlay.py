@@ -91,6 +91,8 @@ def classify_candidate_priority(candidate: NormalizedIncidentCandidate) -> int:
     """
     if candidate.is_digest:
         return 0
+    if candidate.report_kind == "correction":
+        return 0  # T19 Step 4: deterministic correction notices never spend LLM quota
     if candidate.map_exclusion_reason in _DETERMINISTIC_HARD_SKIPS:
         return 0
 
@@ -196,7 +198,11 @@ def apply_ai_classification(
     audit_payload = build_ai_classification_audit_payload(ai_result)
 
     # Preserve deterministic hard skips (digest, stale, missing published_at, explicit historical/lifestyle)
-    if candidate.is_digest or candidate.map_exclusion_reason in _DETERMINISTIC_HARD_SKIPS:
+    if (
+        candidate.is_digest
+        or candidate.report_kind == "correction"
+        or candidate.map_exclusion_reason in _DETERMINISTIC_HARD_SKIPS
+    ):
         return candidate.model_copy(
             update={
                 "risk_domain": ai_result.risk_domain,

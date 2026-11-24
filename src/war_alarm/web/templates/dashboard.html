@@ -2177,6 +2177,9 @@
                 {% endif %}
 
                 <!-- Axis 3: Action -->
+                {% if inc.corrected_at %}
+                  <span class="badge badge-correction" title="{{ inc.correction_note|display_text }}">정정 보도 있음</span>
+                {% endif %}
                 {% if inc.latest_action and inc.latest_action.value == 'urgent_alert' %}
                   <span class="badge badge-urgent">긴급발송</span>
                 {% elif inc.latest_action and inc.latest_action.value == 'standard_alert' %}
@@ -2263,6 +2266,7 @@
 <script>
   (function initKoreanPeninsulaCrisisMap() {
     const RISK_DOMAIN_RULES = {{ (risk_domain_rules | default({})) | tojson }};
+    const CORRECTED_INCIDENT_IDS = new Set({{ (corrected_incident_ids | default([])) | tojson }});
     const DASHBOARD_FILTERS = {{ (dashboard_filters | default({"window": "72h", "window_hours": 72, "map_days": 3, "scope": "korea_impact", "include_info": false, "include_low": false})) | tojson }};
 
     function escapeHtml(raw) {
@@ -2654,6 +2658,7 @@
             '<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">' +
               '<span class="badge ' + sevBadgeClass + '">' + escapeHtml(sevLabel) + '</span>' +
               '<span class="badge ' + verTuple[0] + '">' + verTuple[1] + '</span>' +
+              (inc.corrected_at ? '<span class="badge badge-correction" title="' + escapeHtml(WarAlarmDisplay.cleanDisplayText(inc.correction_note)) + '">정정 보도 있음</span>' : '') +
               actionBadge +
             '</div>' +
           '</div>' +
@@ -4270,6 +4275,9 @@
             });
 
             const marker = L.marker([inc.latitude, inc.longitude], { icon });
+            if (CORRECTED_INCIDENT_IDS.has(Number(inc.incident_id))) {
+              marker.setOpacity(0.35);  // T19: a correction / false-alarm report exists for this incident
+            }
             marker.bindTooltip(tooltipHtml, {
               direction: "top",
               offset: [0, -precisionMeta.iconAnchor[1]],

@@ -22,6 +22,7 @@ from war_alarm.db.repositories import (
     get_notification_preferences,
     get_risk_baseline_telemetry,
     get_system_status_telemetry,
+    list_corrected_incident_ids,
     list_incidents_paginated,
     list_sources_with_freshness,
 )
@@ -719,6 +720,7 @@ def render_dashboard(
         baseline_stats=baseline_stats,
     )
     non_geo_domain_cards = build_non_geo_domain_cards(incidents)
+    corrected_incident_ids = list_corrected_incident_ids(session, window_hours=max(window_hours, map_days * 24))
     dashboard_filters = {
         "window": window,
         "window_hours": window_hours,
@@ -742,6 +744,7 @@ def render_dashboard(
             "non_geo_domain_cards": non_geo_domain_cards,
             "dashboard_filters": dashboard_filters,
             "risk_domain_rules": RISK_DOMAIN_RULES,
+            "corrected_incident_ids": corrected_incident_ids,
         },
     )
 
@@ -801,6 +804,7 @@ def render_admin_dashboard(
 
 
 _REPORT_KIND_LABELS: dict[str, str] = {
+    "correction": "정정·오발령 보도 (correction)",
     "event": "실제 발생 사건 (event)",
     "reaction": "반응·입장 담화 (reaction)",
     "analysis": "분석·해설 (analysis)",

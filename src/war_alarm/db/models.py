@@ -351,6 +351,10 @@ class Incident(Base):
         nullable=False,
         default=IncidentStatus.ACTIVE,
     )
+    # T19 Step 4: a later correction / false-alarm report was linked to this incident. Once set, no NEW
+    # alert_outbox rows are created for the incident (already-sent alerts are never touched).
+    correction_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    corrected_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime,
         nullable=False,

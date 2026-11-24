@@ -60,9 +60,9 @@ class NormalizedIncidentCandidate(BaseModel):
         default=None,
         description="Geographic role of primary_region ('occurred_at'/'targeted'/'affected' vs 'mentioned'/'none', C-stage / T14-1)",
     )
-    report_kind: Literal["event", "reaction", "analysis", "other"] = Field(
+    report_kind: Literal["event", "reaction", "analysis", "other", "correction"] = Field(
         default="event",
-        description="Article reporting kind ('event' occurrence vs 'reaction' commentary vs 'analysis' outlook vs 'other', B'-5 / T14-1)",
+        description="Article reporting kind ('event' occurrence vs 'reaction' commentary vs 'analysis' outlook vs 'other' vs 'correction' false-alarm/retraction notice, B'-5 / T14-1 / T19)",
     )
     is_digest: bool = Field(
         default=False,

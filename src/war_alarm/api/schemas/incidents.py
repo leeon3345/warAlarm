@@ -33,6 +33,8 @@ class IncidentListItemResponse(BaseModel):
     event_time: str | None = None
     sources_count: int = Field(ge=0)
     latest_action: AssessmentAction | None = None
+    correction_note: str | None = None
+    corrected_at: str | None = None
     created_at: str
     updated_at: str
 
@@ -93,6 +95,8 @@ class IncidentDetailResponse(BaseModel):
     first_observed_at: str
     last_observed_at: str
     event_time: str | None = None
+    correction_note: str | None = None
+    corrected_at: str | None = None
     created_at: str
     updated_at: str
     provenance: list[IncidentProvenanceItem] = Field(default_factory=list)

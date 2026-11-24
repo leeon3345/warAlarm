@@ -49,6 +49,14 @@
     </div>
   {% endif %}
 
+  {% if incident.corrected_at %}
+    <div id="incident-correction-notice" class="badge-correction" style="padding:0.6rem 0.9rem;border-radius:6px;margin-bottom:1rem;font-size:0.85rem;">
+      <strong>정정 보도 있음</strong> · {{ incident.corrected_at|kst_time }}
+      {% if incident.correction_note %}<div style="margin-top:0.25rem;">{{ incident.correction_note|display_text }}</div>{% endif %}
+      <div style="margin-top:0.25rem;opacity:0.8;">이 사건에 대한 추가 알림은 발송되지 않습니다. 이미 발송된 알림은 그대로 유지됩니다.</div>
+    </div>
+  {% endif %}
+
   <div class="incident-meta" style="margin-bottom:1rem;">
     <span>권역: <strong>{{ incident.region|display_value }}</strong></span>
     <span>사건 유형: <strong>{{ incident.incident_type }}</strong></span>
