@@ -27,8 +27,10 @@ from sqlalchemy.orm import Session, sessionmaker
 from war_alarm.collector.scheduler import CollectionScheduler
 from war_alarm.collector.seed import seed_default_sources
 from war_alarm.config import Settings, get_settings
+from war_alarm.db.repositories import record_telemetry_snapshot_if_due
 from war_alarm.db.session import create_db_engine, create_session_factory, session_scope
 from war_alarm.engine.service import IncidentEngineService
+from war_alarm.monitoring.telemetry_signals import collect_live_telemetry_signals
 from war_alarm.notifier.base import sanitize_error_message
 from war_alarm.notifier.worker import NotificationWorker, build_adapters_from_settings
 from war_alarm.pipeline.worker import RecordProcessingWorker
@@ -87,6 +89,46 @@ class UnifiedPipelineWorker:
         )
 
         self._stop_event = threading.Event()
+        self._last_telemetry_snapshot_mono: float = 0.0
+
+    def _maybe_record_telemetry_snapshots(self, *, now: datetime) -> None:
+        if not getattr(self.settings, "telemetry_snapshot_enabled", True):
+            return
+        if getattr(self.settings, "environment", "development") == "testing":
+            return
+        base_interval = max(60, int(getattr(self.settings, "telemetry_snapshot_interval_sec", 600) or 600))
+        has_ais_key = bool(
+            getattr(self.settings, "aisstream_api_key", None)
+            and self.settings.aisstream_api_key.get_secret_value().strip()
+        )
+        # When worker has no AISStream key, let the API container (which holds the live WebSocket) write 10m snapshots
+        # and only step in as a fallback if no snapshot was written for 1.5x the interval.
+        interval = base_interval if has_ais_key else max(base_interval + 120, int(base_interval * 1.5))
+        now_mono = time.monotonic()
+        if self._last_telemetry_snapshot_mono > 0.0 and (now_mono - self._last_telemetry_snapshot_mono) < interval:
+            return
+        self._last_telemetry_snapshot_mono = now_mono
+        for snap_scope in ("korea_impact", "global"):
+            try:
+                payload = collect_live_telemetry_signals(
+                    settings=self.settings,
+                    force_refresh=False,
+                    scope=snap_scope,
+                )
+                with session_scope(self.session_factory) as snap_session:
+                    record_telemetry_snapshot_if_due(
+                        snap_session,
+                        scope=snap_scope,
+                        payload=payload,
+                        min_interval_sec=interval,
+                        now=now,
+                    )
+            except Exception as exc:
+                logger.debug(
+                    "Background telemetry snapshot error (%s): %s",
+                    snap_scope,
+                    sanitize_error_message(str(exc)),
+                )
 
     def run_tick(
         self,
@@ -142,6 +184,9 @@ class UnifiedPipelineWorker:
             alerts_sent = notif_res.sent_count
         except Exception as exc:
             logger.error("Alert dispatch stage error: %s", sanitize_error_message(str(exc)))
+
+        # 6. Stage 5: Periodic Quantitative Telemetry Snapshot (for 24h/48h/7d/30d trends)
+        self._maybe_record_telemetry_snapshots(now=now)
 
         elapsed_ms = int((time.perf_counter() - t_start) * 1000)
         return PipelineTickResult(

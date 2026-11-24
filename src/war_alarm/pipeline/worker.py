@@ -47,7 +47,8 @@ from war_alarm.pipeline.classifier import (
     FallbackClassifierChain,
     apply_ai_classification,
     build_classifier_chain_from_settings,
-    should_classify_candidate,
+    classify_candidate_priority,
+    mark_unverified_ai_fallback,
 )
 from war_alarm.pipeline.normalizer import RecordNormalizer
 
@@ -291,10 +292,12 @@ class RecordProcessingWorker:
                         self._schedule_retry_record(record_id, exc, current_time, rng)
                         retry_count += 1
 
-                # Pass 2: External LLM HTTP classification OUTSIDE any DB transaction
-                ai_inputs: list[ArticleClassificationInput] = []
+                # Pass 2: External LLM HTTP classification OUTSIDE any DB transaction (Priority-1 Dual-Check first, Priority-2 Residual second)
+                p1_inputs: list[ArticleClassificationInput] = []
+                p2_inputs: list[ArticleClassificationInput] = []
                 for rec_id, cand in candidates_by_id.items():
-                    if not should_classify_candidate(cand):
+                    prio = classify_candidate_priority(cand)
+                    if prio <= 0:
                         continue
                     lead_text = (
                         cand.summary
@@ -302,34 +305,55 @@ class RecordProcessingWorker:
                         else (cand.content_text if cand.content_text != cand.title else "")
                     )
                     pub_iso = cand.published_at.isoformat() if cand.published_at else None
-                    ai_inputs.append(
-                        ArticleClassificationInput(
-                            id=rec_id,
-                            source_id=cand.source_id,
-                            published_at=pub_iso,
-                            title=cand.title,
-                            lead=(lead_text or "")[:220],
-                        )
+                    item_input = ArticleClassificationInput(
+                        id=rec_id,
+                        source_id=cand.source_id,
+                        published_at=pub_iso,
+                        title=cand.title,
+                        lead=(lead_text or "")[:220],
                     )
+                    if prio == 1:
+                        p1_inputs.append(item_input)
+                    else:
+                        p2_inputs.append(item_input)
 
                 ai_results: dict[int, ArticleClassificationResult] = {}
-                if ai_inputs:
+                if p1_inputs:
                     try:
-                        ai_results = self._classifier_chain.classify_batch(
-                            ai_inputs,
-                            now=current_time,
+                        ai_results.update(
+                            self._classifier_chain.classify_batch(
+                                p1_inputs,
+                                now=current_time,
+                                priority=1,
+                            )
                         )
                     except Exception as exc:
                         clean_llm_err = sanitize_error_message(
                             f"{exc.__class__.__name__}: {exc}"
                         )
                         logger.warning(
-                            "LLM batch classification failed open; using deterministic rules: %s",
+                            "LLM Priority-1 batch classification failed open; using deterministic rules: %s",
                             clean_llm_err,
                         )
-                        ai_results = {}
+                if p2_inputs:
+                    try:
+                        ai_results.update(
+                            self._classifier_chain.classify_batch(
+                                p2_inputs,
+                                now=current_time,
+                                priority=2,
+                            )
+                        )
+                    except Exception as exc:
+                        clean_llm_err = sanitize_error_message(
+                            f"{exc.__class__.__name__}: {exc}"
+                        )
+                        logger.warning(
+                            "LLM Priority-2 batch classification failed open; using deterministic rules: %s",
+                            clean_llm_err,
+                        )
 
-                # Pass 3: Apply AI overlay and commit each record in its own isolated TX
+                # Pass 3: Apply AI overlay (or mark unverified Priority-1 fallback) and commit each record in its own isolated TX
                 for rec_id, cand in candidates_by_id.items():
                     final_cand = cand
                     ai_res = ai_results.get(rec_id)
@@ -339,6 +363,8 @@ class RecordProcessingWorker:
                             ai_res,
                             max_article_age_hours=self._settings.max_article_age_hours,
                         )
+                    else:
+                        final_cand = mark_unverified_ai_fallback(cand)
                     try:
                         with session_scope(self._session_factory) as exec_session:
                             complete_source_record_processing(

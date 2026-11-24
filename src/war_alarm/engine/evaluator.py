@@ -337,6 +337,41 @@ class RuleEvaluator(BaseRuleEvaluator):
             prev_severity=prev_severity,
         )
 
+        # 2-B. T18 Fail-Safe Cap & AI verification review flag for single-source rule-only fallback:
+        # When ai_classification is None across all fresh event records and verification is single/unverified
+        # (neither official source nor multi-source corroborated), flag `needs_ai_review=True`, and if the
+        # record was explicitly flagged during LLM cooldown/outage (`rec.needs_ai_review=True`), cap severity to CAUTION.
+        has_ai_verification = any(
+            isinstance(getattr(r, "ai_classification", None), dict)
+            for r in fresh_event_records
+        )
+        explicit_needs_ai_review = any(
+            bool(getattr(r, "needs_ai_review", False))
+            for r in fresh_event_records
+        )
+        is_unverified_single_press = verification in (
+            VerificationStatus.SINGLE_SOURCE,
+            VerificationStatus.UNVERIFIED,
+        )
+        needs_ai_review = (not has_ai_verification) and is_unverified_single_press and (
+            explicit_needs_ai_review
+            or severity in (SeverityLevel.HIGH, SeverityLevel.CRITICAL)
+            or any(bool(getattr(r, "map_eligible", False)) for r in fresh_event_records)
+        )
+        capped_from_severity: str | None = None
+        if (
+            not has_ai_verification
+            and is_unverified_single_press
+            and explicit_needs_ai_review
+            and severity in (SeverityLevel.HIGH, SeverityLevel.CRITICAL)
+        ):
+            capped_from_severity = severity.value
+            severity = SeverityLevel.CAUTION
+            max_reason = (
+                f"{max_reason} [T18 Fail-Safe Cap: single-source rule fallback without AI verification "
+                f"capped from {capped_from_severity} to caution (needs_ai_review=True)]"
+            )
+
         # 3. Axis 3: Rule matrix matching (Section 6.2)
         rule_id, action, matrix_reason = match_rule_matrix(verification, severity)
 
@@ -354,6 +389,8 @@ class RuleEvaluator(BaseRuleEvaluator):
             "fresh_event_records_count": len(fresh_event_records),
             "matched_terms": matched_terms,
             "verification_notes": verification_reasons,
+            "needs_ai_review": needs_ai_review,
+            **({"unverified_rule_fallback_capped_from": capped_from_severity} if capped_from_severity else {}),
             **ai_meta,
         }
 

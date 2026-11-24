@@ -27,6 +27,7 @@ _OPENSKY_GLOBAL_CACHE_TTL_SEC = 300.0
 _GFW_CACHE_TTL_SEC = 1800.0
 _CACHE_LOCK = threading.Lock()
 _SIGNAL_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_MARKET_HISTORY_CACHE: dict[str, tuple[float, list[dict[str, Any]]]] = {}
 _OPENSKY_GLOBAL_CACHE: tuple[float, tuple[int, list[dict[str, Any]]]] | None = None
 _GFW_CACHE: tuple[float, dict[str, Any]] | None = None
 _GFW_GLOBAL_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
@@ -47,6 +48,7 @@ def clear_telemetry_signal_cache() -> None:
     global _GFW_CACHE, _OPENSKY_GLOBAL_CACHE
     with _CACHE_LOCK:
         _SIGNAL_CACHE.clear()
+        _MARKET_HISTORY_CACHE.clear()
         _OPENSKY_GLOBAL_CACHE = None
         _GFW_CACHE = None
         _GFW_GLOBAL_CACHE.clear()
@@ -159,12 +161,139 @@ def _fetch_yahoo_market_signal(
             "status": signal_status,
             "source_name": source_name,
             "detail": f"직전 종가 {value_fmt.format(prev_close)}" if prev_close else "최근 거래 기준",
+            "numeric_value": round(price, 4),
         }
     except Exception as exc:
         logger.debug("Telemetry Yahoo fetch failed for %s: %s", symbol, exc)
         return _unavailable_signal(
             key=key, label=label, category=category, source_name=source_name
         )
+
+
+def fetch_market_history_30d(
+    *,
+    settings: Settings | None = None,
+    transport: httpx.BaseTransport | None = None,
+    use_cache: bool = True,
+    window: str = "30d",
+) -> dict[str, dict[str, float]]:
+    """Fetch 30-day daily (or 24h/48h hourly) closing prices for Brent, KOSPI, KRW, and global FX."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    cfg = settings or get_settings()
+    if cfg.environment == "testing" and transport is None:
+        return {}
+    is_hourly = window in ("24h", "48h")
+    cache_key = "market_1h" if is_hourly else "market_30d"
+    cache_ttl = 300.0 if is_hourly else _GFW_CACHE_TTL_SEC
+    now_m = time.monotonic()
+    if use_cache and transport is None:
+        with _CACHE_LOCK:
+            cached = _MARKET_HISTORY_CACHE.get(cache_key)
+            if cached is not None and (now_m - cached[0]) < cache_ttl:
+                return {str(row["date"]): dict(row["values"]) for row in cached[1]}
+
+    symbols = (
+        ("brent_crude", "BZ=F", 2),
+        ("lng_ng", "NG=F", 3),
+        ("heating_oil", "HO=F", 3),
+        ("usd_krw", "KRW=X", 2),
+        ("kospi", "^KS11", 2),
+        ("dxy", "DX-Y.NYB", 2),
+        ("eur_usd", "EURUSD=X", 4),
+        ("usd_jpy", "JPY=X", 2),
+        ("usd_cny", "CNY=X", 4),
+        ("gbp_usd", "GBPUSD=X", 4),
+        ("usd_rub", "RUB=X", 2),
+        ("usd_chf", "CHF=X", 4),
+        ("usd_cad", "CAD=X", 4),
+        ("aud_usd", "AUDUSD=X", 4),
+    )
+    by_date: dict[str, dict[str, float]] = {}
+    client_kwargs: dict[str, Any] = {
+        "timeout": httpx.Timeout(connect=3.0, read=6.0, write=3.0, pool=3.0),
+        "headers": {"User-Agent": "WAR-ALARM-Telemetry/1.0 (+https://github.com/leeon3345/warAlarm)"},
+        "follow_redirects": False,
+        "trust_env": True,
+    }
+    if transport is not None:
+        client_kwargs["transport"] = transport
+
+    query_params = "range=5d&interval=1h" if is_hourly else "range=1mo&interval=1d"
+    kst_tz = timezone(timedelta(hours=9))
+
+    def _fetch_one(spec: tuple[str, str, int]) -> list[tuple[str, str, float]]:
+        metric_key, symbol, decimals = spec
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?{query_params}"
+        try:
+            with httpx.Client(**client_kwargs) as client:
+                resp = client.get(url)
+                resp.raise_for_status()
+                payload = resp.json()
+        except Exception as exc:
+            logger.debug("Telemetry Yahoo history fetch skipped (%s, %s): %s", symbol, window, exc)
+            return []
+        chart = payload.get("chart") if isinstance(payload, dict) else None
+        results = chart.get("result") if isinstance(chart, dict) else None
+        if not isinstance(results, list) or not results or not isinstance(results[0], dict):
+            return []
+        first = results[0]
+        timestamps = first.get("timestamp") or []
+        indicators = first.get("indicators") if isinstance(first.get("indicators"), dict) else {}
+        quote_list = indicators.get("quote") if isinstance(indicators.get("quote"), list) else []
+        closes = quote_list[0].get("close") if quote_list and isinstance(quote_list[0], dict) else []
+        if not isinstance(timestamps, list) or not isinstance(closes, list):
+            return []
+        pts: list[tuple[str, str, float]] = []
+        for ts_raw, close_raw in zip(timestamps, closes, strict=False):
+            if not isinstance(ts_raw, (int, float)) or not isinstance(close_raw, (int, float)):
+                continue
+            if is_hourly:
+                hour_epoch = int(float(ts_raw) // 3600) * 3600
+                d_str = datetime.fromtimestamp(hour_epoch, tz=timezone.utc).astimezone(kst_tz).strftime("%Y-%m-%d %H:00")
+            else:
+                d_str = datetime.fromtimestamp(float(ts_raw), tz=timezone.utc).strftime("%Y-%m-%d")
+            pts.append((d_str, metric_key, round(float(close_raw), decimals)))
+        return pts
+
+    try:
+        if transport is not None:
+            for spec in symbols:
+                for d_str, metric_key, val in _fetch_one(spec):
+                    by_date.setdefault(d_str, {})[metric_key] = val
+        else:
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                for rows in pool.map(_fetch_one, symbols):
+                    for d_str, metric_key, val in rows:
+                        by_date.setdefault(d_str, {})[metric_key] = val
+    except Exception as exc:
+        logger.debug("Telemetry market history fetch failed (%s): %s", window, exc)
+
+    if by_date:
+        sorted_keys = sorted(by_date.keys())
+        metric_keys = [spec[0] for spec in symbols]
+        last_seen: dict[str, float] = {}
+        for k in sorted_keys:
+            row = by_date[k]
+            for mk in metric_keys:
+                if mk in row and row[mk] is not None:
+                    last_seen[mk] = row[mk]
+                elif mk in last_seen:
+                    row[mk] = last_seen[mk]
+        first_seen: dict[str, float] = {}
+        for k in reversed(sorted_keys):
+            row = by_date[k]
+            for mk in metric_keys:
+                if mk in row and row[mk] is not None:
+                    first_seen[mk] = row[mk]
+                elif mk in first_seen:
+                    row[mk] = first_seen[mk]
+
+    if use_cache and transport is None and by_date:
+        rows = [{"date": d, "values": by_date[d]} for d in sorted(by_date)]
+        with _CACHE_LOCK:
+            _MARKET_HISTORY_CACHE[cache_key] = (now_m, rows)
+    return by_date
 
 
 def _fetch_faa_nas_events(client: httpx.Client) -> dict[str, Any]:
@@ -790,6 +919,7 @@ def _fetch_noaa_space_weather_signal(
             "status": signal_status,
             "source_name": "NOAA · ADS-B" if (is_global and gps_checked_count > 0) else "NOAA SWPC",
             "detail": detail,
+            "numeric_value": float(max_k),
         }
     except Exception as exc:
         logger.debug("Telemetry NOAA SWPC fetch failed: %s", exc)
@@ -810,10 +940,14 @@ def _build_default_vessel_summary() -> dict[str, Any]:
         "aisstream_configured": False,
         "aisstream_area": "korea",
         "aisstream_sample_count": 0,
+        "tanker_count": 0,
+        "korea_tanker_count": 0,
+        "warship_count": 0,
+        "tanker_flag_breakdown": [],
         "flag_breakdown": [],
         "ship_type_breakdown": [],
         "live_vessels": [],
-        "aisstream_note": ".env WAR_ALARM_AISSTREAM_API_KEY 설정 시 한국·중국·일본 등 국적별 선박 표시",
+        "aisstream_note": ".env WAR_ALARM_AISSTREAM_API_KEY 설정 시 한국·중국·일본 등 국적·선종별 선박 표시",
         "gfw_configured": False,
         "gfw_presence_mode": "korea_fishing_sar",
         "gfw_window_label": "관측 대기",
@@ -842,6 +976,7 @@ def _build_default_vessel_summary() -> dict[str, Any]:
         "gfw_presence_1d_hours": 0.0,
         "gfw_presence_1d_flag_breakdown": [],
         "gfw_presence_1d_hotspots": [],
+        "gfw_daily_series": [],
         "gfw_note": ".env WAR_ALARM_GFW_API_TOKEN 설정 시 서해 중국어선 조업·SAR 암흑선박 표시",
     }
 
@@ -1150,7 +1285,7 @@ _AISSTREAM_TTL_SEC = 900.0  # Keep vessels observed within the last 15 minutes
 _AISSTREAM_MAX_VESSELS = 1200
 
 _AISSTREAM_BBOX_PRESETS: dict[str, list[list[list[float]]]] = {
-    "korea": [[[31.0, 121.0], [40.0, 134.0]]],
+    "korea": [[[29.0, 119.5], [41.5, 135.0]]],
     "chokepoints": [
         [[24.5, 54.5], [27.3, 58.2]],   # 호르무즈 해협
         [[0.8, 100.2], [4.5, 105.0]],   # 말라카·싱가포르 해협
@@ -1168,6 +1303,9 @@ _AISSTREAM_STREAMS: dict[str, dict[str, Any]] = {
     "chokepoints": {"vessels": {}, "error": None, "connected": False, "thread": None, "key": None},
     "world": {"vessels": {}, "error": None, "connected": False, "thread": None, "key": None},
 }
+
+
+_AISSTREAM_STATIC_META: dict[str, tuple[str | None, str | None]] = {}
 
 
 def _ingest_aisstream_message(
@@ -1209,14 +1347,15 @@ def _ingest_aisstream_message(
         return None
 
     flag_country, flag_code, is_chinese = _resolve_mmsi_flag(mmsi)
+    cached_name, cached_type = _AISSTREAM_STATIC_META.get(mmsi, (None, None))
     entry = store.get(mmsi)
     if entry is None:
         entry = {
             "mmsi": mmsi,
             "flag_country": flag_country,
             "flag_code": flag_code,
-            "ship_name": None,
-            "ship_type": None,
+            "ship_name": cached_name,
+            "ship_type": cached_type,
             "lat": round(lat, 4),
             "lon": round(lon, 4),
             "sog_kts": None,
@@ -1237,11 +1376,19 @@ def _ingest_aisstream_message(
     ).strip().strip("@")
     if raw_name:
         entry["ship_name"] = raw_name
+    elif not entry.get("ship_name") and cached_name:
+        entry["ship_name"] = cached_name
     ship_type = _decode_ais_ship_type(
         static.get("Type") if static.get("Type") is not None else report_b.get("ShipType")
     )
     if ship_type:
         entry["ship_type"] = ship_type
+    elif not entry.get("ship_type") and cached_type:
+        entry["ship_type"] = cached_type
+    if entry.get("ship_name") or entry.get("ship_type"):
+        if len(_AISSTREAM_STATIC_META) > 5000:
+            _AISSTREAM_STATIC_META.clear()
+        _AISSTREAM_STATIC_META[mmsi] = (entry.get("ship_name"), entry.get("ship_type"))
     sog = _safe_float(pos.get("Sog"))
     if sog is not None and 0.0 <= sog < 102.0:
         entry["sog_kts"] = round(sog, 1)
@@ -1251,14 +1398,44 @@ def _ingest_aisstream_message(
     return None
 
 
+def _prune_vessel_map(vessels_map: dict[str, dict[str, Any]], now_m: float) -> None:
+    stale_keys = [
+        k
+        for k, v in vessels_map.items()
+        if (now_m - float(v.get("_last_seen", now_m))) > _AISSTREAM_TTL_SEC
+    ]
+    for sk in stale_keys:
+        vessels_map.pop(sk, None)
+    if len(vessels_map) > _AISSTREAM_MAX_VESSELS:
+        oldest = sorted(
+            vessels_map.items(),
+            key=lambda kv: float(kv[1].get("_last_seen", 0.0)),
+        )[: len(vessels_map) - (_AISSTREAM_MAX_VESSELS - 150)]
+        for ok, _ in oldest:
+            vessels_map.pop(ok, None)
+
+
+def _in_any_bbox(lat: float, lon: float, bboxes: list[list[list[float]]]) -> bool:
+    for box in bboxes:
+        if (box[0][0] <= lat <= box[1][0]) and (box[0][1] <= lon <= box[1][1]):
+            return True
+    return False
+
+
 def _aisstream_background_worker(api_key: str, area_mode: str = "korea") -> None:
-    """Continuously stream AIS messages for `area_mode` into `_AISSTREAM_STREAMS` in a daemon thread."""
+    """Continuously stream AIS messages into `_AISSTREAM_STREAMS` using minimal sockets."""
     from war_alarm.notifier.base import sanitize_error_message
 
     host = "stream.aisstream.io"
     port = 443
-    backoff = 2.0
-    bboxes = _AISSTREAM_BBOX_PRESETS.get(area_mode, _AISSTREAM_BBOX_PRESETS["korea"])
+    backoff = 5.0
+    is_shared_regional = area_mode in ("korea", "chokepoints")
+    target_modes = ("korea", "chokepoints") if is_shared_regional else (area_mode,)
+    bboxes = (
+        _AISSTREAM_BBOX_PRESETS["korea"] + _AISSTREAM_BBOX_PRESETS["chokepoints"]
+        if is_shared_regional
+        else _AISSTREAM_BBOX_PRESETS.get(area_mode, _AISSTREAM_BBOX_PRESETS["korea"])
+    )
     stream_state = _AISSTREAM_STREAMS[area_mode]
 
     while True:
@@ -1325,9 +1502,10 @@ def _aisstream_background_worker(api_key: str, area_mode: str = "korea") -> None
 
                     _ws_send_frame(tls_sock, subscription, opcode=0x1)
                     with _AISSTREAM_LOCK:
-                        stream_state["connected"] = True
-                        stream_state["error"] = None
-                    backoff = 2.0
+                        for tm in target_modes:
+                            _AISSTREAM_STREAMS[tm]["connected"] = True
+                            _AISSTREAM_STREAMS[tm]["error"] = None
+                    backoff = 5.0
                     frag_buf = bytearray()
 
                     while True:
@@ -1373,43 +1551,82 @@ def _aisstream_background_worker(api_key: str, area_mode: str = "korea") -> None
                                 if isinstance(parsed, dict):
                                     now_m = time.monotonic()
                                     with _AISSTREAM_LOCK:
-                                        vessels_map: dict[str, dict[str, Any]] = stream_state["vessels"]
-                                        err_str = _ingest_aisstream_message(
-                                            parsed, vessels_map, now_mono=now_m
-                                        )
-                                        if err_str:
-                                            stream_state["error"] = "AISStream API 키 오류 또는 제한 — 키 재확인 필요"
-                                            logger.debug(
-                                                "AISStream API error (%s): %s",
-                                                area_mode,
-                                                sanitize_error_message(err_str, extra_secrets=(api_key,)),
+                                        if is_shared_regional:
+                                            meta = parsed.get("MetaData") if isinstance(parsed.get("MetaData"), dict) else {}
+                                            inner = parsed.get("Message") if isinstance(parsed.get("Message"), dict) else {}
+                                            pos = (
+                                                inner.get("PositionReport")
+                                                or inner.get("StandardClassBPositionReport")
+                                                or inner.get("ExtendedClassBPositionReport")
+                                                or {}
                                             )
-                                            return
-                                        stale_keys = [
-                                            k
-                                            for k, v in vessels_map.items()
-                                            if (now_m - float(v.get("_last_seen", now_m))) > _AISSTREAM_TTL_SEC
-                                        ]
-                                        for sk in stale_keys:
-                                            vessels_map.pop(sk, None)
-                                        if len(vessels_map) > _AISSTREAM_MAX_VESSELS:
-                                            oldest = sorted(
-                                                vessels_map.items(),
-                                                key=lambda kv: float(kv[1].get("_last_seen", 0.0)),
-                                            )[: len(vessels_map) - (_AISSTREAM_MAX_VESSELS - 150)]
-                                            for ok, _ in oldest:
-                                                vessels_map.pop(ok, None)
+                                            lat = _safe_float(meta.get("latitude") or (pos.get("Latitude") if isinstance(pos, dict) else None))
+                                            lon = _safe_float(meta.get("longitude") or (pos.get("Longitude") if isinstance(pos, dict) else None))
+                                            kr_hit = lat is not None and lon is not None and _in_any_bbox(lat, lon, _AISSTREAM_BBOX_PRESETS["korea"])
+                                            err_str: str | None = None
+                                            if kr_hit:
+                                                err_str = _ingest_aisstream_message(parsed, _AISSTREAM_STREAMS["korea"]["vessels"], now_mono=now_m)
+                                            # Always keep Korea-area ships visible in global chokepoints view too
+                                            cp_err = _ingest_aisstream_message(parsed, _AISSTREAM_STREAMS["chokepoints"]["vessels"], now_mono=now_m)
+                                            err_str = err_str or cp_err
+                                            if err_str:
+                                                for tm in target_modes:
+                                                    _AISSTREAM_STREAMS[tm]["error"] = "AISStream API 키 오류 또는 제한 — 키 재확인 필요"
+                                                return
+                                            _prune_vessel_map(_AISSTREAM_STREAMS["korea"]["vessels"], now_m)
+                                            _prune_vessel_map(_AISSTREAM_STREAMS["chokepoints"]["vessels"], now_m)
+                                        else:
+                                            vessels_map: dict[str, dict[str, Any]] = stream_state["vessels"]
+                                            err_str = _ingest_aisstream_message(
+                                                parsed, vessels_map, now_mono=now_m
+                                            )
+                                            if err_str:
+                                                stream_state["error"] = "AISStream API 키 오류 또는 제한 — 키 재확인 필요"
+                                                logger.debug(
+                                                    "AISStream API error (%s): %s",
+                                                    area_mode,
+                                                    sanitize_error_message(err_str, extra_secrets=(api_key,)),
+                                                )
+                                                return
+                                            _prune_vessel_map(vessels_map, now_m)
         except Exception as exc:
             safe_err = sanitize_error_message(str(exc), extra_secrets=(api_key,))
-            logger.debug("AISStream background stream (%s) reconnecting: %s", area_mode, safe_err)
+            is_429 = "429" in safe_err or "Too Many Requests" in safe_err
+            logger.warning("AISStream background stream (%s) reconnecting: %s", area_mode, safe_err)
             with _AISSTREAM_LOCK:
-                stream_state["connected"] = False
-            time.sleep(backoff)
-            backoff = min(backoff * 1.5, 30.0)
+                for tm in target_modes:
+                    _AISSTREAM_STREAMS[tm]["connected"] = False
+                    if is_429:
+                        _AISSTREAM_STREAMS[tm]["error"] = "AISStream 동시 연결 제한(429) — 기존 실행 서버(8001 등) 종료 후 자동 재연결"
+            time.sleep(max(backoff, 45.0) if is_429 else backoff)
+            backoff = min(max(backoff * 1.8, 10.0 if is_429 else 5.0), 120.0)
 
 
 def _ensure_aisstream_background_stream(api_key: str, area_mode: str = "korea") -> None:
     eff_mode = area_mode if area_mode in _AISSTREAM_STREAMS else "korea"
+    if eff_mode in ("korea", "chokepoints"):
+        shared_state = _AISSTREAM_STREAMS["korea"]
+        with _AISSTREAM_LOCK:
+            th = shared_state.get("thread")
+            if (
+                shared_state.get("key") == api_key
+                and isinstance(th, threading.Thread)
+                and th.is_alive()
+            ):
+                _AISSTREAM_STREAMS["chokepoints"]["key"] = api_key
+                return
+            shared_state["key"] = api_key
+            _AISSTREAM_STREAMS["chokepoints"]["key"] = api_key
+            t = threading.Thread(
+                target=_aisstream_background_worker,
+                args=(api_key, "korea"),
+                name="aisstream-regional-unified",
+                daemon=True,
+            )
+            shared_state["thread"] = t
+            t.start()
+        return
+
     stream_state = _AISSTREAM_STREAMS[eff_mode]
     with _AISSTREAM_LOCK:
         th = stream_state.get("thread")
@@ -1480,6 +1697,10 @@ def _summarize_vessel_store(
             "aisstream_configured": True,
             "aisstream_area": area_mode,
             "aisstream_sample_count": 0,
+            "tanker_count": 0,
+            "korea_tanker_count": 0,
+            "warship_count": 0,
+            "tanker_flag_breakdown": [],
             "flag_breakdown": [],
             "ship_type_breakdown": [],
             "live_vessels": [],
@@ -1492,14 +1713,32 @@ def _summarize_vessel_store(
     ]
     flag_counts: dict[str, int] = {}
     type_counts: dict[str, int] = {}
+    tanker_flags: dict[tuple[str, str], int] = {}
+    tanker_count = 0
+    korea_tanker_count = 0
+    warship_count = 0
     for v in vessels_all:
         flag_counts[v["flag_country"]] = flag_counts.get(v["flag_country"], 0) + 1
-        st = v.get("ship_type") or "선종 미수신"
+        raw_st = v.get("ship_type")
+        st = raw_st or "선종 미수신"
         type_counts[st] = type_counts.get(st, 0) + 1
+        if raw_st == "유조선·케미컬":
+            tanker_count += 1
+            fc = str(v.get("flag_code") or "OTHER").upper()
+            fn = str(v.get("flag_country") or "기타")
+            tanker_flags[(fc, fn)] = tanker_flags.get((fc, fn), 0) + 1
+            if fc == "KR":
+                korea_tanker_count += 1
+        elif raw_st in ("군함·경비함", "관공·법집행선"):
+            warship_count += 1
 
     flag_breakdown = [
         {"country": k, "count": cnt}
         for k, cnt in sorted(flag_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
+    ]
+    tanker_flag_breakdown = [
+        {"country": fn, "flag_code": fc, "count": cnt}
+        for (fc, fn), cnt in sorted(tanker_flags.items(), key=lambda kv: (-kv[1], kv[0][1]))[:10]
     ]
     ship_type_breakdown = [
         {"ship_type": k, "count": cnt}
@@ -1515,22 +1754,25 @@ def _summarize_vessel_store(
                 v["mmsi"],
             ),
         )
-        vessels_sorted = _diversify_geo_items(ranked, limit=220)
+        vessels_sorted = _diversify_geo_items(ranked, limit=300)
     else:
         vessels_sorted = sorted(
             vessels_all,
             key=lambda v: (
-                0 if v["is_chinese"] else (1 if v["flag_code"] != "KR" else 2),
+                0 if v.get("ship_type") in ("군함·경비함", "유조선·케미컬") else (1 if v.get("ship_type") else (2 if v["is_chinese"] else 3)),
+                _SHIP_TYPE_PRIORITY.get(str(v.get("ship_type") or ""), 9),
+                0 if v["flag_code"] == "KR" else 1,
                 v["flag_country"],
                 v["mmsi"],
             ),
-        )[:150]
+        )[:220]
 
     cn_count = flag_counts.get("중국", 0)
     kr_count = flag_counts.get("대한민국", 0)
     if vessels_all:
         area_tag = "글로벌 요충지" if area_mode == "chokepoints" else ("전세계" if area_mode == "world" else "한반도")
-        note = f"AISStream {area_tag} 실시간 {len(vessels_all):,}척 (선종·국적 식별 · 한국 {kr_count} · 중국 {cn_count})"
+        tanker_tag = f" · 유조선/케미컬 {tanker_count}(한국 {korea_tanker_count})" if tanker_count > 0 else ""
+        note = f"AISStream {area_tag} 실시간 {len(vessels_all):,}척 (선종·국적 식별 · 한국 {kr_count} · 중국 {cn_count}{tanker_tag})"
     elif connected:
         note = (
             "AISStream 글로벌 실시간 스트림 누적 중..."
@@ -1543,6 +1785,10 @@ def _summarize_vessel_store(
         "aisstream_configured": True,
         "aisstream_area": area_mode,
         "aisstream_sample_count": len(vessels_all),
+        "tanker_count": tanker_count,
+        "korea_tanker_count": korea_tanker_count,
+        "warship_count": warship_count,
+        "tanker_flag_breakdown": tanker_flag_breakdown,
         "flag_breakdown": flag_breakdown,
         "ship_type_breakdown": ship_type_breakdown,
         "live_vessels": vessels_sorted,
@@ -1550,20 +1796,126 @@ def _summarize_vessel_store(
     }
 
 
+_AISSTREAM_REDIS_KEY_PREFIX = "war_alarm:aisstream:summary:v1:"
+_AISSTREAM_REDIS_TTL_SEC = 900
+_AISSTREAM_REDIS_CLIENT: Any | None = None
+_AISSTREAM_REDIS_CLIENT_URL: str | None = None
+_AISSTREAM_REDIS_LOCK = threading.Lock()
+
+
+def _get_aisstream_redis_client(settings: Settings | None = None) -> Any | None:
+    """Return a fail-open Redis client for cross-process AISStream vessel summary caching."""
+    global _AISSTREAM_REDIS_CLIENT, _AISSTREAM_REDIS_CLIENT_URL
+    cfg = settings or get_settings()
+    if not getattr(cfg, "redis_cache_enabled", False):
+        return None
+    raw_secret = getattr(cfg, "redis_url", None)
+    if raw_secret is None:
+        return None
+    url = (
+        raw_secret.get_secret_value().strip()
+        if hasattr(raw_secret, "get_secret_value")
+        else str(raw_secret).strip()
+    )
+    if not url or url.lower().startswith("memory://"):
+        return None
+    with _AISSTREAM_REDIS_LOCK:
+        if _AISSTREAM_REDIS_CLIENT is not None and _AISSTREAM_REDIS_CLIENT_URL == url:
+            return _AISSTREAM_REDIS_CLIENT
+        try:
+            import redis as _redis_mod
+
+            client = _redis_mod.Redis.from_url(
+                url,
+                socket_connect_timeout=float(getattr(cfg, "redis_socket_connect_timeout_sec", 0.5) or 0.5),
+                socket_timeout=float(getattr(cfg, "redis_socket_timeout_sec", 0.5) or 0.5),
+                decode_responses=True,
+                health_check_interval=30,
+            )
+            _AISSTREAM_REDIS_CLIENT = client
+            _AISSTREAM_REDIS_CLIENT_URL = url
+            return client
+        except Exception as exc:
+            logger.debug("Redis AISStream client init skipped: %s", exc)
+            return None
+
+
+def _save_aisstream_summary_to_redis(
+    area_mode: str,
+    summary: dict[str, Any],
+    *,
+    redis_client: Any | None = None,
+    settings: Settings | None = None,
+) -> bool:
+    """Persist non-empty AISStream summary to Redis (TTL=900s) so restarts and worker share live counts."""
+    if int(summary.get("aisstream_sample_count") or 0) <= 0:
+        return False
+    client = redis_client if redis_client is not None else _get_aisstream_redis_client(settings)
+    if client is None:
+        return False
+    key = f"{_AISSTREAM_REDIS_KEY_PREFIX}{area_mode}"
+    try:
+        client.set(key, json.dumps(summary, ensure_ascii=False), ex=_AISSTREAM_REDIS_TTL_SEC)
+        return True
+    except Exception as exc:
+        logger.debug("Redis AISStream cache write skipped for %s: %s", key, exc)
+        return False
+
+
+def _load_aisstream_summary_from_redis(
+    area_mode: str,
+    *,
+    redis_client: Any | None = None,
+    settings: Settings | None = None,
+) -> dict[str, Any] | None:
+    """Load recent AISStream summary from Redis when in-process WebSocket is warming up or unconfigured."""
+    client = redis_client if redis_client is not None else _get_aisstream_redis_client(settings)
+    if client is None:
+        return None
+    key = f"{_AISSTREAM_REDIS_KEY_PREFIX}{area_mode}"
+    try:
+        raw = client.get(key)
+        if not raw:
+            return None
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8", errors="replace")
+        parsed = json.loads(str(raw))
+        if isinstance(parsed, dict) and int(parsed.get("aisstream_sample_count") or 0) > 0:
+            return parsed
+    except Exception as exc:
+        logger.debug("Redis AISStream cache read skipped for %s: %s", key, exc)
+    return None
+
+
 def _fetch_aisstream_korea_vessels(
     *,
     api_key: str | None,
     sample_seconds: float = 3.0,
     area_mode: str = "korea",
+    use_redis_cache: bool = False,
+    redis_client: Any | None = None,
+    settings: Settings | None = None,
 ) -> dict[str, Any]:
     """Fetch snapshot of MMSI vessel positions, nationalities, and ship types."""
     eff_mode = area_mode if area_mode in _AISSTREAM_STREAMS else "korea"
     clean_key = (api_key or "").strip()
     if not clean_key:
+        if use_redis_cache:
+            cached_summary = _load_aisstream_summary_from_redis(
+                eff_mode,
+                redis_client=redis_client,
+                settings=settings,
+            )
+            if cached_summary is not None:
+                return cached_summary
         return {
             "aisstream_configured": False,
             "aisstream_area": eff_mode,
             "aisstream_sample_count": 0,
+            "tanker_count": 0,
+            "korea_tanker_count": 0,
+            "warship_count": 0,
+            "tanker_flag_breakdown": [],
             "flag_breakdown": [],
             "ship_type_breakdown": [],
             "live_vessels": [],
@@ -1589,7 +1941,17 @@ def _fetch_aisstream_korea_vessels(
                 return _summarize_vessel_store(
                     {}, connected=False, err_note="AISStream API 키 오류 또는 제한 — 키 재확인 필요", area_mode=eff_mode
                 )
-        return _summarize_vessel_store(by_mmsi, connected=True, area_mode=eff_mode)
+        summary = _summarize_vessel_store(by_mmsi, connected=True, area_mode=eff_mode)
+        if use_redis_cache:
+            if int(summary.get("aisstream_sample_count") or 0) > 0:
+                _save_aisstream_summary_to_redis(eff_mode, summary, redis_client=redis_client, settings=settings)
+            else:
+                cached_summary = _load_aisstream_summary_from_redis(
+                    eff_mode, redis_client=redis_client, settings=settings
+                )
+                if cached_summary is not None:
+                    return cached_summary
+        return summary
 
     _ensure_aisstream_background_stream(clean_key, area_mode=eff_mode)
     stream_state = _AISSTREAM_STREAMS[eff_mode]
@@ -1606,7 +1968,17 @@ def _fetch_aisstream_korea_vessels(
         snapshot = dict(vessels_map)
         connected = bool(stream_state.get("connected"))
         err_note = stream_state.get("error")
-    return _summarize_vessel_store(snapshot, connected=connected, err_note=err_note, area_mode=eff_mode)
+    summary = _summarize_vessel_store(snapshot, connected=connected, err_note=err_note, area_mode=eff_mode)
+    if use_redis_cache:
+        if int(summary.get("aisstream_sample_count") or 0) > 0:
+            _save_aisstream_summary_to_redis(eff_mode, summary, redis_client=redis_client, settings=settings)
+        elif not err_note:
+            cached_summary = _load_aisstream_summary_from_redis(
+                eff_mode, redis_client=redis_client, settings=settings
+            )
+            if cached_summary is not None:
+                return cached_summary
+    return summary
 
 
 _GFW_FLAG_COUNTRY: dict[str, str] = {
@@ -1793,6 +2165,7 @@ def _fetch_gfw_yellow_sea_vessels(
             "gfw_1d_sar_total_detections": 0,
             "gfw_1d_flag_breakdown": [],
             "gfw_1d_hotspots": [],
+            "gfw_daily_series": [],
             "gfw_note": ".env WAR_ALARM_GFW_API_TOKEN 설정 시 서해 중국어선 조업·SAR 암흑선박 표시",
         }
 
@@ -1805,7 +2178,7 @@ def _fetch_gfw_yellow_sea_vessels(
     from war_alarm.notifier.base import sanitize_error_message
 
     end_date = now_utc.date()
-    start_date = end_date - timedelta(days=10)
+    start_date = end_date - timedelta(days=35)
     date_range = f"{start_date.isoformat()},{end_date.isoformat()}"
     url = "https://gateway.api.globalfishingwatch.org/v3/4wings/report"
     req_headers = {
@@ -1920,6 +2293,19 @@ def _fetch_gfw_yellow_sea_vessels(
     sum_7d = _summarize_gfw_subset(effort_rows_7d, sar_rows_7d)
     sum_1d = _summarize_gfw_subset(effort_rows_1d, sar_rows_1d)
 
+    all_gfw_dates = sorted(set(effort_by_date.keys()) | set(sar_by_date.keys()))[-35:]
+    gfw_daily_series: list[dict[str, Any]] = []
+    for d_str in all_gfw_dates:
+        day_sum = _summarize_gfw_subset(effort_by_date.get(d_str, []), sar_by_date.get(d_str, []))
+        gfw_daily_series.append(
+            {
+                "date": d_str,
+                "chn_fishing_hours": day_sum["chn_fishing_hours"],
+                "chn_cell_count": day_sum["chn_cell_count"],
+                "sar_dark_detections": day_sum["sar_dark_detections"],
+            }
+        )
+
     lag_days: int | None = None
     ref_date_str = latest_effort_date or latest_sar_date
     if ref_date_str:
@@ -1955,6 +2341,7 @@ def _fetch_gfw_yellow_sea_vessels(
         "gfw_1d_sar_total_detections": sum_1d["sar_total_detections"],
         "gfw_1d_flag_breakdown": sum_1d["flag_breakdown"],
         "gfw_1d_hotspots": sum_1d["hotspots"],
+        "gfw_daily_series": gfw_daily_series,
         "gfw_note": (
             f"GFW 최신 관측일 {latest_mmdd} ({lag_note}) · 1일 중국어선 {sum_1d['chn_cell_count']:,}해구 {sum_1d['chn_fishing_hours']:,.0f}h"
         ),
@@ -2086,6 +2473,7 @@ def _fetch_gfw_global_presence(
             "gfw_presence_1d_hours": 0.0,
             "gfw_presence_1d_flag_breakdown": [],
             "gfw_presence_1d_hotspots": [],
+            "gfw_daily_series": [],
             "gfw_note": ".env WAR_ALARM_GFW_API_TOKEN 설정 시 GFW 글로벌 통행 밀집(선종 미구분) 표시",
         }
 
@@ -2099,7 +2487,7 @@ def _fetch_gfw_global_presence(
     from war_alarm.notifier.base import sanitize_error_message
 
     end_date = now_utc.date()
-    start_date = end_date - timedelta(days=7)
+    start_date = end_date - timedelta(days=35)
     date_range = f"{start_date.isoformat()},{end_date.isoformat()}"
     url = "https://gateway.api.globalfishingwatch.org/v3/4wings/report"
     req_headers = {
@@ -2167,6 +2555,19 @@ def _fetch_gfw_global_presence(
     sum_multi = _summarize_gfw_presence_subset(rows_multi, limit=160)
     sum_1d = _summarize_gfw_presence_subset(rows_1d, limit=160)
 
+    gfw_daily_series: list[dict[str, Any]] = []
+    for d_str in sorted(by_date.keys())[-35:]:
+        day_rows = by_date[d_str]
+        day_hrs = round(sum(float(_safe_float(r.get("hours")) or 0.0) for r in day_rows), 1)
+        day_cells = len({(round(float(r.get("lat") or 0.0), 2), round(float(r.get("lon") or 0.0), 2)) for r in day_rows if _safe_float(r.get("lat")) is not None})
+        gfw_daily_series.append(
+            {
+                "date": d_str,
+                "presence_hours": day_hrs,
+                "presence_cell_count": day_cells,
+            }
+        )
+
     lag_days: int | None = None
     if latest_date:
         try:
@@ -2191,6 +2592,7 @@ def _fetch_gfw_global_presence(
         "gfw_presence_1d_hours": sum_1d["hours"],
         "gfw_presence_1d_flag_breakdown": sum_1d["flag_breakdown"],
         "gfw_presence_1d_hotspots": sum_1d["hotspots"],
+        "gfw_daily_series": gfw_daily_series,
         "gfw_note": f"GFW {area_ko} 통행 밀집 ({latest_mmdd} 기준 · 국적 구분/선종 미구분 · {sum_1d['cell_count']:,}해구)",
     }
     if use_cache:
@@ -2570,32 +2972,39 @@ def collect_live_telemetry_signals(
 
     aisstream_raw_key = cfg.aisstream_api_key.get_secret_value() if cfg.aisstream_api_key else None
     aisstream_sample_sec = float(getattr(cfg, "aisstream_sample_seconds", 3.0) or 3.0)
+    use_ais_redis = (
+        transport is None
+        and getattr(cfg, "environment", "") != "testing"
+        and bool(getattr(cfg, "redis_cache_enabled", False))
+    )
     gfw_secret = getattr(cfg, "gfw_api_token", None)
     gfw_raw_token = gfw_secret.get_secret_value() if gfw_secret else None
 
     if not force_refresh and transport is None:
         with _CACHE_LOCK:
             cached = _SIGNAL_CACHE.get(cache_key)
-            if cached is not None and (now_mono - cached[0]) < cache_ttl_sec:
-                cached_res = {**cached[1], "cached": True}
-                vessel_patch: dict[str, Any] = {}
-                if aisstream_raw_key and aisstream_raw_key.strip():
-                    vessel_patch.update(
-                        _fetch_aisstream_korea_vessels(
-                            api_key=aisstream_raw_key,
-                            sample_seconds=aisstream_sample_sec,
-                            area_mode=eff_area,
-                        )
+            gfw_cached = _GFW_GLOBAL_CACHE.get(eff_area) if is_global else _GFW_CACHE
+        if cached is not None and (now_mono - cached[0]) < cache_ttl_sec:
+            cached_res = {**cached[1], "cached": True}
+            vessel_patch: dict[str, Any] = {}
+            if (aisstream_raw_key and aisstream_raw_key.strip()) or use_ais_redis:
+                vessel_patch.update(
+                    _fetch_aisstream_korea_vessels(
+                        api_key=aisstream_raw_key,
+                        sample_seconds=aisstream_sample_sec,
+                        area_mode=eff_area,
+                        use_redis_cache=use_ais_redis,
+                        settings=cfg,
                     )
-                if gfw_raw_token and gfw_raw_token.strip():
-                    gfw_cached = _GFW_GLOBAL_CACHE.get(eff_area) if is_global else _GFW_CACHE
-                    if gfw_cached is not None and (now_mono - gfw_cached[0]) < _GFW_CACHE_TTL_SEC:
-                        vessel_patch.update(gfw_cached[1])
-                if vessel_patch:
-                    kt = dict(cached_res.get("korea_telemetry") or {})
-                    kt["vessels"] = {**(kt.get("vessels") or {}), **vessel_patch}
-                    cached_res["korea_telemetry"] = kt
-                return cached_res
+                )
+            if gfw_raw_token and gfw_raw_token.strip():
+                if gfw_cached is not None and (now_mono - gfw_cached[0]) < _GFW_CACHE_TTL_SEC:
+                    vessel_patch.update(gfw_cached[1])
+            if vessel_patch:
+                kt = dict(cached_res.get("korea_telemetry") or {})
+                kt["vessels"] = {**(kt.get("vessels") or {}), **vessel_patch}
+                cached_res["korea_telemetry"] = kt
+            return cached_res
 
     timeout = httpx.Timeout(connect=3.0, read=5.0, write=3.0, pool=3.0)
     headers = {"User-Agent": "WAR-ALARM-Telemetry/1.0"}
@@ -2644,6 +3053,8 @@ def collect_live_telemetry_signals(
             api_key=aisstream_raw_key if transport is None else None,
             sample_seconds=aisstream_sample_sec,
             area_mode=eff_area,
+            use_redis_cache=use_ais_redis,
+            settings=cfg,
         )
         if is_global:
             gfw_info = _fetch_gfw_global_presence(
@@ -2684,6 +3095,11 @@ def collect_live_telemetry_signals(
                 top_flags = ", ".join(
                     f"{item['country']} {item['count']}" for item in aisstream_info.get("flag_breakdown", [])[:3]
                 )
+                tanker_cnt = int(aisstream_info.get("tanker_count") or 0)
+                kr_tanker_cnt = int(aisstream_info.get("korea_tanker_count") or 0)
+                if tanker_cnt > 0:
+                    tanker_note = f"유조선·케미컬 {tanker_cnt}척(한국 {kr_tanker_cnt})"
+                    top_flags = f"{tanker_note} · {top_flags}".strip(" ·")
                 if top_flags:
                     kodis_sig["detail"] = f"{kodis_sig.get('detail', '')} · 국적표본({top_flags})".strip(" ·")
             if gfw_info.get("gfw_chn_cell_count", 0) > 0 and kodis_sig.get("status") != "unavailable":

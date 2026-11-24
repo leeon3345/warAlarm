@@ -13,6 +13,7 @@ from war_alarm.db.models import (
     Source,
     SourceRecord,
     SourceState,
+    TelemetrySnapshot,
 )
 from war_alarm.db.repositories import (
     ALLOWED_PIPELINE_STAGES,
@@ -23,9 +24,11 @@ from war_alarm.db.repositories import (
     ensure_source_state,
     get_pipeline_stage_heartbeats,
     persist_records_and_advance_checkpoint,
+    query_telemetry_timeseries,
     record_assessment_and_enqueue_alerts,
     record_collection_failure,
     record_pipeline_stage_heartbeat,
+    record_telemetry_snapshot_if_due,
     should_advance_checkpoint,
 )
 from war_alarm.db.session import (
@@ -50,6 +53,7 @@ __all__ = [
     "Source",
     "SourceRecord",
     "SourceState",
+    "TelemetrySnapshot",
     "UTCDateTime",
     "claim_alert_outbox_batch",
     "claim_source_records_for_processing",
@@ -59,9 +63,11 @@ __all__ = [
     "ensure_source_state",
     "get_pipeline_stage_heartbeats",
     "persist_records_and_advance_checkpoint",
+    "query_telemetry_timeseries",
     "record_assessment_and_enqueue_alerts",
     "record_collection_failure",
     "record_pipeline_stage_heartbeat",
+    "record_telemetry_snapshot_if_due",
     "session_scope",
     "should_advance_checkpoint",
 ]

@@ -72,12 +72,21 @@ class TelemetrySignalItemResponse(BaseModel):
     status: Literal["normal", "caution", "high", "unavailable"]
     source_name: str
     detail: str
+    numeric_value: float | None = None
 
 
 class CountryCountItem(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     country: str
+    count: int = Field(ge=0)
+
+
+class TankerCountryCountItem(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    country: str
+    flag_code: str = "OTHER"
     count: int = Field(ge=0)
 
 
@@ -144,6 +153,17 @@ class GfwHotspotItem(BaseModel):
     bounds: list[float] = Field(default_factory=list)
 
 
+class GfwDailySeriesItem(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    date: str
+    chn_fishing_hours: float | None = None
+    chn_cell_count: int | None = None
+    sar_dark_detections: int | None = None
+    presence_hours: float | None = None
+    presence_cell_count: int | None = None
+
+
 class VesselTelemetrySummary(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -156,6 +176,10 @@ class VesselTelemetrySummary(BaseModel):
     aisstream_configured: bool = False
     aisstream_area: str = "korea"
     aisstream_sample_count: int = 0
+    tanker_count: int = 0
+    korea_tanker_count: int = 0
+    warship_count: int = 0
+    tanker_flag_breakdown: list[TankerCountryCountItem] = Field(default_factory=list)
     flag_breakdown: list[CountryCountItem] = Field(default_factory=list)
     ship_type_breakdown: list[ShipTypeCountItem] = Field(default_factory=list)
     live_vessels: list[VesselLiveItem] = Field(default_factory=list)
@@ -188,6 +212,7 @@ class VesselTelemetrySummary(BaseModel):
     gfw_presence_1d_hours: float = 0.0
     gfw_presence_1d_flag_breakdown: list[CountryCountItem] = Field(default_factory=list)
     gfw_presence_1d_hotspots: list[GfwHotspotItem] = Field(default_factory=list)
+    gfw_daily_series: list[GfwDailySeriesItem] = Field(default_factory=list)
     gfw_note: str | None = None
 
 
@@ -251,3 +276,86 @@ class LiveTelemetrySignalsResponse(BaseModel):
     korea_telemetry: KoreaTelemetryDetailResponse | None = None
     updated_at: str
     cached: bool = False
+
+
+class TelemetryTimeseriesPoint(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    timestamp: str
+    label: str
+    military_count: float | None = None
+    civilian_count: float | None = None
+    gps_low_nacp_count: int = 0
+    coastal_ais_count: float | None = None
+    aisstream_sample_count: float | None = None
+    tanker_count: int = 0
+    korea_tanker_count: int = 0
+    warship_count: int = 0
+    gfw_chn_fishing_hours: float | None = None
+    gfw_sar_dark_detections: int | None = None
+    gfw_presence_cells: float | None = None
+    earthquake_count: int = 0
+    space_weather_kp: float | None = None
+    brent_crude: float | None = None
+    usd_krw: float | None = None
+    kospi: float | None = None
+
+
+class TelemetryGfwSeriesPoint(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    date: str
+    label: str
+    chn_fishing_hours: float | None = None
+    chn_cell_count: int | None = None
+    sar_dark_detections: int | None = None
+    presence_hours: float | None = None
+    presence_cell_count: int | None = None
+
+
+class TelemetryMarketSeriesPoint(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    date: str
+    label: str
+    brent_crude: float | None = None
+    lng_ng: float | None = None
+    heating_oil: float | None = None
+    usd_krw: float | None = None
+    kospi: float | None = None
+    dxy: float | None = None
+    eur_usd: float | None = None
+    usd_jpy: float | None = None
+    usd_cny: float | None = None
+    gbp_usd: float | None = None
+    usd_rub: float | None = None
+    usd_chf: float | None = None
+    usd_cad: float | None = None
+    aud_usd: float | None = None
+
+
+class TelemetryMetricSummary(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    current: float | None = None
+    baseline_avg: float | None = None
+    min_val: float | None = None
+    max_val: float | None = None
+    delta_pct: float | None = None
+    z_score: float | None = None
+    anomaly_level: Literal["normal", "elevated", "spike"] = "normal"
+    sample_count: int = 0
+
+
+class TelemetryTimeseriesResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    scope: str
+    window: Literal["24h", "48h", "7d", "30d"]
+    sample_count: int = 0
+    bucket_minutes: int = 30
+    points: list[TelemetryTimeseriesPoint] = Field(default_factory=list)
+    gfw_series: list[TelemetryGfwSeriesPoint] = Field(default_factory=list)
+    market_series: list[TelemetryMarketSeriesPoint] = Field(default_factory=list)
+    summaries: dict[str, TelemetryMetricSummary] = Field(default_factory=dict)
+    updated_at: str

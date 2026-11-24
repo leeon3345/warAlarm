@@ -1019,3 +1019,348 @@ def test_chain_splits_batch_on_transient_error_and_sets_short_cooldown() -> None
     assert cd_chain.classify_batch(items, now=now + timedelta(seconds=10)) == {}
     assert failing.calls == 3  # skipped during short transient cooldown
     assert cd_chain.is_in_cooldown("gemini", now=now + timedelta(seconds=46)) is False
+
+
+def test_gemini_prompt_explicitly_excludes_post_incident_prosecutions_and_disambiguates_published_at() -> None:
+    """Prompt instructions must reject retrospective prosecution/trial articles even when published_at is today."""
+    from war_alarm.pipeline.classifier.base import CLASSIFIER_PROMPT_VERSION
+    from war_alarm.pipeline.classifier.gemini import GEMINI_CLASSIFIER_SYSTEM_INSTRUCTION
+
+    assert CLASSIFIER_PROMPT_VERSION == "t15-v3"
+    assert "post-incident follow-ups" in GEMINI_CLASSIFIER_SYSTEM_INSTRUCTION
+    assert "published_at" in GEMINI_CLASSIFIER_SYSTEM_INSTRUCTION
+    assert "기소" in GEMINI_CLASSIFIER_SYSTEM_INSTRUCTION
+    assert "재판에 넘겨" in GEMINI_CLASSIFIER_SYSTEM_INSTRUCTION
+
+
+def test_t18_per_model_429_failover_short_exponential_backoff_and_priority_quota_reserve(
+    tmp_path: Path,
+) -> None:
+    """T18 Step 2: 429 on gemini-3.5-flash-lite with 17h Retry-After caps to short backoff (300s), fails over to gemini-3.6-flash, and reserves last 25% daily quota for Priority-1."""
+    fake_key = _make_fake_google_key()
+    now = datetime(2026, 11, 23, 12, 0, 0, tzinfo=timezone.utc)
+    seen_models: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        model_id = body["model"]
+        seen_models.append(model_id)
+        if model_id == "gemini-3.5-flash-lite":
+            # Simulate operational 17-hour Retry-After header (62,346s) on primary model
+            return httpx.Response(429, headers={"Retry-After": "62346"}, text="Resource has been exhausted")
+        items = json.loads(body["input"].split("\n", 1)[1])
+        return httpx.Response(
+            200,
+            json=_wrap_gemini_interaction(
+                [
+                    _make_item_payload(
+                        item["id"],
+                        risk_domain="cyber_security",
+                        incident_type="cyber_attack",
+                        severity_hint="high",
+                        reason_ko="삼성증권 해킹 8241명 개인정보 유출",
+                    )
+                    for item in items
+                ]
+            ),
+        )
+
+    settings = Settings(
+        environment="testing",
+        database_url="sqlite:///main.db",
+        test_database_url="sqlite:///test_war_alarm.db",
+        llm_enabled=True,
+        llm_providers=["gemini"],
+        gemini_api_key=fake_key,
+        gemini_model="gemini-3.5-flash-lite",
+        llm_min_interval_sec=0.0,
+        llm_cooldown_sec=300,
+        llm_max_daily_requests=4,
+        llm_cache_dir=tmp_path / "t18_model_quota_cache",
+    )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http_client:
+        chain = build_classifier_chain_from_settings(settings, http_client=http_client)
+        assert chain is not None
+
+        # 1. Primary model 429s -> immediately fails over to gemini-3.6-flash in the same classify_batch call
+        out1 = chain.classify_batch(
+            [ArticleClassificationInput(id=1388, source_id="s1", title="[속보]삼성증권도 뚫려…해킹으로 8241명 개인정보 유출")],
+            now=now,
+            priority=1,
+        )
+        assert 1388 in out1
+        assert out1[1388].model == "gemini-3.6-flash"
+        assert seen_models == ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
+
+        # 2. Primary model is in short 300s backoff (NOT 62,346s / 17 hours!), while overall chain is NOT in cooldown
+        assert chain.is_in_cooldown("gemini:gemini-3.5-flash-lite", now=now + timedelta(seconds=60)) is True
+        assert chain.is_in_cooldown("gemini:gemini-3.5-flash-lite", now=now + timedelta(seconds=301)) is False
+        assert chain.is_in_cooldown("gemini:gemini-3.6-flash", now=now + timedelta(seconds=60)) is False
+        assert chain.is_in_cooldown("gemini", now=now + timedelta(seconds=60)) is False
+
+        # 3. Priority-2 quota reserve test: with max_daily_requests=4 and 25% reserve, Priority-2 cap is 3 requests per model
+        # Put other models into 429 except gemini-3.6-flash (which already used 1 request)
+        chain.classify_batch(
+            [ArticleClassificationInput(id=2, source_id="s1", title="사이버 침해 #2")],
+            now=now + timedelta(seconds=10),
+            priority=2,
+        )
+        chain.classify_batch(
+            [ArticleClassificationInput(id=3, source_id="s1", title="사이버 침해 #3")],
+            now=now + timedelta(seconds=20),
+            priority=2,
+        )
+        assert chain.daily_request_count("gemini:gemini-3.6-flash", now=now) == 3
+
+        # 4th request on gemini-3.6-flash with priority=2 reaches the 75% low-priority cap (3/4), so it is reserved for Priority-1
+        # while a Priority-1 request CAN use the reserved 4th slot on gemini-3.6-flash!
+        for other_model in ("gemini-3.1-flash-lite", "gemini-2.5-flash"):
+            chain._cooldown_until[f"gemini:{other_model}"] = now + timedelta(seconds=300)
+
+        p2_blocked = chain.classify_batch(
+            [ArticleClassificationInput(id=4, source_id="s1", title="저우선순위 일반 주의보 #4")],
+            now=now + timedelta(seconds=30),
+            priority=2,
+        )
+        assert p2_blocked == {}
+        assert chain.daily_request_count("gemini:gemini-3.6-flash", now=now) == 3
+
+        p1_allowed = chain.classify_batch(
+            [ArticleClassificationInput(id=5, source_id="s1", title="고우선순위 긴급 경보 #5")],
+            now=now + timedelta(seconds=35),
+            priority=1,
+        )
+        assert 5 in p1_allowed
+        assert chain.daily_request_count("gemini:gemini-3.6-flash", now=now) == 4
+
+
+def test_t18_unverified_ai_fallback_cap_and_backfill_cli(
+    sqlite_session_factory: sessionmaker[Session],
+    tmp_path: Path,
+) -> None:
+    """T18 Step 2: When LLM fails open (all 429), single-source non-official record gets needs_ai_review=True and CAUTION cap, then backfill-ai upgrades it once LLM recovers."""
+    from war_alarm.cli import backfill_ai_incidents
+    from war_alarm.domain.enums import AssessmentAction, SeverityLevel, VerificationStatus
+    from war_alarm.engine.evaluator import RuleEvaluator
+
+    fake_key = _make_fake_google_key()
+    now = utc_now()
+    llm_available = False
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if not llm_available:
+            return httpx.Response(429, headers={"Retry-After": "120"}, text="quota exhausted")
+        body = json.loads(request.content.decode("utf-8"))
+        items = json.loads(body["input"].split("\n", 1)[1])
+        return httpx.Response(
+            200,
+            json=_wrap_gemini_interaction(
+                [
+                    _make_item_payload(
+                        item["id"],
+                        is_active_risk=True,
+                        report_kind="event",
+                        risk_domain="cyber_security",
+                        incident_type="cyber_attack",
+                        theater="korea_peninsula",
+                        severity_hint="high",
+                        reason_ko="삼성증권 8241명 해킹 유출 확인",
+                    )
+                    for item in items
+                ]
+            ),
+        )
+
+    with sqlite_session_factory() as session:
+        press_src = Source(
+            id="kr-yonhap-economy-rss",
+            name="연합뉴스 경제",
+            url="https://www.yna.co.kr/rss/economy.xml",
+            source_type=SourceType.RSS,
+            parser_type=ParserType.RSS_ATOM,
+            poll_interval_seconds=180,
+            is_enabled=True,
+            is_official=False,
+            created_at=now,
+        )
+        official_src = Source(
+            id="kr-jcs-official-rss",
+            name="합동참모본부",
+            url="https://www.jcs.mil.kr/rss",
+            source_type=SourceType.RSS,
+            parser_type=ParserType.RSS_ATOM,
+            poll_interval_seconds=180,
+            is_enabled=True,
+            is_official=True,
+            created_at=now,
+        )
+        rec_press = SourceRecord(
+            source_id="kr-yonhap-economy-rss",
+            external_id="T18-PRESS-1",
+            url="https://www.yna.co.kr/view/T18PRESS1",
+            title="[속보]삼성증권도 뚫려…해킹으로 8241명 개인정보 유출",
+            body_or_summary="삼성증권 서버 해킹으로 8241명의 개인정보가 유출됐다.",
+            published_at=now - timedelta(minutes=10),
+            observed_at=now,
+            dedupe_key="t18-press-1",
+            normalization_status=NormalizationStatus.PENDING,
+            processing_status=RecordProcessingStatus.PENDING,
+        )
+        rec_gossip = SourceRecord(
+            source_id="kr-yonhap-economy-rss",
+            external_id="T18-GOSSIP-1",
+            url="https://www.yna.co.kr/view/T18GOSSIP1",
+            title="맥컬리 컬킨 할리우드 배우 근황 공개",
+            body_or_summary="배우 맥컬리 컬킨이 가족 화보와 근황을 공개했다.",
+            published_at=now - timedelta(minutes=8),
+            observed_at=now,
+            dedupe_key="t18-gossip-1",
+            normalization_status=NormalizationStatus.PENDING,
+            processing_status=RecordProcessingStatus.PENDING,
+        )
+        session.add_all([press_src, official_src, rec_press, rec_gossip])
+        session.commit()
+        press_id = rec_press.id
+
+    settings = Settings(
+        environment="testing",
+        database_url="sqlite:///main.db",
+        test_database_url="sqlite:///test_war_alarm.db",
+        heartbeat_enabled=False,
+        llm_enabled=True,
+        llm_providers=["gemini"],
+        gemini_api_key=fake_key,
+        llm_min_interval_sec=0.0,
+        llm_cache_dir=tmp_path / "t18_fallback_cache",
+    )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        chain = build_classifier_chain_from_settings(settings, http_client=client)
+        assert chain is not None
+        worker = RecordProcessingWorker(
+            sqlite_session_factory,
+            settings=settings,
+            classifier_chain=chain,
+        )
+        worker.run_once(batch_size=10, now=now)
+
+    # 1. During LLM 429 outage, single-source press Priority-1 record is marked needs_ai_review=True
+    with sqlite_session_factory() as session:
+        row = session.get(SourceRecord, press_id)
+        db_press_src = session.get(Source, "kr-yonhap-economy-rss")
+        db_official_src = session.get(Source, "kr-jcs-official-rss")
+        assert row is not None and row.normalized_payload is not None
+        assert db_press_src is not None and db_official_src is not None
+        assert row.normalized_payload.get("ai_classification") is None
+        assert row.normalized_payload.get("needs_ai_review") is True
+
+        cand = NormalizedIncidentCandidate.model_validate(row.normalized_payload)
+        evaluator = RuleEvaluator()
+        # Single non-official press record with needs_ai_review=True is capped to CAUTION
+        dec_single = evaluator.evaluate(
+            1,
+            [cand],
+            {"kr-yonhap-economy-rss": db_press_src},
+            now=now,
+        )
+        assert dec_single.severity == SeverityLevel.CAUTION
+        assert dec_single.action == AssessmentAction.LOG_ONLY
+        assert dec_single.matched_conditions["needs_ai_review"] is True
+        assert dec_single.matched_conditions["unverified_rule_fallback_capped_from"] == "high"
+
+        # Official source (합참/기상청/행안부) is NOT capped even when ai_classification is None
+        cand_official = cand.model_copy(update={"source_id": "kr-jcs-official-rss", "is_official": True})
+        dec_official = evaluator.evaluate(
+            2,
+            [cand_official],
+            {"kr-jcs-official-rss": db_official_src},
+            now=now,
+        )
+        assert dec_official.verification_status == VerificationStatus.OFFICIAL_CONFIRMED
+        assert dec_official.severity == SeverityLevel.HIGH
+        assert dec_official.action == AssessmentAction.STANDARD_ALERT
+        assert dec_official.matched_conditions["needs_ai_review"] is False
+
+    # 2. Now LLM recovers -> `backfill-ai` dry-run inspects, then `--apply` backfills Priority-1 record while skipping gossip
+    llm_available = True
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        fresh_chain = build_classifier_chain_from_settings(settings, http_client=client)
+        assert fresh_chain is not None
+        with sqlite_session_factory() as session:
+            dry_stats = backfill_ai_incidents(session, hours=168, limit=50, apply=False)
+            assert dry_stats["unverified_records"] == 2
+            assert dry_stats["skipped_prefilter"] == 1  # Macaulay Culkin skipped by 1st-stage pre-filter
+            assert dry_stats["priority_1_candidates"] == 1
+            assert dry_stats["ai_classified"] == 0
+
+            apply_stats = backfill_ai_incidents(
+                session,
+                hours=168,
+                limit=50,
+                apply=True,
+                classifier_chain=fresh_chain,
+            )
+            session.commit()
+            assert apply_stats["ai_classified"] == 1
+
+        with sqlite_session_factory() as session:
+            row_after = session.get(SourceRecord, press_id)
+            assert row_after is not None and row_after.normalized_payload is not None
+            assert row_after.normalized_payload["ai_classification"]["incident_type"] == "cyber_attack"
+            assert row_after.normalized_payload["needs_ai_review"] is False
+
+
+def test_gemini_classifier_falls_back_to_v1beta_generate_content_on_interactions_403() -> None:
+    """When `/v1/interactions` returns HTTP 403 policy rejection, classifier seamlessly falls back to `:generateContent`."""
+    fake_key = _make_fake_google_key()
+    seen_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_urls.append(str(request.url))
+        if "/v1/interactions" in str(request.url):
+            return httpx.Response(
+                403,
+                text="Request to POST /v1/interactions on generativelanguage.googleapis.com not allowed by policy",
+            )
+        assert ":generateContent" in str(request.url)
+        body = json.loads(request.content.decode("utf-8"))
+        assert "contents" in body and "generationConfig" in body
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": json.dumps(
+                                        {
+                                            "results": [
+                                                _make_item_payload(
+                                                    1,
+                                                    incident_type="cyber_attack",
+                                                    risk_domain="cyber_security",
+                                                    severity_hint="high",
+                                                )
+                                            ]
+                                        }
+                                    )
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        clf = GeminiArticleClassifier(api_key=fake_key, http_client=client)
+        res = clf.classify_batch([ArticleClassificationInput(id=1, source_id="s1", title="삼성증권 해킹 8241명 유출")])
+        assert 1 in res
+        assert res[1].incident_type == "cyber_attack"
+        assert res[1].severity_hint == "high"
+        assert len(seen_urls) == 2
+        assert seen_urls[0].endswith("/v1/interactions")
+        assert ":generateContent" in seen_urls[1]
+

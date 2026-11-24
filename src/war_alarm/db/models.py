@@ -22,9 +22,10 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Enum as SAEnum,
+    Float,
     ForeignKey,
     Index,
-     Integer,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -675,4 +676,44 @@ class NotificationPreference(Base):
         nullable=False,
         default=utc_now,
         onupdate=utc_now,
+    )
+
+
+class TelemetrySnapshot(Base):
+    """12. `telemetry_snapshots` — Time-series snapshots of live OSINT sensors for 24h/48h/7d/30d trend analysis."""
+
+    __tablename__ = "telemetry_snapshots"
+    __table_args__ = (
+        Index("ix_telemetry_snapshots_scope_recorded_at", "scope", "recorded_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    scope: Mapped[str] = mapped_column(String(32), nullable=False, default="korea_impact")
+    recorded_at: Mapped[datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+        default=utc_now,
+    )
+    military_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    civilian_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    gps_low_nacp_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    gps_checked_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    coastal_ais_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    aisstream_sample_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    tanker_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    korea_tanker_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    warship_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    gfw_chn_fishing_hours: Mapped[float | None] = mapped_column(Float, nullable=True)
+    gfw_sar_dark_detections: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    gfw_presence_cells: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    earthquake_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    space_weather_kp: Mapped[float | None] = mapped_column(Float, nullable=True)
+    brent_crude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    usd_krw: Mapped[float | None] = mapped_column(Float, nullable=True)
+    kospi: Mapped[float | None] = mapped_column(Float, nullable=True)
+    elevated_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    metrics_json: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant,
+        nullable=False,
+        default=dict,
     )

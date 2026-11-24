@@ -15,11 +15,20 @@ from war_alarm.api.schemas.status import (
     LiveTelemetrySignalsResponse,
     ReadyProbeResponse,
     SystemStatusResponse,
+    TelemetryTimeseriesResponse,
 )
 from war_alarm.config import get_settings
-from war_alarm.db.repositories import get_system_status_telemetry
+from war_alarm.db.repositories import (
+    get_system_status_telemetry,
+    query_telemetry_timeseries,
+    record_telemetry_snapshot_if_due,
+)
+from war_alarm.db.session import session_scope
 from war_alarm.domain.keys import utc_now
-from war_alarm.monitoring.telemetry_signals import collect_live_telemetry_signals
+from war_alarm.monitoring.telemetry_signals import (
+    collect_live_telemetry_signals,
+    fetch_market_history_30d,
+)
 from war_alarm.notifier.base import sanitize_error_message
 
 logger = logging.getLogger(__name__)
@@ -120,4 +129,75 @@ def get_live_telemetry_signals(
         scope=scope,
         vessel_area=vessel_area,
     )
+    if getattr(cfg, "telemetry_snapshot_enabled", True) and getattr(cfg, "environment", "development") != "testing":
+        sf = getattr(request.app.state, "session_factory", None)
+        if sf is not None:
+            try:
+                with session_scope(sf) as snap_session:
+                    record_telemetry_snapshot_if_due(
+                        snap_session,
+                        scope=scope,
+                        payload=payload,
+                        min_interval_sec=int(getattr(cfg, "telemetry_snapshot_interval_sec", 600) or 600),
+                    )
+            except Exception as exc:
+                logger.debug("Telemetry snapshot write skipped (fail-open): %s", sanitize_error_message(str(exc)))
     return LiveTelemetrySignalsResponse(**payload)
+
+
+@router.get(
+    "/status/signals/history",
+    response_model=TelemetryTimeseriesResponse,
+    summary="Retrieve processed 24h/48h/7d/30d telemetry time-series and baseline anomaly summaries",
+)
+def get_telemetry_signals_history(
+    request: Request,
+    scope: Literal["korea_impact", "global", "korea", "all"] = Query(
+        "korea_impact",
+        description="Scope for time-series lookup (korea_impact vs global)",
+    ),
+    window: Literal["24h", "48h", "7d", "30d"] = Query(
+        "24h",
+        description="Lookback time window (24h, 48h, 7d, 30d)",
+    ),
+    vessel_area: Literal["chokepoints", "world"] = Query(
+        "chokepoints",
+        description="Global vessel coverage area when scope=global (chokepoints vs world)",
+    ),
+    session: Session = Depends(get_readonly_db_session),
+) -> TelemetryTimeseriesResponse:
+    """Return bucketed telemetry trends, GFW 30-day history, market curves, and anomaly summaries."""
+    cfg = getattr(request.app.state, "settings", None) or get_settings()
+    live_payload = collect_live_telemetry_signals(
+        settings=cfg,
+        force_refresh=False,
+        scope=scope,
+        vessel_area=vessel_area,
+    )
+    if getattr(cfg, "telemetry_snapshot_enabled", True) and getattr(cfg, "environment", "development") != "testing":
+        sf = getattr(request.app.state, "session_factory", None)
+        if sf is not None:
+            try:
+                with session_scope(sf) as snap_session:
+                    record_telemetry_snapshot_if_due(
+                        snap_session,
+                        scope=scope,
+                        payload=live_payload,
+                        min_interval_sec=int(getattr(cfg, "telemetry_snapshot_interval_sec", 600) or 600),
+                    )
+            except Exception as exc:
+                logger.debug("Telemetry snapshot write skipped (fail-open): %s", sanitize_error_message(str(exc)))
+    kt = live_payload.get("korea_telemetry") or {}
+    vessels = kt.get("vessels") or {}
+    gfw_daily = list(vessels.get("gfw_daily_series") or [])
+    market_hist = fetch_market_history_30d(settings=cfg, window=window)
+    if not market_hist and window in ("24h", "48h"):
+        market_hist = fetch_market_history_30d(settings=cfg, window="30d")
+    result = query_telemetry_timeseries(
+        session,
+        scope=scope,
+        window=window,
+        gfw_daily_series=gfw_daily,
+        market_history_30d=market_hist,
+    )
+    return TelemetryTimeseriesResponse(**result)

@@ -792,3 +792,85 @@ def test_rss_feed_parser_pins_article_urls_and_strips_poisoned_links() -> None:
         )
         is None
     )
+
+
+def test_p2_syndicated_ad_entries_skipped_and_un_feed_curl_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """P2-1: Syndicated third-party ads in CNN RSS are dropped before creating source records, and UN RSS uses curl fallback on Fastly 404."""
+    from war_alarm.collector.http_client import _try_curl_fallback_for_cdn_feed
+
+    cnn_with_ads = b"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>CNN World</title>
+    <link>http://rss.cnn.com/rss/edition_world.rss</link>
+    <item>
+      <title>Ukraine air defense intercepts missile barrage</title>
+      <guid>CNN-1</guid>
+      <link>https://www.cnn.com/2026/11/24/europe/ukraine-missile/index.html</link>
+      <pubDate>Tue, 24 Nov 2026 09:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>2 Top Dividend Stocks to Buy Now</title>
+      <guid>FOOL-AD-1</guid>
+      <link>https://www.fool.com/investing/2026/11/24/top-dividend-stocks/</link>
+      <pubDate>Tue, 24 Nov 2026 09:05:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Compare Today's Mortgage Refinance Rates</title>
+      <guid>LT-AD-1</guid>
+      <link>https://www.lendingtree.com/home/mortgage/rates/</link>
+      <pubDate>Tue, 24 Nov 2026 09:06:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>
+"""
+    parser = RSSFeedParser()
+    records = parser.parse(
+        cnn_with_ads,
+        source_id="intl-cnn-world-rss",
+        base_url="http://rss.cnn.com/rss/edition_world.rss",
+        pin_to_base_domain=True,
+    )
+    assert len(records) == 1
+    assert records[0].external_id == "CNN-1"
+    assert records[0].url == "https://www.cnn.com/2026/11/24/europe/ukraine-missile/index.html"
+
+    # Verify curl fallback for news.un.org when Fastly CDN rejects Python httpx
+    class _FakeCompletedProc:
+        returncode = 0
+        stdout = b'<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>UN News</title></channel></rss>'
+        stderr = b""
+
+    monkeypatch.setattr("war_alarm.collector.http_client.shutil.which", lambda _: "/usr/bin/curl")
+    monkeypatch.setattr("war_alarm.collector.http_client.subprocess.run", lambda *a, **kw: _FakeCompletedProc())
+
+    un_target = CollectorTarget(
+        source_id="intl-un-peace-security-rss",
+        url="https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml",
+    )
+    fallback_payload = _try_curl_fallback_for_cdn_feed(
+        un_target,
+        request_headers={"User-Agent": "WarAlarm-Test"},
+        timeout_sec=10.0,
+        max_bytes=1024 * 1024,
+    )
+    assert fallback_payload is not None
+    assert fallback_payload.status_code == 200
+    assert b"<title>UN News</title>" in fallback_payload.content_bytes
+
+    # Non-allowlisted hosts must never trigger curl fallback
+    other_target = CollectorTarget(
+        source_id="other-rss",
+        url="https://example.org/rss.xml",
+    )
+    assert (
+        _try_curl_fallback_for_cdn_feed(
+            other_target,
+            request_headers={"User-Agent": "WarAlarm-Test"},
+            timeout_sec=10.0,
+            max_bytes=1024 * 1024,
+        )
+        is None
+    )

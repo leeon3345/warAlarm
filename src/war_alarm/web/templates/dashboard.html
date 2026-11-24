@@ -215,6 +215,119 @@
     height: 100%;
   }
 
+  .ts-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.55rem;
+  }
+
+  .ts-pill-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    flex-wrap: wrap;
+  }
+
+  .ts-tab-btn, .ts-win-btn {
+    padding: 0.2rem 0.56rem;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.65);
+    color: #94a3b8;
+    font-size: 0.71rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .ts-tab-btn.is-active {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: #38bdf8;
+    color: #e0f2fe;
+  }
+
+  .ts-win-btn.is-active {
+    background: rgba(245, 158, 11, 0.2);
+    border-color: #f59e0b;
+    color: #fde68a;
+  }
+
+  .ts-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.45rem;
+    margin-bottom: 0.55rem;
+  }
+
+  .ts-kpi-strip.is-global-market {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  @media (max-width: 1180px) {
+    .ts-kpi-strip.is-global-market {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 760px) {
+    .ts-kpi-strip,
+    .ts-kpi-strip.is-global-market {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .ts-kpi-card {
+    padding: 0.45rem 0.6rem;
+    border-radius: 6px;
+    border: 1px solid rgba(51, 65, 85, 0.75);
+    background: rgba(15, 23, 42, 0.58);
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+
+  .ts-kpi-card.is-clickable {
+    cursor: pointer;
+  }
+
+  .ts-kpi-card.is-clickable:hover {
+    border-color: rgba(56, 189, 248, 0.55);
+    background: rgba(30, 41, 59, 0.72);
+  }
+
+  .ts-kpi-card.is-selected {
+    border-color: #38bdf8;
+    background: rgba(14, 116, 144, 0.22);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+  }
+
+  .ts-chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 220px;
+    border-radius: 6px;
+    border: 1px solid rgba(51, 65, 85, 0.75);
+    background: rgba(10, 15, 29, 0.72);
+    padding: 0.35rem;
+  }
+
+  .ts-chart-tooltip {
+    position: absolute;
+    pointer-events: none;
+    z-index: 20;
+    padding: 0.38rem 0.55rem;
+    border-radius: 6px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(15, 23, 42, 0.96);
+    color: #e2e8f0;
+    font-size: 0.71rem;
+    line-height: 1.4;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+    display: none;
+  }
+
   .tac-base-pin {
     width: 12px;
     height: 12px;
@@ -240,6 +353,22 @@
     background: rgba(217, 119, 6, 0.9);
     border: 1.5px solid #fde68a;
     box-shadow: 0 0 6px rgba(245, 158, 11, 0.65);
+  }
+
+  .tac-nuclear-pin {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: rgba(234, 179, 8, 0.92);
+    color: #0f172a;
+    border: 1.5px solid #fef08a;
+    box-shadow: 0 0 8px rgba(250, 204, 21, 0.78);
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1;
   }
 
   .map-layer-toolbar {
@@ -1549,10 +1678,12 @@
       <label class="map-layer-chip"><input type="checkbox" id="layer-toggle-borders" checked />🚧 DMZ · NLL</label>
       <label class="map-layer-chip"><input type="checkbox" id="toggle-mil-adsb-markers" checked />✈️ 군용기 ADS-B</label>
       <label class="map-layer-chip"><input type="checkbox" id="toggle-ais-vessel-grid" checked />🚢 연안 AIS 해구</label>
-      <label class="map-layer-chip"><input type="checkbox" id="toggle-aisstream-vessels" checked />{% if _filters.scope == 'global' %}🌍 실시간 선박·선종구분{% else %}🌍 국적별 선박(AIS){% endif %}</label>
+      <label class="map-layer-chip"><input type="checkbox" id="toggle-aisstream-vessels" checked />{% if _filters.scope == 'global' %}🌍 실시간 선박·선종구분{% else %}🌍 실시간 선박·선종구분{% endif %}</label>
+      <label class="map-layer-chip" title="전략 화물선(유조선·케미컬)만 지도 위에서 집중 표시"><input type="checkbox" id="toggle-tankers-only" />🛢️ 유조선·케미컬만</label>
       <label class="map-layer-chip"><input type="checkbox" id="toggle-gfw-fishing-sar" checked />{% if _filters.scope == 'global' %}🛰️ GFW 선박밀집(선종미구분){% else %}🛰️ 중국어선·SAR(GFW){% endif %}</label>
       <label class="map-layer-chip"><input type="checkbox" id="toggle-usgs-earthquakes" checked />🌋 지진(24h M4.5+)</label>
       <label class="map-layer-chip"><input type="checkbox" id="layer-toggle-chokepoints" {% if _filters.scope == 'global' %}checked{% endif %} />🌐 해상 요충지</label>
+      <label class="map-layer-chip" title="한국 4대 원전 본부 및 글로벌 주요 전략 원전 위치"><input type="checkbox" id="layer-toggle-nuclear" checked />☢️ 원전 시설</label>
     </div>
     <div class="map-sector-pills" id="map-sector-jump-bar">
       {% if _filters.scope == 'global' %}
@@ -1657,6 +1788,11 @@
           <div style="font-size:0.74rem;font-weight:700;color:#fda4af;margin-bottom:0.35rem;">🚀 북한 핵·미사일·해군 거점</div>
           <div id="sidebar-dprk-list" style="display:flex;flex-direction:column;gap:0.26rem;"></div>
         </div>
+        <div class="korea-telemetry-block">
+          <div style="font-size:0.74rem;font-weight:700;color:#fde047;margin-bottom:0.2rem;">☢️ 주요 원자력 발전소 ({% if _filters.scope == 'global' %}글로벌 주요 단지 · 부지 기준{% else %}국내 5대 본부 · 연구로{% endif %})</div>
+          <div style="font-size:0.63rem;color:#94a3b8;margin-bottom:0.3rem;">※ 1개 발전소 부지(단지) 안에 다수 원자로(호기)가 밀집해 있습니다.</div>
+          <div id="sidebar-nuclear-list" style="display:flex;flex-direction:column;gap:0.26rem;"></div>
+        </div>
       </div>
 
       <div id="sidebar-panel-quakes" class="sidebar-tab-panel" hidden style="display:flex;flex-direction:column;gap:0.5rem;">
@@ -1704,6 +1840,41 @@
     <div style="font-size:0.76rem;color:var(--text-muted);padding:0.35rem;">실시간 유가·환율·항공·해상·지진·전파 데이터를 불러오는 중입니다...</div>
   </div>
 </div>
+
+<!-- Processed Time-Series Trends & Baseline Anomaly Panel (24h / 48h / 7d / 30d) -->
+<section id="telemetry-timeseries-panel" class="card" style="padding:0.8rem 1rem;" aria-label="전술 시계열 추이 및 이상징후 분석">
+  <div class="ts-toolbar">
+    <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+      <strong style="font-size:0.86rem;color:#e2e8f0;">📈 센서·선박·GFW 시계열 변화 &amp; 기준선 이상징후</strong>
+      <span id="ts-anomaly-overall-badge" style="font-size:0.7rem;padding:0.12rem 0.5rem;border-radius:999px;border:1px solid var(--border-color);color:#94a3b8;">분석 중...</span>
+    </div>
+    <div class="ts-pill-group" role="group" aria-label="시계열 기간 선택">
+      <button type="button" class="ts-win-btn is-active" data-ts-window="24h">24시간</button>
+      <button type="button" class="ts-win-btn" data-ts-window="48h">48시간</button>
+      <button type="button" class="ts-win-btn" data-ts-window="7d">7일</button>
+      <button type="button" class="ts-win-btn" data-ts-window="30d">한 달 (30일)</button>
+    </div>
+  </div>
+
+  <div class="ts-toolbar" style="margin-bottom:0.5rem;">
+    <div class="ts-pill-group" role="tablist" aria-label="시계열 주제 탭">
+      <button type="button" class="ts-tab-btn is-active" data-ts-tab="air">✈️ 군용기 · GPS 교란</button>
+      <button type="button" class="ts-tab-btn" data-ts-tab="sea">🛢️ 유조선/케미컬 · 연안 선박</button>
+      <button type="button" class="ts-tab-btn" data-ts-tab="gfw">🛰️ 중국어선 · SAR (GFW)</button>
+      <button type="button" class="ts-tab-btn" data-ts-tab="market">{% if _filters.scope == 'global' %}🌐 유가 · 글로벌 주요 통화{% else %}💹 유가 · 환율 · 코스피{% endif %}</button>
+    </div>
+    <span id="ts-sample-meta" style="font-size:0.7rem;color:#94a3b8;">스냅샷 로딩 중...</span>
+  </div>
+
+  <div id="ts-kpi-strip" class="ts-kpi-strip"></div>
+
+  <div class="ts-chart-wrap">
+    <canvas id="ts-trend-canvas" style="width:100%;height:100%;display:block;"></canvas>
+    <div id="ts-chart-tooltip" class="ts-chart-tooltip"></div>
+    <div id="ts-chart-empty" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:1rem;font-size:0.76rem;color:#94a3b8;"></div>
+  </div>
+  <div id="ts-chart-legend" style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.38rem;font-size:0.69rem;color:#94a3b8;"></div>
+</section>
 
 <!-- Risk Indicator Summary Alert Board -->
 <section id="risk-indicator-board" class="card" aria-label="위험 지표 요약 알림 보드">
@@ -2691,6 +2862,11 @@
       const scopeKey = String(DASHBOARD_FILTERS.scope || "korea_impact");
       const isGlobalDefault = scopeKey === "global";
       const MAP_VIEW_STORAGE_KEY = "warAlarm:mapView:v1:" + (isGlobalDefault ? "global" : "korea");
+      function normalizeLongitude(lng) {
+        const num = Number(lng);
+        if (Number.isNaN(num)) return 127.5;
+        return ((((num + 180) % 360) + 360) % 360) - 180;
+      }
       let initCenter = isGlobalDefault ? [25.0, 50.0] : [38.0, 127.5];
       let initZoom = isGlobalDefault ? 2 : 7;
       try {
@@ -2702,8 +2878,18 @@
             typeof parsedView.lon === "number" &&
             typeof parsedView.zoom === "number"
           ) {
-            initCenter = [parsedView.lat, parsedView.lon];
-            initZoom = parsedView.zoom;
+            const normLon = normalizeLongitude(parsedView.lon);
+            const isValidKoreaView =
+              parsedView.lat >= 15.0 &&
+              parsedView.lat <= 60.0 &&
+              normLon >= 95.0 &&
+              normLon <= 160.0 &&
+              parsedView.zoom >= 4 &&
+              parsedView.zoom <= 14;
+            if (isGlobalDefault || isValidKoreaView) {
+              initCenter = [parsedView.lat, normLon];
+              initZoom = parsedView.zoom;
+            }
           }
         }
       } catch (_e) {}
@@ -2713,15 +2899,17 @@
         zoom: initZoom,
         minZoom: 2,
         maxZoom: 14,
+        worldCopyJump: true,
       });
       activeMap = map;
 
       map.on("moveend zoomend", () => {
         try {
           const c = map.getCenter();
+          const normLng = normalizeLongitude(c.lng);
           window.localStorage.setItem(
             MAP_VIEW_STORAGE_KEY,
-            JSON.stringify({ lat: Number(c.lat.toFixed(4)), lon: Number(c.lng.toFixed(4)), zoom: map.getZoom() })
+            JSON.stringify({ lat: Number(c.lat.toFixed(4)), lon: Number(normLng.toFixed(4)), zoom: map.getZoom() })
           );
         } catch (_e) {}
       });
@@ -2752,6 +2940,7 @@
       const dprkLayer = L.layerGroup().addTo(map);
       const bordersLayer = L.layerGroup().addTo(map);
       const chokepointsLayer = L.layerGroup().addTo(map);
+      const nuclearPlantsLayer = L.layerGroup().addTo(map);
       const vesselGridLayer = L.layerGroup().addTo(map);
       let latestVesselGrids = [];
       let latestVesselTime = "";
@@ -2860,6 +3049,83 @@
         tacticalRefMarkers.set("choke-" + idx, m);
       });
 
+      const KOREA_NUCLEAR_PLANTS = [
+        { name: "고리 원자력본부", lat: 35.320, lon: 129.291, role: "부산 기장군 · 원전 단지 (가동·영구정지 포함 6기, 신고리 1·2호기)", sector: "동남해안" },
+        { name: "새울 원자력본부", lat: 35.336, lon: 129.313, role: "울산 울주군 서생면 · 원전 단지 (APR1400 2기 가동 + 2기 건설)", sector: "동남해안" },
+        { name: "월성 원자력본부", lat: 35.713, lon: 129.476, role: "경북 경주시 · 원전 단지 (중수로 PHWR·신월성 등 6기 · 방폐장 인접)", sector: "동해안" },
+        { name: "한울 원자력본부", lat: 37.093, lon: 129.383, role: "경북 울진군 · 원전 단지 (한울 1~6 + 신한울 1·2호기 총 8기 가동)", sector: "동해안" },
+        { name: "한빛 원자력본부", lat: 35.415, lon: 126.416, role: "전남 영광군 · 원전 단지 (서해안 6기 가동)", sector: "서해안" },
+        { name: "하나로 연구용 원자로", lat: 36.422, lon: 127.372, role: "대전 유성구 한국원자력연구원 · 연구로 (30MWth 1기)", sector: "충청 내륙" },
+      ];
+      const GLOBAL_NUCLEAR_PLANTS = [
+        // 우크라이나 · 러시아 (분쟁권 핵심 원전 단지)
+        { name: "자포리자 원전 (우크라이나)", lat: 47.508, lon: 34.585, role: "유럽 최대 원전 단지 (6기 · 러-우 분쟁 최전선)", sector: "동유럽" },
+        { name: "쿠르스크 원전 (러시아)", lat: 51.674, lon: 35.606, role: "러-우 국경 교전 인접 단지 (RBMK 등)", sector: "동유럽" },
+        { name: "체르노빌 원전 구역 (우크라이나)", lat: 51.389, lon: 30.099, role: "핵안보·방사선 통제 구역 (폐쇄 4기)", sector: "동유럽" },
+        { name: "리우네 원전 (우크라이나)", lat: 51.327, lon: 25.892, role: "서부 우크라이나 전력망 핵심 단지 (4기)", sector: "동유럽" },
+        { name: "남우크라이나 원전 (우크라이나)", lat: 47.812, lon: 31.220, role: "남부 우크라이나 전력망 단지 (3기)", sector: "동유럽" },
+        { name: "레닌그라드 원전 (러시아)", lat: 59.847, lon: 29.044, role: "발트해·상트페테르부르크 인접 대형 단지 (4기)", sector: "북유럽·러시아" },
+        { name: "노보보로네시 원전 (러시아)", lat: 51.275, lon: 39.200, role: "서부 러시아 VVER 대형 단지 (4기)", sector: "러시아" },
+        { name: "로스토프 원전 (러시아)", lat: 47.599, lon: 42.371, role: "남부 돈강 유역 단지 (4기)", sector: "러시아" },
+        { name: "콜라 원전 (러시아 북극권)", lat: 67.466, lon: 32.473, role: "북극함대·콜라반도 인접 단지 (4기)", sector: "북극권" },
+        // 미국 주요 대형 원전 단지 (54개 부지 / ~94기 중 핵심 단지)
+        { name: "팔로 베르데 원전 (미국 AZ)", lat: 33.388, lon: -112.862, role: "미국 최대 단일 원전 단지 (원자로 3기)", sector: "북미" },
+        { name: "보그틀 원전 (미국 GA)", lat: 33.142, lon: -81.763, role: "미국 유일 신규 AP1000 포함 단지 (원자로 4기)", sector: "북미" },
+        { name: "브라운스 페리 원전 (미국 AL)", lat: 34.704, lon: -87.119, role: "미국 동남부 대형 단지 (원자로 3기)", sector: "북미" },
+        { name: "오코니 원전 (미국 SC)", lat: 34.794, lon: -82.899, role: "미국 동부 대형 단지 (원자로 3기)", sector: "북미" },
+        { name: "바이런 원전 (미국 IL)", lat: 42.074, lon: -89.282, role: "미국 중서부 전력망 핵심 단지 (원자로 2기)", sector: "북미" },
+        { name: "사우스 텍사스 원전 (미국 TX)", lat: 28.795, lon: -96.048, role: "멕시코만·걸프 연안 단지 (원자로 2기)", sector: "북미" },
+        { name: "칼버트 클리프스 원전 (미국 MD)", lat: 38.434, lon: -76.442, role: "미 수도권 체서피크만 인접 단지 (원자로 2기)", sector: "북미" },
+        { name: "디아블로 캐니언 원전 (미국 CA)", lat: 35.211, lon: -120.855, role: "미국 서부 태평양 연안 단지 (원자로 2기)", sector: "북미" },
+        { name: "브루스 원전 (캐나다)", lat: 44.325, lon: -81.599, role: "북미 최다 기수 가동 단지 (원자로 8기)", sector: "북미" },
+        { name: "달링턴 원전 (캐나다)", lat: 43.873, lon: -78.720, role: "온타리오호 핵심 CANDU 단지 (원자로 4기)", sector: "북미" },
+        // 유럽 주요 원전 단지
+        { name: "그라블린 원전 (프랑스)", lat: 51.015, lon: 2.136, role: "서유럽 최대 원전 단지 (도버해협 · 원자로 6기)", sector: "서유럽" },
+        { name: "카트놈 원전 (프랑스)", lat: 49.415, lon: 6.218, role: "독일·룩셈부르크 국경 인접 단지 (원자로 4기)", sector: "서유럽" },
+        { name: "팔뤼엘 원전 (프랑스)", lat: 49.858, lon: 0.635, role: "영불해협 연안 단지 (원자로 4기)", sector: "서유럽" },
+        { name: "플라망빌 원전 (프랑스)", lat: 49.536, lon: -1.882, role: "영불해협 연안 · EPR 포함 (원자로 3기)", sector: "서유럽" },
+        { name: "트리카스탱 원전 (프랑스)", lat: 44.330, lon: 4.732, role: "론강 유역 핵연료·발전 단지 (원자로 4기)", sector: "서유럽" },
+        { name: "힝클리 포인트 원전 (영국)", lat: 51.209, lon: -3.128, role: "영국 남서부 EPR 건설 핵심 단지", sector: "서유럽" },
+        { name: "사이즈웰 원전 (영국)", lat: 52.215, lon: 1.621, role: "영국 동부 북해 연안 단지", sector: "서유럽" },
+        { name: "올킬루오토 원전 (핀란드)", lat: 61.236, lon: 21.441, role: "발트해 연안 · 유럽 EPR 가동 단지 (원자로 3기)", sector: "북유럽" },
+        { name: "포르스마르크 원전 (스웨덴)", lat: 60.403, lon: 18.167, role: "발트해 연안 북유럽 핵심 단지 (원자로 3기)", sector: "북유럽" },
+        // 중동 · 남아시아
+        { name: "부셰르 원전 (이란)", lat: 28.830, lon: 50.885, role: "페르시아만 연안 · 중동 가동 원전 단지", sector: "중동·호르무즈" },
+        { name: "바라카 원전 (UAE)", lat: 23.970, lon: 52.264, role: "아랍에미리트 · 한국형 APR1400 단지 (원자로 4기)", sector: "중동·걸프" },
+        { name: "쿠단쿨람 원전 (인도)", lat: 8.168, lon: 77.712, role: "인도양 남단 대형 원전 단지 (2기 가동+4기 건설)", sector: "남아시아" },
+        { name: "타라푸르 원전 (인도)", lat: 19.832, lon: 72.658, role: "아라비아해·뭄바이 북부 단지 (원자로 4기)", sector: "남아시아" },
+        // 동아시아 (중국 · 일본 · 대만)
+        { name: "홍옌허 원전 (중국 랴오닝)", lat: 39.797, lon: 121.481, role: "서해 북부 다롄 인접 대형 단지 (원자로 6기)", sector: "동북아·서해" },
+        { name: "톈완 원전 (중국 장쑤)", lat: 34.687, lon: 119.460, role: "서해 건너편 대형 단지 (원자로 6기+)", sector: "동북아·서해" },
+        { name: "타이산·친산 원전 (중국 저장)", lat: 30.436, lon: 120.958, role: "동중국해 연안 최밀집 원전군 (원자로 7기+)", sector: "동중국해" },
+        { name: "푸칭 원전 (중국 푸젠)", lat: 25.444, lon: 119.447, role: "대만해협 서안 화룽1호 단지 (원자로 6기)", sector: "대만해협" },
+        { name: "다야완·링아오 원전 (중국 광둥)", lat: 22.598, lon: 114.544, role: "홍콩·선전 인접 남중국해 단지 (원자로 6기)", sector: "남중국해" },
+        { name: "양장 원전 (중국 광둥)", lat: 21.709, lon: 112.262, role: "중국 남부 최대 단일 단지 (원자로 6기)", sector: "남중국해" },
+        { name: "마안산·룽먼 원전 (대만)", lat: 21.958, lon: 120.752, role: "대만해협 남단 전략 원전 거점", sector: "대만해협" },
+        { name: "후쿠시마 제1원전 (일본)", lat: 37.421, lon: 141.033, role: "폐로·방사성 오염수 모니터링 지점", sector: "동북아" },
+        { name: "가시와자키 가리와 원전 (일본)", lat: 37.428, lon: 138.601, role: "니가타 동해안 · 단일 부지 세계 최대 설비 (7기)", sector: "동북아" },
+        { name: "오이·다카하마 원전 (일본)", lat: 35.541, lon: 135.652, role: "후쿠이 와카사만 동해안 원전 집중 지대 (8기)", sector: "동북아" },
+        { name: "겐카이 원전 (일본 규슈)", lat: 33.516, lon: 129.837, role: "대한해협 남측 인접 일본 서부 단지", sector: "동북아" },
+        { name: "센다이 원전 (일본 규슈)", lat: 31.834, lon: 130.189, role: "가고시마 동중국해 연안 단지 (원자로 2기)", sector: "동북아" },
+      ];
+      const activeNuclearPlants = scopeKey === "global"
+        ? KOREA_NUCLEAR_PLANTS.concat(GLOBAL_NUCLEAR_PLANTS)
+        : KOREA_NUCLEAR_PLANTS;
+      activeNuclearPlants.forEach((site, idx) => {
+        const icon = L.divIcon({
+          className: "crisis-map-div-icon",
+          html: '<span class="tac-nuclear-pin">☢</span>',
+          iconSize: [18, 18],
+          iconAnchor: [9, 9],
+          popupAnchor: [0, -9],
+        });
+        const m = L.marker([site.lat, site.lon], { icon });
+        m.bindTooltip("☢️ " + escapeHtml(site.name), { direction: "top", offset: [0, -9], className: "crisis-marker-hover-tooltip", opacity: 0.94 });
+        m.bindPopup(buildTacticalRefPopup(site, "원자력 발전소", "#facc15"));
+        m.addTo(nuclearPlantsLayer);
+        tacticalRefMarkers.set("nuclear-" + idx, m);
+      });
+
       // Approximate Tactical Reference Lines: MDL/DMZ & West/East Sea NLL
       L.polyline(
         [[37.76, 126.67], [37.95, 126.68], [38.24, 127.12], [38.30, 127.72], [38.61, 128.36]],
@@ -2890,6 +3156,15 @@
           '<div class="strategic-site-item" data-faction="dprk" data-marker-key="dprk-' + idx + '" data-lat="' + s.lat + '" data-lon="' + s.lon + '">' +
             '<div style="font-weight:700;color:#ffe4e6;">' + escapeHtml(s.name) + '</div>' +
             '<div style="font-size:0.65rem;color:#fda4af;">' + escapeHtml(s.role) + '</div>' +
+          '</div>'
+        )).join("");
+      }
+      const sidebarNuclearListEl = document.getElementById("sidebar-nuclear-list");
+      if (sidebarNuclearListEl) {
+        sidebarNuclearListEl.innerHTML = activeNuclearPlants.map((s, idx) => (
+          '<div class="strategic-site-item" data-faction="nuclear" data-marker-key="nuclear-' + idx + '" data-lat="' + s.lat + '" data-lon="' + s.lon + '">' +
+            '<div style="font-weight:700;color:#fef08a;">☢️ ' + escapeHtml(s.name) + '</div>' +
+            '<div style="font-size:0.65rem;color:#cbd5e1;">' + escapeHtml(s.role) + '</div>' +
           '</div>'
         )).join("");
       }
@@ -2997,9 +3272,11 @@
       bindLayerToggle("layer-toggle-dprk", dprkLayer);
       bindLayerToggle("layer-toggle-borders", bordersLayer);
       bindLayerToggle("layer-toggle-chokepoints", chokepointsLayer);
+      bindLayerToggle("layer-toggle-nuclear", nuclearPlantsLayer);
       restoreCheckboxPref("toggle-mil-adsb-markers");
       restoreCheckboxPref("toggle-ais-vessel-grid");
       restoreCheckboxPref("toggle-aisstream-vessels");
+      restoreCheckboxPref("toggle-tankers-only");
       restoreCheckboxPref("toggle-gfw-fishing-sar");
       restoreCheckboxPref("toggle-usgs-earthquakes");
 
@@ -3223,26 +3500,176 @@
         return "#cbd5e1";
       }
 
+      let selectedTankerFlag = null;
+      let selectedVesselTypeFilter = "";
+      let vesselSearchQuery = "";
+      let latestVesselsTelemetry = null;
+      const liveVesselMarkerByMmsi = new Map();
+
+      function vesselFlagEmoji(code) {
+        if (code === "CN") return "🇨🇳";
+        if (code === "KR") return "🇰🇷";
+        if (code === "JP") return "🇯🇵";
+        if (code === "KP") return "🇰🇵";
+        if (code === "US") return "🇺🇸";
+        if (code === "TW") return "🇹🇼";
+        if (code === "RU") return "🇷🇺";
+        if (code === "SG") return "🇸🇬";
+        if (code === "PA") return "🇵🇦";
+        if (code === "LR") return "🇱🇷";
+        if (code === "MH") return "🇲🇭";
+        if (code === "HK") return "🇭🇰";
+        if (code === "GB") return "🇬🇧";
+        if (code === "GR") return "🇬🇷";
+        if (code === "NO") return "🇳🇴";
+        return "🚢";
+      }
+
+      function focusVesselOnMap(mmsiKey, lat, lon, zoomTarget) {
+        const z = zoomTarget || Math.max(map.getZoom(), 8);
+        if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+          map.setView([lat, lon], z, { animate: true });
+        }
+        const marker = liveVesselMarkerByMmsi.get(String(mmsiKey || ""));
+        if (marker && typeof marker.openPopup === "function") {
+          setTimeout(() => {
+            if (liveVesselsLayer.hasLayer(marker)) marker.openPopup();
+          }, 180);
+        }
+      }
+
+      function selectTankerCountry(flagCode, countryLabel, panMap) {
+        const normCode = String(flagCode || "").toUpperCase();
+        if (!normCode) {
+          selectedTankerFlag = null;
+        } else if (selectedTankerFlag && selectedTankerFlag.flag_code === normCode) {
+          selectedTankerFlag = null;
+        } else {
+          selectedTankerFlag = { flag_code: normCode, country: countryLabel || normCode };
+          const toggleEl = document.getElementById("toggle-aisstream-vessels");
+          if (toggleEl && !toggleEl.checked) {
+            toggleEl.checked = true;
+            persistLayerPref("toggle-aisstream-vessels", true);
+          }
+        }
+        renderLiveVesselsOverlay(latestLiveVessels);
+        if (typeof renderSidebarVesselBreakdown === "function" && latestVesselsTelemetry) {
+          renderSidebarVesselBreakdown(latestVesselsTelemetry);
+        }
+        if (selectedTankerFlag && panMap !== false) {
+          const matches = latestLiveVessels.filter((v) => (
+            typeof v.lat === "number" &&
+            typeof v.lon === "number" &&
+            String(v.ship_type || "").indexOf("유조선") >= 0 &&
+            String(v.flag_code || "OTHER").toUpperCase() === selectedTankerFlag.flag_code
+          ));
+          if (matches.length === 1) {
+            focusVesselOnMap(matches[0].mmsi, matches[0].lat, matches[0].lon, Math.max(map.getZoom(), 8));
+          } else if (matches.length > 1) {
+            const bounds = L.latLngBounds(matches.map((v) => [v.lat, v.lon]));
+            map.fitBounds(bounds, { padding: [48, 48], maxZoom: 8, animate: true });
+          }
+        }
+      }
+
+      function matchesVesselTypeToken(typeLabel, filterVal) {
+        if (!filterVal) return true;
+        if (filterVal === "군함") {
+          return (
+            typeLabel.indexOf("군함") >= 0 ||
+            typeLabel.indexOf("관공") >= 0 ||
+            typeLabel.indexOf("경비") >= 0 ||
+            typeLabel.indexOf("법집행") >= 0
+          );
+        }
+        return typeLabel.indexOf(filterVal) >= 0;
+      }
+
+      function vesselMatchesActiveFilters(v) {
+        if (typeof v.lat !== "number" || typeof v.lon !== "number") return false;
+        const rawType = String(v.ship_type || "");
+        const typeLabel = rawType || "선종 미수신";
+        const isTanker = rawType.indexOf("유조선") >= 0;
+        const q = String(vesselSearchQuery || "").trim().toLowerCase();
+        const explicitNonTankerType = Boolean(
+          selectedVesselTypeFilter && selectedVesselTypeFilter !== "유조선"
+        );
+        const explicitNonTankerQuery = Boolean(
+          q && (
+            q.indexOf("화물") >= 0 ||
+            q.indexOf("여객") >= 0 ||
+            q.indexOf("어선") >= 0 ||
+            q.indexOf("예인") >= 0 ||
+            q.indexOf("군함") >= 0 ||
+            q.indexOf("경비") >= 0 ||
+            q.indexOf("관공") >= 0 ||
+            q.indexOf("기타") >= 0
+          )
+        );
+        const bypassTankerLock = explicitNonTankerType || explicitNonTankerQuery;
+
+        const tankersOnlyEl = document.getElementById("toggle-tankers-only");
+        const onlyTankers = Boolean(tankersOnlyEl && tankersOnlyEl.checked) && !bypassTankerLock;
+        if (onlyTankers && !isTanker) return false;
+
+        const code = String(v.flag_code || "OTHER").toUpperCase();
+        const activeTankerCode = (!bypassTankerLock && selectedTankerFlag)
+          ? String(selectedTankerFlag.flag_code || "").toUpperCase()
+          : "";
+        if (activeTankerCode && (!isTanker || code !== activeTankerCode)) return false;
+
+        if (selectedVesselTypeFilter && !matchesVesselTypeToken(typeLabel, selectedVesselTypeFilter)) {
+          return false;
+        }
+        if (q) {
+          const countryAlias =
+            (code === "KR" || String(v.flag_country || "") === "대한민국")
+              ? "한국 남한 코리아 korea rok"
+              : (code === "CN" ? "중국 china prc" : (code === "JP" ? "일본 japan" : ""));
+          const hay = (
+            String(v.ship_name || "") + " " +
+            String(v.mmsi || "") + " " +
+            typeLabel + " " +
+            String(v.flag_country || "") + " " +
+            code + " " +
+            countryAlias
+          ).toLowerCase();
+          const tokens = q.split(/\s+/).filter(Boolean);
+          if (!tokens.every((tok) => hay.indexOf(tok) >= 0)) return false;
+        }
+        return true;
+      }
+
       function renderLiveVesselsOverlay(vesselList) {
         latestLiveVessels = Array.isArray(vesselList) ? vesselList : [];
         liveVesselsLayer.clearLayers();
+        liveVesselMarkerByMmsi.clear();
         const toggleEl = document.getElementById("toggle-aisstream-vessels");
         if (toggleEl && !toggleEl.checked) return;
+        const activeTankerCode = selectedTankerFlag ? String(selectedTankerFlag.flag_code || "").toUpperCase() : "";
 
         latestLiveVessels.forEach((v) => {
-          if (typeof v.lat !== "number" || typeof v.lon !== "number") return;
+          if (!vesselMatchesActiveFilters(v)) return;
+          const rawType = String(v.ship_type || "");
+          const isTanker = rawType.indexOf("유조선") >= 0;
           const code = String(v.flag_code || "OTHER").toUpperCase();
+
           const flagColor =
             code === "CN" ? "#f43f5e" :
             code === "KP" ? "#dc2626" :
             code === "JP" ? "#a78bfa" :
             code === "KR" ? "#38bdf8" : "#fbbf24";
-          const color = scopeKey === "global" ? shipTypeColor(v.ship_type) : flagColor;
+          const color = v.ship_type ? shipTypeColor(v.ship_type) : flagColor;
+          const isTrackedTarget = Boolean(activeTankerCode && isTanker && code === activeTankerCode);
+          const strokeCol = (isTrackedTarget || (scopeKey !== "global" && isTanker)) ? "#ffffff" : "#0f172a";
           const cog = typeof v.cog_deg === "number" ? Math.round(v.cog_deg) : 0;
+          const haloStyle = isTrackedTarget
+            ? "filter:drop-shadow(0 0 8px rgba(245,158,11,1)) drop-shadow(0 0 3px rgba(255,255,255,0.9));transform:scale(1.25) rotate(" + cog + "deg);"
+            : ((isTanker ? "filter:drop-shadow(0 0 5px rgba(245,158,11,0.95));" : "filter:drop-shadow(0 0 3px rgba(0,0,0,0.85));") + "transform:rotate(" + cog + "deg);");
           const shipSvg =
-            '<span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;transform:rotate(' + cog + 'deg);filter:drop-shadow(0 0 3px rgba(0,0,0,0.85));">' +
+            '<span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;' + haloStyle + '">' +
               '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
-                '<path d="M12 2L18 18L12 15L6 18L12 2Z" fill="' + color + '" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>' +
+                '<path d="M12 2L18 18L12 15L6 18L12 2Z" fill="' + color + '" stroke="' + strokeCol + '" stroke-width="1.6" stroke-linejoin="round"/>' +
               '</svg>' +
             '</span>';
           const icon = L.divIcon({
@@ -3252,20 +3679,13 @@
             iconAnchor: [8, 8],
             popupAnchor: [0, -8],
           });
-          const flagEmoji =
-            code === "CN" ? "🇨🇳" :
-            code === "KR" ? "🇰🇷" :
-            code === "JP" ? "🇯🇵" :
-            code === "KP" ? "🇰🇵" :
-            code === "US" ? "🇺🇸" :
-            code === "TW" ? "🇹🇼" :
-            code === "RU" ? "🇷🇺" : "🚢";
+          const flagEmoji = vesselFlagEmoji(code);
           const labelName = v.ship_name ? v.ship_name : ("MMSI " + v.mmsi);
           const typeLabel = v.ship_type || "선종 미수신";
           const sogStr = typeof v.sog_kts === "number" ? (v.sog_kts + " kts") : "-";
           const m = L.marker([v.lat, v.lon], { icon });
           m.bindTooltip(
-            "[실시간 AISStream] " + flagEmoji + " " + escapeHtml(v.flag_country || "미상") + " · " + escapeHtml(typeLabel) + " · " + escapeHtml(labelName),
+            "[실시간 AISStream] " + (isTanker ? "🛢️ " : "") + flagEmoji + " " + escapeHtml(v.flag_country || "미상") + " · " + escapeHtml(typeLabel) + " · " + escapeHtml(labelName),
             { direction: "top", offset: [0, -8], className: "crisis-marker-hover-tooltip", opacity: 0.95 }
           );
           m.bindPopup(
@@ -3281,6 +3701,9 @@
             '</div>'
           );
           m.addTo(liveVesselsLayer);
+          if (v.mmsi !== undefined && v.mmsi !== null) {
+            liveVesselMarkerByMmsi.set(String(v.mmsi), m);
+          }
         });
       }
 
@@ -3289,6 +3712,19 @@
         aisstreamToggleEl.addEventListener("change", () => {
           persistLayerPref("toggle-aisstream-vessels", aisstreamToggleEl.checked);
           renderLiveVesselsOverlay(latestLiveVessels);
+        });
+      }
+      const tankersOnlyToggleEl = document.getElementById("toggle-tankers-only");
+      if (tankersOnlyToggleEl) {
+        tankersOnlyToggleEl.addEventListener("change", () => {
+          persistLayerPref("toggle-tankers-only", tankersOnlyToggleEl.checked);
+          if (tankersOnlyToggleEl.checked && selectedVesselTypeFilter && selectedVesselTypeFilter !== "유조선") {
+            selectedVesselTypeFilter = "";
+          }
+          renderLiveVesselsOverlay(latestLiveVessels);
+          if (typeof renderSidebarVesselBreakdown === "function" && latestVesselsTelemetry) {
+            renderSidebarVesselBreakdown(latestVesselsTelemetry);
+          }
         });
       }
 
@@ -4050,62 +4486,291 @@
                 }
               }
 
-              const vFlagsEl = document.getElementById("sidebar-vessel-flags");
-              if (vFlagsEl) {
-                const fb = Array.isArray(kt.vessels.flag_breakdown) ? kt.vessels.flag_breakdown : [];
-                const tb = Array.isArray(kt.vessels.ship_type_breakdown) ? kt.vessels.ship_type_breakdown : [];
-                if (scopeKey === "global") {
-                  const typePills = tb.slice(0, 5).map((item) => {
-                    const tc = shipTypeColor(item.ship_type);
-                    return '<span style="padding:0.08rem 0.38rem;border-radius:999px;background:' + tc + '20;color:' + tc + ';border:1px solid ' + tc + '55;font-size:0.64rem;font-weight:700;">' + escapeHtml(item.ship_type) + ' ' + Number(item.count) + '</span>';
-                  }).join("");
-                  const flagPills = fb.slice(0, 4).map((item) => (
-                    '<span style="padding:0.08rem 0.36rem;border-radius:999px;background:rgba(56,189,248,0.12);color:#bae6fd;border:1px solid rgba(56,189,248,0.3);font-size:0.64rem;font-weight:700;">' + escapeHtml(item.country) + ' ' + Number(item.count) + '</span>'
-                  )).join("");
-                  const liveSample = (Array.isArray(kt.vessels.live_vessels) ? kt.vessels.live_vessels : []).filter((v) => v.ship_type).slice(0, 3);
-                  const liveQuick = liveSample.map((v) => {
-                    const tc = shipTypeColor(v.ship_type);
-                    const nm = v.ship_name || ("MMSI " + v.mmsi);
-                    return (
-                      '<div class="ais-live-vessel-jump" data-lat="' + v.lat + '" data-lon="' + v.lon + '" style="display:flex;justify-content:space-between;align-items:center;padding:0.22rem 0.38rem;border-radius:4px;border:1px solid ' + tc + '44;background:rgba(15,23,42,0.55);cursor:pointer;font-size:0.66rem;">' +
-                        '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65%;">' + escapeHtml(v.flag_country || "") + ' · ' + escapeHtml(nm) + '</span>' +
-                        '<strong style="color:' + tc + ';white-space:nowrap;">' + escapeHtml(v.ship_type) + '</strong>' +
-                      '</div>'
-                    );
-                  }).join("");
-                  vFlagsEl.innerHTML =
-                    '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;margin-bottom:0.18rem;">' +
-                      '<span style="color:#bae6fd;font-weight:700;">🌍 AISStream 실시간 (선종·국적)</span>' +
-                      '<span style="font-size:0.63rem;color:#6ee7b7;font-weight:700;">' + Number(kt.vessels.aisstream_sample_count || 0).toLocaleString() + '척 · 삼각 마커</span>' +
+              function buildTankerCountryBlock(vesselsPayload) {
+                const tfb = Array.isArray(vesselsPayload && vesselsPayload.tanker_flag_breakdown)
+                  ? vesselsPayload.tanker_flag_breakdown
+                  : [];
+                const totalTankerCnt = Number((vesselsPayload && vesselsPayload.tanker_count) || 0);
+                const krTankerCnt = Number((vesselsPayload && vesselsPayload.korea_tanker_count) || 0);
+                const liveList = Array.isArray(vesselsPayload && vesselsPayload.live_vessels) ? vesselsPayload.live_vessels : [];
+                const activeCode = selectedTankerFlag ? String(selectedTankerFlag.flag_code || "").toUpperCase() : "";
+
+                if (totalTankerCnt <= 0 && tfb.length === 0) return "";
+                const countryBtns = tfb.slice(0, 8).map((item) => {
+                  const fc = String(item.flag_code || "OTHER").toUpperCase();
+                  const isActive = activeCode === fc;
+                  const bg = isActive ? "rgba(245,158,11,0.34)" : "rgba(245,158,11,0.12)";
+                  const bd = isActive ? "#fbbf24" : "rgba(245,158,11,0.38)";
+                  const fg = isActive ? "#fef3c7" : "#fcd34d";
+                  return (
+                    '<button type="button" class="tanker-country-track-btn" data-tanker-flag="' + escapeHtml(fc) + '" data-tanker-country="' + escapeHtml(item.country || fc) + '" ' +
+                    'title="클릭하여 ' + escapeHtml(item.country || fc) + ' 유조선·케미컬만 지도에서 추적" ' +
+                    'style="padding:0.1rem 0.42rem;border-radius:999px;background:' + bg + ';color:' + fg + ';border:1px solid ' + bd + ';font-size:0.64rem;font-weight:700;cursor:pointer;">' +
+                      vesselFlagEmoji(fc) + ' ' + escapeHtml(item.country || fc) + ' ' + Number(item.count) +
+                    '</button>'
+                  );
+                }).join("");
+
+                const headerSub = scopeKey === "global"
+                  ? ('총 ' + totalTankerCnt + '척 식별')
+                  : ('총 ' + totalTankerCnt + '척 (대한민국 ' + krTankerCnt + '척)');
+                const clearBtn = activeCode
+                  ? '<button type="button" class="tanker-country-clear-btn" style="padding:0.06rem 0.36rem;border-radius:4px;background:rgba(148,163,184,0.16);color:#e2e8f0;border:1px solid rgba(148,163,184,0.38);font-size:0.62rem;font-weight:700;cursor:pointer;">추적 해제</button>'
+                  : '<span style="font-size:0.61rem;color:#94a3b8;">국가 클릭 시 즉시 추적</span>';
+
+                const matchedTankers = activeCode
+                  ? liveList.filter((v) => String(v.ship_type || "").indexOf("유조선") >= 0 && String(v.flag_code || "OTHER").toUpperCase() === activeCode)
+                  : [];
+                const trackedListHtml = activeCode
+                  ? (matchedTankers.length > 0
+                      ? '<div style="display:flex;flex-direction:column;gap:0.18rem;margin-top:0.22rem;">' +
+                          '<div style="font-size:0.63rem;color:#fde68a;font-weight:700;">🎯 ' + escapeHtml(selectedTankerFlag.country) + ' 유조선·케미컬 추적 중 (' + matchedTankers.length + '척)</div>' +
+                          matchedTankers.slice(0, 6).map((v) => {
+                            const nm = v.ship_name || ("MMSI " + v.mmsi);
+                            const sogTxt = typeof v.sog_kts === "number" ? (v.sog_kts + "kts") : "";
+                            return (
+                              '<div class="ais-live-vessel-jump" data-mmsi="' + escapeHtml(v.mmsi) + '" data-lat="' + v.lat + '" data-lon="' + v.lon + '" style="display:flex;justify-content:space-between;align-items:center;padding:0.22rem 0.38rem;border-radius:4px;border:1px solid rgba(245,158,11,0.55);background:rgba(120,53,15,0.28);cursor:pointer;font-size:0.66rem;">' +
+                                '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:68%;">🛢️ ' + escapeHtml(nm) + (sogTxt ? (' · ' + sogTxt) : '') + '</span>' +
+                                '<strong style="color:#fbbf24;white-space:nowrap;">위치 추적</strong>' +
+                              '</div>'
+                            );
+                          }).join("") +
+                        '</div>'
+                      : '<div style="font-size:0.63rem;color:#94a3b8;margin-top:0.18rem;">선택 국가의 실시간 표본 좌표를 수신 중입니다.</div>')
+                  : '';
+
+                return (
+                  '<div style="margin:0.22rem 0 0.25rem;padding:0.28rem 0.35rem;border-radius:5px;border:1px solid rgba(245,158,11,0.28);background:rgba(15,23,42,0.48);">' +
+                    '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;margin-bottom:0.2rem;">' +
+                      '<span style="font-size:0.65rem;color:#fcd34d;font-weight:700;">🛢️ 나라별 유조선·케미컬 · ' + headerSub + '</span>' +
+                      clearBtn +
                     '</div>' +
-                    (typePills ? ('<div style="display:flex;flex-wrap:wrap;gap:0.22rem;margin-bottom:0.2rem;">' + typePills + '</div>') : ('<div style="color:#94a3b8;margin-bottom:0.2rem;">' + escapeHtml(kt.vessels.aisstream_note || "실시간 수신 누적 중...") + '</div>')) +
-                    (flagPills ? ('<div style="display:flex;flex-wrap:wrap;gap:0.22rem;margin-bottom:0.22rem;">' + flagPills + '</div>') : '') +
-                    (liveQuick ? ('<div style="display:flex;flex-direction:column;gap:0.18rem;">' + liveQuick + '</div>') : '');
-                  vFlagsEl.querySelectorAll(".ais-live-vessel-jump").forEach((el) => {
-                    el.addEventListener("click", () => {
-                      const lat = parseFloat(el.getAttribute("data-lat") || "");
-                      const lon = parseFloat(el.getAttribute("data-lon") || "");
-                      if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
-                        map.setView([lat, lon], Math.max(map.getZoom(), 7), { animate: true });
-                      }
-                    });
-                  });
-                } else if (fb.length > 0) {
-                  vFlagsEl.innerHTML =
-                    '<div style="color:#cbd5e1;font-weight:700;margin-bottom:0.2rem;">🌍 실시간 선박 국적 표본 (' + Number(kt.vessels.aisstream_sample_count || 0) + '척)</div>' +
-                    '<div style="display:flex;flex-wrap:wrap;gap:0.25rem;">' +
-                      fb.map((item) => {
-                        const isCn = item.country === "중국";
-                        const bg = isCn ? "rgba(244,63,94,0.18)" : "rgba(56,189,248,0.14)";
-                        const fg = isCn ? "#fda4af" : "#bae6fd";
-                        const bd = isCn ? "rgba(244,63,94,0.45)" : "rgba(56,189,248,0.35)";
-                        return '<span style="padding:0.1rem 0.42rem;border-radius:999px;background:' + bg + ';color:' + fg + ';border:1px solid ' + bd + ';font-size:0.66rem;font-weight:700;">' + escapeHtml(item.country) + ' ' + Number(item.count) + '</span>';
-                      }).join("") +
-                    '</div>';
+                    (countryBtns ? ('<div style="display:flex;flex-wrap:wrap;gap:0.22rem;">' + countryBtns + '</div>') : '') +
+                    trackedListHtml +
+                  '</div>'
+                );
+              }
+
+              function renderVesselListResults(vFlagsEl, vesselsPayload) {
+                const listWrap = vFlagsEl.querySelector("#sidebar-vessel-search-results");
+                if (!listWrap) return;
+                const hasFilter = Boolean(selectedVesselTypeFilter || String(vesselSearchQuery || "").trim());
+                const activeCode = selectedTankerFlag ? String(selectedTankerFlag.flag_code || "").toUpperCase() : "";
+                if (activeCode && !hasFilter) {
+                  listWrap.innerHTML = "";
+                  return;
+                }
+                const liveList = Array.isArray(vesselsPayload && vesselsPayload.live_vessels) ? vesselsPayload.live_vessels : [];
+                const filtered = liveList.filter((v) => vesselMatchesActiveFilters(v));
+                let displayRows = [];
+                if (hasFilter) {
+                  displayRows = filtered.slice(0, 12);
                 } else {
-                  vFlagsEl.textContent = kt.vessels.aisstream_note || "";
+                  const withType = filtered.filter((v) => v.ship_type);
+                  const seenTypes = new Set();
+                  const diverse = [];
+                  withType.forEach((v) => {
+                    if (diverse.length < 4 && !seenTypes.has(v.ship_type)) {
+                      seenTypes.add(v.ship_type);
+                      diverse.push(v);
+                    }
+                  });
+                  withType.forEach((v) => {
+                    if (diverse.length < 4 && diverse.indexOf(v) < 0) {
+                      diverse.push(v);
+                    }
+                  });
+                  displayRows = diverse;
+                }
+
+                if (hasFilter && displayRows.length === 0) {
+                  listWrap.innerHTML = '<div style="font-size:0.64rem;color:#94a3b8;padding:0.2rem 0.1rem;">조건에 맞는 실시간 선박 표본이 아직 없습니다.</div>';
+                  return;
+                }
+                listWrap.innerHTML = displayRows.map((v) => {
+                  const tc = shipTypeColor(v.ship_type);
+                  const nm = v.ship_name || ("MMSI " + v.mmsi);
+                  const stLabel = v.ship_type || "선종 미수신";
+                  return (
+                    '<div class="ais-live-vessel-jump" data-mmsi="' + escapeHtml(v.mmsi) + '" data-lat="' + v.lat + '" data-lon="' + v.lon + '" style="display:flex;justify-content:space-between;align-items:center;padding:0.22rem 0.38rem;border-radius:4px;border:1px solid ' + tc + '44;background:rgba(15,23,42,0.55);cursor:pointer;font-size:0.66rem;">' +
+                      '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65%;">' + vesselFlagEmoji(String(v.flag_code || "OTHER").toUpperCase()) + ' ' + escapeHtml(v.flag_country || "") + ' · ' + escapeHtml(nm) + '</span>' +
+                      '<strong style="color:' + tc + ';white-space:nowrap;">' + escapeHtml(stLabel) + '</strong>' +
+                    '</div>'
+                  );
+                }).join("");
+                listWrap.querySelectorAll(".ais-live-vessel-jump").forEach((el) => {
+                  el.addEventListener("click", () => {
+                    const lat = parseFloat(el.getAttribute("data-lat") || "");
+                    const lon = parseFloat(el.getAttribute("data-lon") || "");
+                    const mmsi = el.getAttribute("data-mmsi") || "";
+                    focusVesselOnMap(mmsi, lat, lon, Math.max(map.getZoom(), 8));
+                  });
+                });
+              }
+
+              function releaseTankerOnlyLockIfNeeded(targetTypeOrQuery) {
+                const token = String(targetTypeOrQuery || "").trim().toLowerCase();
+                if (token === "유조선") return;
+                if (selectedTankerFlag) {
+                  selectedTankerFlag = null;
+                }
+                const tankersOnlyEl = document.getElementById("toggle-tankers-only");
+                if (tankersOnlyEl && tankersOnlyEl.checked) {
+                  tankersOnlyEl.checked = false;
+                  persistLayerPref("toggle-tankers-only", false);
+                }
+                const aisToggleEl = document.getElementById("toggle-aisstream-vessels");
+                if (aisToggleEl && !aisToggleEl.checked) {
+                  aisToggleEl.checked = true;
+                  persistLayerPref("toggle-aisstream-vessels", true);
                 }
               }
+
+              function renderSidebarVesselBreakdown(vesselsPayload) {
+                latestVesselsTelemetry = vesselsPayload || null;
+                const vFlagsEl = document.getElementById("sidebar-vessel-flags");
+                if (!vFlagsEl || !vesselsPayload) return;
+                const fb = Array.isArray(vesselsPayload.flag_breakdown) ? vesselsPayload.flag_breakdown : [];
+                const tb = Array.isArray(vesselsPayload.ship_type_breakdown) ? vesselsPayload.ship_type_breakdown : [];
+                const tankerSectionHtml = buildTankerCountryBlock(vesselsPayload);
+                const sampleCount = Number(vesselsPayload.aisstream_sample_count || 0);
+
+                if (fb.length > 0 || tb.length > 0 || tankerSectionHtml || sampleCount > 0) {
+                  const quickTypeSpecs = [
+                    { label: "전체", filterVal: "" },
+                    { label: "유조선·케미컬", filterVal: "유조선" },
+                    { label: "화물선", filterVal: "화물" },
+                    { label: "여객선", filterVal: "여객" },
+                    { label: "예인선", filterVal: "예인" },
+                    { label: "군함·경비", filterVal: "군함" },
+                    { label: "어선", filterVal: "어선" },
+                  ];
+                  const filterBtns = quickTypeSpecs.map((sp) => {
+                    const isActive = selectedVesselTypeFilter === sp.filterVal;
+                    const tc = sp.filterVal ? shipTypeColor(sp.label) : "#38bdf8";
+                    const bg = isActive ? (tc + "36") : "rgba(15,23,42,0.65)";
+                    const bd = isActive ? tc : "rgba(148,163,184,0.3)";
+                    const fg = isActive ? "#f8fafc" : "#cbd5e1";
+                    return (
+                      '<button type="button" class="vessel-type-filter-btn" data-vessel-type="' + escapeHtml(sp.filterVal) + '" ' +
+                      'style="padding:0.08rem 0.4rem;border-radius:999px;background:' + bg + ';color:' + fg + ';border:1px solid ' + bd + ';font-size:0.63rem;font-weight:700;cursor:pointer;">' +
+                        escapeHtml(sp.label) +
+                      '</button>'
+                    );
+                  }).join("");
+
+                  const typePills = tb.slice(0, 6).map((item) => {
+                    const stName = String(item.ship_type || "");
+                    const tc = shipTypeColor(stName);
+                    const filterToken =
+                      stName.indexOf("유조선") >= 0 ? "유조선" :
+                      stName.indexOf("화물") >= 0 ? "화물" :
+                      stName.indexOf("여객") >= 0 ? "여객" :
+                      stName.indexOf("예인") >= 0 ? "예인" :
+                      (stName.indexOf("군함") >= 0 || stName.indexOf("관공") >= 0) ? "군함" :
+                      stName.indexOf("어선") >= 0 ? "어선" : stName;
+                    const isActive = selectedVesselTypeFilter === filterToken;
+                    return (
+                      '<button type="button" class="vessel-type-filter-btn" data-vessel-type="' + escapeHtml(filterToken) + '" title="클릭하여 ' + escapeHtml(stName) + ' 필터링" ' +
+                      'style="padding:0.06rem 0.36rem;border-radius:999px;background:' + (isActive ? (tc + '40') : (tc + '20')) + ';color:' + tc + ';border:1px solid ' + (isActive ? tc : (tc + '55')) + ';font-size:0.62rem;font-weight:700;cursor:pointer;">' +
+                        escapeHtml(stName) + ' ' + Number(item.count) +
+                      '</button>'
+                    );
+                  }).join("");
+                  const flagPills = fb.slice(0, 5).map((item) => {
+                    const cName = String(item.country || "");
+                    const isCn = cName === "중국";
+                    const isSearched = String(vesselSearchQuery || "").trim() === cName;
+                    const bg = isCn ? (isSearched ? "rgba(244,63,94,0.34)" : "rgba(244,63,94,0.18)") : (isSearched ? "rgba(56,189,248,0.3)" : "rgba(56,189,248,0.14)");
+                    const fg = isCn ? "#fda4af" : "#bae6fd";
+                    const bd = isCn ? (isSearched ? "#fb7185" : "rgba(244,63,94,0.45)") : (isSearched ? "#38bdf8" : "rgba(56,189,248,0.35)");
+                    return (
+                      '<button type="button" class="vessel-flag-filter-pill" data-flag-country="' + escapeHtml(cName) + '" title="클릭하여 ' + escapeHtml(cName) + ' 선박 검색" ' +
+                      'style="padding:0.06rem 0.36rem;border-radius:999px;background:' + bg + ';color:' + fg + ';border:1px solid ' + bd + ';font-size:0.62rem;font-weight:700;cursor:pointer;">' +
+                        escapeHtml(cName) + ' ' + Number(item.count) +
+                      '</button>'
+                    );
+                  }).join("");
+                  const scopeTitle = scopeKey === "global"
+                    ? '🌍 AISStream 실시간 (글로벌·한반도 포함)'
+                    : '🌍 한반도 AIS 선종·국적 (' + sampleCount + '척)';
+
+                  vFlagsEl.innerHTML =
+                    '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;margin-bottom:0.2rem;">' +
+                      '<span style="color:#bae6fd;font-weight:700;">' + scopeTitle + '</span>' +
+                      '<span style="font-size:0.63rem;color:#6ee7b7;font-weight:700;">' + sampleCount.toLocaleString() + '척 · 삼각 마커</span>' +
+                    '</div>' +
+                    '<div style="display:flex;gap:0.25rem;align-items:center;margin-bottom:0.22rem;">' +
+                      '<input type="text" id="sidebar-vessel-search-input" value="' + escapeHtml(vesselSearchQuery) + '" placeholder="선박명·화물선·여객선·유조선·국가·MMSI 검색" ' +
+                      'style="width:100%;padding:0.24rem 0.42rem;border-radius:4px;border:1px solid rgba(56,189,248,0.32);background:rgba(15,23,42,0.8);color:#e2e8f0;font-size:0.66rem;outline:none;" />' +
+                    '</div>' +
+                    '<div style="display:flex;flex-wrap:wrap;gap:0.2rem;margin-bottom:0.22rem;">' + filterBtns + '</div>' +
+                    (typePills ? ('<div style="display:flex;flex-wrap:wrap;gap:0.2rem;margin-bottom:0.18rem;">' + typePills + '</div>') : '') +
+                    (flagPills ? ('<div style="display:flex;flex-wrap:wrap;gap:0.2rem;margin-bottom:0.22rem;">' + flagPills + '</div>') : '') +
+                    tankerSectionHtml +
+                    '<div id="sidebar-vessel-search-results" style="display:flex;flex-direction:column;gap:0.18rem;"></div>';
+
+                  const searchInputEl = vFlagsEl.querySelector("#sidebar-vessel-search-input");
+                  if (searchInputEl) {
+                    searchInputEl.addEventListener("input", () => {
+                      vesselSearchQuery = searchInputEl.value || "";
+                      if (vesselSearchQuery.trim()) {
+                        releaseTankerOnlyLockIfNeeded(vesselSearchQuery);
+                      }
+                      renderLiveVesselsOverlay(latestLiveVessels);
+                      renderVesselListResults(vFlagsEl, vesselsPayload);
+                    });
+                  }
+                  vFlagsEl.querySelectorAll(".vessel-type-filter-btn").forEach((btn) => {
+                    btn.addEventListener("click", () => {
+                      const nextType = btn.getAttribute("data-vessel-type") || "";
+                      selectedVesselTypeFilter = (selectedVesselTypeFilter === nextType && nextType !== "") ? "" : nextType;
+                      releaseTankerOnlyLockIfNeeded(selectedVesselTypeFilter);
+                      renderLiveVesselsOverlay(latestLiveVessels);
+                      renderSidebarVesselBreakdown(vesselsPayload);
+                    });
+                  });
+                  vFlagsEl.querySelectorAll(".vessel-flag-filter-pill").forEach((btn) => {
+                    btn.addEventListener("click", () => {
+                      const cName = btn.getAttribute("data-flag-country") || "";
+                      if (!cName || cName === "기타 외국적") {
+                        vesselSearchQuery = "";
+                      } else {
+                        vesselSearchQuery = (String(vesselSearchQuery || "").trim() === cName) ? "" : cName;
+                      }
+                      releaseTankerOnlyLockIfNeeded(vesselSearchQuery);
+                      renderLiveVesselsOverlay(latestLiveVessels);
+                      renderSidebarVesselBreakdown(vesselsPayload);
+                    });
+                  });
+                  renderVesselListResults(vFlagsEl, vesselsPayload);
+                } else {
+                  vFlagsEl.textContent = vesselsPayload.aisstream_note || "";
+                }
+
+                vFlagsEl.querySelectorAll(".tanker-country-track-btn").forEach((btn) => {
+                  btn.addEventListener("click", () => {
+                    const fc = btn.getAttribute("data-tanker-flag") || "";
+                    const cname = btn.getAttribute("data-tanker-country") || fc;
+                    selectTankerCountry(fc, cname, true);
+                  });
+                });
+                vFlagsEl.querySelectorAll(".tanker-country-clear-btn").forEach((btn) => {
+                  btn.addEventListener("click", () => {
+                    selectTankerCountry(null, null, false);
+                  });
+                });
+                vFlagsEl.querySelectorAll(".ais-live-vessel-jump").forEach((el) => {
+                  el.addEventListener("click", () => {
+                    const lat = parseFloat(el.getAttribute("data-lat") || "");
+                    const lon = parseFloat(el.getAttribute("data-lon") || "");
+                    const mmsi = el.getAttribute("data-mmsi") || "";
+                    focusVesselOnMap(mmsi, lat, lon, Math.max(map.getZoom(), 8));
+                  });
+                });
+              }
+
+              renderSidebarVesselBreakdown(kt.vessels);
               renderVesselGridOverlay(kt.vessels.vessel_grids || [], kt.vessels.record_time || "");
               renderLiveVesselsOverlay(kt.vessels.live_vessels || []);
               renderGfwHotspotsOverlay(kt.vessels);
@@ -4142,16 +4807,642 @@
       }
 
       let aisstreamWarmupRetries = 0;
+
+      // Time-Series Trend & Baseline Anomaly Renderer (24h / 48h / 7d / 30d)
+      let currentTsWindow = "24h";
+      let currentTsTab = "air";
+      let selectedMarketFocus = null;
+      let latestTsPayload = null;
+      let latestChartMeta = null;
+      let tsHistoryReqSeq = 0;
+
+      function formatTsValue(val, unit) {
+        if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
+        const num = Number(val);
+        if (unit === "%") {
+          return (num >= 0 ? "+" : "") + num.toFixed(2) + "%";
+        }
+        if (unit === "대" || unit === "척" || unit === "건" || unit === "개") {
+          return num.toLocaleString(undefined, { maximumFractionDigits: Number.isInteger(num) ? 0 : 1 }) + unit;
+        }
+        if (unit === "$") {
+          if (Math.abs(num) > 0 && Math.abs(num) < 20) return "$" + num.toFixed(4);
+          if (Math.abs(num) < 200) return "$" + num.toFixed(2);
+          return "$" + num.toLocaleString(undefined, { maximumFractionDigits: 2 });
+        }
+        if (unit === "C$") {
+          return "C$" + num.toFixed(4);
+        }
+        if ((unit === "¥" || unit === "₽" || unit === "Fr" || unit === "") && Math.abs(num) > 0 && Math.abs(num) < 20) {
+          return num.toFixed(4) + (unit || "");
+        }
+        if (unit === "원" || Math.abs(num) >= 100) {
+          return num.toLocaleString(undefined, { minimumFractionDigits: Math.abs(num) < 2000 ? 2 : 1, maximumFractionDigits: 2 }) + (unit || "");
+        }
+        return num.toLocaleString(undefined, { maximumFractionDigits: 2 }) + (unit || "");
+      }
+
+      function renderTsKpiCard(title, summary, unit, accent, marketKey) {
+        const s = summary || {};
+        const anomaly = s.anomaly_level || "normal";
+        const badgeBg = anomaly === "spike" ? "rgba(239,68,68,0.22)" : (anomaly === "elevated" ? "rgba(245,158,11,0.2)" : "rgba(16,185,129,0.16)");
+        const badgeFg = anomaly === "spike" ? "#fca5a5" : (anomaly === "elevated" ? "#fde047" : "#6ee7b7");
+        const isDrop = typeof s.delta_pct === "number" && s.delta_pct < 0;
+        const deltaTxt = typeof s.delta_pct === "number"
+          ? ((s.delta_pct >= 0 ? "+" : "") + s.delta_pct.toFixed(1) + "%")
+          : "기준선 수집 중";
+        const anomalyTxt = anomaly === "spike"
+          ? (isDrop ? "급락 경보" : "급증 경보")
+          : (anomaly === "elevated" ? (isDrop ? "평소 대비 하락" : "평소 대비 상승") : "정상 범위");
+        const isClickable = Boolean(marketKey);
+        const isSelected = isClickable && selectedMarketFocus === marketKey;
+        const cardCls = "ts-kpi-card" + (isClickable ? " is-clickable" : "") + (isSelected ? " is-selected" : "");
+        const dataAttr = isClickable ? (' data-market-key="' + escapeHtml(marketKey) + '" title="클릭하여 ' + escapeHtml(title) + ' 단독 차트 보기 / 다시 누르면 전체 % 비교"') : "";
+        return (
+          '<div class="' + cardCls + '"' + dataAttr + '>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.3rem;margin-bottom:0.2rem;">' +
+              '<span style="font-size:0.68rem;color:#94a3b8;font-weight:700;">' + escapeHtml(title) + '</span>' +
+              '<span style="font-size:0.63rem;padding:0.06rem 0.36rem;border-radius:999px;background:' + badgeBg + ';color:' + badgeFg + ';font-weight:700;">' + escapeHtml(anomalyTxt) + '</span>' +
+            '</div>' +
+            '<div style="display:flex;align-items:baseline;gap:0.4rem;">' +
+              '<strong style="font-size:0.95rem;color:' + accent + ';">' + escapeHtml(formatTsValue(s.current, unit)) + '</strong>' +
+              '<span style="font-size:0.69rem;color:' + badgeFg + ';font-weight:700;">' + escapeHtml(deltaTxt) + '</span>' +
+            '</div>' +
+            '<div style="font-size:0.66rem;color:#94a3b8;margin-top:0.14rem;">' +
+              '기간 평균 ' + escapeHtml(formatTsValue(s.baseline_avg, unit)) + ' · 최고 ' + escapeHtml(formatTsValue(s.max_val, unit)) +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function buildNormalizedPctSeries(mktRows, assets) {
+        const bases = {};
+        assets.forEach((a) => {
+          for (let i = 0; i < mktRows.length; i += 1) {
+            const v = mktRows[i] ? mktRows[i][a.key] : null;
+            if (typeof v === "number" && v > 0) {
+              bases[a.key] = v;
+              break;
+            }
+          }
+        });
+        const normRows = mktRows.map((row) => {
+          const out = { label: row.label, date: row.date, timestamp: row.timestamp, _raw: row };
+          assets.forEach((a) => {
+            const b = bases[a.key];
+            const v = row ? row[a.key] : null;
+            out[a.key] = (typeof b === "number" && b > 0 && typeof v === "number")
+              ? ((v - b) / b) * 100.0
+              : null;
+          });
+          return out;
+        });
+        const activeSeries = assets
+          .filter((a) => typeof bases[a.key] === "number")
+          .map((a) => ({
+            key: a.key,
+            label: a.short + " (%)",
+            color: a.color,
+            unit: "%",
+            rawUnit: a.unit,
+            allowNegative: true,
+            baseline: a === assets.find((x) => typeof bases[x.key] === "number") ? 0.0 : null,
+            baselineLabel: "기간 시작 기준 (0.0%)",
+          }));
+        return { rows: normRows, series: activeSeries };
+      }
+
+      function resolveTsSeriesConfig(payload) {
+        const pts = Array.isArray(payload.points) ? payload.points : [];
+        const gfw = Array.isArray(payload.gfw_series) ? payload.gfw_series : [];
+        const mkt = Array.isArray(payload.market_series) ? payload.market_series : [];
+        const sum = payload.summaries || {};
+
+        if (currentTsTab === "air") {
+          return {
+            rows: pts,
+            kpis: [
+              renderTsKpiCard(scopeKey === "global" ? "글로벌 군용기" : "한반도 군용기", sum.military_count, "대", "#60a5fa"),
+              renderTsKpiCard("GPS 저정밀 (NACp<8)", sum.gps_low_nacp_count, "대", "#f59e0b"),
+              renderTsKpiCard("24h 지진 탐지", sum.earthquake_count, "건", "#f87171"),
+              renderTsKpiCard("유조선·케미컬", sum.tanker_count, "척", "#fbbf24"),
+            ],
+            series: [
+              { key: "military_count", label: "군용기(대)", color: "#60a5fa", unit: "대", baseline: sum.military_count ? sum.military_count.baseline_avg : null },
+              { key: "gps_low_nacp_count", label: "GPS 저정밀(대)", color: "#f59e0b", unit: "대", baseline: null },
+            ],
+            emptyMsg: "군용기·GPS 시계열 스냅샷을 10분 간격으로 누적 중입니다. (현재 " + pts.length + "개 구간 기록됨)",
+          };
+        }
+        if (currentTsTab === "sea") {
+          if (scopeKey === "global") {
+            return {
+              rows: pts,
+              kpis: [
+                renderTsKpiCard("요충지 유조선·케미컬", sum.tanker_count, "척", "#f59e0b"),
+                renderTsKpiCard("한국 유조선·케미컬", sum.korea_tanker_count, "척", "#38bdf8"),
+                renderTsKpiCard("군함·경비함 식별", sum.warship_count, "척", "#f87171"),
+                renderTsKpiCard("실시간 AIS 표본", sum.aisstream_sample_count, "척", "#a78bfa"),
+              ],
+              series: [
+                { key: "tanker_count", label: "유조선·케미컬(척)", color: "#f59e0b", unit: "척", baseline: sum.tanker_count ? sum.tanker_count.baseline_avg : null },
+                { key: "warship_count", label: "군함·경비함(척)", color: "#f87171", unit: "척", baseline: null },
+                { key: "aisstream_sample_count", label: "실시간 AIS 표본(척)", color: "#a78bfa", unit: "척", secondaryAxis: true },
+              ],
+              emptyMsg: "글로벌 요충지 유조선·케미컬 및 실시간 AIS 시계열 스냅샷을 10분 간격으로 누적 중입니다. (현재 " + pts.length + "개 구간 기록됨)",
+            };
+          }
+          return {
+            rows: pts,
+            kpis: [
+              renderTsKpiCard("유조선·케미컬(전체)", sum.tanker_count, "척", "#f59e0b"),
+              renderTsKpiCard("한국 유조선·케미컬", sum.korea_tanker_count, "척", "#38bdf8"),
+              renderTsKpiCard("연안 AIS (KODIS)", sum.coastal_ais_count, "척", "#34d399"),
+              renderTsKpiCard("실시간 AIS 표본", sum.aisstream_sample_count, "척", "#a78bfa"),
+            ],
+            series: [
+              { key: "tanker_count", label: "유조선·케미컬(척)", color: "#f59e0b", unit: "척", baseline: sum.tanker_count ? sum.tanker_count.baseline_avg : null },
+              { key: "korea_tanker_count", label: "한국 유조선·케미컬(척)", color: "#38bdf8", unit: "척", baseline: null },
+              { key: "coastal_ais_count", label: "KODIS 연안(척)", color: "#34d399", unit: "척", secondaryAxis: true },
+            ],
+            emptyMsg: "유조선·케미컬 및 연안 선박 시계열 스냅샷을 10분 간격으로 누적 중입니다. (현재 " + pts.length + "개 구간 기록됨)",
+          };
+        }
+        if (currentTsTab === "gfw") {
+          const isShortLagWindow = currentTsWindow === "24h" || currentTsWindow === "48h";
+          const gfwKpis = scopeKey === "global"
+            ? [
+                renderTsKpiCard("GFW 요충지 통행시간", sum.gfw_presence_hours, "h", "#22d3ee"),
+                renderTsKpiCard("실시간 요충지 표본", sum.aisstream_sample_count, "척", "#38bdf8"),
+                renderTsKpiCard("요충지 유조선·케미컬", sum.tanker_count, "척", "#f59e0b"),
+                renderTsKpiCard("군함·경비함 식별", sum.warship_count, "척", "#f87171"),
+              ]
+            : [
+                renderTsKpiCard("서해 중국어선 조업(일)", sum.gfw_chn_fishing_hours, "h", "#fb7185"),
+                renderTsKpiCard("SAR AIS 미송출(일)", sum.gfw_sar_dark_detections, "건", "#c084fc"),
+                renderTsKpiCard("실시간 선박 표본", sum.aisstream_sample_count, "척", "#38bdf8"),
+                renderTsKpiCard("한국 유조선·케미컬", sum.korea_tanker_count, "척", "#f59e0b"),
+              ];
+          if (isShortLagWindow) {
+            return {
+              rows: [],
+              kpis: gfwKpis,
+              series: [],
+              emptyMsg: "🛰️ GFW 위성 데이터는 처리 특성상 약 4일 지연되므로 24시간·48시간 구간에서 제외됩니다. 상단 '7일' 또는 '한 달 (30일)' 버튼을 선택해 주세요.",
+            };
+          }
+          const hasGfw = gfw.length > 0;
+          if (scopeKey === "global") {
+            return {
+              rows: hasGfw ? gfw : pts,
+              kpis: gfwKpis,
+              series: hasGfw
+                ? [
+                    { key: "presence_hours", label: "일별 선박 통행(시간)", color: "#22d3ee", unit: "h", baseline: sum.gfw_presence_hours ? sum.gfw_presence_hours.baseline_avg : null },
+                    { key: "presence_cell_count", label: "활성 해구(개)", color: "#a78bfa", unit: "개", secondaryAxis: true },
+                  ]
+                : [
+                    { key: "gfw_presence_cells", label: "GFW 통행 해구", color: "#22d3ee", unit: "개", baseline: null },
+                  ],
+              emptyMsg: "WAR_ALARM_GFW_API_TOKEN 설정 시 최근 7일·30일 위성 선박 통행 추이 그래프가 표시됩니다.",
+            };
+          }
+          return {
+            rows: hasGfw ? gfw : pts,
+            kpis: gfwKpis,
+            series: hasGfw
+              ? [
+                  { key: "chn_fishing_hours", label: "중국어선 조업(시간)", color: "#fb7185", unit: "h", baseline: sum.gfw_chn_fishing_hours ? sum.gfw_chn_fishing_hours.baseline_avg : null },
+                  { key: "sar_dark_detections", label: "SAR 미식별(건)", color: "#c084fc", unit: "건", secondaryAxis: true },
+                ]
+              : [
+                  { key: "gfw_chn_fishing_hours", label: "중국어선 조업(시간)", color: "#fb7185", unit: "h", baseline: null },
+                  { key: "gfw_sar_dark_detections", label: "SAR 미식별(건)", color: "#c084fc", unit: "건", secondaryAxis: true },
+                ],
+            emptyMsg: "WAR_ALARM_GFW_API_TOKEN 설정 시 최근 7일·30일 서해 중국어선 및 SAR 미식별 추이 그래프가 즉시 표시됩니다.",
+          };
+        }
+        const useMktHist = mkt.length >= 2;
+        const mktRows = useMktHist ? mkt : pts;
+        const marketAssets = scopeKey === "global"
+          ? [
+              { key: "brent_crude", title: "브렌트유 (BZ=F)", short: "브렌트유", unit: "$", color: "#f59e0b" },
+              { key: "lng_ng", title: "천연가스·LNG (NG=F)", short: "천연가스·LNG", unit: "$", color: "#06b6d4" },
+              { key: "heating_oil", title: "정제유·난방유 (HO=F)", short: "정제유·난방유", unit: "$", color: "#a3e635" },
+              { key: "dxy", title: "달러 인덱스 (DXY)", short: "달러(DXY)", unit: "", color: "#60a5fa" },
+              { key: "eur_usd", title: "유로 (EUR/USD)", short: "유로", unit: "$", color: "#e879f9" },
+              { key: "usd_cny", title: "위안 (USD/CNY)", short: "위안", unit: "¥", color: "#ef4444" },
+              { key: "usd_jpy", title: "엔화 (USD/JPY)", short: "엔화", unit: "¥", color: "#a78bfa" },
+              { key: "gbp_usd", title: "파운드 (GBP/USD)", short: "파운드", unit: "$", color: "#10b981" },
+              { key: "usd_rub", title: "루블 (USD/RUB)", short: "루블", unit: "₽", color: "#f8fafc" },
+              { key: "usd_chf", title: "스위스 프랑 (USD/CHF)", short: "스위스 프랑", unit: "Fr", color: "#14b8a6" },
+              { key: "usd_cad", title: "캐나다 달러 (USD/CAD)", short: "캐나다 달러", unit: "C$", color: "#fde047" },
+              { key: "aud_usd", title: "호주 달러 (AUD/USD)", short: "호주 달러", unit: "$", color: "#818cf8" },
+            ]
+          : [
+              { key: "brent_crude", title: "브렌트유 (BZ=F)", short: "브렌트유", unit: "$", color: "#f59e0b" },
+              { key: "usd_krw", title: "원/달러 환율", short: "원/달러", unit: "원", color: "#38bdf8" },
+              { key: "kospi", title: "코스피 (KOSPI)", short: "코스피", unit: "pt", color: "#34d399" },
+            ];
+        const kpiCards = marketAssets.map((a) => renderTsKpiCard(a.title, sum[a.key], a.unit, a.color, a.key));
+        if (scopeKey !== "global") {
+          kpiCards.push(renderTsKpiCard("24h 지진 탐지", sum.earthquake_count, "건", "#f87171"));
+        }
+        const focusedAsset = selectedMarketFocus
+          ? marketAssets.find((a) => a.key === selectedMarketFocus)
+          : null;
+        if (focusedAsset) {
+          const fSum = sum[focusedAsset.key];
+          return {
+            rows: mktRows,
+            kpis: kpiCards,
+            series: [
+              {
+                key: focusedAsset.key,
+                label: focusedAsset.title,
+                color: focusedAsset.color,
+                unit: focusedAsset.unit,
+                baseline: fSum ? fSum.baseline_avg : null,
+              },
+            ],
+            emptyMsg: "선택한 자산의 시계열 데이터를 불러오는 중입니다.",
+          };
+        }
+        const pctCfg = buildNormalizedPctSeries(mktRows, marketAssets);
+        return {
+          rows: pctCfg.rows.length ? pctCfg.rows : mktRows,
+          kpis: kpiCards,
+          series: pctCfg.series.length
+            ? pctCfg.series
+            : [
+                { key: "brent_crude", label: "브렌트유($)", color: "#f59e0b", unit: "$", baseline: sum.brent_crude ? sum.brent_crude.baseline_avg : null },
+              ],
+          emptyMsg: "시장 시계열 데이터를 불러오는 중입니다.",
+        };
+      }
+
+      function renderTimeseriesChart(payload) {
+        if (!payload) return;
+        const kpiEl = document.getElementById("ts-kpi-strip");
+        const metaEl = document.getElementById("ts-sample-meta");
+        const overallEl = document.getElementById("ts-anomaly-overall-badge");
+        const legendEl = document.getElementById("ts-chart-legend");
+        const emptyEl = document.getElementById("ts-chart-empty");
+        const canvas = document.getElementById("ts-trend-canvas");
+        if (!canvas) return;
+
+        const cfg = resolveTsSeriesConfig(payload);
+        if (kpiEl) {
+          kpiEl.classList.toggle("is-global-market", currentTsTab === "market" && scopeKey === "global");
+          kpiEl.innerHTML = cfg.kpis.join("");
+          kpiEl.querySelectorAll(".ts-kpi-card[data-market-key]").forEach((card) => {
+            card.addEventListener("click", () => {
+              const mk = card.getAttribute("data-market-key") || "";
+              selectedMarketFocus = (selectedMarketFocus === mk) ? null : mk;
+              if (latestTsPayload) renderTimeseriesChart(latestTsPayload);
+            });
+          });
+        }
+        if (metaEl) {
+          const mktCount = Array.isArray(payload.market_series) ? payload.market_series.length : 0;
+          const mktIsHourly = Array.isArray(payload.market_series) && payload.market_series.some((m) => m && String(m.label || "").includes(":"));
+          const mktUnit = mktIsHourly ? "시간" : "일";
+          metaEl.textContent =
+            "DB 스냅샷 " + Number(payload.sample_count || 0) + "건 · 시장 " + mktCount + mktUnit +
+            " · GFW 일별 " + (Array.isArray(payload.gfw_series) ? payload.gfw_series.length : 0) + "일 · 버킷 " + Number(payload.bucket_minutes || 30) + "분";
+        }
+        if (overallEl) {
+          const allSums = Object.values(payload.summaries || {});
+          const spikes = allSums.filter((x) => x && x.anomaly_level === "spike");
+          const elevs = allSums.filter((x) => x && x.anomaly_level === "elevated");
+          const spikeDown = spikes.filter((x) => typeof x.delta_pct === "number" && x.delta_pct < 0).length;
+          const spikeUp = spikes.length - spikeDown;
+          const elevDown = elevs.filter((x) => typeof x.delta_pct === "number" && x.delta_pct < 0).length;
+          const elevUp = elevs.length - elevDown;
+          if (spikes.length > 0) {
+            if (spikeUp > 0 && spikeDown > 0) {
+              overallEl.textContent = "기준선 급변 " + spikes.length + "종 (급증 " + spikeUp + "·급락 " + spikeDown + ")";
+            } else if (spikeDown > 0) {
+              overallEl.textContent = "기준선 대비 급락 " + spikeDown + "종";
+            } else {
+              overallEl.textContent = "기준선 대비 급증 " + spikeUp + "종";
+            }
+            overallEl.style.color = "#fca5a5";
+            overallEl.style.borderColor = "rgba(239,68,68,0.6)";
+          } else if (elevs.length > 0) {
+            if (elevUp > 0 && elevDown > 0) {
+              overallEl.textContent = "평소 대비 변동 " + elevs.length + "종 (상승 " + elevUp + "·하락 " + elevDown + ")";
+            } else if (elevDown > 0) {
+              overallEl.textContent = "평소 대비 하락 " + elevDown + "종";
+            } else {
+              overallEl.textContent = "평소 대비 상승 " + elevUp + "종";
+            }
+            overallEl.style.color = "#fde047";
+            overallEl.style.borderColor = "rgba(245,158,11,0.55)";
+          } else {
+            overallEl.textContent = "기준선 범위 내";
+            overallEl.style.color = "#6ee7b7";
+            overallEl.style.borderColor = "rgba(16,185,129,0.5)";
+          }
+        }
+
+        const rows = cfg.rows || [];
+        const primary = cfg.series[0] || null;
+        const validCount = primary ? rows.filter((r) => typeof r[primary.key] === "number").length : 0;
+        const ctx = canvas.getContext("2d");
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(320, Math.floor(rect.width - 10));
+        const h = Math.max(180, Math.floor(rect.height - 10));
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        if (legendEl) {
+          legendEl.innerHTML =
+            '<div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">' +
+              cfg.series.map((s) => (
+                '<span style="display:inline-flex;align-items:center;gap:0.28rem;">' +
+                  '<span style="width:10px;height:3px;border-radius:2px;background:' + s.color + ';display:inline-block;"></span>' +
+                  '<span>' + escapeHtml(s.label) + (s.secondaryAxis ? " (우축)" : "") + '</span>' +
+                '</span>'
+              )).join("") +
+              (primary && primary.baseline !== null && primary.baseline !== undefined
+                ? '<span style="display:inline-flex;align-items:center;gap:0.28rem;"><span style="width:12px;border-top:1.5px dashed #94a3b8;display:inline-block;"></span><span>' + escapeHtml(primary.baselineLabel || ("기간 평균 기준선 (" + formatTsValue(primary.baseline, primary.unit) + ")")) + '</span></span>'
+                : '') +
+            '</div>' +
+            '<span>마우스를 올리면 시점별 상세 수치 확인</span>';
+        }
+
+        if (validCount < 2) {
+          if (emptyEl) {
+            emptyEl.style.display = "flex";
+            emptyEl.textContent = cfg.emptyMsg;
+          }
+          latestChartMeta = null;
+          return;
+        }
+        if (emptyEl) emptyEl.style.display = "none";
+
+        const padL = 54;
+        const padR = cfg.series.some((s) => s.secondaryAxis) ? 54 : 24;
+        const padT = 14;
+        const padB = 24;
+        const plotW = Math.max(80, w - padL - padR);
+        const plotH = Math.max(60, h - padT - padB);
+
+        function computeBounds(seriesSubset) {
+          const vals = [];
+          rows.forEach((r) => {
+            seriesSubset.forEach((s) => {
+              if (typeof r[s.key] === "number") vals.push(Number(r[s.key]));
+            });
+          });
+          seriesSubset.forEach((s) => {
+            if (typeof s.baseline === "number") vals.push(s.baseline);
+          });
+          if (!vals.length) return { min: 0, max: 1 };
+          const allowNeg = seriesSubset.some((s) => Boolean(s.allowNegative));
+          let mn = Math.min(...vals);
+          let mx = Math.max(...vals);
+          if (mn === mx) {
+            mn = allowNeg ? mn - 1 : Math.max(0, mn - 1);
+            mx = mx + 1;
+          } else {
+            const pad = (mx - mn) * 0.14;
+            mn = allowNeg ? (mn - pad) : Math.max(0, mn - pad);
+            mx = mx + pad;
+          }
+          return { min: mn, max: mx };
+        }
+
+        const primaryBounds = computeBounds(cfg.series.filter((s) => !s.secondaryAxis));
+        const secList = cfg.series.filter((s) => s.secondaryAxis);
+        const secBounds = secList.length ? computeBounds(secList) : null;
+
+        function formatAxisTick(val, bounds, unit) {
+          const span = Math.abs((bounds.max || 0) - (bounds.min || 0));
+          if (unit === "%") {
+            const pctDec = span < 0.8 ? 2 : 1;
+            return (val >= 0 ? "+" : "") + val.toFixed(pctDec) + "%";
+          }
+          if (unit === "대" || unit === "척" || unit === "건" || unit === "개") {
+            if (span >= 4) return Math.round(val).toLocaleString();
+            return val.toFixed(1);
+          }
+          if (span < 0.08) return val.toFixed(4);
+          if (span < 0.8) return val.toFixed(3);
+          if (span < 8) return val.toFixed(2);
+          if (span < 40) return val.toFixed(1);
+          if (Math.abs(val) >= 100) return Math.round(val).toLocaleString();
+          return val.toFixed(1);
+        }
+
+        // Horizontal gridlines & Y labels
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+        ctx.lineWidth = 1;
+        ctx.font = "10px system-ui, -apple-system, sans-serif";
+        ctx.fillStyle = "#94a3b8";
+        for (let i = 0; i <= 4; i++) {
+          const y = padT + (plotH * i) / 4;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(w - padR, y);
+          ctx.stroke();
+          const val = primaryBounds.max - ((primaryBounds.max - primaryBounds.min) * i) / 4;
+          ctx.textAlign = "right";
+          ctx.fillText(formatAxisTick(val, primaryBounds, primary.unit), padL - 6, y + 3);
+          if (secBounds) {
+            const sVal = secBounds.max - ((secBounds.max - secBounds.min) * i) / 4;
+            ctx.textAlign = "left";
+            ctx.fillText(formatAxisTick(sVal, secBounds, secList[0] ? secList[0].unit : ""), w - padR + 5, y + 3);
+          }
+        }
+
+        // X axis labels (always include first and last time points without overlapping)
+        const tickCount = Math.min(rows.length, 6);
+        const tickIndices = [];
+        if (rows.length <= 6) {
+          for (let i = 0; i < rows.length; i += 1) tickIndices.push(i);
+        } else {
+          for (let t = 0; t < tickCount; t += 1) {
+            const idx = Math.round((t * (rows.length - 1)) / (tickCount - 1));
+            if (!tickIndices.includes(idx)) tickIndices.push(idx);
+          }
+        }
+        tickIndices.forEach((idx, posIdx) => {
+          const x = padL + (rows.length === 1 ? plotW / 2 : (plotW * idx) / (rows.length - 1));
+          if (posIdx === 0 && rows.length > 1) {
+            ctx.textAlign = "left";
+          } else if (posIdx === tickIndices.length - 1 && rows.length > 1) {
+            ctx.textAlign = "right";
+          } else {
+            ctx.textAlign = "center";
+          }
+          ctx.fillText(String(rows[idx].label || ""), x, h - 6);
+        });
+
+        // Baseline dashed line for primary series
+        if (typeof primary.baseline === "number") {
+          const bY = padT + plotH * (1 - (primary.baseline - primaryBounds.min) / (primaryBounds.max - primaryBounds.min));
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.65)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(padL, bY);
+          ctx.lineTo(w - padR, bY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Plot lines
+        cfg.series.forEach((s) => {
+          const bnd = s.secondaryAxis && secBounds ? secBounds : primaryBounds;
+          const ptsXy = [];
+          rows.forEach((r, idx) => {
+            if (typeof r[s.key] !== "number") return;
+            const x = padL + (rows.length === 1 ? plotW / 2 : (plotW * idx) / (rows.length - 1));
+            const y = padT + plotH * (1 - (Number(r[s.key]) - bnd.min) / (bnd.max - bnd.min));
+            ptsXy.push({ x, y, val: Number(r[s.key]) });
+          });
+          if (!ptsXy.length) return;
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ptsXy.forEach((p, idx) => {
+            if (idx === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+          ctx.stroke();
+          ptsXy.forEach((p) => {
+            ctx.fillStyle = s.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        });
+
+        latestChartMeta = { rows, series: cfg.series, padL, padR, padT, plotW, plotH, w };
+      }
+
+      const tsCanvasEl = document.getElementById("ts-trend-canvas");
+      const tsTooltipEl = document.getElementById("ts-chart-tooltip");
+      if (tsCanvasEl && tsTooltipEl) {
+        tsCanvasEl.addEventListener("mousemove", (ev) => {
+          if (!latestChartMeta || !latestChartMeta.rows.length) {
+            tsTooltipEl.style.display = "none";
+            return;
+          }
+          const rect = tsCanvasEl.getBoundingClientRect();
+          const mx = ev.clientX - rect.left;
+          const { rows, series, padL, plotW } = latestChartMeta;
+          const rel = Math.max(0, Math.min(1, (mx - padL) / Math.max(1, plotW)));
+          const idx = Math.round(rel * Math.max(0, rows.length - 1));
+          const row = rows[idx];
+          if (!row) {
+            tsTooltipEl.style.display = "none";
+            return;
+          }
+          const lines = series.map((s) => {
+            const valTxt = formatTsValue(row[s.key], s.unit);
+            const rawVal = row._raw && typeof row._raw[s.key] === "number"
+              ? formatTsValue(row._raw[s.key], s.rawUnit)
+              : "";
+            const combined = rawVal ? (rawVal + " (" + valTxt + ")") : valTxt;
+            return '<div><span style="color:' + s.color + ';font-weight:700;">● ' + escapeHtml(s.label.replace(" (%)", "")) + ':</span> ' + escapeHtml(combined) + '</div>';
+          }).join("");
+          tsTooltipEl.innerHTML = '<div style="font-weight:700;color:#cbd5e1;margin-bottom:0.15rem;">' + escapeHtml(row.label || row.date || "") + '</div>' + lines;
+          tsTooltipEl.style.display = "block";
+          const tipX = Math.min(rect.width - 170, Math.max(8, mx + 12));
+          tsTooltipEl.style.left = tipX + "px";
+          tsTooltipEl.style.top = "10px";
+        });
+        tsCanvasEl.addEventListener("mouseleave", () => {
+          tsTooltipEl.style.display = "none";
+        });
+      }
+
+      async function refreshTelemetryHistory() {
+        const reqSeq = ++tsHistoryReqSeq;
+        const requestedWin = currentTsWindow;
+        try {
+          const vesselAreaParam = scopeKey === "global" ? ("&vessel_area=" + encodeURIComponent(currentGlobalVesselArea)) : "";
+          const url = "/api/v1/status/signals/history?scope=" + encodeURIComponent(scopeKey) + "&window=" + encodeURIComponent(requestedWin) + vesselAreaParam;
+          const resp = await fetch(url);
+          if (!resp.ok) return;
+          const data = await resp.json();
+          if (reqSeq !== tsHistoryReqSeq || requestedWin !== currentTsWindow) return;
+          latestTsPayload = data;
+          renderTimeseriesChart(latestTsPayload);
+        } catch (err) {
+          console.debug("Failed to load telemetry timeseries:", err);
+        }
+      }
+
+      function syncTsWindowButtonsForTab() {
+        const isGfw = currentTsTab === "gfw";
+        let changedWin = false;
+        if (isGfw && (currentTsWindow === "24h" || currentTsWindow === "48h")) {
+          currentTsWindow = "7d";
+          changedWin = true;
+        }
+        document.querySelectorAll(".ts-win-btn").forEach((b) => {
+          const winVal = b.getAttribute("data-ts-window") || "";
+          const isDisabled = isGfw && (winVal === "24h" || winVal === "48h");
+          b.disabled = isDisabled;
+          b.style.opacity = isDisabled ? "0.38" : "1";
+          b.style.cursor = isDisabled ? "not-allowed" : "pointer";
+          b.title = isDisabled ? "GFW 위성 데이터는 약 4일 지연 특성상 7일·30일 구간만 제공합니다." : "";
+          b.classList.toggle("is-active", winVal === currentTsWindow);
+        });
+        return changedWin;
+      }
+
+      document.querySelectorAll(".ts-win-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (btn.disabled) return;
+          const nextWin = btn.getAttribute("data-ts-window") || "24h";
+          if (nextWin === currentTsWindow) return;
+          currentTsWindow = nextWin;
+          document.querySelectorAll(".ts-win-btn").forEach((b) => b.classList.toggle("is-active", b === btn));
+          refreshTelemetryHistory();
+        });
+      });
+
+      document.querySelectorAll(".ts-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nextTab = btn.getAttribute("data-ts-tab") || "air";
+          if (nextTab === currentTsTab) return;
+          currentTsTab = nextTab;
+          selectedMarketFocus = null;
+          document.querySelectorAll(".ts-tab-btn").forEach((b) => b.classList.toggle("is-active", b === btn));
+          const winChanged = syncTsWindowButtonsForTab();
+          if (winChanged || !latestTsPayload) refreshTelemetryHistory();
+          else renderTimeseriesChart(latestTsPayload);
+        });
+      });
+      syncTsWindowButtonsForTab();
+
+      window.addEventListener("resize", () => {
+        if (latestTsPayload) renderTimeseriesChart(latestTsPayload);
+      });
+
       const telemetryRefreshBtn = document.getElementById("telemetry-refresh-btn");
       if (telemetryRefreshBtn) {
         telemetryRefreshBtn.addEventListener("click", () => {
           aisstreamWarmupRetries = 0;
-          refreshTelemetrySignals(true);
+          refreshTelemetrySignals(true).then(() => refreshTelemetryHistory());
         });
       }
 
       refreshTelemetrySignals(false);
-      setInterval(() => refreshTelemetrySignals(false), 30000);
+      refreshTelemetryHistory();
+      setInterval(() => {
+        refreshTelemetrySignals(false);
+        refreshTelemetryHistory();
+      }, 30000);
 
       await refreshMapMarkers();
       setInterval(refreshMapMarkers, 30000);

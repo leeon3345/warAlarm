@@ -27,6 +27,37 @@ from war_alarm.engine.rules import (
 
 _WORD_TOKEN_RE = re.compile(r"[a-zA-Z0-9가-힣]+")
 
+_HIGH_SPECIFICITY_ENTITY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("entity:kepco", re.compile(r"(?:한국전력공사|한국전력|한전)")),
+    ("entity:samsung_sec", re.compile(r"삼성증권")),
+    ("entity:binance", re.compile(r"(?:바이낸스|\bbinance\b)", re.IGNORECASE)),
+    ("entity:khnp", re.compile(r"(?:한국수력원자력|한수원)")),
+    ("entity:skt", re.compile(r"(?:sk텔레콤|\bskt\b)", re.IGNORECASE)),
+    ("entity:lgu", re.compile(r"lg유플러스", re.IGNORECASE)),
+    ("entity:naver", re.compile(r"네이버")),
+    ("entity:kakao", re.compile(r"카카오")),
+    ("entity:gulf_of_finland", re.compile(r"(?:핀란드만|\bgulf\s+of\s+finland\b)", re.IGNORECASE)),
+    ("entity:benghazi_libya", re.compile(r"(?:벵가지|리비아|\bbenghazi\b|\blibya\b)", re.IGNORECASE)),
+    ("entity:eu_cyber", re.compile(r"(?:유럽연합\s*집행위|\beu\s+commission\b|\beuropean\s+commission\b)", re.IGNORECASE)),
+    ("entity:yongbyon_uranium", re.compile(r"(?:우라늄\s*농축|\buranium\s+enrichment\b)", re.IGNORECASE)),
+    ("entity:russian_nuclear_sat", re.compile(r"\brussian?\s+nuclear(?:-capable)?\s+satellite\b", re.IGNORECASE)),
+    ("entity:delta_battery_ibcs", re.compile(r"\b(?:delta\s+battery|ibcs-patriot)\b", re.IGNORECASE)),
+)
+
+
+def _extract_entity_signature_tokens(text: str) -> set[str]:
+    """Extract high-specificity named-entity and Victim/Location signatures from a headline."""
+    clean = (text or "").strip()
+    if not clean:
+        return set()
+    sigs: set[str] = set()
+    for tag, pat in _HIGH_SPECIFICITY_ENTITY_PATTERNS:
+        if pat.search(clean) is not None:
+            sigs.add(tag)
+    for m in re.finditer(r"\b([1-9]\d{2,})\s*명", clean):
+        sigs.add(f"count:{m.group(1)}")
+    return sigs
+
 
 def extract_title_tokens(text: str) -> set[str]:
     """Extract character bigrams and word tokens for deterministic title Jaccard similarity."""
@@ -154,6 +185,15 @@ class IncidentLinker:
             inc_title = getattr(incident, "representative_title", "")
             inc_title_tokens = extract_title_tokens(inc_title)
             score_title = jaccard_similarity(candidate_title_tokens, inc_title_tokens)
+
+            # High-specificity entity signature boost (e.g. '삼성증권 8241명', '한전 개인정보', 'Gulf of Finland')
+            cand_sigs = _extract_entity_signature_tokens(candidate.title)
+            inc_sigs = _extract_entity_signature_tokens(inc_title)
+            for r in inc_records:
+                inc_sigs.update(_extract_entity_signature_tokens(r.title))
+            if cand_sigs and (cand_sigs & inc_sigs):
+                score_kw = max(score_kw, 0.8)
+                score_title = max(score_title, 0.65)
 
             # Composite multi-factor score: S = 0.35*type + 0.25*region + 0.20*kw + 0.10*time + 0.10*title
             composite_score = (
@@ -301,21 +341,44 @@ class IncidentLinker:
             time_delta_sec = abs((candidate.observed_at - inc_last_obs).total_seconds())
 
         if time_delta_sec > 1800:
-            return False
+            # Allow up to 2h for unassigned regions ONLY when independent sources share high-specificity entity or title match
+            inc_records_early = (linked_records_map or {}).get(incident.id, [])
+            inc_sources_early = {r.source_id for r in inc_records_early}
+            inc_title_early = getattr(incident, "representative_title", "")
+            cand_sigs_early = _extract_entity_signature_tokens(candidate.title)
+            inc_sigs_early = _extract_entity_signature_tokens(inc_title_early)
+            title_sim_early = jaccard_similarity(
+                extract_title_tokens(candidate.title),
+                extract_title_tokens(inc_title_early),
+            )
+            if not (
+                time_delta_sec <= 7200
+                and inc_records_early
+                and candidate.source_id not in inc_sources_early
+                and ((cand_sigs_early and (cand_sigs_early & inc_sigs_early)) or title_sim_early >= 0.60)
+            ):
+                return False
 
         # 2. Type exact match
         inc_type = getattr(incident, "incident_type", "")
         if candidate.incident_type != inc_type:
             return False
 
-        # 3. Keyword Jaccard >= 0.8
+        # 3. Keyword Jaccard >= 0.8 (or strong entity/title signature match across independent sources)
         inc_records = (linked_records_map or {}).get(incident.id, [])
         inc_keywords: set[str] = set()
         for r in inc_records:
             inc_keywords.update(r.keywords)
 
         cand_keywords = set(candidate.keywords)
-        if jaccard_similarity(cand_keywords, inc_keywords) < 0.8:
+        inc_title = getattr(incident, "representative_title", "")
+        cand_sigs = _extract_entity_signature_tokens(candidate.title)
+        inc_sigs = _extract_entity_signature_tokens(inc_title)
+        title_sim = jaccard_similarity(extract_title_tokens(candidate.title), extract_title_tokens(inc_title))
+        has_strong_entity_or_title = bool((cand_sigs and (cand_sigs & inc_sigs)) or title_sim >= 0.60)
+        if jaccard_similarity(cand_keywords, inc_keywords) < 0.8 and not (
+            inc_records and has_strong_entity_or_title and jaccard_similarity(cand_keywords, inc_keywords) >= 0.25
+        ):
             return False
 
         # 4. Independent source check

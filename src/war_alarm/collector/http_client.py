@@ -10,8 +10,11 @@ Enforces Blueprint Section 3.2 and Section 4.1:
 from __future__ import annotations
 
 from email.utils import parsedate_to_datetime
+import shutil
+import subprocess
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -20,6 +23,71 @@ from war_alarm.config import Settings, get_settings
 from war_alarm.domain.enums import CollectionFailureType
 
 DEFAULT_USER_AGENT = "WarAlarm-OSINT-Collector/0.1.0 (+https://github.com/leeon3345/warAlarm)"
+_CURL_FALLBACK_HOSTS: frozenset[str] = frozenset({
+    "news.un.org",
+})
+
+
+def _try_curl_fallback_for_cdn_feed(
+    target: CollectorTarget,
+    *,
+    request_headers: dict[str, str],
+    timeout_sec: float,
+    max_bytes: int,
+) -> HTTPResponsePayload | None:
+    """Fallback via system curl (HTTP/2 + libcurl TLS) for official feeds whose CDN blocks Python httpx TLS."""
+    try:
+        parsed = urlsplit(target.url)
+    except ValueError:
+        return None
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if parsed.scheme.lower() != "https" or host not in _CURL_FALLBACK_HOSTS:
+        return None
+    curl_bin = shutil.which("curl")
+    if not curl_bin:
+        return None
+    max_time = str(max(5, int(round(timeout_sec))))
+    cmd = [
+        curl_bin,
+        "-fsSL",
+        "--max-time",
+        max_time,
+        "-A",
+        request_headers.get("User-Agent", DEFAULT_USER_AGENT),
+        "-H",
+        f"Accept: {request_headers.get('Accept', 'application/rss+xml, application/xml, text/xml, */*')}",
+        target.url,
+    ]
+    try:
+        proc = subprocess.run(  # noqa: S603 - strict allowlisted HTTPS URL via system curl binary
+            cmd,
+            capture_output=True,
+            timeout=timeout_sec + 2.0,
+            check=False,
+        )
+    except Exception:
+        return None
+    if proc.returncode != 0 or not proc.stdout:
+        return None
+    raw_bytes = proc.stdout
+    if len(raw_bytes) > max_bytes:
+        truncated = _try_truncate_oversized_xml_feed([raw_bytes[:max_bytes]])
+        if truncated is None:
+            return None
+        raw_bytes = truncated
+    head_lower = raw_bytes[:2048].lower()
+    if not any(tag in head_lower for tag in (b"<rss", b"<feed", b"<rdf:rdf", b"<?xml")):
+        return None
+    return HTTPResponsePayload(
+        status_code=200,
+        headers={
+            "content-type": "application/rss+xml; charset=utf-8",
+            "x-war-alarm-transport": "curl-fallback",
+        },
+        content_bytes=raw_bytes,
+        etag=target.etag,
+        last_modified=target.last_modified,
+    )
 
 
 def _try_truncate_oversized_xml_feed(chunks: list[bytes]) -> bytes | None:
@@ -233,16 +301,48 @@ class SafeHTTPFetcher:
                     )
 
         except httpx.TimeoutException as exc:
+            if self._transport is None:
+                fallback = _try_curl_fallback_for_cdn_feed(
+                    target,
+                    request_headers=request_headers,
+                    timeout_sec=connect_timeout + read_timeout,
+                    max_bytes=max_bytes,
+                )
+                if fallback is not None:
+                    return fallback
             raise HTTPFetchError(
                 failure_type=CollectionFailureType.TIMEOUT,
                 message=f"HTTP timeout connecting to or reading from {target.url}: {exc}",
             ) from exc
         except httpx.NetworkError as exc:
+            if self._transport is None:
+                fallback = _try_curl_fallback_for_cdn_feed(
+                    target,
+                    request_headers=request_headers,
+                    timeout_sec=connect_timeout + read_timeout,
+                    max_bytes=max_bytes,
+                )
+                if fallback is not None:
+                    return fallback
             raise HTTPFetchError(
                 failure_type=CollectionFailureType.NETWORK_ERROR,
                 message=f"Network error connecting to {target.url}: {exc}",
             ) from exc
-        except HTTPFetchError:
+        except HTTPFetchError as exc:
+            if self._transport is None and exc.failure_type in (
+                CollectionFailureType.HTTP_404,
+                CollectionFailureType.HTTP_401_403,
+                CollectionFailureType.TIMEOUT,
+                CollectionFailureType.NETWORK_ERROR,
+            ):
+                fallback = _try_curl_fallback_for_cdn_feed(
+                    target,
+                    request_headers=request_headers,
+                    timeout_sec=connect_timeout + read_timeout,
+                    max_bytes=max_bytes,
+                )
+                if fallback is not None:
+                    return fallback
             raise
         except Exception as exc:
             raise HTTPFetchError(

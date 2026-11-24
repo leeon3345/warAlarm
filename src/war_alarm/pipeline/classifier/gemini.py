@@ -41,7 +41,8 @@ GEMINI_CLASSIFIER_SYSTEM_INSTRUCTION = """You are a strict OSINT risk-classifica
 Never give investment advice or stock/ticker buy/sell recommendations.
 Classify every input article JSON item by matching its exact `id`:
 1. Set `is_active_risk=false` when ANY of the following holds:
-   - Historical casualties/war remains/memorials (`historical_event`), human-interest/lifestyle/tourism/sports/entertainment (`human_interest_lifestyle`, `sports_entertainment`), celebrity/actor heroic rescue or filming-set anecdotes (e.g., `배우/가수/넷플릭스/촬영 간 ... 산불 막았다`), memorial ceremonies (`ceremony_memorial`), routine domestic politics/diplomacy/seminars (`routine_politics_diplomacy`), pure opinion/op-ed (`opinion_commentary`), multi-topic digest roundups (`digest_roundup`).
+   - Historical casualties/war remains/memorials (`historical_event`), OR **retrospective / post-incident follow-ups on past events** (prosecutor indictments `기소` / `재판에 넘겨`, court trials/verdicts/sentencing `공판` / `선고` / `징역` / `집행유예`, arrest warrants/referrals `구속영장` / `송치`, post-event investigation/forensic findings `수사 결과` / `합동감식` / `청문회`, disaster anniversaries/memorials `N주기` / `추모제`, or lawsuits/compensation). IMPORTANT: `published_at` is only the news publication timestamp, NOT proof that the underlying disaster happened today — if a headline or lead reports legal prosecution, trial, or retrospective review of an earlier fire/collapse/incident (even while citing casualty counts like `'72명 사상' 화재 책임자 기소`), set `is_active_risk=false`, `exclude_reason='historical_event'`.
+   - Human-interest/lifestyle/tourism/sports/entertainment (`human_interest_lifestyle`, `sports_entertainment`), celebrity/actor heroic rescue or filming-set anecdotes (e.g., `배우/가수/넷플릭스/촬영 간 ... 산불 막았다`), memorial ceremonies (`ceremony_memorial`), routine domestic politics/diplomacy/seminars (`routine_politics_diplomacy`), pure opinion/op-ed (`opinion_commentary`), multi-topic digest roundups (`digest_roundup`).
    - Individual workplace accidents/falls/deaths (`공사현장 추락사`, `근로자 사망`, `돌연사`, `산업재해`), small contained local/livestock/farm fires without casualties (`돼지우리·돈사·축사·폐차장·농장·비닐하우스 화재`, `화재 완진/초진`), routine ambulance/coast-guard patient transfers, or routine safety inspections / government grants / MoUs (`도로 살얼음 안전점검`, `재난특교세 지원`, `업무협약`): set `exclude_reason='individual_accident'`.
    - Routine petty crime / minor traffic accidents / everyday policing: set `exclude_reason='human_interest_lifestyle'` or `'individual_accident'`.
    - Foreign domestic protests, local politics, gang violence, or regional conflicts with NO direct impact on South Korea, Korean citizens, or Korea-linked supply chains/energy/finance/cyber/public health (e.g., Iran domestic protests, Haiti rallies, Syria local disputes): set `exclude_reason='out_of_scope_foreign'`.
@@ -214,8 +215,27 @@ def _extract_model_output_text(response_json: Any) -> str:
         if parts:
             return "".join(parts)
 
+    # Standard Gemini v1beta `:generateContent` response shape (`candidates[0].content.parts[*].text`)
+    candidates = response_json.get("candidates")
+    if isinstance(candidates, list) and candidates:
+        for cand in candidates:
+            if not isinstance(cand, dict):
+                continue
+            content_obj = cand.get("content")
+            if not isinstance(content_obj, dict):
+                continue
+            parts_list = content_obj.get("parts")
+            if isinstance(parts_list, list) and parts_list:
+                text_parts = [
+                    str(p.get("text") or "")
+                    for p in parts_list
+                    if isinstance(p, dict) and isinstance(p.get("text"), str) and p.get("text")
+                ]
+                if text_parts:
+                    return "".join(text_parts)
+
     raise ClassifierTransientError(
-        "Gemini Interactions response contained no text model_output step",
+        "Gemini response contained no text model_output step or candidate part",
         provider="gemini",
     )
 
@@ -290,6 +310,54 @@ class GeminiArticleClassifier(BaseArticleClassifier):
         if self._base_url.endswith(("/v1", "/v1beta")):
             return f"{self._base_url}/interactions"
         return f"{self._base_url}/v1/interactions"
+
+    def generate_content_endpoint_url(self, model: str | None = None) -> str:
+        """Build the standard Gemini v1beta `:generateContent` endpoint URL for fallback when `/v1/interactions` is blocked."""
+        root = self._base_url
+        for suffix in ("/v1/interactions", "/v1beta/interactions", "/interactions", "/v1", "/v1beta"):
+            if root.endswith(suffix):
+                root = root[: -len(suffix)]
+                break
+        target = (model or self._model).strip()
+        if target.startswith("models/"):
+            target = target[len("models/") :]
+        return f"{root}/v1beta/models/{target}:generateContent"
+
+    def build_generate_content_payload(
+        self,
+        items: list[ArticleClassificationInput],
+    ) -> dict[str, Any]:
+        """Build the standard Gemini v1beta `:generateContent` JSON request body."""
+        compact_articles = [
+            {
+                "id": item.id,
+                "source_id": item.source_id,
+                "published_at": item.published_at or "",
+                "title": item.title,
+                "lead": item.lead,
+            }
+            for item in items
+        ]
+        user_input = (
+            "Classify these articles and return JSON matching the schema.\n"
+            + json.dumps(compact_articles, ensure_ascii=False)
+        )
+        return {
+            "systemInstruction": {
+                "parts": [{"text": GEMINI_CLASSIFIER_SYSTEM_INSTRUCTION}],
+            },
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [{"text": user_input}],
+                }
+            ],
+            "generationConfig": {
+                "maxOutputTokens": self._max_output_tokens,
+                "responseMimeType": "application/json",
+                "responseSchema": GEMINI_BATCH_RESPONSE_SCHEMA,
+            },
+        }
 
     def _build_timeout(self) -> httpx.Timeout:
         sub_timeout = min(10.0, self._timeout_sec)
@@ -465,6 +533,45 @@ class GeminiArticleClassifier(BaseArticleClassifier):
                         self._sleeper(delay)
                     continue
                 raise last_transient_error
+
+            if status_code in (403, 404):
+                # When `/v1/interactions` is rejected by policy (403) or unavailable (404),
+                # automatically try the standard `/v1beta/models/{model}:generateContent` endpoint.
+                gc_models = [target_model]
+                if "gemini-2.5-flash" not in gc_models:
+                    gc_models.append("gemini-2.5-flash")
+                gc_payload = self.build_generate_content_payload(items)
+                for gc_model in gc_models:
+                    try:
+                        gc_resp = client.post(
+                            self.generate_content_endpoint_url(gc_model),
+                            headers=headers,
+                            json=gc_payload,
+                            timeout=timeout_cfg,
+                        )
+                    except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPError):
+                        continue
+                    gc_status = int(gc_resp.status_code)
+                    if gc_status == 429:
+                        retry_after = _parse_retry_after_seconds(gc_resp.headers.get("retry-after"))
+                        raise QuotaExhaustedError(
+                            "Gemini API returned HTTP 429 (rate limit / quota exhausted)",
+                            provider="gemini",
+                            status_code=429,
+                            retry_after_sec=retry_after,
+                        )
+                    if 200 <= gc_status < 300 and len(gc_resp.content) <= self._max_response_bytes:
+                        try:
+                            gc_data = gc_resp.json()
+                            gc_text = _extract_model_output_text(gc_data)
+                            return self._parse_structured_results(
+                                gc_text,
+                                requested_ids={item.id for item in items},
+                                status_code=gc_status,
+                                active_model=gc_model,
+                            )
+                        except Exception:
+                            break
 
             if not (200 <= status_code < 300):
                 snippet = sanitize_error_message(

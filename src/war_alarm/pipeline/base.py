@@ -80,6 +80,10 @@ class NormalizedIncidentCandidate(BaseModel):
         default=None,
         description="Structured AI classifier audit payload when LLM gate ran (T14)",
     )
+    needs_ai_review: bool = Field(
+        default=False,
+        description="True when Priority-1 AI dual-check was required but fell back to deterministic rules due to LLM quota/outage (T18)",
+    )
     map_eligible: bool = Field(default=False, description="Whether this candidate passes the crisis map marking gate (B-3)")
     map_exclusion_reason: str | None = Field(
         default=None,

@@ -541,8 +541,21 @@ class IncidentEngineService:
         )
         primary_prefs = _get_channel_prefs(primary_channel)
         dispatch_decision = decision
+        has_any_ai_verified = any(
+            isinstance(getattr(c, "ai_classification", None), dict)
+            for c in all_linked_candidates
+        )
+        explicit_unverified_fallback = any(
+            bool(getattr(c, "needs_ai_review", False))
+            for c in all_linked_candidates
+        )
+        ai_fallback_blocks_single_source_dispatch = (
+            not has_any_ai_verified
+            and (self._settings.llm_enabled or explicit_unverified_fallback)
+        )
         if (
             primary_prefs.get("allow_single_source_high")
+            and not ai_fallback_blocks_single_source_dispatch
             and decision.action == AssessmentAction.LOG_ONLY
             and decision.verification_status == VerificationStatus.SINGLE_SOURCE
             and decision.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH)

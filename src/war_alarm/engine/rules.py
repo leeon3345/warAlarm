@@ -543,6 +543,13 @@ MODIFIERS_DOWNGRADE_TO_INFO: tuple[str, ...] = (
     "종료",
     "상황 종료",
     "오보",
+    "오경보",
+    "오발령",
+    "오작동",
+    "재난문자오류",
+    "재난문자 오류",
+    "경보 오류",
+    "경보오류",
     "사실무근",
     "착오",
     "완진",
@@ -686,7 +693,9 @@ ACTIVE_ASSERTION_INDICATORS: tuple[str, ...] = (
     "실제 경보",
     "실제 발령",
     "긴급 대피",
-    "사이렌 울려",
+    "공습 사이렌",
+    "민방위 사이렌",
+    "경보 사이렌",
 )
 
 # Explicit clearance patterns directly referencing an alert
@@ -698,10 +707,32 @@ EXPLICIT_CLEARANCE_PATTERNS: tuple[str, ...] = (
     "상황 종료",
     "오보로 확인",
     "오보 판명",
+    "오경보",
+    "오발령",
+    "재난문자오류",
+    "재난문자 오류",
+    "경보 오류",
+    "경보오류",
+    "사이렌 오작동",
     "사실무근",
     "all clear",
     "alert lifted",
 )
+
+_HEADLINE_FALSE_ALARM_RE = re.compile(
+    r"(?:재난문자\s*오류|경보\s*오류|오경보|오발령|사이렌\s*오작동)",
+    re.IGNORECASE,
+)
+
+_NON_LAUNCH_CRITICAL_HEADLINE_RE = re.compile(
+    r"(?:"
+    r"\b(?:claims\s+[^\n]*?\bcan\s+devastate|warns\s+[^\n]*?\bcould\s+strike|sparks\s+['’]?serious\s+concern['’]?)\b"
+    r"|미사일\s*발사대['’”\"]?\s*(?:과시|공개)"
+    r")",
+    re.IGNORECASE,
+)
+
+_MISSILE_LAUNCH_CRITICAL_RE = re.compile(r"미사일\s*발사(?![대관장체지])")
 
 _CLAUSE_SPLIT_RE = re.compile(
     r"[\n\r.!?；;,~]|(?:\b그러나\b|\b하지만\b|\b다만\b|\b반면\b|\b그런데\b)|\b(?:but|however|although)\b|(?<=(?:지만|으나|는데))\s*",
@@ -759,6 +790,7 @@ def evaluate_record_severity(
     never page operators merely because they contain "missile".
     """
     from war_alarm.pipeline.normalizer import (
+        is_digest_article,
         is_historical_or_memorial_article,
         is_individual_accident,
         is_non_security_lifestyle_article,
@@ -769,6 +801,22 @@ def evaluate_record_severity(
     first_line, _, rest_body = content_text.partition("\n")
     clean_first, _ = strip_dateline(first_line)
     clean_rest, _ = strip_dateline(rest_body)
+    if is_digest_article(clean_first):
+        return (
+            SeverityLevel.INFO,
+            [],
+            "Digest/roundup article (not a single active crisis event): downgraded to INFO",
+        )
+    if (
+        clean_first
+        and _HEADLINE_FALSE_ALARM_RE.search(clean_first) is not None
+        and _NEGATED_OR_CONDITIONAL_CLEARANCE_RE.search(clean_first) is None
+    ):
+        return (
+            SeverityLevel.INFO,
+            ["오경보"],
+            "Alert system error / false alarm headline: downgraded to INFO",
+        )
     if is_historical_or_memorial_article(clean_first, clean_rest):
         return (
             SeverityLevel.INFO,
@@ -813,6 +861,145 @@ def evaluate_record_severity(
     return severity, terms, reason
 
 
+_CYBER_MASS_BREACH_HIGH_RE = re.compile(
+    r"(?:"
+    r"(?:\d[\d,]*\s*(?:만|천)\s*명|[1-9]\d{2,}(?:,\d{3})*\s*명|수천\s*명|수만\s*명|수십만\s*명|수백만\s*명|대규모)"
+    r".{0,45}(?:개인정보|정보|데이터|고객\s*정보|고객정보|회원\s*정보|회원정보|계정)\s*(?:유출|탈취|해킹|침해)"
+    r"|"
+    r"(?:개인정보|정보|데이터|고객\s*정보|고객정보|회원\s*정보|회원정보|계정)\s*(?:유출|탈취|해킹|침해)"
+    r".{0,45}(?:\d[\d,]*\s*(?:만|천)\s*명|[1-9]\d{2,}(?:,\d{3})*\s*명|수천\s*명|수만\s*명|수십만\s*명|수백만\s*명|대규모)"
+    r")",
+    re.IGNORECASE,
+)
+
+_CYBER_CRITICAL_SECTOR_RE = re.compile(
+    r"(?:"
+    r"삼성증권|증권사|은행|금융기관|금융권|금융망|결제망|카드사|거래소"
+    r"|한전|한국전력|한수원|원전|전력망|발전소"
+    r"|통신사|통신망|kt\b|skt\b|sk텔레콤|lg유플러스"
+    r"|국방부|국방망|합참|군\s*내부망|방산|방위산업|외교부|정부부처|행정전산망|행정망|정부24|공공기관"
+    r"|병원|대학병원|의료기관"
+    r")",
+    re.IGNORECASE,
+)
+
+_CYBER_ACTIVE_INTRUSION_ACTION_RE = re.compile(
+    r"(?:"
+    r"해킹|뚫려|뚫렸|침해|침투|랜섬웨어|디도스|ddos|전산망?\s*마비|시스템\s*마비|서버\s*마비"
+    r"|개인정보\s*유출|정보\s*유출|데이터\s*유출|계정\s*탈취|암호화폐\s*탈취|가상자산\s*탈취|악성코드"
+    r"|\b(?:data\s+breach|ransomware|zero-day|cyberattack|cyber\s+attack|cyber\s+intrusion|credential\s+theft)\b"
+    r")",
+    re.IGNORECASE,
+)
+
+_CYBER_STATE_ACTOR_RE = re.compile(
+    r"(?:라자루스|김수키|안다리엘|북한\s*해킹|북\s*해킹|北\s*해킹|북한군\s*해킹|\b(?:lazarus|kimsuky|andariel)\b)",
+    re.IGNORECASE,
+)
+
+_CYBER_FORECAST_ONLY_RE = re.compile(
+    r"(?:커질\s*것|늘어날\s*것|전망|가능성|우려|경고했다|주의\s*당부|보안\s*업데이트\s*권고|긴급\s*보안\s*권고|세미나|토론회|포럼)",
+    re.IGNORECASE,
+)
+
+_CYBER_SYSTEM_PARALYSIS_HIGH_RE = re.compile(
+    r"(?:전산망\s*마비|전산\s*마비|전산마비|시스템\s*마비|행정망\s*마비|금융망\s*마비|통신망\s*마비)",
+    re.IGNORECASE,
+)
+
+_CYBER_EXPLICIT_CLEARANCE_PATTERNS: tuple[str, ...] = (
+    "경보 해제",
+    "위기경보 해제",
+    "상황 종료",
+    "오보",
+    "사실무근",
+    "all clear",
+    "alert lifted",
+)
+
+
+def _evaluate_cyber_severity(
+    sanitized_text: str,
+    *,
+    base_incident_type: str,
+) -> tuple[SeverityLevel, list[str], str] | None:
+    """Calibrate cyber_attack / data-breach severity (T18 Step 1).
+
+    - HIGH: large-scale personal data breaches (hundreds/thousands/millions of records),
+      active hacking/breach/outage targeting finance/telecom/power/defense/government/medical institutions,
+      active state-sponsored (Lazarus/Kimsuky/Andariel/DPRK) attacks, or network/system paralysis.
+    - CAUTION: general cyber attacks, DPRK cyber capability trends/warnings, or security advisories.
+    """
+    from war_alarm.pipeline.normalizer import (
+        _CYBER_TECHNICAL_BREACH_CUE_RE,
+        _NON_CYBER_LEAK_EXCLUSION_RE,
+    )
+
+    cyber_text = _NON_CYBER_LEAK_EXCLUSION_RE.sub(" ", sanitized_text)
+    has_tech_cue = _CYBER_TECHNICAL_BREACH_CUE_RE.search(cyber_text) is not None
+    if base_incident_type != "cyber_attack" and not has_tech_cue:
+        return None
+    if (
+        base_incident_type != "cyber_attack"
+        and _NON_CYBER_LEAK_EXCLUSION_RE.search(sanitized_text) is not None
+        and not has_tech_cue
+    ):
+        return None
+
+    lower_cyber = cyber_text.lower()
+    for clear_pat in _CYBER_EXPLICIT_CLEARANCE_PATTERNS:
+        if clear_pat in cyber_text or clear_pat in lower_cyber:
+            return (
+                SeverityLevel.INFO,
+                [clear_pat],
+                f"Cyber alert explicitly cleared/retracted: '{clear_pat}'",
+            )
+
+    if _CYBER_MASS_BREACH_HIGH_RE.search(cyber_text) is not None:
+        return (
+            SeverityLevel.HIGH,
+            ["cyber_attack", "mass_data_breach"],
+            "Large-scale personal/customer data breach detected: elevated to HIGH",
+        )
+
+    if _CYBER_SYSTEM_PARALYSIS_HIGH_RE.search(cyber_text) is not None:
+        return (
+            SeverityLevel.HIGH,
+            ["cyber_attack", "system_paralysis"],
+            "Critical network/system paralysis detected: elevated to HIGH",
+        )
+
+    if (
+        _CYBER_CRITICAL_SECTOR_RE.search(cyber_text) is not None
+        and _CYBER_ACTIVE_INTRUSION_ACTION_RE.search(cyber_text) is not None
+        and _CYBER_FORECAST_ONLY_RE.search(cyber_text.partition("\n")[0]) is None
+    ):
+        return (
+            SeverityLevel.HIGH,
+            ["cyber_attack", "critical_sector_breach"],
+            "Cyber breach/intrusion targeting critical sector (finance/power/telecom/defense/medical): elevated to HIGH",
+        )
+
+    if (
+        _CYBER_STATE_ACTOR_RE.search(cyber_text) is not None
+        and _CYBER_ACTIVE_INTRUSION_ACTION_RE.search(cyber_text) is not None
+        and _CYBER_FORECAST_ONLY_RE.search(cyber_text.partition("\n")[0]) is None
+    ):
+        return (
+            SeverityLevel.HIGH,
+            ["cyber_attack", "state_sponsored_attack"],
+            "Active state-sponsored cyber attack/breach detected: elevated to HIGH",
+        )
+
+    if base_incident_type == "cyber_attack" or has_tech_cue:
+        return (
+            SeverityLevel.CAUTION,
+            ["cyber_attack"],
+            "Cyber security threat, breach investigation, or advisory classified as CAUTION",
+        )
+    return None
+
+
 def _evaluate_keyword_severity(
     content_text: str,
     *,
@@ -827,6 +1014,9 @@ def _evaluate_keyword_severity(
     3. Only downgrades to CAUTION if crisis keywords are strictly bounded to drills/exercises and no actual crisis assertion exists.
     4. Conservative default: if context is ambiguous or mixed, preserves highest crisis severity to prevent false negatives.
     """
+    from war_alarm.pipeline.normalizer import strip_figurative_crisis_metaphors
+
+    content_text = strip_figurative_crisis_metaphors(content_text)
     lower = content_text.lower()
     clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(content_text) if c.strip()]
     if not clauses:
@@ -849,7 +1039,25 @@ def _evaluate_keyword_severity(
     )
 
     # 1. Check for CRITICAL crisis keywords
-    matched_critical: list[str] = [kw for kw in CRITICAL_KEYWORDS if kw in content_text or kw.lower() in lower]
+    def _matches_critical_kw(kw: str) -> bool:
+        if kw == "미사일 발사":
+            return _MISSILE_LAUNCH_CRITICAL_RE.search(content_text) is not None
+        return kw in content_text or kw.lower() in lower
+
+    matched_critical: list[str] = [kw for kw in CRITICAL_KEYWORDS if _matches_critical_kw(kw)]
+    first_line_text = content_text.partition("\n")[0]
+    if (
+        matched_critical
+        and _NON_LAUNCH_CRITICAL_HEADLINE_RE.search(first_line_text) is not None
+        and set(matched_critical).issubset(
+            {"탄도미사일", "순항미사일", "ballistic missile", "cruise missile", "icbm"}
+        )
+    ):
+        return (
+            SeverityLevel.CAUTION,
+            matched_critical,
+            f"Non-launch weapon capability claim or diplomatic warning headline ({matched_critical}): calibrated as CAUTION",
+        )
 
     # 2. Check for HIGH crisis keywords
     matched_high: list[str] = [kw for kw in HIGH_KEYWORDS if kw in content_text or kw.lower() in lower]
@@ -937,6 +1145,15 @@ def _evaluate_keyword_severity(
             matched_high,
             f"Matched high crisis keyword: '{matched_high[0]}'",
         )
+
+    # 2-B. Cyber attack & data breach severity calibration (T18 Step 1)
+    if base_incident_type in ("cyber_attack", "general_alert"):
+        cyber_eval = _evaluate_cyber_severity(
+            content_text,
+            base_incident_type=base_incident_type,
+        )
+        if cyber_eval is not None:
+            return cyber_eval
 
     # Check for general clearance or retraction when no critical/high keywords exist
     for mod in MODIFIERS_DOWNGRADE_TO_INFO:

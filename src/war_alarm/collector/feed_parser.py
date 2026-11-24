@@ -43,6 +43,45 @@ _KNOWN_PUBLISHER_DOMAIN_ALIASES: dict[str, tuple[str, ...]] = {
     "krcert.or.kr": ("krcert.or.kr", "boho.or.kr"),
     "yna.co.kr": ("yna.co.kr", "yonhapnews.co.kr"),
 }
+_KNOWN_SYNDICATED_AD_DOMAINS: frozenset[str] = frozenset({
+    "fool.com",
+    "lendingtree.com",
+    "bankrate.com",
+    "nerdwallet.com",
+    "creditcards.com",
+    "comparecards.com",
+})
+
+
+def is_syndicated_ad_entry_url(
+    raw_url: str | None,
+    *,
+    base_url: str | None = None,
+    pin_to_base_domain: bool = False,
+) -> bool:
+    """Return True when raw_url points to a known third-party ad-syndication domain outside the feed publisher."""
+    if not pin_to_base_domain or not raw_url or not isinstance(raw_url, str):
+        return False
+    cleaned = raw_url.strip()
+    if not cleaned.lower().startswith(("http://", "https://")):
+        return False
+    try:
+        article_host = (urlsplit(cleaned).hostname or "").strip().lower().rstrip(".")
+    except ValueError:
+        return False
+    if not article_host:
+        return False
+    article_reg = _registrable_domain(article_host)
+    if article_reg not in _KNOWN_SYNDICATED_AD_DOMAINS:
+        return False
+    if base_url:
+        try:
+            base_host = (urlsplit(base_url).hostname or "").strip().lower().rstrip(".")
+        except ValueError:
+            base_host = ""
+        if base_host and _registrable_domain(base_host) == article_reg:
+            return False
+    return True
 
 
 def _registrable_domain(hostname: str) -> str:
@@ -268,12 +307,25 @@ class RSSFeedParser:
         candidates: list[RawRecordCandidate] = []
 
         for entry in parsed.entries[:100]:
+            raw_link = entry.get("link")
+            if is_syndicated_ad_entry_url(
+                raw_link,
+                base_url=base_url,
+                pin_to_base_domain=pin_to_base_domain,
+            ):
+                logger.debug(
+                    "Skipped syndicated ad entry from source=%s: %s",
+                    source_id,
+                    raw_link,
+                )
+                continue
+
             # 1. External ID extraction (id or guid)
             external_id = (entry.get("id") or entry.get("guid") or "").strip() or None
 
             # 2. URL extraction (link) with scheme & optional publisher-domain pinning
             url = validate_article_url(
-                entry.get("link"),
+                raw_link,
                 base_url=base_url,
                 allowed_domains=allowed_domains,
                 pin_to_base_domain=pin_to_base_domain,

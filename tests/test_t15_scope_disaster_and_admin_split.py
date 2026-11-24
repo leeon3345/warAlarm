@@ -578,12 +578,12 @@ async def test_user_dashboard_filters_info_foreign_and_sorts_by_priority_while_a
                 "외환 스왑 유동성 긴급 경보",
             ]
 
-            # 4. Separate Admin console `/admin` shows DB overview, STALE legend & t15-v2
+            # 4. Separate Admin console `/admin` shows DB overview, STALE legend & t15-v3
             admin = await client.get("/admin")
             assert admin.status_code == 200
             admin_html = admin.text
             assert "운영자 시스템 콘솔" in admin_html
-            assert "t15-v2" in admin_html
+            assert "t15-v3" in admin_html
             assert "STALE" in admin_html
             assert "수집 주기 2~5배 경과" in admin_html
             assert 'id="sources-freshness-tbody"' in admin_html
@@ -2582,6 +2582,156 @@ def test_global_scope_aviation_faa_military_gps_and_maritime_signals() -> None:
     assert "faa_ground_stops" in tpl
     assert "military_region_counts" in tpl
     assert "GPS 저정밀 NACp=" in tpl
+
+
+def test_t18_recalculate_map_upgrades_cyber_breaches_and_demotes_patrol_siren_false_positives(
+    sqlite_engine_and_factory: Any,
+) -> None:
+    """T18: recalculate_map_eligibility upgrades Samsung Securities / KEPCO / DPRK cyber incidents from INFO to CAUTION/HIGH and demotes id=1308 patrol siren to INFO."""
+    from war_alarm.db.repositories import recalculate_map_eligibility
+
+    _, factory = sqlite_engine_and_factory
+    now = utc_now()
+
+    with factory() as session:
+        src = Source(
+            id="kr-yonhap-society-rss",
+            name="연합뉴스 사회",
+            url="https://www.yna.co.kr/rss/society.xml",
+            source_type=SourceType.RSS,
+            parser_type=ParserType.RSS_ATOM,
+            poll_interval_seconds=300,
+            is_enabled=True,
+            is_official=False,
+            created_at=now,
+        )
+        session.add(src)
+        session.flush()
+
+        seed_rows = [
+            (
+                1308,
+                "1시간 거리를 17분만에…“경찰관님은 제 은인” 손편지 쓴 삼수생",
+                "경찰관 2명은 수험생을 순찰차에 태우고 사이렌과 경광등을 켠 채 서울 신촌지구대에서 시험장으로 향했다.",
+                "air_raid",
+                "서울",
+                True,
+                None,
+                SeverityLevel.HIGH,
+            ),
+            (
+                1388,
+                "[속보]삼성증권도 뚫려…해킹으로 8241명 개인정보 유출",
+                "삼성증권 전산 시스템이 해킹되어 고객 8241명의 개인정보가 유출된 것으로 확인됐다.",
+                "general_alert",
+                "서울",
+                False,
+                "non_security_type",
+                SeverityLevel.INFO,
+            ),
+            (
+                1743,
+                "개보위, '150만명 정보 유출' 한전 현장조사 착수",
+                "개인정보보호위원회가 150만명 정보 유출 사고가 발생한 한국전력 현장조사에 착수했다.",
+                "general_alert",
+                None,
+                False,
+                "non_security_type",
+                SeverityLevel.INFO,
+            ),
+            (
+                1744,
+                "\"北해킹조직 AI 활용 일상화…사이버공격 역량 커질 것\"",
+                "북한 해킹조직이 AI를 활용해 사이버공격 역량을 키우고 있다는 분석이 나왔다.",
+                "general_alert",
+                None,
+                False,
+                "non_security_type",
+                SeverityLevel.INFO,
+            ),
+        ]
+
+        for rec_id, title, body, init_type, init_reg, init_map, init_excl, init_sev in seed_rows:
+            rec = SourceRecord(
+                id=rec_id,
+                source_id="kr-yonhap-society-rss",
+                external_id=f"t18-seed-{rec_id}",
+                url=f"https://www.yna.co.kr/view/{rec_id}",
+                title=title,
+                body_or_summary=body,
+                published_at=now - timedelta(hours=2),
+                observed_at=now - timedelta(hours=2),
+                event_time=now - timedelta(hours=2),
+                dedupe_key=f"t18-seed-dk-{rec_id}",
+                normalization_status=NormalizationStatus.NORMALIZED,
+                processing_status=RecordProcessingStatus.PROCESSED,
+                normalized_payload={
+                    "record_id": rec_id,
+                    "source_id": "kr-yonhap-society-rss",
+                    "incident_type": init_type,
+                    "primary_region": init_reg,
+                    "map_eligible": init_map,
+                    "map_exclusion_reason": init_excl,
+                },
+            )
+            session.add(rec)
+            session.flush()
+            inc = Incident(
+                id=rec_id,
+                representative_title=title,
+                summary=body,
+                incident_type=init_type,
+                region=init_reg,
+                report_kind="event",
+                map_eligible=init_map,
+                map_exclusion_reason=init_excl,
+                severity=init_sev,
+                verification_status=VerificationStatus.SINGLE_SOURCE,
+                status=IncidentStatus.ACTIVE,
+                first_observed_at=now - timedelta(hours=2),
+                last_observed_at=now - timedelta(hours=2),
+                event_time=now - timedelta(hours=2),
+                created_at=now - timedelta(hours=2),
+                updated_at=now - timedelta(hours=2),
+            )
+            session.add(inc)
+            session.flush()
+            session.add(
+                IncidentSource(
+                    incident_id=inc.id,
+                    source_record_id=rec.id,
+                    link_reason="initial",
+                    linked_at=now - timedelta(hours=2),
+                )
+            )
+        session.commit()
+
+        recalculate_map_eligibility(session)
+        session.commit()
+
+        inc_1308 = session.get(Incident, 1308)
+        inc_1388 = session.get(Incident, 1388)
+        inc_1743 = session.get(Incident, 1743)
+        inc_1744 = session.get(Incident, 1744)
+        assert inc_1308 is not None and inc_1388 is not None and inc_1743 is not None and inc_1744 is not None
+
+        # False positive patrol car siren demoted from air_raid/HIGH to general_alert/INFO
+        assert inc_1308.incident_type == "general_alert"
+        assert inc_1308.map_eligible is False
+        assert inc_1308.map_exclusion_reason == "non_security_lifestyle"
+        assert inc_1308.severity == SeverityLevel.INFO
+
+        # Cyber breaches promoted from general_alert/INFO to cyber_attack / HIGH or CAUTION
+        assert inc_1388.incident_type == "cyber_attack"
+        assert inc_1388.severity == SeverityLevel.HIGH
+        assert classify_risk_domain(inc_1388.incident_type, inc_1388.representative_title)["key"] == "cyber_hacking"
+
+        assert inc_1743.incident_type == "cyber_attack"
+        assert inc_1743.severity == SeverityLevel.HIGH
+
+        assert inc_1744.incident_type == "cyber_attack"
+        assert inc_1744.severity == SeverityLevel.CAUTION
+
 
 
 

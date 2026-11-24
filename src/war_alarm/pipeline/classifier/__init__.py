@@ -22,6 +22,9 @@ from war_alarm.pipeline.classifier.gemini import GeminiArticleClassifier
 from war_alarm.pipeline.classifier.overlay import (
     apply_ai_classification,
     build_ai_classification_audit_payload,
+    classify_candidate_priority,
+    has_ambiguous_crisis_or_security_cue,
+    mark_unverified_ai_fallback,
     should_classify_candidate,
 )
 
@@ -40,6 +43,9 @@ __all__ = [
     "apply_ai_classification",
     "build_ai_classification_audit_payload",
     "build_classifier_chain_from_settings",
+    "classify_candidate_priority",
     "compute_classification_cache_key",
+    "has_ambiguous_crisis_or_security_cue",
+    "mark_unverified_ai_fallback",
     "should_classify_candidate",
 ]

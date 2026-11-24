@@ -13,10 +13,12 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 import base64
 import logging
+import math
+import re
 import time
 from typing import Any
 
-from sqlalchemy import and_, case, func, or_, select, text
+from sqlalchemy import and_, case, delete, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -30,10 +32,12 @@ from war_alarm.db.models import (
     EventAssessment,
     Incident,
     IncidentSource,
+    NotificationPreference,
     PipelineStageHeartbeat,
     Source,
     SourceRecord,
     SourceState,
+    TelemetrySnapshot,
 )
 from war_alarm.domain.enums import (
     AlertDeliveryResult,
@@ -3610,6 +3614,40 @@ def _reconcile_recalculated_incident_severity(
         )
         if re_sev == SeverityLevel.LOW:
             inc.severity = SeverityLevel.LOW
+    elif inc.incident_type == "cyber_attack" and inc.severity in (
+        SeverityLevel.INFO,
+        SeverityLevel.LOW,
+        SeverityLevel.CAUTION,
+    ):
+        re_sev, _, _ = evaluate_record_severity(
+            combined,
+            base_incident_type="cyber_attack",
+            source_id=best_cand.source_id,
+            regions=best_cand.regions,
+        )
+        if _INCIDENT_SEVERITY_RANK.get(re_sev, 1) > _INCIDENT_SEVERITY_RANK.get(inc.severity, 1):
+            inc.severity = re_sev
+            return
+
+    has_active_ai = (
+        isinstance(best_cand.ai_classification, dict)
+        and best_cand.ai_classification.get("is_active_risk") is True
+    )
+    if not has_active_ai and inc.severity in (
+        SeverityLevel.CAUTION,
+        SeverityLevel.HIGH,
+        SeverityLevel.CRITICAL,
+    ):
+        re_sev, _, _ = evaluate_record_severity(
+            best_cand.content_text or combined,
+            base_incident_type=inc.incident_type,
+            source_id=best_cand.source_id,
+            regions=best_cand.regions,
+        )
+        if _INCIDENT_SEVERITY_RANK.get(
+            re_sev, 1
+        ) < _INCIDENT_SEVERITY_RANK.get(inc.severity, 3):
+            inc.severity = re_sev
 
 
 def recalculate_map_eligibility(
@@ -3637,11 +3675,14 @@ def recalculate_map_eligibility(
         MAP_ELIGIBLE_INCIDENT_TYPES,
         RecordNormalizer,
         classify_report_kind,
+        clean_and_normalize_text,
         evaluate_map_eligibility,
         infer_location_role,
         is_digest_article,
         is_historical_or_memorial_article,
+        is_individual_accident_or_routine_inspection,
         is_non_security_lifestyle_article,
+        strip_boilerplate_sections,
         strip_dateline,
     )
 
@@ -3652,6 +3693,7 @@ def recalculate_map_eligibility(
             "digest_article",
             "historical_event",
             "non_security_lifestyle",
+            "individual_accident",
             "ai_excluded_historical",
             "ai_excluded_non_risk",
         }
@@ -3668,8 +3710,10 @@ def recalculate_map_eligibility(
         event_time: datetime | None,
         source_obj: Source | None = None,
     ) -> tuple[NormalizedIncidentCandidate, str]:
-        clean_title, title_dl = strip_dateline(raw_title or "")
-        clean_body, body_dl = strip_dateline(raw_body or "")
+        norm_title = clean_and_normalize_text(raw_title or "")
+        norm_body = strip_boilerplate_sections(clean_and_normalize_text(raw_body or ""))
+        clean_title, title_dl = strip_dateline(norm_title)
+        clean_body, body_dl = strip_dateline(norm_body)
         dl_loc = body_dl or title_dl
         raw_text = f"{clean_title}\n\n{clean_body}".strip() if clean_body else clean_title
         digest_flag = is_digest_article(clean_title)
@@ -3677,22 +3721,29 @@ def recalculate_map_eligibility(
         life_flag = (
             (not digest_flag)
             and (not hist_flag)
-            and is_non_security_lifestyle_article(clean_title)
+            and is_non_security_lifestyle_article(clean_title, clean_body)
         )
+        ind_acc_flag = (
+            (not digest_flag)
+            and (not hist_flag)
+            and (not life_flag)
+            and is_individual_accident_or_routine_inspection(clean_title, clean_body)
+        )
+        matched_kws: list[str] = []
         if digest_flag:
             inc_type = "general_alert"
             primary_reg = None
             detected_regs: list[str] = []
             rep_kind: Any = "event"
             loc_role: Any = "none"
-        elif hist_flag or life_flag:
+        elif hist_flag or life_flag or ind_acc_flag:
             inc_type = "general_alert"
             primary_reg = None
             detected_regs = []
             rep_kind = "other"
             loc_role = "none"
         else:
-            inc_type, _ = normalizer._classify_incident_and_keywords(raw_text)
+            inc_type, matched_kws = normalizer._classify_incident_and_keywords(raw_text)
             primary_reg, detected_regs, from_default = normalizer._extract_regions_detailed(
                 raw_text,
                 source=source_obj,
@@ -3730,11 +3781,21 @@ def recalculate_map_eligibility(
             is_digest=digest_flag,
             is_historical=hist_flag,
             is_lifestyle=life_flag,
+            is_individual_accident=ind_acc_flag,
             published_at=published_at,
             event_time=event_time,
             observed_at=observed_at,
             max_article_age_hours=effective_age_hours,
             check_age_gate=use_age_gate,
+        )
+        risk_dom, theater_scope = normalizer._derive_deterministic_domain_and_theater(
+            incident_type=inc_type,
+            content_text=raw_text or (raw_title or ""),
+            source_id=source_id,
+            source=source_obj,
+            detected_regions=detected_regs,
+            is_historical=hist_flag,
+            is_lifestyle=life_flag,
         )
         candidate = NormalizedIncidentCandidate(
             record_id=max(1, int(record_id)),
@@ -3752,8 +3813,11 @@ def recalculate_map_eligibility(
             location_role=loc_role,
             report_kind=rep_kind,
             is_digest=digest_flag,
+            risk_domain=risk_dom,
+            theater=theater_scope,
             map_eligible=eligible,
             map_exclusion_reason=reason,
+            keywords=matched_kws,
         )
         return candidate, clean_body[:220]
 
@@ -3840,6 +3904,7 @@ def recalculate_map_eligibility(
                     updated_payload["theater"] = rec_cand.theater
                     updated_payload["map_eligible"] = rec_cand.map_eligible
                     updated_payload["map_exclusion_reason"] = rec_cand.map_exclusion_reason
+                    updated_payload["keywords"] = list(rec_cand.keywords)
                     rec.normalized_payload = updated_payload
                     member_cands_offline.append(rec_cand)
 
@@ -3891,7 +3956,8 @@ def recalculate_map_eligibility(
                         )
                         if is_acc:
                             inc.severity = SeverityLevel.LOW
-                        elif first_hard.map_exclusion_reason in (
+                        elif first_hard.is_digest or first_hard.map_exclusion_reason in (
+                            "digest_article",
                             "individual_accident",
                             "historical_event",
                             "non_security_lifestyle",
@@ -3945,26 +4011,39 @@ def recalculate_map_eligibility(
                         inc.report_kind = chosen_report_kind
                         inc.map_eligible = agg_eligible
                         inc.map_exclusion_reason = agg_excl
-                        if inc.severity == SeverityLevel.CAUTION and (
-                            (
-                                chosen_type == "general_alert"
-                                and not any(
-                                    isinstance(c.ai_classification, dict)
-                                    and c.ai_classification.get("is_active_risk") is True
-                                    for c in active_members
-                                )
-                            )
-                            or chosen_type == "natural_disaster"
+                        has_active_ai = any(
+                            isinstance(c.ai_classification, dict)
+                            and c.ai_classification.get("is_active_risk") is True
+                            for c in active_members
+                        )
+                        if chosen_type == "cyber_attack" and inc.severity in (
+                            SeverityLevel.INFO,
+                            SeverityLevel.LOW,
+                            SeverityLevel.CAUTION,
                         ):
                             from war_alarm.engine.rules import evaluate_record_severity
 
                             re_sev, _, _ = evaluate_record_severity(
                                 f"{inc.representative_title}\n{inc.summary or ''}",
+                                base_incident_type="cyber_attack",
+                                source_id=active_members[0].source_id,
+                                regions=active_members[0].regions,
+                            )
+                            if _INCIDENT_SEVERITY_RANK.get(re_sev, 1) > _INCIDENT_SEVERITY_RANK.get(inc.severity, 1):
+                                inc.severity = re_sev
+                        elif (
+                            inc.severity in (SeverityLevel.CAUTION, SeverityLevel.HIGH, SeverityLevel.CRITICAL)
+                            and not has_active_ai
+                        ):
+                            from war_alarm.engine.rules import evaluate_record_severity
+
+                            re_sev, _, _ = evaluate_record_severity(
+                                active_members[0].content_text or f"{inc.representative_title}\n{inc.summary or ''}",
                                 base_incident_type=chosen_type,
                                 source_id=active_members[0].source_id,
                                 regions=active_members[0].regions,
                             )
-                            if _INCIDENT_SEVERITY_RANK.get(re_sev, 1) < _INCIDENT_SEVERITY_RANK.get(SeverityLevel.CAUTION, 3):
+                            if _INCIDENT_SEVERITY_RANK.get(re_sev, 1) < _INCIDENT_SEVERITY_RANK.get(inc.severity, 3):
                                 inc.severity = re_sev
             else:
                 final_cand, _ = _build_baseline_candidate(
@@ -3983,7 +4062,8 @@ def recalculate_map_eligibility(
                 inc.map_exclusion_reason = final_cand.map_exclusion_reason
                 if final_cand.map_exclusion_reason == "individual_accident":
                     inc.severity = SeverityLevel.LOW
-                elif final_cand.map_exclusion_reason in (
+                elif final_cand.is_digest or final_cand.map_exclusion_reason in (
+                    "digest_article",
                     "historical_event",
                     "non_security_lifestyle",
                     "ai_excluded_historical",
@@ -4229,6 +4309,329 @@ def recalculate_map_eligibility(
     }
 
 
+_HEADLINE_OUTLET_SUFFIX_RE = re.compile(
+    r"(?:\s*[-–—]\s*(?:채널A|연합뉴스|SBS|동아일보|KBS|MBC|YTN)\s*$|\(\s*종합\d*보?\s*\)|\[\s*속보\s*\])",
+    re.IGNORECASE,
+)
+
+
+def consolidate_duplicate_incidents(
+    session: Session,
+    *,
+    window_hours: int = 24,
+) -> dict[str, int]:
+    """Merge fragmented duplicate Incident rows sharing canonical root, incident_type, and entity/title signature (P1-1)."""
+    from war_alarm.engine.linker import (
+        _extract_entity_signature_tokens,
+        extract_title_tokens,
+        jaccard_similarity,
+    )
+    from war_alarm.engine.rules import resolve_canonical_root
+
+    stmt = (
+        select(Incident)
+        .options(
+            selectinload(Incident.source_links)
+            .joinedload(IncidentSource.source_record)
+            .joinedload(SourceRecord.source),
+            selectinload(Incident.assessments),
+            selectinload(Incident.alerts),
+        )
+        .where(Incident.status == IncidentStatus.ACTIVE)
+        .order_by(Incident.id.asc())
+    )
+    incidents = list(session.scalars(stmt).unique().all())
+    merged_incidents = 0
+    repointed_links = 0
+    upgraded_multi_source = 0
+    max_delta_sec = max(1, int(window_hours)) * 3600
+
+    def _norm_headline(t: str) -> str:
+        return _HEADLINE_OUTLET_SUFFIX_RE.sub("", (t or "")).strip().lower()
+
+    kept: list[Incident] = []
+    for inc in incidents:
+        inc_norm_title = _norm_headline(inc.representative_title)
+        inc_tokens = extract_title_tokens(inc_norm_title)
+        inc_sigs = _extract_entity_signature_tokens(inc.representative_title)
+        for lnk in inc.source_links:
+            if lnk.source_record and lnk.source_record.title:
+                inc_sigs.update(_extract_entity_signature_tokens(lnk.source_record.title))
+        inc_root = resolve_canonical_root(inc.region)
+        inc_first = ensure_utc(inc.first_observed_at) or utc_now()
+        inc_last = ensure_utc(inc.last_observed_at) or inc_first
+
+        target_primary: Incident | None = None
+        for cand_primary in kept:
+            if cand_primary.incident_type != inc.incident_type:
+                continue
+            cand_root = resolve_canonical_root(cand_primary.region)
+            if cand_root != inc_root:
+                continue
+            cand_first = ensure_utc(cand_primary.first_observed_at) or utc_now()
+            cand_last = ensure_utc(cand_primary.last_observed_at) or cand_first
+            gap_sec = max(
+                0.0,
+                (inc_first - cand_last).total_seconds(),
+                (cand_first - inc_last).total_seconds(),
+            )
+            if gap_sec > max_delta_sec:
+                continue
+
+            cand_norm_title = _norm_headline(cand_primary.representative_title)
+            exact_title = bool(inc_norm_title and inc_norm_title == cand_norm_title)
+            if inc.incident_type == "general_alert" and not exact_title:
+                continue
+
+            cand_sigs = _extract_entity_signature_tokens(cand_primary.representative_title)
+            for lnk in cand_primary.source_links:
+                if lnk.source_record and lnk.source_record.title:
+                    cand_sigs.update(_extract_entity_signature_tokens(lnk.source_record.title))
+
+            shared_sig = bool(inc_sigs and (inc_sigs & cand_sigs))
+            title_sim = jaccard_similarity(inc_tokens, extract_title_tokens(cand_norm_title))
+            if exact_title or shared_sig or title_sim >= 0.55:
+                target_primary = cand_primary
+                break
+
+        if target_primary is None:
+            kept.append(inc)
+            continue
+
+        # Merge `inc` into `target_primary`
+        existing_rec_ids = {lnk.source_record_id for lnk in target_primary.source_links}
+        for lnk in list(inc.source_links):
+            inc.source_links.remove(lnk)
+            if lnk.source_record_id in existing_rec_ids:
+                session.delete(lnk)
+            else:
+                lnk.incident = target_primary
+                lnk.incident_id = target_primary.id
+                existing_rec_ids.add(lnk.source_record_id)
+                repointed_links += 1
+
+        for assess in list(inc.assessments):
+            inc.assessments.remove(assess)
+            assess.incident = target_primary
+            assess.incident_id = target_primary.id
+        for al in list(inc.alerts):
+            inc.alerts.remove(al)
+            al.incident = target_primary
+            al.incident_id = target_primary.id
+
+        p_first = ensure_utc(target_primary.first_observed_at) or inc_first
+        p_last = ensure_utc(target_primary.last_observed_at) or inc_last
+        if inc_first < p_first:
+            target_primary.first_observed_at = inc_first
+        if inc_last >= p_last:
+            target_primary.last_observed_at = inc_last
+            if inc.map_eligible or not target_primary.map_eligible:
+                target_primary.representative_title = inc.representative_title
+                if inc.summary:
+                    target_primary.summary = inc.summary
+
+        if inc.map_eligible and not target_primary.map_eligible:
+            target_primary.map_eligible = True
+            target_primary.map_exclusion_reason = None
+            target_primary.region = inc.region
+            target_primary.report_kind = "event"
+
+        if _INCIDENT_SEVERITY_RANK.get(inc.severity, 1) > _INCIDENT_SEVERITY_RANK.get(target_primary.severity, 1):
+            target_primary.severity = inc.severity
+
+        # Recompute verification_status across merged links
+        distinct_sources: set[str] = set()
+        has_official = target_primary.verification_status == VerificationStatus.OFFICIAL_CONFIRMED
+        for lnk in target_primary.source_links:
+            sr = lnk.source_record
+            if sr is not None:
+                distinct_sources.add(sr.source_id)
+                if getattr(sr, "source", None) is not None and bool(sr.source.is_official):
+                    has_official = True
+        if has_official:
+            target_primary.verification_status = VerificationStatus.OFFICIAL_CONFIRMED
+        elif len(distinct_sources) >= 2 and target_primary.verification_status != VerificationStatus.MULTI_SOURCE_CONFIRMED:
+            target_primary.verification_status = VerificationStatus.MULTI_SOURCE_CONFIRMED
+            upgraded_multi_source += 1
+
+        session.flush()
+        session.delete(inc)
+        session.flush()
+        merged_incidents += 1
+
+    return {
+        "scanned": len(incidents),
+        "merged_incidents": merged_incidents,
+        "repointed_links": repointed_links,
+        "upgraded_multi_source": upgraded_multi_source,
+        "remaining_incidents": len(kept),
+    }
+
+
+def backfill_missing_ai_classifications(
+    session: Session,
+    *,
+    hours: int = 168,
+    limit: int = 100,
+    include_low_priority: bool = False,
+    classifier_chain: Any | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Retroactively classify `ai_classification IS NULL` records within `hours` using Priority-1 dual-check routing (T18 Step 2).
+
+    When `classifier_chain` is None (dry-run inspection), reports how many unverified records were
+    scanned, how many are filtered out by the 1st-stage pre-filter, and how many Priority-1 / Priority-2
+    candidates would be sent to the LLM. When `classifier_chain` is provided, classifies up to `limit`
+    candidates and reconciles linked `Incident` rows.
+    """
+    from war_alarm.pipeline.classifier import (
+        ArticleClassificationInput,
+        apply_ai_classification,
+        classify_candidate_priority,
+    )
+    from war_alarm.pipeline.normalizer import RecordNormalizer
+
+    now_utc = ensure_utc(now) if now else utc_now()
+    assert now_utc is not None
+    cutoff_utc = now_utc - timedelta(hours=max(1, int(hours)))
+    max_items = max(1, int(limit))
+
+    stmt = (
+        select(SourceRecord)
+        .options(joinedload(SourceRecord.source))
+        .where(
+            or_(
+                SourceRecord.observed_at >= cutoff_utc,
+                and_(
+                    SourceRecord.published_at.is_not(None),
+                    SourceRecord.published_at >= cutoff_utc,
+                ),
+            )
+        )
+        .order_by(SourceRecord.observed_at.desc(), SourceRecord.id.desc())
+    )
+    records = list(session.scalars(stmt).unique().all())
+    normalizer = RecordNormalizer(max_article_age_hours=max(72, int(hours)))
+
+    unverified_count = 0
+    skipped_prefilter_count = 0
+    p1_candidates: list[tuple[SourceRecord, NormalizedIncidentCandidate]] = []
+    p2_candidates: list[tuple[SourceRecord, NormalizedIncidentCandidate]] = []
+
+    for rec in records:
+        payload = rec.normalized_payload if isinstance(rec.normalized_payload, dict) else {}
+        if isinstance(payload.get("ai_classification"), dict):
+            continue
+        if not (rec.title or rec.body_or_summary):
+            continue
+        unverified_count += 1
+        try:
+            cand = normalizer.normalize(rec, source=getattr(rec, "source", None), now=now_utc)
+        except Exception:
+            skipped_prefilter_count += 1
+            continue
+
+        prio = classify_candidate_priority(cand)
+        if prio <= 0:
+            skipped_prefilter_count += 1
+        elif prio == 1:
+            p1_candidates.append((rec, cand))
+        else:
+            p2_candidates.append((rec, cand))
+
+    selected_p1 = p1_candidates[:max_items]
+    remaining_slots = max(0, max_items - len(selected_p1))
+    selected_p2 = p2_candidates[:remaining_slots] if include_low_priority and remaining_slots > 0 else []
+
+    ai_classified_count = 0
+    if classifier_chain is not None and (selected_p1 or selected_p2):
+        def _to_input(rec_obj: SourceRecord, cand_obj: NormalizedIncidentCandidate) -> ArticleClassificationInput:
+            lead_text = (
+                cand_obj.summary
+                if cand_obj.summary
+                else (cand_obj.content_text if cand_obj.content_text != cand_obj.title else "")
+            )
+            pub_dt = cand_obj.published_at or cand_obj.event_time
+            return ArticleClassificationInput(
+                id=rec_obj.id,
+                source_id=cand_obj.source_id,
+                published_at=pub_dt.isoformat() if pub_dt else None,
+                title=cand_obj.title,
+                lead=(lead_text or "")[:220],
+            )
+
+        ai_results: dict[int, Any] = {}
+        if selected_p1:
+            ai_results.update(
+                classifier_chain.classify_batch(
+                    [_to_input(r, c) for r, c in selected_p1],
+                    now=now_utc,
+                    priority=1,
+                )
+            )
+        if selected_p2:
+            ai_results.update(
+                classifier_chain.classify_batch(
+                    [_to_input(r, c) for r, c in selected_p2],
+                    now=now_utc,
+                    priority=2,
+                )
+            )
+
+        for rec_obj, cand_obj in [*selected_p1, *selected_p2]:
+            ai_res = ai_results.get(rec_obj.id)
+            if ai_res is None:
+                continue
+            ai_classified_count += 1
+            overlaid = apply_ai_classification(
+                cand_obj,
+                ai_res,
+                max_article_age_hours=max(72, int(hours)),
+                check_age_gate=False,
+            )
+            updated_payload = (
+                dict(rec_obj.normalized_payload)
+                if isinstance(rec_obj.normalized_payload, dict)
+                else {}
+            )
+            updated_payload["incident_type"] = overlaid.incident_type
+            updated_payload["primary_region"] = overlaid.primary_region
+            updated_payload["regions"] = list(overlaid.regions)
+            updated_payload["report_kind"] = overlaid.report_kind
+            updated_payload["location_role"] = overlaid.location_role
+            updated_payload["risk_domain"] = overlaid.risk_domain
+            updated_payload["theater"] = overlaid.theater
+            updated_payload["ai_classification"] = overlaid.ai_classification
+            updated_payload["needs_ai_review"] = False
+            updated_payload["map_eligible"] = overlaid.map_eligible
+            updated_payload["map_exclusion_reason"] = overlaid.map_exclusion_reason
+            rec_obj.normalized_payload = updated_payload
+
+        if ai_classified_count > 0:
+            recalculate_map_eligibility(session, classifier_chain=None)
+
+    session.flush()
+    return {
+        "hours": hours,
+        "limit": max_items,
+        "scanned_records": len(records),
+        "unverified_records": unverified_count,
+        "skipped_prefilter": skipped_prefilter_count,
+        "priority_1_candidates": len(p1_candidates),
+        "priority_2_candidates": len(p2_candidates),
+        "selected_count": len(selected_p1) + len(selected_p2),
+        "ai_classified": ai_classified_count,
+        "sample_priority_1": [
+            {
+                "id": rec.id,
+                "incident_type": cand.incident_type,
+                "title": cand.title[:80],
+            }
+            for rec, cand in selected_p1[:5]
+        ],
+    }
+
+
 # =============================================================================
 # T16: Outbound Notification Preferences (Discord / Channel Filtering)
 # =============================================================================
@@ -4301,7 +4704,6 @@ def get_notification_preferences(
 ) -> dict[str, Any]:
     """Load operator outbound alert filter preferences for a channel (safe in read-only sessions)."""
     from sqlalchemy.exc import OperationalError, ProgrammingError
-    from war_alarm.db.models import NotificationPreference
 
     norm_channel = normalize_preference_channel(channel_id)
     try:
@@ -4319,7 +4721,6 @@ def get_notification_preferences(
 def get_all_notification_preferences(session: Session) -> dict[str, dict[str, Any]]:
     """Return effective preferences for all supported channels, marking custom overrides."""
     from sqlalchemy.exc import OperationalError, ProgrammingError
-    from war_alarm.db.models import NotificationPreference
 
     rows_by_id: dict[str, Any] = {}
     try:
@@ -4357,8 +4758,6 @@ def upsert_notification_preferences(
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Persist outbound alert filter preferences (creates table on first write if missing)."""
-    from war_alarm.db.models import NotificationPreference
-
     bind = session.get_bind()
     if bind is not None:
         NotificationPreference.__table__.create(bind=bind, checkfirst=True)
@@ -4466,5 +4865,481 @@ def matches_notification_preferences(
                 return False, f"muted_keyword:{kw}"
 
     return True, None
+
+
+# =============================================================================
+# T17: Telemetry Time-Series Persistence & Anomaly Processing
+# =============================================================================
+
+_TELEMETRY_WINDOW_HOURS: dict[str, int] = {
+    "24h": 24,
+    "48h": 48,
+    "7d": 24 * 7,
+    "30d": 24 * 30,
+}
+_TELEMETRY_BUCKET_MINUTES: dict[str, int] = {
+    "24h": 30,
+    "48h": 60,
+    "7d": 360,
+    "30d": 1440,
+}
+
+
+def _normalize_telemetry_scope(scope: str | None) -> str:
+    clean = (scope or "korea_impact").strip().lower()
+    return "global" if clean in ("global", "all") else "korea_impact"
+
+
+def _extract_telemetry_snapshot_fields(
+    payload: Mapping[str, Any],
+    *,
+    scope: str,
+) -> dict[str, Any]:
+    kt = payload.get("korea_telemetry") if isinstance(payload.get("korea_telemetry"), Mapping) else {}
+    vessels = kt.get("vessels") if isinstance(kt.get("vessels"), Mapping) else {}
+    signals = payload.get("signals") if isinstance(payload.get("signals"), Sequence) else ()
+
+    sig_nums: dict[str, float] = {}
+    for sig in signals:
+        if not isinstance(sig, Mapping):
+            continue
+        k = str(sig.get("key") or "")
+        nv = sig.get("numeric_value")
+        if k and isinstance(nv, (int, float)):
+            sig_nums[k] = float(nv)
+
+    eff_scope = _normalize_telemetry_scope(scope)
+    if eff_scope == "global":
+        mil_raw = kt.get("military_global_total")
+        mil_cnt = int(mil_raw) if isinstance(mil_raw, (int, float)) else int(kt.get("military_korea_count") or 0)
+    else:
+        mil_cnt = int(kt.get("military_korea_count") or 0)
+
+    civ_raw = kt.get("civilian_total")
+    civ_cnt = int(civ_raw) if isinstance(civ_raw, (int, float)) else None
+
+    coastal_raw = vessels.get("coastal_ais_count")
+    coastal_cnt = int(coastal_raw) if isinstance(coastal_raw, (int, float)) else None
+
+    gfw_hrs_raw = vessels.get("gfw_1d_chn_fishing_hours") or vessels.get("gfw_chn_fishing_hours")
+    gfw_hrs = float(gfw_hrs_raw) if isinstance(gfw_hrs_raw, (int, float)) and bool(vessels.get("gfw_configured")) else None
+
+    gfw_sar_raw = vessels.get("gfw_1d_sar_dark_detections")
+    if gfw_sar_raw is None:
+        gfw_sar_raw = vessels.get("gfw_sar_dark_detections")
+    gfw_sar = int(gfw_sar_raw) if isinstance(gfw_sar_raw, (int, float)) and bool(vessels.get("gfw_configured")) else None
+
+    gfw_pres_raw = vessels.get("gfw_presence_1d_cell_count") or vessels.get("gfw_presence_cell_count")
+    gfw_pres = int(gfw_pres_raw) if isinstance(gfw_pres_raw, (int, float)) and bool(vessels.get("gfw_configured")) else None
+
+    earthquakes = kt.get("earthquakes")
+    eq_cnt = len(earthquakes) if isinstance(earthquakes, Sequence) else 0
+
+    return {
+        "scope": eff_scope,
+        "military_count": max(0, mil_cnt),
+        "civilian_count": civ_cnt,
+        "gps_low_nacp_count": max(0, int(kt.get("gps_low_nacp_count") or 0)),
+        "gps_checked_count": max(0, int(kt.get("gps_checked_count") or 0)),
+        "coastal_ais_count": coastal_cnt,
+        "aisstream_sample_count": max(0, int(vessels.get("aisstream_sample_count") or 0)),
+        "tanker_count": max(0, int(vessels.get("tanker_count") or 0)),
+        "korea_tanker_count": max(0, int(vessels.get("korea_tanker_count") or 0)),
+        "warship_count": max(0, int(vessels.get("warship_count") or 0)),
+        "gfw_chn_fishing_hours": round(gfw_hrs, 1) if gfw_hrs is not None else None,
+        "gfw_sar_dark_detections": gfw_sar,
+        "gfw_presence_cells": gfw_pres,
+        "earthquake_count": eq_cnt,
+        "space_weather_kp": sig_nums.get("noaa_space_weather"),
+        "brent_crude": sig_nums.get("brent_crude"),
+        "usd_krw": sig_nums.get("usd_krw"),
+        "kospi": sig_nums.get("kospi"),
+        "elevated_count": max(0, int(payload.get("elevated_count") or 0)),
+        "metrics_json": {
+            "overall_level": str(payload.get("overall_level") or "normal"),
+            "gfw_presence_1d_hours": vessels.get("gfw_presence_1d_hours"),
+            "faa_ground_stops": kt.get("faa_ground_stops", 0),
+        },
+    }
+
+
+def record_telemetry_snapshot_if_due(
+    session: Session,
+    *,
+    scope: str,
+    payload: Mapping[str, Any],
+    min_interval_sec: int = 600,
+    retention_days: int = 90,
+    now: datetime | None = None,
+) -> TelemetrySnapshot | None:
+    """Persist a quantitative telemetry snapshot if `min_interval_sec` elapsed since the last sample."""
+    eff_scope = _normalize_telemetry_scope(scope)
+    ts = ensure_utc(now, field_name="now") or utc_now()
+    fields = _extract_telemetry_snapshot_fields(payload, scope=eff_scope)
+
+    latest_snap = session.scalar(
+        select(TelemetrySnapshot)
+        .where(TelemetrySnapshot.scope == eff_scope)
+        .order_by(TelemetrySnapshot.recorded_at.desc())
+        .limit(1)
+    )
+    latest_utc: datetime | None = None
+    if latest_snap is not None and latest_snap.recorded_at is not None:
+        latest_utc = ensure_utc(latest_snap.recorded_at, field_name="latest_at")
+        if latest_utc is not None and (ts - latest_utc).total_seconds() < max(0, int(min_interval_sec)):
+            # If the recent snapshot was recorded without AISStream (0 vessels) and this caller has live vessels, upgrade it in-place
+            if (
+                int(latest_snap.aisstream_sample_count or 0) == 0
+                and int(fields.get("aisstream_sample_count") or 0) > 0
+            ):
+                latest_snap.aisstream_sample_count = int(fields["aisstream_sample_count"])
+                latest_snap.tanker_count = int(fields.get("tanker_count") or 0)
+                latest_snap.korea_tanker_count = int(fields.get("korea_tanker_count") or 0)
+                latest_snap.warship_count = int(fields.get("warship_count") or 0)
+                session.flush()
+            return None
+
+    # Prevent unconfigured/cold-start AISStream callers (e.g. background worker without AISStream socket)
+    # from injecting false 0-vessel drops when a recent snapshot within 2h had active vessel counts.
+    if (
+        int(fields.get("aisstream_sample_count") or 0) == 0
+        and latest_snap is not None
+        and latest_utc is not None
+        and (ts - latest_utc).total_seconds() <= 7200
+        and int(latest_snap.aisstream_sample_count or 0) > 0
+    ):
+        fields["aisstream_sample_count"] = int(latest_snap.aisstream_sample_count or 0)
+        fields["tanker_count"] = int(latest_snap.tanker_count or 0)
+        fields["korea_tanker_count"] = int(latest_snap.korea_tanker_count or 0)
+        fields["warship_count"] = int(latest_snap.warship_count or 0)
+
+    snap = TelemetrySnapshot(
+        recorded_at=ts,
+        **fields,
+    )
+    session.add(snap)
+
+    if retention_days > 0:
+        cutoff = ts - timedelta(days=int(retention_days))
+        session.execute(
+            delete(TelemetrySnapshot).where(
+                TelemetrySnapshot.scope == eff_scope,
+                TelemetrySnapshot.recorded_at < cutoff,
+            )
+        )
+    session.flush()
+    return snap
+
+
+def _compute_metric_summary(
+    values: Sequence[float | None],
+    *,
+    min_abs_pct_for_anomaly: float | None = None,
+) -> dict[str, Any]:
+    clean = [float(v) for v in values if v is not None]
+    if not clean:
+        return {
+            "current": None,
+            "baseline_avg": None,
+            "min_val": None,
+            "max_val": None,
+            "delta_pct": None,
+            "z_score": None,
+            "anomaly_level": "normal",
+            "sample_count": 0,
+        }
+    current = clean[-1]
+    hist = clean[:-1] if len(clean) >= 2 else clean
+    baseline_avg = sum(hist) / len(hist)
+    min_val = min(clean)
+    max_val = max(clean)
+
+    delta_pct: float | None = None
+    if baseline_avg > 0:
+        delta_pct = round(((current - baseline_avg) / baseline_avg) * 100.0, 1)
+
+    z_score: float | None = None
+    if len(hist) >= 3:
+        variance = sum((x - baseline_avg) ** 2 for x in hist) / len(hist)
+        std = math.sqrt(variance)
+        if std > 1e-6:
+            z_score = round((current - baseline_avg) / std, 2)
+
+    anomaly_level = "normal"
+    if min_abs_pct_for_anomaly is not None:
+        abs_pct = abs(delta_pct) if delta_pct is not None else 0.0
+        abs_z = abs(z_score) if z_score is not None else 0.0
+        if abs_pct >= (min_abs_pct_for_anomaly * 2.0) or (abs_pct >= min_abs_pct_for_anomaly and abs_z >= 2.2):
+            anomaly_level = "spike"
+        elif abs_pct >= min_abs_pct_for_anomaly:
+            anomaly_level = "elevated"
+    else:
+        if (z_score is not None and z_score >= 2.0) or (
+            delta_pct is not None and delta_pct >= 80.0 and current >= 2.0
+        ):
+            anomaly_level = "spike"
+        elif (z_score is not None and z_score >= 1.2) or (
+            delta_pct is not None and delta_pct >= 35.0 and current >= 2.0
+        ):
+            anomaly_level = "elevated"
+
+    return {
+        "current": round(current, 4 if current < 20.0 else 2),
+        "baseline_avg": round(baseline_avg, 4 if baseline_avg < 20.0 else 2),
+        "min_val": round(min_val, 4 if min_val < 20.0 else 2),
+        "max_val": round(max_val, 4 if max_val < 20.0 else 2),
+        "delta_pct": delta_pct,
+        "z_score": z_score,
+        "anomaly_level": anomaly_level,
+        "sample_count": len(clean),
+    }
+
+
+def _avg_or_none(vals: list[float]) -> float | None:
+    if not vals:
+        return None
+    return round(sum(vals) / len(vals), 2)
+
+
+def query_telemetry_timeseries(
+    session: Session,
+    *,
+    scope: str = "korea_impact",
+    window: str = "24h",
+    now: datetime | None = None,
+    gfw_daily_series: Sequence[Mapping[str, Any]] | None = None,
+    market_history_30d: Mapping[str, Mapping[str, float]] | None = None,
+) -> dict[str, Any]:
+    """Return bucketed telemetry history, GFW/market historical curves, and baseline anomaly summaries."""
+    eff_scope = _normalize_telemetry_scope(scope)
+    eff_window = window if window in _TELEMETRY_WINDOW_HOURS else "24h"
+    hours = _TELEMETRY_WINDOW_HOURS[eff_window]
+    bucket_sec = _TELEMETRY_BUCKET_MINUTES[eff_window] * 60
+    ts = ensure_utc(now, field_name="now") or utc_now()
+    cutoff = ts - timedelta(hours=hours)
+
+    rows = list(
+        session.scalars(
+            select(TelemetrySnapshot)
+            .where(
+                TelemetrySnapshot.scope == eff_scope,
+                TelemetrySnapshot.recorded_at >= cutoff,
+            )
+            .order_by(TelemetrySnapshot.recorded_at.asc())
+        )
+    )
+
+    buckets: dict[int, list[TelemetrySnapshot]] = {}
+    for r in rows:
+        rec_dt = ensure_utc(r.recorded_at, field_name="recorded_at")
+        if rec_dt is None:
+            continue
+        b_idx = int(rec_dt.timestamp() // bucket_sec)
+        buckets.setdefault(b_idx, []).append(r)
+
+    def _collect_num(items: list[TelemetrySnapshot], attr: str) -> list[float]:
+        out: list[float] = []
+        for item in items:
+            val = getattr(item, attr, None)
+            if val is not None:
+                out.append(float(val))
+        return out
+
+    points: list[dict[str, Any]] = []
+    for b_idx in sorted(buckets.keys()):
+        group = buckets[b_idx]
+        rep_dt = datetime.fromtimestamp(b_idx * bucket_sec, tz=timezone.utc)
+        kst_dt = rep_dt.astimezone(timezone(timedelta(hours=9)))
+        label = kst_dt.strftime("%m/%d %H:%M") if eff_window in ("24h", "48h") else kst_dt.strftime("%m/%d")
+        if eff_window == "7d":
+            label = kst_dt.strftime("%m/%d %H시")
+
+        points.append(
+            {
+                "timestamp": rep_dt.isoformat().replace("+00:00", "Z"),
+                "label": label,
+                "military_count": max((float(x.military_count) for x in group), default=None),
+                "civilian_count": _avg_or_none(_collect_num(group, "civilian_count")),
+                "gps_low_nacp_count": max((int(x.gps_low_nacp_count) for x in group), default=0),
+                "coastal_ais_count": _avg_or_none(_collect_num(group, "coastal_ais_count")),
+                "aisstream_sample_count": _avg_or_none(_collect_num(group, "aisstream_sample_count")),
+                "tanker_count": max((int(x.tanker_count) for x in group), default=0),
+                "korea_tanker_count": max((int(x.korea_tanker_count) for x in group), default=0),
+                "warship_count": max((int(x.warship_count) for x in group), default=0),
+                "gfw_chn_fishing_hours": _avg_or_none(_collect_num(group, "gfw_chn_fishing_hours")),
+                "gfw_sar_dark_detections": max(
+                    (int(x.gfw_sar_dark_detections) for x in group if x.gfw_sar_dark_detections is not None),
+                    default=None,
+                ),
+                "gfw_presence_cells": _avg_or_none(_collect_num(group, "gfw_presence_cells")),
+                "earthquake_count": max((int(x.earthquake_count) for x in group), default=0),
+                "space_weather_kp": max(
+                    (float(x.space_weather_kp) for x in group if x.space_weather_kp is not None),
+                    default=None,
+                ),
+                "brent_crude": _avg_or_none(_collect_num(group, "brent_crude")),
+                "usd_krw": _avg_or_none(_collect_num(group, "usd_krw")),
+                "kospi": _avg_or_none(_collect_num(group, "kospi")),
+            }
+        )
+
+    gfw_days_limit = 30 if eff_window == "30d" else 7
+    gfw_series = [
+        {
+            "date": str(item.get("date") or ""),
+            "label": str(item.get("date") or "")[5:].replace("-", "/"),
+            "chn_fishing_hours": item.get("chn_fishing_hours"),
+            "chn_cell_count": item.get("chn_cell_count"),
+            "sar_dark_detections": item.get("sar_dark_detections"),
+            "presence_hours": item.get("presence_hours"),
+            "presence_cell_count": item.get("presence_cell_count"),
+        }
+        for item in (gfw_daily_series or [])[-gfw_days_limit:]
+        if item.get("date")
+    ]
+
+    sorted_mkt_keys = sorted(market_history_30d.keys()) if market_history_30d else []
+    has_hourly_mkt = any(len(str(k)) > 10 for k in sorted_mkt_keys)
+    if eff_window == "30d":
+        selected_mkt_keys = sorted_mkt_keys[-30:]
+    elif eff_window == "7d":
+        selected_mkt_keys = sorted_mkt_keys[-7:]
+    elif has_hourly_mkt:
+        target_hours = 24 if eff_window == "24h" else 48
+        kst_cutoff_str = (
+            (ts - timedelta(hours=target_hours))
+            .astimezone(timezone(timedelta(hours=9)))
+            .strftime("%Y-%m-%d %H:%M")
+        )
+        within_cutoff = [k for k in sorted_mkt_keys if str(k) >= kst_cutoff_str]
+        min_expected = 12 if eff_window == "24h" else 24
+        if len(within_cutoff) >= min_expected:
+            selected_mkt_keys = within_cutoff[-target_hours:]
+        else:
+            selected_mkt_keys = sorted_mkt_keys[-target_hours:]
+    else:
+        selected_mkt_keys = sorted_mkt_keys[-5:]
+
+    market_series: list[dict[str, Any]] = []
+    if market_history_30d:
+        for d_str in selected_mkt_keys:
+            vals = market_history_30d[d_str]
+            market_series.append(
+                {
+                    "date": d_str,
+                    "label": d_str[5:].replace("-", "/"),
+                    "brent_crude": vals.get("brent_crude"),
+                    "lng_ng": vals.get("lng_ng"),
+                    "heating_oil": vals.get("heating_oil"),
+                    "usd_krw": vals.get("usd_krw"),
+                    "kospi": vals.get("kospi"),
+                    "dxy": vals.get("dxy"),
+                    "eur_usd": vals.get("eur_usd"),
+                    "usd_jpy": vals.get("usd_jpy"),
+                    "usd_cny": vals.get("usd_cny"),
+                    "gbp_usd": vals.get("gbp_usd"),
+                    "usd_rub": vals.get("usd_rub"),
+                    "usd_chf": vals.get("usd_chf"),
+                    "usd_cad": vals.get("usd_cad"),
+                    "aud_usd": vals.get("aud_usd"),
+                }
+            )
+
+    raw_or_pts_for_summary = (
+        points
+        if len(points) >= 3
+        else [
+            {
+                "military_count": float(r.military_count),
+                "gps_low_nacp_count": int(r.gps_low_nacp_count),
+                "tanker_count": int(r.tanker_count),
+                "korea_tanker_count": int(r.korea_tanker_count),
+                "warship_count": int(r.warship_count),
+                "coastal_ais_count": float(r.coastal_ais_count) if r.coastal_ais_count is not None else None,
+                "aisstream_sample_count": float(r.aisstream_sample_count),
+                "earthquake_count": int(r.earthquake_count),
+                "gfw_chn_fishing_hours": float(r.gfw_chn_fishing_hours) if r.gfw_chn_fishing_hours is not None else None,
+                "gfw_sar_dark_detections": int(r.gfw_sar_dark_detections) if r.gfw_sar_dark_detections is not None else None,
+                "gfw_presence_cells": float(r.gfw_presence_cells) if r.gfw_presence_cells is not None else None,
+                "brent_crude": float(r.brent_crude) if r.brent_crude is not None else None,
+                "usd_krw": float(r.usd_krw) if r.usd_krw is not None else None,
+                "kospi": float(r.kospi) if r.kospi is not None else None,
+            }
+            for r in rows
+        ]
+    )
+
+    summaries: dict[str, dict[str, Any]] = {
+        "military_count": _compute_metric_summary([p["military_count"] for p in raw_or_pts_for_summary]),
+        "gps_low_nacp_count": _compute_metric_summary([p["gps_low_nacp_count"] for p in raw_or_pts_for_summary]),
+        "tanker_count": _compute_metric_summary([p["tanker_count"] for p in raw_or_pts_for_summary]),
+        "korea_tanker_count": _compute_metric_summary([p["korea_tanker_count"] for p in raw_or_pts_for_summary]),
+        "warship_count": _compute_metric_summary([p["warship_count"] for p in raw_or_pts_for_summary]),
+        "coastal_ais_count": _compute_metric_summary([p["coastal_ais_count"] for p in raw_or_pts_for_summary]),
+        "aisstream_sample_count": _compute_metric_summary([p["aisstream_sample_count"] for p in raw_or_pts_for_summary]),
+        "earthquake_count": _compute_metric_summary([p["earthquake_count"] for p in raw_or_pts_for_summary]),
+        "brent_crude": _compute_metric_summary(
+            [m.get("brent_crude") for m in market_series]
+            if len([m for m in market_series if m.get("brent_crude") is not None]) >= 2
+            else [p["brent_crude"] for p in raw_or_pts_for_summary],
+            min_abs_pct_for_anomaly=3.0,
+        ),
+        "lng_ng": _compute_metric_summary([m.get("lng_ng") for m in market_series], min_abs_pct_for_anomaly=4.5),
+        "heating_oil": _compute_metric_summary([m.get("heating_oil") for m in market_series], min_abs_pct_for_anomaly=3.5),
+        "usd_krw": _compute_metric_summary(
+            [m.get("usd_krw") for m in market_series]
+            if len([m for m in market_series if m.get("usd_krw") is not None]) >= 2
+            else [p["usd_krw"] for p in raw_or_pts_for_summary],
+            min_abs_pct_for_anomaly=1.5,
+        ),
+        "kospi": _compute_metric_summary(
+            [m.get("kospi") for m in market_series]
+            if len([m for m in market_series if m.get("kospi") is not None]) >= 2
+            else [p["kospi"] for p in raw_or_pts_for_summary],
+            min_abs_pct_for_anomaly=2.5,
+        ),
+        "dxy": _compute_metric_summary([m.get("dxy") for m in market_series], min_abs_pct_for_anomaly=1.5),
+        "eur_usd": _compute_metric_summary([m.get("eur_usd") for m in market_series], min_abs_pct_for_anomaly=1.5),
+        "usd_jpy": _compute_metric_summary([m.get("usd_jpy") for m in market_series], min_abs_pct_for_anomaly=1.5),
+        "usd_cny": _compute_metric_summary([m.get("usd_cny") for m in market_series], min_abs_pct_for_anomaly=1.2),
+        "gbp_usd": _compute_metric_summary([m.get("gbp_usd") for m in market_series], min_abs_pct_for_anomaly=1.5),
+        "usd_rub": _compute_metric_summary([m.get("usd_rub") for m in market_series], min_abs_pct_for_anomaly=3.0),
+        "usd_chf": _compute_metric_summary([m.get("usd_chf") for m in market_series], min_abs_pct_for_anomaly=1.5),
+        "usd_cad": _compute_metric_summary([m.get("usd_cad") for m in market_series], min_abs_pct_for_anomaly=1.5),
+        "aud_usd": _compute_metric_summary([m.get("aud_usd") for m in market_series], min_abs_pct_for_anomaly=2.0),
+    }
+
+    if gfw_series:
+        summaries["gfw_chn_fishing_hours"] = _compute_metric_summary(
+            [g.get("chn_fishing_hours") for g in gfw_series]
+        )
+        summaries["gfw_sar_dark_detections"] = _compute_metric_summary(
+            [g.get("sar_dark_detections") for g in gfw_series]
+        )
+        summaries["gfw_presence_hours"] = _compute_metric_summary(
+            [g.get("presence_hours") for g in gfw_series]
+        )
+    else:
+        summaries["gfw_chn_fishing_hours"] = _compute_metric_summary(
+            [p["gfw_chn_fishing_hours"] for p in raw_or_pts_for_summary]
+        )
+        summaries["gfw_sar_dark_detections"] = _compute_metric_summary(
+            [p["gfw_sar_dark_detections"] for p in raw_or_pts_for_summary]
+        )
+        summaries["gfw_presence_hours"] = _compute_metric_summary(
+            [p["gfw_presence_cells"] for p in raw_or_pts_for_summary]
+        )
+
+    return {
+        "scope": eff_scope,
+        "window": eff_window,
+        "sample_count": len(rows),
+        "bucket_minutes": _TELEMETRY_BUCKET_MINUTES[eff_window],
+        "points": points,
+        "gfw_series": gfw_series,
+        "market_series": market_series,
+        "summaries": summaries,
+        "updated_at": ts.isoformat().replace("+00:00", "Z"),
+    }
 
 

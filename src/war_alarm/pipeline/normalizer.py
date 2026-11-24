@@ -32,6 +32,10 @@ logger = logging.getLogger(__name__)
 # Regular expressions for deterministic HTML and text cleaning
 _SCRIPT_STYLE_RE = re.compile(r"<(script|style)[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL)
 _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+_HWP_DOC_DUMP_RE = re.compile(r'"documentPr"\s*:\s*\{.*?(?:-->|\Z)', re.DOTALL)
+_INLINE_ALLCAPS_PROMO_RE = re.compile(
+    r"(?<=[.!?\"'”’\s])\s*(?:['’‘\"“”\(\[]?[A-Z0-9][A-Z0-9'’‘\"“”\-\$\.%/]*['’‘\"“”\)\]]?[,;:]?\s+){5,}['’‘\"“”\(\[]?[A-Z0-9][A-Z0-9'’‘\"“”\-\$\.%/]*['’‘\"“”\)\]]?(?=\s+[A-Z][a-z]|\s*[\"“‘']?[A-Z][a-z]|\s*$)"
+)
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff]")
 _HORIZONTAL_WHITESPACE_RE = re.compile(r"[^\S\n\r]+")
@@ -182,7 +186,18 @@ _DPRK_LAUNCH_SUBJECT_STEMS: tuple[str, ...] = (
 _CRISIS_TAXONOMY: list[tuple[str, list[str]]] = [
     (
         "air_raid",
-        ["공습경보", "공습", "경계경보", "사이렌", "air raid", "siren"],
+        [
+            "공습경보",
+            "공습",
+            "경계경보",
+            "공습 사이렌",
+            "민방위 사이렌",
+            "대피 사이렌",
+            "경보 사이렌",
+            "air raid siren",
+            "civil defense siren",
+            "air raid",
+        ],
     ),
     (
         "satellite_launch",
@@ -326,9 +341,40 @@ _CRISIS_TAXONOMY: list[tuple[str, list[str]]] = [
             "랜섬웨어",
             "제로데이",
             "전산망 마비",
+            "전산 마비",
+            "전산마비",
+            "전산망 장애",
+            "시스템 마비",
+            "서버 마비",
             "디도스 공격",
+            "디도스",
             "사이버 공격",
+            "사이버공격",
+            "사이버 침해",
+            "사이버침해",
+            "침해사고",
+            "침해 사고",
+            "보안 사고",
+            "보안사고",
+            "해킹",
+            "개인정보 유출",
+            "개인정보유출",
+            "정보 유출",
+            "정보유출",
+            "데이터 유출",
+            "데이터유출",
+            "고객정보 유출",
+            "고객 정보 유출",
+            "회원정보 유출",
+            "계정 탈취",
+            "암호화폐 탈취",
+            "가상자산 탈취",
             "악성코드 유포",
+            "악성코드 감염",
+            "악성코드",
+            "라자루스",
+            "김수키",
+            "안다리엘",
             "보안 업데이트 권고",
             "긴급 보안 권고",
             "원격 코드 실행",
@@ -336,9 +382,16 @@ _CRISIS_TAXONOMY: list[tuple[str, list[str]]] = [
             "zero-day",
             "cyberattack",
             "cyber attack",
+            "cyber intrusion",
             "cybersecurity advisory",
             "bgp hijacking",
             "critical vulnerability",
+            "data breach",
+            "credential theft",
+            "ddos",
+            "lazarus",
+            "kimsuky",
+            "andariel",
         ],
     ),
     (
@@ -642,17 +695,17 @@ _CANONICAL_REGION_MATCHERS: dict[str, list[tuple[str, re.Pattern[str] | None]]] 
 
 # 7. 해외 주요 국가·수도·분쟁 거점 폴백 (한반도 지역 미검출 + DPRK 주체 아님 + MAP_ELIGIBLE_INCIDENT_TYPES 전용)
 _OVERSEAS_CRISIS_REGIONS: list[tuple[str, list[str]]] = [
-    ("키이우", ["키이우", "키예프", "하르키우", "오데사", "크림반도", "크림대교", "우크라이나", "kyiv", "kiev", "kharkiv", "odessa", "crimea", "ukraine"]),
-    ("모스크바", ["모스크바", "쿠르스크", "크렘린", "러시아", "러 드론", "러 미사일", "러군", "푸틴", "moscow", "kursk", "kremlin", "russia"]),
+    ("키이우", ["키이우", "키예프", "하르키우", "오데사", "크림반도", "크림대교", "우크라이나", "kyiv", "kiev", "kharkiv", "odessa", "crimea", "ukraine", "ukrainian"]),
+    ("모스크바", ["모스크바", "쿠르스크", "크렘린", "러시아", "러 드론", "러 미사일", "러군", "푸틴", "moscow", "kursk", "kremlin", "russia", "russian"]),
     ("텔아비브", ["텔아비브", "가자지구", "이스라엘", "tel aviv", "gaza", "israel"]),
     ("테헤란", ["테헤란", "이란", "tehran", "iran"]),
     ("사우디아라비아", ["사우디아라비아", "사우디", "리야드", "saudi arabia", "saudi", "riyadh"]),
     ("베이루트", ["베이루트", "레바논", "헤즈볼라", "beirut", "lebanon", "hezbollah"]),
     ("다마스쿠스", ["다마스쿠스", "시리아", "damascus", "syria"]),
     ("바그다드", ["바그다드", "이라크", "baghdad", "iraq"]),
-    ("카이로", ["카이로", "이집트", "cairo", "egypt"]),
+    ("카이로", ["카이로", "벵가지", "트리폴리", "리비아", "이집트", "cairo", "benghazi", "tripoli", "libya", "egypt"]),
     ("앙카라", ["앙카라", "이스탄불", "튀르키예", "터키", "ankara", "istanbul", "turkey", "turkiye"]),
-    ("바르샤바", ["바르샤바", "폴란드", "warsaw", "poland"]),
+    ("바르샤바", ["바르샤바", "핀란드만", "발트해", "헬싱키", "핀란드", "폴란드", "warsaw", "gulf of finland", "baltic sea", "helsinki", "finland", "poland"]),
     ("암스테르담", ["암스테르담", "헤이그", "네덜란드", "amsterdam", "hague", "netherlands", "dutch"]),
     ("로마", ["로마", "이탈리아", "rome", "italy"]),
     ("마드리드", ["마드리드", "스페인", "madrid", "spain"]),
@@ -690,9 +743,9 @@ _OVERSEAS_CRISIS_REGIONS: list[tuple[str, list[str]]] = [
     ),
     ("런던", ["런던", "영국", "london", "united kingdom", "britain", "uk"]),
     ("파리", ["파리", "프랑스", "paris", "france"]),
-    ("브뤼셀", ["브뤼셀", "벨기에", "나토", "brussels", "belgium", "nato"]),
+    ("브뤼셀", ["브뤼셀", "유럽연합 집행위", "유럽연합", "벨기에", "나토", "brussels", "eu commission", "european commission", "european union", "eu", "belgium", "nato"]),
     ("베를린", ["베를린", "독일", "berlin", "germany"]),
-    ("프랑크푸르트", ["프랑크푸르트", "유럽연합", "유럽", "frankfurt", "eu", "europe"]),
+    ("프랑크푸르트", ["프랑크푸르트", "유럽중앙은행", "유럽", "frankfurt", "ecb", "european central bank", "europe"]),
     ("제네바", ["제네바", "다보스", "스위스", "국제경제포럼", "geneva", "davos", "wef", "world economic forum"]),
     ("뉴델리", ["뉴델리", "인도", "new delhi", "india"]),
     ("캔버라", ["캔버라", "시드니", "호주", "canberra", "sydney", "australia"]),
@@ -709,8 +762,10 @@ _OVERSEAS_BROAD_COUNTRY_VARIANTS: frozenset[str] = frozenset(
     {
         "우크라이나",
         "ukraine",
+        "ukrainian",
         "러시아",
         "russia",
+        "russian",
         "러 드론",
         "러 미사일",
         "러군",
@@ -731,12 +786,16 @@ _OVERSEAS_BROAD_COUNTRY_VARIANTS: frozenset[str] = frozenset(
         "iraq",
         "이집트",
         "egypt",
+        "리비아",
+        "libya",
         "튀르키예",
         "터키",
         "turkey",
         "turkiye",
         "폴란드",
         "poland",
+        "핀란드",
+        "finland",
         "네덜란드",
         "netherlands",
         "dutch",
@@ -779,6 +838,50 @@ _OVERSEAS_BROAD_COUNTRY_VARIANTS: frozenset[str] = frozenset(
         "호주",
         "australia",
     }
+)
+
+# 7-B. 국내 핵심 공공·에너지·금융·통신·의료 기관 본사/거점 폴백 (지명 미기재 국내 사이버·화재·재난·감염병 기사 전용, P1-1)
+_DOMESTIC_INSTITUTION_FALLBACK_REGIONS: tuple[tuple[int, str, tuple[str, ...]], ...] = (
+    # Tier 0: 지방 소재 핵심 국가기반시설·에너지·공기업·IT 데이터센터
+    (0, "전남", ("한국전력공사", "한국전력", "한전kdn", "한전kps", "한전")),
+    (0, "경주", ("한국수력원자력", "한수원", "월성원전")),
+    (0, "성남", ("판교 데이터센터", "판교데이터센터", "네이버", "카카오")),
+    (0, "대전", ("한국철도공사", "코레일", "국방과학연구소", "카이스트", "한국원자력연구원", "국가정보자원관리원")),
+    (0, "청주", ("질병관리청",)),
+    (0, "세종", ("정부세종청사", "기획재정부", "산업통상자원부", "국토교통부", "보건복지부", "환경부")),
+    # Tier 1: 서울 소재 주요 금융·증권·통신·대학병원·규제기관 본사
+    (
+        1,
+        "서울",
+        (
+            "삼성증권",
+            "미래에셋증권",
+            "한국투자증권",
+            "nh투자증권",
+            "kb증권",
+            "키움증권",
+            "신한은행",
+            "국민은행",
+            "우리은행",
+            "하나은행",
+            "농협은행",
+            "기업은행",
+            "한국은행",
+            "금융감독원",
+            "금감원",
+            "금융위원회",
+            "개인정보보호위원회",
+            "개보위",
+            "한국인터넷진흥원",
+            "sk텔레콤",
+            "lg유플러스",
+            "정부서울청사",
+            "서울대병원",
+            "세브란스병원",
+            "삼성서울병원",
+            "서울아산병원",
+        ),
+    ),
 )
 
 
@@ -885,6 +988,37 @@ _EXCLUSION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "homonym_ganghwa_verb",
         re.compile(r"(?:억제력|태세|방위력|경계|보안|역량|기능|협력|국방력|제재|감시)\s*강화\w*"),
+    ),
+    (
+        "homonym_daejeon_compound",
+        re.compile(r"휴대전화\w*|대전(?:환|제|략|투|쟁|차|료|격)|(?:세계|1차|2차|제1차|제2차)\s*대전"),
+    ),
+    (
+        "homonym_haeju_verb",
+        re.compile(
+            r"[가-힣]+해주(?:고|며|면|기|시|길|는|니|던|라|세|소|자|지|네|요|다|ㅂ니다|었|였|겠|ㄴ|ㄹ|ㅁ)?"
+            r"|해주(?:고|며|면|기|시|길|는|니|던|라|세|소|자|지|네|요|다|었|였|겠|선|셔서|신|실|십|주)"
+        ),
+    ),
+    (
+        "homonym_gaeseong_noun",
+        re.compile(r"개성\s*(?:있|넘치|만점|있는|을\s*살|이\s*넘)"),
+    ),
+    (
+        "homonym_icheon_number",
+        re.compile(r"이천\s*(?:만|억|조|년|원|명|개|여|척|대|건)"),
+    ),
+    (
+        "homonym_yeonggwang_honor",
+        re.compile(r"영광(?:스럽|스러|스러운|을\s*안|을\s*차지|이다|입니다)|가문의\s*영광"),
+    ),
+    (
+        "homonym_gyeongju_effort",
+        re.compile(r"(?:노력|심혈|총력|전력)을\s*경주"),
+    ),
+    (
+        "homonym_jinju_pearl_harbor",
+        re.compile(r"진주만"),
     ),
 )
 
@@ -1104,12 +1238,15 @@ def clean_and_normalize_text(raw_text: str | None) -> str:
     # 1. Strip script and style blocks completely
     text = _SCRIPT_STYLE_RE.sub(" ", raw_text)
 
-    # 2. Strip HTML comments and remaining tags
+    # 2. Strip HTML comments, HWP document JSON dumps, and remaining tags
     text = _HTML_COMMENT_RE.sub(" ", text)
+    text = _HWP_DOC_DUMP_RE.sub(" ", text)
     text = _HTML_TAG_RE.sub(" ", text)
 
     # 3. Unescape HTML entities
     text = html.unescape(text)
+    text = _HWP_DOC_DUMP_RE.sub(" ", text)
+    text = _INLINE_ALLCAPS_PROMO_RE.sub(" ", text)
 
     # 4. Unicode NFC normalization
     text = unicodedata.normalize("NFC", text)
@@ -1165,6 +1302,10 @@ _HISTORICAL_PHRASES_KO: tuple[str, ...] = (
     "참전용사",
     "참전 용사",
     "추모식",
+    "추모제",
+    "추도식",
+    "위령제",
+    "합동분향소",
     "현충일",
 )
 
@@ -1236,6 +1377,59 @@ _LIVE_TITLE_BREAK_GUARD_RE = re.compile(
     re.IGNORECASE,
 )
 
+_LIVE_ACTIVE_DISASTER_TITLE_GUARD_RE = re.compile(
+    r"(?:"
+    r"(?:화재|산불)\s*대응\s*[123]단계"
+    r"|대응\s*[123]단계\s*(?:발령|격상)"
+    r"|진화\s*(?:작업|중\b)"
+    r"|불길\s*(?:번져|확산|치솟)"
+    r"|긴급\s*대피|주민\s*대피"
+    r"|(?:2차|추가)\s*폭발"
+    r"|지진\s*발생"
+    r"|(?:태풍|호우|대설|폭염|한파|강풍|산사태|지진해일|쓰나미)\s*경보"
+    r")",
+    re.IGNORECASE,
+)
+
+_POST_INCIDENT_LEGAL_TITLE_KO_RE = re.compile(
+    r"(?:"
+    r"(?:^|[^가-힣])(?:불구속|구속|무더기|일괄|추가|약식|집단)?\s*기소(?:\s|했|하|되|된|돼|로|까지|에|…|\.|,|·|\"|'|$)"
+    r"|재판(?:에\s*넘겨|행)|첫\s*공판|결심\s*공판|선고\s*공판|항소심|상고심|파기환송|대법원\s*확정"
+    r"|(?:징역\s*\d+|금고\s*\d+|벌금\s*\d+|실형|집행유예|무죄|유죄)[^\n]{0,16}(?:선고|확정|구형|판결)"
+    r"|검찰[^\n]{0,16}(?:징역|벌금|금고|법정\s*최고형)[^\n]{0,8}구형"
+    r"|구속영장\s*(?:청구|신청|발부|기각|심사)|영장\s*실질심사"
+    r"|(?:검찰|불구속|구속)\s*송치|혐의로\s*(?:입건|송치|기소|구속)"
+    r"|(?:숨지게\s*한|살해한|폭행한|사기\s*친|도주한|체포된)\s*(?:\d+\s*대|[가-힣]+)\s*구속(?:\s|$)"
+    r"|(?:합동\s*감식|현장\s*감식)\s*(?:착수|실시|완료|결과)"
+    r"|(?:수사|사고\s*조사)\s*결과\s*(?:발표|브리핑)"
+    r"|원인\s*규명\s*청문회|국정조사|(?:손해배상|몰수|추징|환수|구상권)\s*(?:소송|청구|판결)"
+    r")"
+)
+
+_POST_INCIDENT_LEGAL_LEAD_KO_RE = re.compile(
+    r"(?:"
+    r"재판에\s*넘겨|불구속\s*기소|구속\s*기소|기소됐다|기소했다"
+    r"|(?:징역|금고|실형|집행유예)\s*(?:\d+\s*년|\d+\s*개월)?[^\n]{0,12}(?:을|를)?\s*선고(?:받|했)"
+    r"|구속영장을\s*(?:청구|신청|발부)|검찰에\s*(?:구속\s*|불구속\s*)?송치"
+    r"|(?:합동\s*감식|수사\s*결과)\s*(?:를|을)?\s*(?:발표|진행|마쳤)"
+    r"|(?:일당은|피의자는|범인은)\s*(?:지난달|지난해|작년|최근)\s*(?:이렇게\s*)?(?:붙잡혔다|검거됐다|체포됐다)"
+    r")"
+)
+
+_POST_INCIDENT_LEGAL_EN_RE = re.compile(
+    r"\b(?:"
+    r"indicted|indictment|arraigned|sentenced\s+to|stands?\s+trial|on\s+trial"
+    r"|pleads?\s+(?:guilty|not\s+guilty)|convicted\s+of|acquitted\s+of"
+    r"|lawsuit\s+over|sued\s+over|investigation\s+findings|probe\s+concludes"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_POST_INCIDENT_MEMORIAL_ANNIVERSARY_KO_RE = re.compile(
+    r"(?:^|[^가-힣\d])(?:\d+|첫)\s*주기(?:\s|추모|맞아|행|$)"
+    r"|(?:지난|작년|올해|지난해)\s*\d*월[^\n]{0,20}(?:발생한|일어난|터진)[^\n]{0,36}(?:참사|화재|폭발|붕괴|사고)[^\n]{0,36}(?:기소|재판|선고|수사|감식|조사|유족|보상|추모|대책)"
+)
+
 _TITLE_ACTIVE_CRISIS_RE = re.compile(
     r"(?:미사일|발사체|탄도|순항|방사포|포격|교전|공습|경계경보|대피령|핵실험|정찰위성|오물풍선|쓰레기풍선|침범|경고사격|드론|무인기|화생방|잠수함|사이버|해킹|전염병)"
     r"|\b(?:missile|artillery|shelling|air\s*raid|evacuation|nuclear\s*test|fpcon|drone|border\s*clash|live\s*fire|ballistic|icbm|slbm|cyber|hacking)\b",
@@ -1269,14 +1463,174 @@ _LIFESTYLE_KEYWORDS_KO: tuple[str, ...] = (
     "온실농장",
     "양식장",
     "휴양",
+    "맥컬리 컬킨",
+    "할리우드",
+    "나 홀로 집에",
+    "박스오피스",
+    "음원 차트",
+    "빌보드",
+    "팬미팅",
+    "레드카펫",
+    "화보",
+    "프로야구",
+    "프로축구",
+    "프로농구",
+    "프로배구",
+    "프리미어리그",
+    "챔피언스리그",
+    "견본주택",
+    "모델하우스",
+    "아파트 분양",
+    "청약 경쟁률",
 )
 
 _LIFESTYLE_EN_RE = re.compile(
-    r"\b(?:skiing|ski\s+resort|ski|holiday\s+meal|comedian|weightlifting|gold\s+medal|olympic|theme\s+park|water\s+park|fashion|wedding)\b",
+    r"\b(?:skiing|ski\s+resort|ski|holiday\s+meal|comedian|weightlifting|gold\s+medal|olympic|theme\s+park|water\s+park|fashion|wedding|macaulay\s+culkin|hollywood|box\s+office|red\s+carpet|billboard)\b",
     re.IGNORECASE,
 )
 
+# 정치·스포츠·연예·유통·일상 비유적 표현 마스킹 정규식 (T18 Step 1)
+_FIGURATIVE_CRISIS_METAPHOR_RE = re.compile(
+    r"(?:"
+    r"(?:저가|할인|물량|중국산|알리|테무|쉬인|c커머스|이커머스|유통가|쇼핑|초저가|보따리|한파|폭염|황사|미세먼지|꽃가루|모기|러브버그|해충|벌레)\s*공습"
+    r"|공습(?:에\s*나선\s*(?:중국|유통|이커머스)|하는\s*(?:중국산|알리|테무))"
+    r"|미사일\s*(?:슈팅|슛|타구|강속구|서브|패스|홈런)"
+    r"|로켓\s*(?:배송|출발|성장|펀치)"
+    r"|(?:인기|웃음|시청률|감성|매력|케미|반응|분노|눈물|환호|관심)\s*폭발"
+    r"|(?:핵폭탄급|폭탄)\s*(?:발언|선언|세일|할인|폭탄주|선물)"
+    r"|(?:세금|요금|난방비|전기료|건보료|관세|과징금|정치권|여야)\s*(?:폭탄|포격)"
+    r"|(?:물가|집값|전셋값|밥상\s*물가|장바구니\s*물가|사과값|채소값)\s*(?:폭등|급등)"
+    r"|(?:조세|세금)\s*피난처|\btax\s+shelter\b|\banimal\s+shelter\b|\bhomeless\s+shelter\b|(?:무더위|한파)\s*쉼터"
+    r"|(?:잠수함\s*투수|언더핸드\s*잠수함|관광\s*잠수함|잠수함\s*특허)"
+    r"|(?:[0-9일이삼사오육칠팔구십~∼\-/·,\s]+|몇|매|이|내|다음|지난|금|명|작|금년|내년|올해|작년|초|중|말)\s*월\s*경"
+    r"|월경(?:통|주기|불순|전\s*증후군|컵|용품|빈곤|휴가)"
+    r"|(?:시장|점유율|자본|빗물|수분|누수)\s*침투"
+    r"|(?:라이프\s*해킹|뇌\s*해킹)"
+    r"|(?:순찰차|구급차|소방차|싸이카|경찰\s*오토바이)\s*사이렌"
+    r"|\b(?:"
+    r"nuclear\s+option"
+    r"|nuclear\s+family"
+    r"|nuclear\s+medicine"
+    r"|nuclear\s+arms\s+(?:reductions?|control|negotiations?)"
+    r"|nuclear\s+harm\s+reduction"
+    r"|reducing\s+nuclear\s+proliferation"
+    r"|nuclear\s+(?:non-?)?proliferation"
+    r"|nuclear-(?:weapon\s+states?|armed\s+(?:nations?|states?|countr(?:y|ies)))"
+    r"|rival\s+nuclear\s+powers?"
+    r"|(?:reduction\s+of|surrender\s+their|obtaining|cannot\s+have\s+a|have\s+the|dismantle\s+(?:its|north\s+korea['’]s))\s+nuclear\s+weapons?"
+    r"|a\s+nuclear\s+war\s+cannot\s+be\s+won"
+    r"|(?:ballistic|cruise)\s+missile\s+programs?"
+    r"|air\s+defense\s+artillery\s+(?:regiment|brigade|battalion|command|battery)"
+    r"|(?:air\s+and\s+)?missile\s+defense\s+(?:battle\s+command\s+system|system|systems|agency|command|element)"
+    r")\b"
+    r")",
+    re.IGNORECASE,
+)
+
+# 정치·군사기밀·입시·연예 유출 제외 정규식 (사이버 침해/개인정보 유출과 구분, T18 Step 1)
+_NON_CYBER_LEAK_EXCLUSION_RE = re.compile(
+    r"(?:"
+    r"(?:군사\s*기밀|군사기밀|국가\s*기밀|국가기밀|외교\s*기밀|기밀|영업\s*비밀|영업비밀|핵심\s*기술|산업\s*기술"
+    r"|공천\s*문건|당원\s*명부|문건|명단|녹취록?|내부\s*문건|수사\s*기밀|수사\s*정보|압수수색\s*정보"
+    r"|출제\s*문제|시험\s*문제|시험문제|시험지|답안지|모의고사|수능\s*문제|내신\s*문제"
+    r"|스포일러|대본|신곡|음원|화보)\s*(?:유출|누출)"
+    r")",
+    re.IGNORECASE,
+)
+
+_CYBER_TECHNICAL_BREACH_CUE_RE = re.compile(
+    r"(?:"
+    r"해킹|해커|사이버|랜섬웨어|악성코드|디도스|ddos|전산망|전산\s*마비|시스템\s*마비|서버|내부망|네트워크"
+    r"|계정\s*탈취|암호화폐\s*탈취|가상자산\s*탈취|개인정보|개보위|개인정보보호위|고객\s*정보|고객정보|회원\s*정보|회원정보"
+    r"|침해\s*사고|침해사고|보안\s*사고|보안사고|제로데이|다크웹|라자루스|김수키|안다리엘|kisa|인터넷진흥원"
+    r"|\b(?:cyber|cyberattack|hack|hacked|hacker|ransomware|malware|data\s+breach|zero-day|lazarus|kimsuky|andariel|phishing|credential\s+theft)\b"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def strip_figurative_crisis_metaphors(text: str | None) -> str:
+    """Mask figurative political/sports/entertainment/shopping crisis metaphors so they do not trigger security rules."""
+    if not text:
+        return ""
+    return _FIGURATIVE_CRISIS_METAPHOR_RE.sub(" ", text)
+
 _SENTENCE_SPLIT_RE = re.compile(r"[.\n!?。]+")
+_NON_EVENT_BACKGROUND_SENTENCE_RE = re.compile(
+    r"(?:"
+    r"(?:올여름|지난여름|지난해|작년|지난달|과거|당시|예년|\d+\s*년\s*전|\d+\s*개월\s*전)[^.\n]{0,120}(?:사례|지원한|붙잡혔다|검거됐다|적발됐다|공유했다|일당은)"
+    r"|(?:직무\s*교육|역량\s*강화\s*교육|교육\s*과정\s*운영|특별성과\s*포상|포상금을?\s*수여|체납자\s*명단|대책회의를?\s*개최|대응태세를?\s*(?:최종\s*|면밀히\s*)?점검|부정행위를?\s*예방|\(TEST\s+ALERT\))"
+    r"|(?:주민대피\s*지원|주민대피지원단)[^.\n]{0,80}(?:조직이다|확대)"
+    r")",
+    re.IGNORECASE,
+)
+
+_SENTENCE_EVAC_PREDICATE_RE = re.compile(
+    r"(?:"
+    r"대피령|긴급\s*대피|주민\s*대피|대피\s*(?:명령|발령|지시|안내|방송|권고|중|소로)|대피하라고|대피할\s*것을|대피가\s*진행|대피시켰|대피했|방공호"
+    r"|공습|미사일|포격|화재|산불|지진|쓰나미|홍수|태풍|폭발|유출"
+    r"|\b(?:evacuation\s+order|ordered\s+to\s+evacuate|mandatory\s+evacuation|evacuated|evacuating|shelter\s+in\s+place|took\s+shelter|air\s+raid|missile|fire|earthquake|flood|chemical|training|drill|readiness)\b"
+    r")",
+    re.IGNORECASE,
+)
+
+_SENTENCE_DRONE_SUB_MIL_PREDICATE_RE = re.compile(
+    r"(?:"
+    r"침범|침투|피격|공격|타격|격추|포착|출몰|도발|발견|추락|폭발|교전|탐지|비행|살포|위협|사격|요격|공습|전투|군함|초계함|유조선|화물선|선박|기지|영공|군사|북한|북\b|러시아|러\b|우크라|이란|후티|해군|공군|합참|핵잠|핵추진|잠수정|투입"
+    r"|\b(?:strike|strikes|struck|attack|attacks|attacked|hit|hits|shot\s+down|intercepted|incursion|launched|sank|targeted|warship|ship|vessel|vessels|military|airspace|naval|combat|weapon|armed|threat|kill|killed|deadly|destroy|destroyed|deployment|crucible|border|marines|army|navy|air\s+force)\b"
+    r")",
+    re.IGNORECASE,
+)
+
+_SENTENCE_BORDER_CROSSING_CUE_RE = re.compile(
+    r"(?:북한|북한군|어선|중국\s*어선|경비정|순시선|귀순|탈북|군사분계선|mdl|nll|북방한계선|국경|침범|무단|불법|도발|영공|영해)",
+    re.IGNORECASE,
+)
+
+
+def _filter_active_crisis_sentences(sanitized_text: str) -> tuple[str, list[str], str]:
+    """Split text into (title_line, active_sentences, filtered_active_text) discarding background/admin body sentences."""
+    first_line, _, rest_body = sanitized_text.partition("\n")
+    title_line = first_line.strip()
+    raw_body_sents = [s.strip() for s in _SENTENCE_SPLIT_RE.split(rest_body) if s.strip()]
+    active_body_sents = [
+        s for s in raw_body_sents if _NON_EVENT_BACKGROUND_SENTENCE_RE.search(s) is None
+    ]
+    all_active_sents = ([title_line] if title_line else []) + active_body_sents
+    filtered_text = "\n".join(all_active_sents) if all_active_sents else sanitized_text
+    return title_line, all_active_sents, filtered_text
+
+
+def _sentence_supports_polysemous_keyword(
+    kw: str,
+    category: str,
+    title_line: str,
+    active_sentences: list[str],
+) -> bool:
+    """Verify intra-sentence [keyword + crisis predicate] co-occurrence for polysemous words."""
+    kw_lower = kw.lower()
+
+    def _in_sent(s: str) -> bool:
+        if kw.isascii():
+            return re.search(rf"\b{re.escape(kw_lower)}\b", s.lower()) is not None
+        return kw in s or kw_lower in s.lower()
+
+    matching_sents = [s for s in active_sentences if _in_sent(s)]
+    if not matching_sents:
+        return False
+
+    if category == "evacuation" and kw in ("대피", "피난", "evacuation", "shelter"):
+        if title_line and _in_sent(title_line):
+            return True
+        return any(_SENTENCE_EVAC_PREDICATE_RE.search(s) is not None for s in matching_sents)
+
+    if category == "border_clash" and kw in ("드론", "무인기", "잠수함", "drone"):
+        return any(_SENTENCE_DRONE_SUB_MIL_PREDICATE_RE.search(s) is not None for s in matching_sents)
+
+    if category == "border_clash" and kw in ("월경", "월선"):
+        return any(_SENTENCE_BORDER_CROSSING_CUE_RE.search(s) is not None for s in matching_sents)
+
+    return True
 _TARGET_DIRECTION_RE = re.compile(
     r"(?:방향|향해|상으로|쪽으로|\btoward\b|\btowards\b|\btargeting\b)",
     re.IGNORECASE,
@@ -1340,6 +1694,19 @@ _REACTION_TITLE_PATTERNS: tuple[str, ...] = (
     "denounce",
     "criticize",
     "slam",
+    "warns putin could",
+    "could strike before",
+    "sparks 'serious concern'",
+    "sparks serious concern",
+)
+
+_HEADLINE_CLEARANCE_OR_DISPLAY_OTHER_RE = re.compile(
+    r"(?:"
+    r"재난문자\s*오류|경보\s*오류|오경보|오발령|사이렌\s*오작동"
+    r"|(?:주의보|경보|특보|대피령)\s*(?:전면\s*|모두\s*)?해제(?!\s*(?:됐지만|되었으나|됐으나|전까지|이전까지|여부|미정|보류))"
+    r"|미사일\s*발사대['’”\"]?\s*(?:과시|공개)"
+    r")",
+    re.IGNORECASE,
 )
 
 _REACTION_FOREIGN_COMMENTARY_RE = re.compile(
@@ -1420,6 +1787,9 @@ def classify_report_kind(title: str | None, body: str | None = None) -> ReportKi
     clean_title = (title or "").strip()
     lower_title = clean_title.lower()
 
+    if clean_title and _HEADLINE_CLEARANCE_OR_DISPLAY_OTHER_RE.search(clean_title) is not None:
+        return "other"
+
     clauses = [c.strip() for c in _TITLE_CLAUSE_SPLIT_RE.split(clean_title) if c.strip()]
     main_clause = clauses[0] if clauses else clean_title
     lower_main_clause = main_clause.lower()
@@ -1485,7 +1855,7 @@ def is_historical_or_memorial_article(
     title: str | None,
     body: str | None = None,
 ) -> bool:
-    """Return True if the article reports historical casualties, remains ID, or memorial/veteran retrospection."""
+    """Return True if the article reports historical casualties, memorials, or post-incident legal/investigative follow-ups."""
     clean_title = (title or "").strip()
     clean_body = (body or "").strip()
     if not clean_title and not clean_body:
@@ -1503,7 +1873,9 @@ def is_historical_or_memorial_article(
             is not None
         )
     )
-    if not title_has_hist_marker and _LIVE_TITLE_BREAK_GUARD_RE.search(clean_title):
+    if (
+        not title_has_hist_marker and _LIVE_TITLE_BREAK_GUARD_RE.search(clean_title)
+    ) or _LIVE_ACTIVE_DISASTER_TITLE_GUARD_RE.search(clean_title):
         return False
 
     combined = f"{clean_title}\n{clean_body}".strip() if clean_body else clean_title
@@ -1516,14 +1888,41 @@ def is_historical_or_memorial_article(
         return True
     if _HISTORICAL_WAR_REMAINS_RE.search(combined):
         return True
+
+    if clean_title and (
+        _POST_INCIDENT_LEGAL_TITLE_KO_RE.search(clean_title)
+        or _POST_INCIDENT_LEGAL_EN_RE.search(clean_title)
+        or _POST_INCIDENT_MEMORIAL_ANNIVERSARY_KO_RE.search(clean_title)
+    ):
+        return True
+
+    lead = clean_body[:240]
+    if lead and (
+        _POST_INCIDENT_LEGAL_LEAD_KO_RE.search(lead)
+        or _POST_INCIDENT_LEGAL_EN_RE.search(lead)
+        or _POST_INCIDENT_MEMORIAL_ANNIVERSARY_KO_RE.search(lead)
+    ):
+        return True
+
     return False
 
 
 _ENTERTAINMENT_HUMAN_INTEREST_CONTEXT_RE = re.compile(
-    r"(?:배우|가수|아이돌|개그맨|탤런트|방송인|영화배우|넷플릭스|드라마|시리즈|예능|촬영\s*(?:간|중|후|을\s*마치고)|촬영장)"
+    r"(?:배우|가수|아이돌|걸그룹|보이그룹|개그맨|탤런트|방송인|영화배우|할리우드|맥컬리\s*컬킨|넷플릭스|드라마|시리즈|예능|영화|뮤지컬|촬영\s*(?:간|중|후|을\s*마치고)|촬영장)"
 )
 _HEROIC_ANECDOTE_OR_MEDIA_RE = re.compile(
-    r"(?:막았다|막아낸|진화한|진화했|몸\s*던져|투혼|선행|미담|시청률|흥행|개봉|첫\s*방|예고편|제작발표회)"
+    r"(?:막았다|막아낸|진화한|진화했|몸\s*던져|투혼|선행|미담|시청률|흥행|개봉|첫\s*방|예고편|제작발표회|근황|화보|열애|결별|컴백|빌보드|박스오피스)"
+)
+_CIVIC_HUMAN_INTEREST_ANECDOTE_RE = re.compile(
+    r"(?:(?:수험생|수능|시험장|삼수생|재수생|수험표|입실\s*시간|지각\s*위기).{0,140}(?:경찰|순찰차|지구대|파출소|싸이카|119|구급차|은인|손편지|선행|감사의\s*뜻|감사|호송|수송|에스코트|태우고|사이렌))"
+    r"|(?:(?:경찰관?|지구대|파출소|순찰차|싸이카).{0,120}(?:수험생|수능|시험장|삼수생|재수생|손편지|은인|감사\s*편지|감사의\s*뜻|미담|선행|호송|에스코트|길\s*터주기))"
+    r"|(?:(?:순찰차|구급차|소방차|싸이카|경찰\s*오토바이).{0,60}사이렌.{0,80}(?:호송|이송|수송|수험생|삼수생|재수생|응급|임산부|출산|미담|선행))"
+)
+_SPORTS_OR_GOSSIP_CONTEXT_RE = re.compile(
+    r"(?:프로야구|프로축구|프로농구|프로배구|kbo|k리그|프리미어리그|챔피언스리그|월드컵|평가전|결승골|멀티골|해트트릭|미사일\s*슈팅|대포알\s*슈팅|홈런|완봉승|잠수함\s*투수"
+    r"|공천\s*문건\s*유출|당원\s*명부\s*유출|답안지\s*유출|시험문제\s*유출|시험지\s*유출|모의고사\s*유출|스포일러\s*유출|대본\s*유출|신곡\s*유출"
+    r"|핵폭탄급\s*발언|폭탄\s*발언|인기\s*폭발|시청률\s*폭발|웃음\s*폭발|매력\s*폭발|케미\s*폭발|저가\s*공습|할인\s*공습|물량\s*공습|중국산\s*공습|로켓\s*배송)",
+    re.IGNORECASE,
 )
 
 
@@ -1536,18 +1935,40 @@ def is_non_security_lifestyle_article(
     if not clean_title:
         return False
     combined = " ".join(part for part in (clean_title, (body or "").strip()[:500]) if part)
+    sanitized_title = strip_figurative_crisis_metaphors(clean_title)
+    sanitized_combined = strip_figurative_crisis_metaphors(combined)
+
     if (
-        _TITLE_ACTIVE_CRISIS_RE.search(clean_title) is None
-        and _AREA_WIDE_DISASTER_CRISIS_OVERRIDE_RE.search(combined) is None
-        and _ENTERTAINMENT_HUMAN_INTEREST_CONTEXT_RE.search(combined) is not None
-        and _HEROIC_ANECDOTE_OR_MEDIA_RE.search(combined) is not None
+        _CIVIC_HUMAN_INTEREST_ANECDOTE_RE.search(combined) is not None
+        and _AREA_WIDE_DISASTER_CRISIS_OVERRIDE_RE.search(sanitized_combined) is None
     ):
         return True
-    if _TITLE_ACTIVE_CRISIS_RE.search(clean_title) is not None:
+
+    if (
+        _TITLE_ACTIVE_CRISIS_RE.search(sanitized_title) is None
+        and _AREA_WIDE_DISASTER_CRISIS_OVERRIDE_RE.search(sanitized_combined) is None
+        and (
+            (
+                _ENTERTAINMENT_HUMAN_INTEREST_CONTEXT_RE.search(combined) is not None
+                and _HEROIC_ANECDOTE_OR_MEDIA_RE.search(combined) is not None
+            )
+            or _SPORTS_OR_GOSSIP_CONTEXT_RE.search(combined) is not None
+        )
+    ):
+        return True
+    if _TITLE_ACTIVE_CRISIS_RE.search(sanitized_title) is not None:
         return False
     if any(kw in clean_title for kw in _LIFESTYLE_KEYWORDS_KO):
         return True
     if _LIFESTYLE_EN_RE.search(clean_title) is not None:
+        return True
+    if (
+        _AREA_WIDE_DISASTER_CRISIS_OVERRIDE_RE.search(sanitized_combined) is None
+        and (
+            any(kw in combined for kw in ("맥컬리 컬킨", "할리우드", "나 홀로 집에", "박스오피스", "빌보드"))
+            or _LIFESTYLE_EN_RE.search(combined) is not None
+        )
+    ):
         return True
     return False
 
@@ -1569,8 +1990,18 @@ _INDIVIDUAL_ACCIDENT_RE = re.compile(
 _ROUTINE_INSPECTION_OR_ADMIN_RE = re.compile(
     r"(?:"
     r"안전점검|안전\s*점검|실태\s*점검|"
-    r"재난특교세|특교세|업무협약|기념행사|성과공유회|공청회|참여기관\s*공모"
-    r")"
+    r"재난특교세|특교세|업무협약|기념행사|성과공유회|공청회|참여기관\s*공모|"
+    r"체납자\s*명단\s*공개|고액[·‧\s]*상습\s*체납|지방세입\s*체납|지방행정제재[·‧\s]*부과금|"
+    r"특별성과\s*포상|포상금\s*(?:을\s*)?수여|정부\s*포상|표창\s*수여|"
+    r"역량\s*강화\s*교육|직무\s*교육\s*(?:을\s*)?실시|지역자율방재단.{0,30}교육|"
+    r"관계기관\s*대책회의|대응체계\s*(?:총력\s*)?가동|대응태세\s*(?:최종\s*|면밀히\s*)?점검|"
+    r"수능시험일\s*위급재난문자|부정행위를?\s*예방[·‧\s]*적발하기\s*위해.{0,30}위급재난문자|\(TEST\s+ALERT\)|"
+    r"재해보험.{0,20}대비하세요|안전사용\s*하세요|중앙지방정책협의회|우수사례\s*설명회|발전\s*포럼\s*개최|"
+    r"법원.{0,25}폭력\s*사태.{0,15}재발\s*방지\s*훈련|"
+    r"\bmakes\s+army\s+history\s+with\s+first\b[^\n]{0,80}\bcertification\b|"
+    r"\b(?:un\s+public\s+service\s+day|world\s+humanitarian\s+day|statue\s+commemorates|listings\s+of\s+who[’']?s\s+response)\b"
+    r")",
+    re.IGNORECASE,
 )
 
 
@@ -1592,9 +2023,16 @@ def is_routine_inspection_or_admin(
     body: str | None = None,
 ) -> bool:
     """Return True for routine administrative safety inspections or public briefings (INFO tier)."""
-    combined = " ".join(part for part in ((title or "").strip(), (body or "").strip()[:300]) if part)
+    clean_title = (title or "").strip()
+    combined = " ".join(part for part in (clean_title, (body or "").strip()[:300]) if part)
     if not combined:
         return False
+    if (
+        clean_title
+        and _ROUTINE_INSPECTION_OR_ADMIN_RE.search(clean_title) is not None
+        and _AREA_WIDE_DISASTER_CRISIS_OVERRIDE_RE.search(clean_title) is None
+    ):
+        return True
     if _AREA_WIDE_DISASTER_CRISIS_OVERRIDE_RE.search(combined) is not None:
         return False
     return _ROUTINE_INSPECTION_OR_ADMIN_RE.search(combined) is not None
@@ -1606,6 +2044,62 @@ def is_individual_accident_or_routine_inspection(
 ) -> bool:
     """Return True for individual workplace accidents, routine patient transfers, or administrative inspections."""
     return is_individual_accident(title, body) or is_routine_inspection_or_admin(title, body)
+
+
+_ALLOWED_KOREAN_REGION_LEFT_PREFIXES: frozenset[str] = frozenset(
+    {
+        "서울",
+        "부산",
+        "대구",
+        "인천",
+        "광주",
+        "대전",
+        "울산",
+        "세종",
+        "경기",
+        "강원",
+        "충북",
+        "충남",
+        "전북",
+        "전남",
+        "경북",
+        "경남",
+        "제주",
+        "평남",
+        "평북",
+        "함남",
+        "함북",
+        "황남",
+        "황북",
+        "북한",
+        "남한",
+        "동북",
+        "서남",
+    }
+)
+
+_REJECTED_KOREAN_2CHAR_REGION_RIGHT_SUFFIX_RE = re.compile(
+    r"^(?:"
+    r"환|제|략|투|쟁|차|료|격|"  # 대전환, 대전제, 대전략, 대전차 등
+    r"고|며|면|기|시(?:죠|길|고|며|면|어|었|다|ㅂ니다)|길|는|니|던|라|세|소|자|지|네|요|다|었|였|겠|선|셔서|신|실|십|주|"  # ~해주고, ~전해주시죠 등
+    r"스럽|스러|스러운|"  # 영광스러운
+    r"능|방가|"  # 고성능, 고성방가
+    r"대학교|대\s*백병원"  # 인제대학교
+    r")"
+)
+
+
+def _is_valid_korean_region_span(segment: str, st: int, en: int, variant: str) -> bool:
+    """Enforce Korean morphological word boundaries around a Hangul region alias match."""
+    if st > 0 and "\uac00" <= segment[st - 1] <= "\ud7a3":
+        left_two = segment[max(0, st - 2) : st]
+        if left_two not in _ALLOWED_KOREAN_REGION_LEFT_PREFIXES:
+            return False
+    if len(variant) == 2 and en < len(segment) and "\uac00" <= segment[en] <= "\ud7a3":
+        right_tail = segment[en : min(len(segment), en + 5)]
+        if _REJECTED_KOREAN_2CHAR_REGION_RIGHT_SUFFIX_RE.match(right_tail) is not None:
+            return False
+    return True
 
 
 def _find_region_alias_spans(
@@ -1635,7 +2129,10 @@ def _find_region_alias_spans(
                     break
                 st, en = found, found + len(variant)
                 idx = st + 1
-                if not any(ex_st <= st and en <= ex_en for ex_st, ex_en in excluded_spans):
+                if (
+                    _is_valid_korean_region_span(segment, st, en, variant)
+                    and not any(ex_st <= st and en <= ex_en for ex_st, ex_en in excluded_spans)
+                ):
                     spans.append((st, en))
     return spans
 
@@ -1644,13 +2141,13 @@ def _is_alias_background_framed(sentence: str, st: int, en: int) -> bool:
     prefix = sentence[max(0, st - 32) : st]
     suffix = sentence[en : min(len(sentence), en + 32)]
     if re.search(
-        r"(?:^\s*|[\s,])(?:에서\s*(?:열린|개최된|진행된)|[에서]?\s*(?:세미나|토론회|포럼|회담|기자회견|브리핑|방문|관광|전시|기념식))",
+        r"(?:^\s*|[\s,])(?:에서\s*(?:열린|개최된|진행된)|[에서]?\s*(?:세미나|토론회|포럼|회담|기자회견|브리핑|방문|관광|전시|기념식|직무교육|인재개발원)|경찰청\s*사이버프로파일링팀)",
         suffix,
         re.IGNORECASE,
     ):
         return True
     if re.search(
-        r"(?:앞서|과거|지난해|지난달|작년|당시)\s*(?:\S+\s+){0,2}$",
+        r"(?:앞서|과거|지난해|지난달|작년|올여름|지난여름|당시)\s*(?:\S+\s+){0,3}$",
         prefix,
         re.IGNORECASE,
     ):
@@ -2158,53 +2655,118 @@ class RecordNormalizer(BaseNormalizer):
 
     @staticmethod
     def _classify_incident_and_keywords(text: str) -> tuple[str, list[str]]:
-        """Classify incident type and extract crisis keywords via deterministic matching (B-2).
+        """Classify incident type and extract crisis keywords via deterministic matching (B-2, T18).
 
         Enforces context-aware exclusions:
+        - Strips figurative political/sports/entertainment/commerce crisis metaphors first.
         - '발사' / '발사체' / 'rocket': only matched when paired with missile/artillery stems
           or DPRK subject context, and excluded for civilian/ROK space launches ('누리호', '위성 발사', '우주발사체').
         - DPRK reconnaissance satellite launches ('정찰위성 발사' etc.) classify as 'satellite_launch'.
         - '대피': excluded in civilian fire/earthquake/typhoon contexts unless military crisis context co-occurs.
         - '드론' / 'drone': excluded in drone show/delivery/filming contexts.
         - 'nuclear' / '방사능': excluded in civilian nuclear power plant ('원전', 'nuclear plant', 'fukushima') contexts.
+        - '정보 유출' / '데이터 유출': excluded for non-cyber political/secret/exam/spoiler leaks unless technical cyber cues exist.
+        - '침투' in border_clash: excluded when context is cyber/network intrusion rather than physical border infiltration.
         """
-        lower_text = text.lower()
+        raw_sanitized_text = strip_figurative_crisis_metaphors(text)
+        title_line, active_sentences, sanitized_text = _filter_active_crisis_sentences(raw_sanitized_text)
+        lower_text = sanitized_text.lower()
         matched_keywords: list[str] = []
         primary_incident_type = "general_alert"
 
-        has_missile_weapon = any(stem in text or stem in lower_text for stem in _MISSILE_WEAPON_STEMS)
-        has_dprk_subject = any(sub in text or sub in lower_text for sub in _DPRK_LAUNCH_SUBJECT_STEMS)
+        has_missile_weapon = any(stem in sanitized_text or stem in lower_text for stem in _MISSILE_WEAPON_STEMS)
+        has_dprk_subject = any(sub in sanitized_text or sub in lower_text for sub in _DPRK_LAUNCH_SUBJECT_STEMS)
         has_recon_satellite = any(
-            sat in text or sat in lower_text
+            sat in sanitized_text or sat in lower_text
             for sat in ("정찰위성", "군사정찰위성", "천리마-1", "만리경-1", "reconnaissance satellite", "spy satellite")
         )
         has_civilian_launch = (
-            any(ex in text or ex in lower_text for ex in CIVILIAN_LAUNCH_EXCLUSION_KEYWORDS)
+            any(ex in sanitized_text or ex in lower_text for ex in CIVILIAN_LAUNCH_EXCLUSION_KEYWORDS)
             or (
-                ("위성 발사" in text or "우주발사체" in text or "satellite launch" in lower_text)
+                ("위성 발사" in sanitized_text or "우주발사체" in sanitized_text or "satellite launch" in lower_text)
                 and not has_recon_satellite
                 and not has_dprk_subject
             )
         )
-        has_civilian_disaster = any(ex in text or ex in lower_text for ex in CIVILIAN_EVACUATION_EXCLUSION_KEYWORDS)
+        has_civilian_disaster = any(ex in sanitized_text or ex in lower_text for ex in CIVILIAN_EVACUATION_EXCLUSION_KEYWORDS)
         has_military_evac_context = any(
-            m in text or m in lower_text
-            for m in ("공습", "미사일", "포격", "도발", "경보", "방공호", "민방위", "적 ", "북한", "air raid", "missile", "shelling", "noncombatant")
+            m in sanitized_text or m in lower_text
+            for m in ("공습", "공습경보", "경계경보", "미사일", "포격", "도발", "방공호", "민방위", "적 ", "북한", "air raid", "missile", "shelling", "noncombatant")
         )
-        has_civilian_drone = any(ex in text or ex in lower_text for ex in CIVILIAN_DRONE_EXCLUSION_KEYWORDS)
-        has_civilian_nuclear = any(ex in text or ex in lower_text for ex in CIVILIAN_NUCLEAR_EXCLUSION_KEYWORDS)
+        has_civilian_drone = any(ex in sanitized_text or ex in lower_text for ex in CIVILIAN_DRONE_EXCLUSION_KEYWORDS)
+        has_civilian_nuclear = any(ex in sanitized_text or ex in lower_text for ex in CIVILIAN_NUCLEAR_EXCLUSION_KEYWORDS)
         has_nuclear_weapon_context = any(
-            w in text or w in lower_text
-            for w in ("핵실험", "핵무기", "전술핵", "핵탄두", "풍계리", "화생방", "cbrn", "nuclear test", "nuclear weapon", "nuclear warhead")
+            w in sanitized_text or w in lower_text
+            for w in (
+                "핵실험",
+                "핵무기",
+                "전술핵",
+                "핵탄두",
+                "풍계리",
+                "영변",
+                "우라늄 농축",
+                "화생방",
+                "cbrn",
+                "nuclear test",
+                "nuclear weapon",
+                "nuclear warhead",
+                "nuclear strike",
+                "nuclear attack",
+                "nuclear buildup",
+                "uranium enrichment",
+                "enriched uranium",
+                "plutonium",
+                "centrifuge",
+                "yongbyon",
+                "punggye-ri",
+                "dirty bomb",
+                "radiation leak",
+                "radioactive leak",
+            )
+        )
+        has_diplomatic_or_non_cbrn_nuclear = any(
+            d in lower_text
+            for d in (
+                "nuclear talks",
+                "nuclear negotiations",
+                "nuclear deal",
+                "nuclear diplomacy",
+                "nuclear summit",
+                "nuclear ambitions",
+                "nuclear deterrence",
+                "nuclear umbrella",
+                "nuclear submarine",
+                "nuclear-powered",
+                "denuclearization",
+                "nuclear inspections",
+                "nuclear program",
+            )
+        )
+        cyber_cleaned_text = _NON_CYBER_LEAK_EXCLUSION_RE.sub(" ", sanitized_text)
+        has_non_cyber_leak = _NON_CYBER_LEAK_EXCLUSION_RE.search(sanitized_text) is not None
+        has_cyber_technical_cue = _CYBER_TECHNICAL_BREACH_CUE_RE.search(cyber_cleaned_text) is not None
+        has_physical_border_infiltration_cue = any(
+            b in sanitized_text or b in lower_text
+            for b in ("무장공비", "군사분계선", "철책", "해안", "특수부대", "간첩", "영공", "영해", "mdl", "nll", "dmz", "북방한계선", "초소", "전방")
+        )
+        has_border_crossing_cue = has_physical_border_infiltration_cue or any(
+            b in sanitized_text or b in lower_text
+            for b in ("북한", "북한군", "귀순", "탈북", "중국어선", "중국 어선", "어선", "경비정", "순시선", "국경", "침범", "도발")
         )
 
         for category, keywords in _CRISIS_TAXONOMY:
             category_matched = False
+            target_text = cyber_cleaned_text if category == "cyber_attack" else sanitized_text
+            target_lower = target_text.lower()
             for kw in keywords:
-                if not (kw in text or kw.lower() in lower_text):
-                    continue
+                if kw.isascii():
+                    if re.search(rf"\b{re.escape(kw.lower())}\b", target_lower) is None:
+                        continue
+                else:
+                    if not (kw in target_text or kw.lower() in target_lower):
+                        continue
 
-                # Category-specific contextual gates (B-2)
+                # Category-specific contextual gates (B-2, T18)
                 if category == "satellite_launch":
                     if has_civilian_launch and not has_recon_satellite:
                         continue
@@ -2221,14 +2783,26 @@ class RecordNormalizer(BaseNormalizer):
                         if has_civilian_launch and not has_missile_weapon:
                             continue
                 elif category == "evacuation":
-                    if kw in ("대피", "피난", "evacuation", "shelter") and has_civilian_disaster and not has_military_evac_context:
+                    if kw in ("대피령", "대피", "피난", "evacuation", "shelter") and has_civilian_disaster and not has_military_evac_context:
                         continue
                 elif category == "nuclear_cbrn":
                     if kw in ("nuclear", "방사능") and has_civilian_nuclear and not has_nuclear_weapon_context:
                         continue
+                    if kw == "nuclear" and has_diplomatic_or_non_cbrn_nuclear and not has_nuclear_weapon_context:
+                        continue
                 elif category == "border_clash":
                     if kw in ("드론", "drone") and has_civilian_drone:
                         continue
+                    if kw == "침투" and has_cyber_technical_cue and not has_physical_border_infiltration_cue:
+                        continue
+                    if kw in ("월경", "월선") and not has_border_crossing_cue:
+                        continue
+                elif category == "cyber_attack":
+                    if kw in ("정보 유출", "정보유출", "데이터 유출", "데이터유출") and has_non_cyber_leak and not has_cyber_technical_cue:
+                        continue
+
+                if not _sentence_supports_polysemous_keyword(kw, category, title_line, active_sentences):
+                    continue
 
                 if kw not in matched_keywords:
                     matched_keywords.append(kw)
@@ -2253,6 +2827,37 @@ class RecordNormalizer(BaseNormalizer):
         return primary_region, detected_regions
 
     @staticmethod
+    def extract_domestic_institution_region(
+        text: str,
+        *,
+        incident_type: str | None = None,
+    ) -> str | None:
+        """Infer a representative domestic region from major Korean infrastructure/financial/agency HQs when no city is named."""
+        if incident_type not in ("cyber_attack", "major_fire", "market_shock", "disease_outbreak"):
+            return None
+        clean_text, _ = strip_dateline(text or "")
+        if not clean_text.strip():
+            return None
+        title_line = clean_text.partition("\n")[0]
+        lower_text = clean_text.lower()
+        lower_title = title_line.lower()
+        matches: list[tuple[int, int, int, int, str]] = []
+        for tier, canonical_region, aliases in _DOMESTIC_INSTITUTION_FALLBACK_REGIONS:
+            for alias in aliases:
+                alias_low = alias.lower()
+                in_title_pos = lower_title.find(alias_low)
+                if in_title_pos != -1:
+                    matches.append((tier, 0, in_title_pos, -len(alias), canonical_region))
+                    continue
+                in_body_pos = lower_text.find(alias_low)
+                if in_body_pos != -1:
+                    matches.append((tier, 1, in_body_pos, -len(alias), canonical_region))
+        if not matches:
+            return None
+        matches.sort()
+        return matches[0][4]
+
+    @staticmethod
     def extract_overseas_region(text: str) -> str | None:
         """Extract an overseas conflict hub or country for non-DPRK map-eligible crisis text.
 
@@ -2271,7 +2876,8 @@ class RecordNormalizer(BaseNormalizer):
         if has_korea_theater_context(clean_text):
             return None
 
-        matches: list[tuple[int, int, int, str]] = []
+        title_end = len(clean_text.partition("\n")[0])
+        matches: list[tuple[int, int, int, int, str]] = []
         for canonical_name, matchers in _OVERSEAS_REGION_MATCHERS:
             for variant, pat in matchers:
                 tier = 1 if variant in _OVERSEAS_BROAD_COUNTRY_VARIANTS else 0
@@ -2279,20 +2885,22 @@ class RecordNormalizer(BaseNormalizer):
                     search_target = lower_text if variant.isascii() else clean_text
                     for m in pat.finditer(search_target):
                         st, en = m.start(), m.end()
-                        matches.append((tier, st, -(en - st), canonical_name))
+                        in_title = 0 if st <= title_end else 1
+                        matches.append((tier, in_title, st, -(en - st), canonical_name))
                 else:
                     idx = 0
                     while True:
                         found = clean_text.find(variant, idx)
                         if found == -1:
                             break
-                        matches.append((tier, found, -len(variant), canonical_name))
+                        in_title = 0 if found <= title_end else 1
+                        matches.append((tier, in_title, found, -len(variant), canonical_name))
                         idx = found + 1
 
         if not matches:
             return None
         matches.sort()
-        return matches[0][3]
+        return matches[0][4]
 
     @staticmethod
     def _extract_regions_detailed(
@@ -2356,7 +2964,10 @@ class RecordNormalizer(BaseNormalizer):
                             break
                         st, en = found, found + len(variant)
                         idx = st + 1
-                        if not any(ex_st <= st and en <= ex_en for ex_st, ex_en in excluded_spans):
+                        if (
+                            _is_valid_korean_region_span(text, st, en, variant)
+                            and not any(ex_st <= st and en <= ex_en for ex_st, ex_en in excluded_spans)
+                        ):
                             raw_matches.append(
                                 (
                                     st,
@@ -2430,8 +3041,20 @@ class RecordNormalizer(BaseNormalizer):
                 default_region,
             )
         elif incident_type in MAP_ELIGIBLE_INCIDENT_TYPES:
+            inst_region = RecordNormalizer.extract_domestic_institution_region(
+                text, incident_type=incident_type
+            )
             overseas_region = RecordNormalizer.extract_overseas_region(text)
-            if overseas_region:
+            if inst_region and overseas_region is None:
+                primary_region = inst_region
+                detected_regions.append(inst_region)
+                logger.info(
+                    "Region match: raw=%r span=(-1, -1) rule=%r canonical=%r",
+                    inst_region,
+                    "domestic_institution_fallback",
+                    inst_region,
+                )
+            elif overseas_region:
                 primary_region = overseas_region
                 detected_regions.append(overseas_region)
                 logger.info(

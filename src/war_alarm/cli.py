@@ -20,6 +20,7 @@ from war_alarm.backup.service import BackupService
 from war_alarm.config import get_settings
 from war_alarm.db.models import AlertOutbox, Incident
 from war_alarm.db.repositories import (
+    backfill_missing_ai_classifications,
     recalculate_map_eligibility,
     requeue_dead_letter_alert,
 )
@@ -189,6 +190,48 @@ def recalculate_map_incidents(
     return out
 
 
+def backfill_ai_incidents(
+    session: Session,
+    *,
+    hours: int = 168,
+    limit: int = 100,
+    include_low_priority: bool = False,
+    apply: bool = False,
+    classifier_chain: Any | None = None,
+) -> dict[str, Any]:
+    """Backfill missing `ai_classification` records within `hours` using Priority-1 dual-check routing (T18 Step 2)."""
+    owned_chain: Any | None = None
+    resolved_chain = classifier_chain
+
+    if apply and resolved_chain is None:
+        settings = get_settings()
+        from war_alarm.pipeline.classifier import build_classifier_chain_from_settings
+
+        owned_chain = build_classifier_chain_from_settings(
+            settings.model_copy(update={"llm_enabled": True})
+        )
+        if owned_chain is None:
+            raise ValueError("WAR_ALARM_GEMINI_API_KEY is required when running backfill-ai --apply")
+        resolved_chain = owned_chain
+
+    try:
+        stats = backfill_missing_ai_classifications(
+            session,
+            hours=hours,
+            limit=limit,
+            include_low_priority=include_low_priority,
+            classifier_chain=resolved_chain,
+        )
+    finally:
+        if owned_chain is not None:
+            owned_chain.close()
+
+    return {
+        "apply": apply,
+        **stats,
+    }
+
+
 def requeue_dead_letter_alerts(
     session: Session,
     *,
@@ -348,6 +391,35 @@ def _build_parser() -> argparse.ArgumentParser:
             "(requires WAR_ALARM_GEMINI_API_KEY). Note: even in default dry-run mode (where DB writes "
             "roll back), --use-llm issues live external Gemini API requests and writes to the local LLM cache."
         ),
+    )
+
+    backfill_ai_cmd = incidents_sub.add_parser(
+        "backfill-ai",
+        help="Retroactively run AI dual-check on recent unverified (ai_classification IS NULL) priority records",
+    )
+    backfill_ai_cmd.add_argument(
+        "--hours",
+        type=int,
+        default=168,
+        help="Lookback window in hours (default: 168 = 7 days)",
+    )
+    backfill_ai_cmd.add_argument(
+        "--limit",
+        type=int,
+        default=100,
+        help="Maximum number of priority candidates to classify in one batch run (default: 100)",
+    )
+    backfill_ai_cmd.add_argument(
+        "--include-low-priority",
+        action="store_true",
+        default=False,
+        help="Include Priority-2 (residual caution/info) candidates after Priority-1 candidates",
+    )
+    backfill_ai_cmd.add_argument(
+        "--apply",
+        action="store_true",
+        default=False,
+        help="Execute live LLM classification and persist updates to the database (defaults to dry-run inspection)",
     )
 
     alerts_parser = subparsers.add_parser("alerts", help="Alert outbox operations")
@@ -549,6 +621,48 @@ def main(argv: Sequence[str] | None = None) -> int:
                 session.rollback()
                 print(
                     f"[ERROR] Failed to execute recalculate-map: {sanitize_error_message(str(e))}",
+                    file=sys.stderr,
+                )
+                return 1
+
+    if args.subcommand == "incidents" and args.incident_command == "backfill-ai":
+        settings = get_settings()
+        session_factory = create_session_factory(settings.database_url)
+        with session_factory() as session:
+            try:
+                res = backfill_ai_incidents(
+                    session,
+                    hours=int(args.hours),
+                    limit=int(args.limit),
+                    include_low_priority=bool(args.include_low_priority),
+                    apply=bool(args.apply),
+                )
+                if args.apply:
+                    session.commit()
+                    print(
+                        f"[APPLIED] Backfilled AI classification for {res['ai_classified']}/{res['selected_count']} "
+                        f"priority records (scanned: {res['scanned_records']}, unverified: {res['unverified_records']}, "
+                        f"skipped_prefilter: {res['skipped_prefilter']}, P1: {res['priority_1_candidates']}, "
+                        f"P2: {res['priority_2_candidates']})."
+                    )
+                else:
+                    session.rollback()
+                    print(
+                        f"[DRY-RUN] Scanned {res['scanned_records']} records in last {res['hours']}h "
+                        f"(unverified: {res['unverified_records']}, skipped_prefilter: {res['skipped_prefilter']}, "
+                        f"P1: {res['priority_1_candidates']}, P2: {res['priority_2_candidates']}, "
+                        f"selected: {res['selected_count']})."
+                    )
+                    if res["sample_priority_1"]:
+                        print("Sample Priority-1 candidates for AI backfill:")
+                        for item in res["sample_priority_1"]:
+                            print(f"  - ID {item['id']} [{item['incident_type']}]: '{item['title']}'")
+                    print("Run with '--apply' to classify via LLM and persist updates.")
+                return 0
+            except Exception as e:
+                session.rollback()
+                print(
+                    f"[ERROR] Failed to execute backfill-ai: {sanitize_error_message(str(e))}",
                     file=sys.stderr,
                 )
                 return 1

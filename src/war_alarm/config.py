@@ -445,6 +445,17 @@ class Settings(BaseSettings):
         default=None,
         description="Global Fishing Watch v3 API access token for fishing effort & SAR vessel detection (WAR_ALARM_GFW_API_TOKEN).",
     )
+    # Periodic DB persistence of quantitative telemetry snapshots for 24h/48h/7d/30d trend charts
+    telemetry_snapshot_enabled: bool = Field(
+        default=True,
+        description="Persist periodic telemetry snapshots in DB for 24h/48h/7d/30d trend & anomaly charts.",
+    )
+    telemetry_snapshot_interval_sec: int = Field(
+        default=600,
+        ge=60,
+        le=3600,
+        description="Minimum interval in seconds between persisted telemetry snapshots per scope.",
+    )
 
     @property
     def worst_case_alert_http_duration_sec(self) -> float:

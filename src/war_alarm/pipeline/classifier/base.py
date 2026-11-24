@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from war_alarm.pipeline.base import LocationRole, RiskDomain, TheaterScope
 
-CLASSIFIER_PROMPT_VERSION = "t15-v2"
+CLASSIFIER_PROMPT_VERSION = "t15-v3"
 
 CLASSIFIER_ALLOWED_INCIDENT_TYPES: frozenset[str] = frozenset(
     {

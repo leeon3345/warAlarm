@@ -34,7 +34,10 @@ from war_alarm.pipeline.classifier.cache import (
     ClassificationCache,
     compute_classification_cache_key,
 )
-from war_alarm.pipeline.classifier.gemini import GeminiArticleClassifier
+from war_alarm.pipeline.classifier.gemini import (
+    DEFAULT_GEMINI_FALLBACK_MODELS,
+    GeminiArticleClassifier,
+)
 
 if TYPE_CHECKING:
     from war_alarm.config import Settings
@@ -60,7 +63,9 @@ class FallbackClassifierChain:
         min_interval_sec: float = 5.0,
         max_daily_requests: int = 400,
         cooldown_sec: int = 300,
+        max_cooldown_sec: int = 1800,
         transient_cooldown_sec: int = 45,
+        low_priority_reserve_ratio: float = 0.25,
         prompt_version: str = CLASSIFIER_PROMPT_VERSION,
         metrics: Any | None = None,
         clock: Callable[[], float] = time.monotonic,
@@ -75,17 +80,43 @@ class FallbackClassifierChain:
         self._min_interval_sec = max(0.0, float(min_interval_sec))
         self._max_daily_requests = max(1, int(max_daily_requests))
         self._cooldown_sec = max(1, int(cooldown_sec))
+        self._max_cooldown_sec = max(self._cooldown_sec, int(max_cooldown_sec))
         self._transient_cooldown_sec = max(1, min(int(transient_cooldown_sec), self._cooldown_sec))
+        self._low_priority_reserve_ratio = min(0.9, max(0.0, float(low_priority_reserve_ratio)))
         self._prompt_version = prompt_version
         self._metrics = metrics
         self._clock = clock
         self._sleeper = sleeper
         self._now_fn = now_fn
 
+        provider_name_counts: dict[str, int] = {}
+        for p in self._providers:
+            provider_name_counts[p.provider_name] = provider_name_counts.get(p.provider_name, 0) + 1
+        self._multi_model_providers: frozenset[str] = frozenset(
+            pname for pname, cnt in provider_name_counts.items() if cnt > 1
+        )
+
         self._budget_lock = threading.Lock()
         self._last_request_mono: dict[str, float] = {}
         self._cooldown_until: dict[str, datetime] = {}
+        self._consecutive_429_counts: dict[str, int] = {}
         self._daily_counts: dict[str, tuple[str, int]] = {}
+
+    def _quota_key(self, provider: BaseArticleClassifier) -> str:
+        """Return model-scoped quota/cooldown key when multiple models of the same provider are chained."""
+        pname = provider.provider_name
+        if pname in self._multi_model_providers:
+            return f"{pname}:{provider.model_name}"
+        return pname
+
+    def _matching_quota_keys(self, name: str) -> list[str]:
+        if ":" in name:
+            for p in self._providers:
+                if f"{p.provider_name}:{p.model_name}" == name:
+                    return [self._quota_key(p)]
+            return [name]
+        matched = [self._quota_key(p) for p in self._providers if p.provider_name == name]
+        return matched if matched else [name]
 
     def close(self) -> None:
         for provider in self._providers:
@@ -108,16 +139,31 @@ class FallbackClassifierChain:
             except Exception as exc:
                 logger.debug("LLM fallback metric emit failed: %s", exc)
 
-    def is_in_cooldown(self, provider_name: str, *, now: datetime | None = None) -> bool:
-        current_time = ensure_utc(now, field_name="now") if now else self._now_fn()
-        assert current_time is not None
-        until = self._cooldown_until.get(provider_name)
+    def _is_quota_key_in_cooldown(self, qkey: str, current_time: datetime) -> bool:
+        until = self._cooldown_until.get(qkey)
         if until is None:
             return False
         if current_time >= until:
-            self._cooldown_until.pop(provider_name, None)
+            self._cooldown_until.pop(qkey, None)
             return False
         return True
+
+    def is_in_cooldown(self, provider_name: str, *, now: datetime | None = None) -> bool:
+        current_time = ensure_utc(now, field_name="now") if now else self._now_fn()
+        assert current_time is not None
+        if provider_name in self._cooldown_until:
+            return self._is_quota_key_in_cooldown(provider_name, current_time)
+        keys = self._matching_quota_keys(provider_name)
+        active_flags = [self._is_quota_key_in_cooldown(k, current_time) for k in keys]
+        return bool(active_flags) and all(active_flags)
+
+    def _compute_429_backoff_seconds(self, qkey: str, retry_after_sec: float | None) -> float:
+        """Compute short exponential backoff on 429 (300s -> 600s -> 1200s -> max 1800s), avoiding 17h locks."""
+        strike = self._consecutive_429_counts.get(qkey, 0) + 1
+        self._consecutive_429_counts[qkey] = strike
+        exp_cd = float(self._cooldown_sec) * (2 ** (strike - 1))
+        retry_hint = min(float(retry_after_sec or 0.0), exp_cd)
+        return min(float(self._max_cooldown_sec), max(exp_cd, retry_hint))
 
     def _read_budget_file(self) -> dict[str, tuple[str, int]]:
         if self._state_dir is None:
@@ -194,35 +240,66 @@ class FallbackClassifierChain:
         current_time = ensure_utc(now, field_name="now") if now else self._now_fn()
         assert current_time is not None
         day_str = current_time.date().isoformat()
+        keys = self._matching_quota_keys(provider_name)
 
         def _read(counts: dict[str, tuple[str, int]]) -> int:
-            stored_day, count = counts.get(provider_name, (day_str, 0))
-            if stored_day != day_str:
-                return 0
-            return count
+            if provider_name in counts:
+                s_day, cnt = counts[provider_name]
+                return cnt if s_day == day_str else 0
+            total = 0
+            for k in keys:
+                stored_day, count = counts.get(k, (day_str, 0))
+                if stored_day == day_str:
+                    total += count
+            return total
 
         return int(self._with_budget_state(_read, persist=False))
 
-    def _enforce_min_interval(self, provider_name: str) -> None:
+    def _effective_daily_cap(self, *, priority: int = 1) -> int:
+        if priority <= 1 or self._max_daily_requests < 4:
+            return self._max_daily_requests
+        return max(1, int(self._max_daily_requests * (1.0 - self._low_priority_reserve_ratio)))
+
+    def has_residual_quota_for_low_priority(self, *, now: datetime | None = None) -> bool:
+        """Return True if at least one non-cooled-down provider has budget below the Priority-2 cap."""
+        current_time = ensure_utc(now, field_name="now") if now else self._now_fn()
+        assert current_time is not None
+        low_cap = self._effective_daily_cap(priority=2)
+        for provider in self._providers:
+            qkey = self._quota_key(provider)
+            if self._is_quota_key_in_cooldown(qkey, current_time):
+                continue
+            if self.daily_request_count(qkey, now=current_time) < low_cap:
+                return True
+        return False
+
+    def _enforce_min_interval(self, quota_key: str) -> None:
         if self._min_interval_sec <= 0.0:
             return
-        last_mono = self._last_request_mono.get(provider_name)
+        last_mono = self._last_request_mono.get(quota_key)
         if last_mono is not None:
             elapsed = self._clock() - last_mono
             if elapsed < self._min_interval_sec:
                 self._sleeper(self._min_interval_sec - elapsed)
-        self._last_request_mono[provider_name] = self._clock()
+        self._last_request_mono[quota_key] = self._clock()
 
-    def _consume_daily_budget(self, provider_name: str, current_time: datetime) -> bool:
+    def _consume_daily_budget(
+        self,
+        quota_key: str,
+        current_time: datetime,
+        *,
+        priority: int = 1,
+    ) -> bool:
         day_str = current_time.date().isoformat()
+        effective_cap = self._effective_daily_cap(priority=priority)
 
         def _consume(counts: dict[str, tuple[str, int]]) -> bool:
-            stored_day, count = counts.get(provider_name, (day_str, 0))
+            stored_day, count = counts.get(quota_key, (day_str, 0))
             if stored_day != day_str:
                 count = 0
-            if count >= self._max_daily_requests:
+            if count >= effective_cap:
                 return False
-            counts[provider_name] = (day_str, count + 1)
+            counts[quota_key] = (day_str, count + 1)
             return True
 
         return bool(self._with_budget_state(_consume, persist=True))
@@ -232,6 +309,7 @@ class FallbackClassifierChain:
         items: list[ArticleClassificationInput],
         *,
         now: datetime | None = None,
+        priority: int = 1,
     ) -> dict[int, ArticleClassificationResult]:
         """Classify items via cache + batched providers; fails open cleanly per item on errors."""
         if not items:
@@ -278,6 +356,7 @@ class FallbackClassifierChain:
             chunk_results = self._classify_chunk_with_fallback(
                 chunk_inputs,
                 current_time=current_time,
+                priority=priority,
             )
 
             for rep_id, res in chunk_results.items():
@@ -301,6 +380,7 @@ class FallbackClassifierChain:
         chunk_inputs: list[ArticleClassificationInput],
         *,
         current_time: datetime,
+        priority: int = 1,
     ) -> tuple[dict[int, ArticleClassificationResult], bool]:
         """Attempt one adaptive halving split for >= 4 item batches after a transient error.
 
@@ -309,6 +389,7 @@ class FallbackClassifierChain:
         if len(chunk_inputs) < 4:
             return {}, False
         pname = provider.provider_name
+        qkey = self._quota_key(provider)
         mid = len(chunk_inputs) // 2
         halves = (chunk_inputs[:mid], chunk_inputs[mid:])
         merged: dict[int, ArticleClassificationResult] = {}
@@ -316,20 +397,20 @@ class FallbackClassifierChain:
         for sub_idx, sub_chunk in enumerate(halves, start=1):
             if not sub_chunk:
                 continue
-            if not self._consume_daily_budget(pname, current_time):
+            if not self._consume_daily_budget(qkey, current_time, priority=priority):
                 self._emit_fallback_metric(reason="daily_budget_exhausted")
                 break
-            self._enforce_min_interval(pname)
+            self._enforce_min_interval(qkey)
             try:
                 sub_out = provider.classify_batch(sub_chunk)
             except QuotaExhaustedError as exc:
-                cd_sec = min(86400.0, max(float(self._cooldown_sec), float(exc.retry_after_sec or 0.0)))
-                self._cooldown_until[pname] = current_time + timedelta(seconds=cd_sec)
+                cd_sec = self._compute_429_backoff_seconds(qkey, exc.retry_after_sec)
+                self._cooldown_until[qkey] = current_time + timedelta(seconds=cd_sec)
                 self._emit_request_metric(provider=pname, outcome="rate_limited")
                 self._emit_fallback_metric(reason="rate_limit_429")
                 logger.warning(
                     "LLM provider %r rate-limited during split batch (cooldown %.0fs): %s",
-                    pname,
+                    qkey,
                     cd_sec,
                     sanitize_error_message(exc.message),
                 )
@@ -337,7 +418,7 @@ class FallbackClassifierChain:
             except ClassifierTransientError as exc:
                 logger.warning(
                     "LLM provider %r split sub-batch %d/2 transient failure: %s",
-                    pname,
+                    qkey,
                     sub_idx,
                     sanitize_error_message(exc.message),
                 )
@@ -345,7 +426,7 @@ class FallbackClassifierChain:
             except ClassifierError as exc:
                 logger.warning(
                     "LLM provider %r split sub-batch %d/2 rejected request: %s",
-                    pname,
+                    qkey,
                     sub_idx,
                     sanitize_error_message(exc.message),
                 )
@@ -353,13 +434,14 @@ class FallbackClassifierChain:
             except Exception as exc:
                 logger.warning(
                     "LLM provider %r split sub-batch %d/2 unexpected error: %s",
-                    pname,
+                    qkey,
                     sub_idx,
                     sanitize_error_message(f"{exc.__class__.__name__}: {exc}"),
                 )
                 continue
 
             if sub_out:
+                self._consecutive_429_counts.pop(qkey, None)
                 merged.update(sub_out)
 
         return merged, False
@@ -369,33 +451,36 @@ class FallbackClassifierChain:
         chunk_inputs: list[ArticleClassificationInput],
         *,
         current_time: datetime,
+        priority: int = 1,
     ) -> dict[int, ArticleClassificationResult]:
         for provider in self._providers:
             pname = provider.provider_name
-            if self.is_in_cooldown(pname, now=current_time):
+            qkey = self._quota_key(provider)
+            if self._is_quota_key_in_cooldown(qkey, current_time):
                 self._emit_fallback_metric(reason="cooldown_active")
                 continue
 
-            if not self._consume_daily_budget(pname, current_time):
+            if not self._consume_daily_budget(qkey, current_time, priority=priority):
                 logger.warning(
-                    "LLM provider %r reached daily request budget (%d); failing open.",
-                    pname,
-                    self._max_daily_requests,
+                    "LLM provider %r reached daily request budget (priority=%d, cap=%d); failing open.",
+                    qkey,
+                    priority,
+                    self._effective_daily_cap(priority=priority),
                 )
                 self._emit_fallback_metric(reason="daily_budget_exhausted")
                 continue
 
-            self._enforce_min_interval(pname)
+            self._enforce_min_interval(qkey)
             try:
                 batch_out = provider.classify_batch(chunk_inputs)
             except QuotaExhaustedError as exc:
-                cd_sec = min(86400.0, max(float(self._cooldown_sec), float(exc.retry_after_sec or 0.0)))
-                self._cooldown_until[pname] = current_time + timedelta(seconds=cd_sec)
+                cd_sec = self._compute_429_backoff_seconds(qkey, exc.retry_after_sec)
+                self._cooldown_until[qkey] = current_time + timedelta(seconds=cd_sec)
                 self._emit_request_metric(provider=pname, outcome="rate_limited")
                 self._emit_fallback_metric(reason="rate_limit_429")
                 logger.warning(
                     "LLM provider %r rate-limited (cooldown %.0fs): %s",
-                    pname,
+                    qkey,
                     cd_sec,
                     sanitize_error_message(exc.message),
                 )
@@ -403,13 +488,14 @@ class FallbackClassifierChain:
             except ClassifierTransientError as exc:
                 logger.warning(
                     "LLM provider %r transient failure: %s",
-                    pname,
+                    qkey,
                     sanitize_error_message(exc.message),
                 )
                 split_out, quota_hit = self._try_split_transient_batch(
                     provider,
                     chunk_inputs,
                     current_time=current_time,
+                    priority=priority,
                 )
                 if split_out:
                     outcome = "success" if len(split_out) == len(chunk_inputs) else "partial_success"
@@ -417,7 +503,7 @@ class FallbackClassifierChain:
                     return split_out
                 if not quota_hit:
                     transient_cd = min(float(self._transient_cooldown_sec), float(self._cooldown_sec))
-                    self._cooldown_until[pname] = current_time + timedelta(seconds=transient_cd)
+                    self._cooldown_until[qkey] = current_time + timedelta(seconds=transient_cd)
                     self._emit_request_metric(provider=pname, outcome="transient_error")
                     self._emit_fallback_metric(reason="transient_error")
                 continue
@@ -426,7 +512,7 @@ class FallbackClassifierChain:
                 self._emit_fallback_metric(reason="client_error")
                 logger.warning(
                     "LLM provider %r rejected request: %s",
-                    pname,
+                    qkey,
                     sanitize_error_message(exc.message),
                 )
                 continue
@@ -435,7 +521,7 @@ class FallbackClassifierChain:
                 self._emit_fallback_metric(reason="unexpected_error")
                 logger.warning(
                     "LLM provider %r unexpected error: %s",
-                    pname,
+                    qkey,
                     sanitize_error_message(f"{exc.__class__.__name__}: {exc}"),
                 )
                 continue
@@ -445,6 +531,7 @@ class FallbackClassifierChain:
                 self._emit_fallback_metric(reason="empty_result")
                 continue
 
+            self._consecutive_429_counts.pop(qkey, None)
             outcome = "success" if len(batch_out) == len(chunk_inputs) else "partial_success"
             self._emit_request_metric(provider=pname, outcome=outcome)
             return batch_out
@@ -461,7 +548,11 @@ def build_classifier_chain_from_settings(
     sleeper: Callable[[float], None] = time.sleep,
     now_fn: Callable[[], datetime] = utc_now,
 ) -> FallbackClassifierChain | None:
-    """Construct a `FallbackClassifierChain` from `Settings` when `llm_enabled=True` (fail-open)."""
+    """Construct a `FallbackClassifierChain` from `Settings` when `llm_enabled=True` (fail-open).
+
+    Registers per-model Gemini classifiers (`settings.gemini_model` + `DEFAULT_GEMINI_FALLBACK_MODELS`)
+    so each model maintains an isolated daily quota and short exponential 429 cooldown (T18 Step 2).
+    """
     if not settings.llm_enabled:
         return None
 
@@ -477,16 +568,23 @@ def build_classifier_chain_from_settings(
             if not api_key:
                 logger.warning("llm_providers includes 'gemini' but gemini_api_key is missing; skipping.")
                 continue
-            providers.append(
-                GeminiArticleClassifier(
-                    api_key=api_key,
-                    model=settings.gemini_model,
-                    base_url=settings.gemini_api_base_url,
-                    timeout_sec=settings.llm_timeout_sec,
-                    prompt_version=CLASSIFIER_PROMPT_VERSION,
-                    http_client=http_client,
+            primary_model = settings.gemini_model.strip()
+            ordered_models: list[str] = [primary_model]
+            for fb_model in DEFAULT_GEMINI_FALLBACK_MODELS:
+                if fb_model not in ordered_models:
+                    ordered_models.append(fb_model)
+            for idx, model_id in enumerate(ordered_models):
+                providers.append(
+                    GeminiArticleClassifier(
+                        api_key=api_key,
+                        model=model_id,
+                        base_url=settings.gemini_api_base_url,
+                        timeout_sec=settings.llm_timeout_sec,
+                        prompt_version=CLASSIFIER_PROMPT_VERSION,
+                        fallback_models=DEFAULT_GEMINI_FALLBACK_MODELS if idx == 0 else (),
+                        http_client=http_client,
+                    )
                 )
-            )
         else:
             logger.info("Skipping unimplemented LLM provider %r in current phase (fail-open).", name)
 
