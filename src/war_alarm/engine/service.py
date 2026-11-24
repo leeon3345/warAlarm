@@ -218,6 +218,8 @@ def build_alert_inputs(
             "url": article_url,
             "summary": article_summary,
         }
+        if decision.matched_conditions.get("ai_dissent"):
+            payload["ai_dissent"] = True
         alert_inputs.append(
             AlertOutboxItemInput(
                 incident_id=incident.id,

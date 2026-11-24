@@ -2027,6 +2027,15 @@ def classify_report_kind(title: str | None, body: str | None = None) -> ReportKi
     return "event"
 
 
+# Retrospective phrasing the keyword list above cannot express: "1952년 기록 편지 묶음 공개…당시 … 상황 회고",
+# "옛 편지가 박물관에 기증돼 당시 포격전 증언이 공개" (T19 Step 5: previously only the LLM caught these).
+_HISTORICAL_RETROSPECTIVE_KO_RE = re.compile(
+    r"(?:당시[^\n]{0,30}?(?:상황|사건|전투|포격전?|참상)[^\n]{0,10}?(?:회고|재조명|돌아보|되짚)"
+    r"|(?:옛|오래된)\s*(?:편지|기록|사진|일기)[^\n]{0,30}?(?:기증|공개|발견)"
+    r"|(?:19\d{2}|20[01]\d)\s*년[^\n]{0,20}?(?:기록(?!적)|편지|일기)\s*(?:묶음|문서)?[^\n]{0,20}?(?:공개|기증|발굴))"
+)
+
+
 def is_historical_or_memorial_article(
     title: str | None,
     body: str | None = None,
@@ -2063,6 +2072,8 @@ def is_historical_or_memorial_article(
     if _HISTORICAL_YEARS_AGO_KO_RE.search(combined) or _HISTORICAL_YEARS_AGO_EN_RE.search(combined):
         return True
     if _HISTORICAL_WAR_REMAINS_RE.search(combined):
+        return True
+    if _HISTORICAL_RETROSPECTIVE_KO_RE.search(combined):
         return True
 
     if clean_title and (

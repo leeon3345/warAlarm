@@ -583,7 +583,7 @@ async def test_user_dashboard_filters_info_foreign_and_sorts_by_priority_while_a
             assert admin.status_code == 200
             admin_html = admin.text
             assert "운영자 시스템 콘솔" in admin_html
-            assert "t15-v3" in admin_html
+            assert "t19-v1" in admin_html
             assert "STALE" in admin_html
             assert "수집 주기 2~5배 경과" in admin_html
             assert 'id="sources-freshness-tbody"' in admin_html

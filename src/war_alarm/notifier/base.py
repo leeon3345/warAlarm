@@ -221,6 +221,9 @@ class ClaimedOutboxContext(BaseModel):
         )
 
 
+AI_DISSENT_NOTICE = "AI 이견: 규칙은 위험으로 판정했으나 AI는 비위험으로 판단했습니다. 원문 확인을 권장합니다."
+
+
 class AlertMessage(BaseModel):
     """Normalized notification payload passed to a `NotificationChannelAdapter`.
 
@@ -243,6 +246,7 @@ class AlertMessage(BaseModel):
     decision_reason: str = Field(default="")
     url: str | None = None
     summary: str | None = None
+    ai_dissent: bool = False
     raw_payload: dict[str, Any] = Field(default_factory=dict)
 
     @classmethod
@@ -266,6 +270,7 @@ class AlertMessage(BaseModel):
             decision_reason=str(data.get("decision_reason") or "").strip(),
             url=_sanitize_article_url(data.get("url")),
             summary=raw_summary or None,
+            ai_dissent=bool(data.get("ai_dissent")),
             raw_payload=dict(data),
         )
 
@@ -294,6 +299,8 @@ class AlertMessage(BaseModel):
         ]
         if self.decision_reason:
             lines.append(f"- 판정 근거: {self.decision_reason}")
+        if self.ai_dissent:
+            lines.append(f"- {AI_DISSENT_NOTICE}")
         return "\n".join(lines)
 
 

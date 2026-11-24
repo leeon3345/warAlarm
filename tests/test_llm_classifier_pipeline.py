@@ -1026,7 +1026,7 @@ def test_gemini_prompt_explicitly_excludes_post_incident_prosecutions_and_disamb
     from war_alarm.pipeline.classifier.base import CLASSIFIER_PROMPT_VERSION
     from war_alarm.pipeline.classifier.gemini import GEMINI_CLASSIFIER_SYSTEM_INSTRUCTION
 
-    assert CLASSIFIER_PROMPT_VERSION == "t15-v3"
+    assert CLASSIFIER_PROMPT_VERSION == "t19-v1"
     assert "post-incident follow-ups" in GEMINI_CLASSIFIER_SYSTEM_INSTRUCTION
     assert "published_at" in GEMINI_CLASSIFIER_SYSTEM_INSTRUCTION
     assert "기소" in GEMINI_CLASSIFIER_SYSTEM_INSTRUCTION

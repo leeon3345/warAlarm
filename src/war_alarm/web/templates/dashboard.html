@@ -1388,6 +1388,12 @@
     border-color: rgba(56, 189, 248, 0.35);
   }
 
+  .ai-verdict-dissent {
+    background: rgba(100, 116, 139, 0.18);
+    color: #94a3b8;
+    border: 1px dashed #64748b;
+  }
+
   .ai-verdict-nonrisk {
     background: rgba(148, 163, 184, 0.14);
     color: #cbd5e1;
@@ -2209,7 +2215,9 @@
                 <span class="risk-domain-tag">한반도·글로벌</span>
               {% endif %}
               {% if _ai %}
-                {% if _ai.get('is_active_risk') %}
+                {% if _ai.get('ai_dissent') %}
+                  <span class="ai-verdict-badge ai-verdict-dissent" title="규칙은 위험으로 판정했으나 AI는 비위험으로 판단">AI 이견</span>
+                {% elif _ai.get('is_active_risk') %}
                   <span class="ai-verdict-badge ai-verdict-active">AI 활성</span>
                 {% else %}
                   <span class="ai-verdict-badge ai-verdict-nonrisk">AI 비위험</span>
@@ -2642,7 +2650,9 @@
         ? inc.ai_classification
         : null;
       const aiBadgeHtml = aiObj
-        ? (aiObj.is_active_risk
+        ? (aiObj.ai_dissent
+            ? '<span class="ai-verdict-badge ai-verdict-dissent" title="규칙은 위험으로 판정했으나 AI는 비위험으로 판단">AI 이견</span>'
+            : aiObj.is_active_risk
             ? '<span class="ai-verdict-badge ai-verdict-active">AI 활성</span>'
             : '<span class="ai-verdict-badge ai-verdict-nonrisk">AI 비위험</span>')
         : "";

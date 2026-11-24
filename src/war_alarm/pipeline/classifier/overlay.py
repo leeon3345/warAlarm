@@ -213,6 +213,24 @@ def apply_ai_classification(
         )
 
     if not ai_result.is_active_risk or ai_result.risk_domain == "irrelevant" or ai_result.exclude_reason != "none":
+        # T19 Step 5: the LLM is a second opinion, not a veto. When the deterministic rules treat the record as an
+        # actual EVENT and already rate it HIGH/CRITICAL (the hard exclusions - historical/lifestyle/stale/digest - are
+        # applied inside evaluate_record_severity), keep the rule verdict and record the disagreement for operators.
+        # Records the rules themselves classify as reaction/analysis/other are not "events": there the LLM and the rules
+        # agree it is not an occurrence, so the LLM exclusion stands.
+        rule_severity, _terms, _reason = evaluate_record_severity(
+            candidate.content_text,
+            base_incident_type=candidate.incident_type,
+            source_id=candidate.source_id,
+            regions=candidate.regions,
+        )
+        if candidate.report_kind == "event" and rule_severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH):
+            return candidate.model_copy(
+                update={
+                    "ai_classification": {**audit_payload, "ai_dissent": True},
+                    "needs_ai_review": True,
+                }
+            )
         exclude_reason = ai_result.exclude_reason if ai_result.exclude_reason != "none" else "non_risk"
         eligible, exclusion = evaluate_map_eligibility(
             incident_type="general_alert",

@@ -21,6 +21,7 @@ from pydantic import SecretStr
 from war_alarm.collector.http_client import parse_retry_after
 from war_alarm.domain.enums import AlertDeliveryResult
 from war_alarm.notifier.base import (
+    AI_DISSENT_NOTICE,
     DEFAULT_NOTIFIER_USER_AGENT,
     AlertMessage,
     ChannelSendResult,
@@ -283,6 +284,8 @@ class DiscordWebhookAdapter(_BaseWebhookAdapter):
                     "inline": False,
                 }
             )
+        if message.ai_dissent:
+            fields.append({"name": "AI 이견", "value": AI_DISSENT_NOTICE[:1024], "inline": False})
         if message.url:
             fields.append(
                 {
@@ -379,6 +382,8 @@ class SlackWebhookAdapter(_BaseWebhookAdapter):
                     ],
                 }
             )
+        if message.ai_dissent:
+            blocks.append({"type": "context", "elements": [{"type": "plain_text", "text": AI_DISSENT_NOTICE}]})
         return {
             "text": message.format_plain_text(),
             "blocks": blocks,

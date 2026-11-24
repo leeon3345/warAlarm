@@ -17,8 +17,10 @@ def test_t14_false_positive_reduction_benchmark_metrics() -> None:
     """Verify progressive false-positive reduction across baseline -> deterministic -> Gemini hybrid."""
     report = run_t14_benchmark(output_path=None)
     assert report["total_benchmark_cases"] == 16
-    assert report["deterministic_hard_skip_count"] == 2
-    assert report["llm_batch_invoked_count"] == 14
+    # T19 Step 5: case 5 ("1952년 기록 편지 … 당시 … 상황 회고") is now excluded by a deterministic retrospective rule
+    # instead of depending on the LLM veto (an LLM "not a risk" verdict no longer overrides a rule HIGH/CRITICAL event).
+    assert report["deterministic_hard_skip_count"] == 3
+    assert report["llm_batch_invoked_count"] == 13
 
     modes = report["modes"]
     pre = modes["pre_t14_baseline"]
