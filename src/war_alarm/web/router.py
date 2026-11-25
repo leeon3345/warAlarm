@@ -606,19 +606,19 @@ def build_risk_board_summary(
 _NON_GEO_DOMAIN_CARD_SPECS: tuple[dict[str, str], ...] = (
     {
         "key": "cyber_hacking",
-        "icon": "🛡️",
+        "icon": "shield",
         "label": "사이버·보안 주요 경보",
         "description": "사이버 침해, 취약점·보안 업데이트, 가상자산 탈취",
     },
     {
         "key": "disease_health",
-        "icon": "🦠",
+        "icon": "virus",
         "label": "질병·보건·방역 주요 경보",
         "description": "감염병 유행, 공중보건 경보, 검역·방역 조치",
     },
     {
         "key": "financial_sanctions",
-        "icon": "💹",
+        "icon": "chart",
         "label": "금융·제재·경제안보 주요 경보",
         "description": "대북제재, 금융시장 충격, 긴급 유동성 경보",
     },
@@ -801,6 +801,51 @@ def build_related_incident_reports(session: Session, incident_id: int) -> list[d
     return related
 
 
+_SEVERITY_KO: dict[str, str] = {
+    "critical": "심각",
+    "high": "경계",
+    "caution": "주의",
+    "low": "경미",
+    "info": "참고",
+}
+
+
+def build_dashboard_kpis(
+    risk_sample: Sequence[Any],
+    system_status: Mapping[str, Any],
+    *,
+    sample_saturated: bool,
+    gps: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The four numbers of the top summary strip (T20 Step 4): highest severity, CRITICAL/HIGH count, GPS index, last collection.
+
+    Counts come from the severity-sorted risk sample, so CRITICAL/HIGH are complete unless the sample is saturated by
+    them (then the UI shows "N+").
+    """
+    crit = high = 0
+    highest = "none"
+    for inc in risk_sample:
+        sev = _enum_lower(_extract_value(inc, "severity"), "info")
+        if sev == "critical":
+            crit += 1
+        elif sev == "high":
+            high += 1
+        if _SEVERITY_RANK.get(sev, 0) > _SEVERITY_RANK[highest]:
+            highest = sev
+    collectors = system_status.get("collectors") if isinstance(system_status, Mapping) else None
+    last_collected = collectors.get("last_collected_at") if isinstance(collectors, Mapping) else None
+    return {
+        "highest_key": highest,
+        "highest_label": _SEVERITY_KO.get(highest, "없음"),
+        "alert_count": crit + high,
+        "critical_count": crit,
+        "high_count": high,
+        "count_is_lower_bound": bool(sample_saturated),
+        "gps": dict(gps) if gps else None,
+        "last_collected_at": last_collected,
+    }
+
+
 @web_router.get("/", response_class=HTMLResponse)
 def render_dashboard(
     request: Request,
@@ -826,7 +871,9 @@ def render_dashboard(
     incidents, next_cursor, has_more = list_incidents_paginated(
         session, limit=DASHBOARD_FEED_PAGE_SIZE, **feed_filters
     )
-    risk_sample, _, _ = list_incidents_paginated(session, limit=DASHBOARD_RISK_BOARD_SAMPLE_LIMIT, **feed_filters)
+    risk_sample, _, risk_sample_has_more = list_incidents_paginated(
+        session, limit=DASHBOARD_RISK_BOARD_SAMPLE_LIMIT, **feed_filters
+    )
     baseline_stats = get_risk_baseline_telemetry(
         session,
         window_hours=window_hours,
@@ -857,6 +904,14 @@ def render_dashboard(
             "system_status": system_status,
             "incidents": incidents,
             "feed_groups": build_feed_groups(incidents),
+            "kpis": build_dashboard_kpis(
+                risk_sample,
+                system_status,
+                sample_saturated=bool(
+                    risk_sample_has_more
+                    and _enum_lower(_extract_value(risk_sample[-1], "severity")) in ("critical", "high")
+                ),
+            ),
             "incidents_next_cursor": next_cursor,
             "incidents_has_more": has_more,
             "risk_board": risk_board,

@@ -3,6 +3,7 @@
 {% block title %}종합 상황판 — WAR-ALARM{% endblock %}
 
 {% block content %}
+{% from "_icons.html" import ic %}
 <link
   rel="stylesheet"
   href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -45,7 +46,7 @@
   #korea-telemetry-sidebar {
     height: 540px;
     overflow-y: auto;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(11, 15, 23, 0.96) 100%);
+    background: linear-gradient(180deg, rgba(17, 17, 17, 0.92) 0%, rgba(0, 0, 0, 0.96) 100%);
     border: 1px solid var(--border-color);
     border-radius: 6px;
     padding: 0.65rem 0.75rem;
@@ -58,7 +59,7 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.25rem;
-    background: rgba(15, 23, 42, 0.9);
+    background: rgba(17, 17, 17, 0.9);
     border: 1px solid var(--border-color);
     border-radius: 6px;
     padding: 0.2rem;
@@ -70,7 +71,7 @@
     padding: 0.3rem 0.35rem;
     font-size:var(--fs-xs);
     font-weight: 700;
-    color: #94a3b8;
+    color: #a3a3a3;
     background: transparent;
     cursor: pointer;
     white-space: nowrap;
@@ -78,7 +79,7 @@
   }
 
   .sidebar-tab-btn.is-active {
-    background: #1d4ed8;
+    background: #6d28d9;
     color: #ffffff;
   }
 
@@ -88,9 +89,9 @@
 
   .korea-telemetry-block {
     padding: 0.52rem 0.62rem;
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 6px;
-    background: rgba(15, 23, 42, 0.65);
+    background: rgba(17, 17, 17, 0.65);
   }
 
   .korea-mil-aircraft-item,
@@ -98,8 +99,8 @@
   .strategic-site-item {
     padding: 0.34rem 0.45rem;
     border-radius: 4px;
-    border: 1px solid rgba(56, 189, 248, 0.22);
-    background: rgba(2, 132, 199, 0.1);
+    border: 1px solid rgba(139, 92, 246, 0.22);
+    background: rgba(109, 40, 217, 0.1);
     cursor: pointer;
     font-size:var(--fs-xs);
     transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -108,8 +109,8 @@
   .korea-mil-aircraft-item:hover,
   .vessel-hot-grid-item:hover,
   .strategic-site-item:hover {
-    background: rgba(56, 189, 248, 0.2);
-    border-color: rgba(56, 189, 248, 0.5);
+    background: rgba(139, 92, 246, 0.2);
+    border-color: rgba(139, 92, 246, 0.5);
   }
 
   .vessel-hot-grid-item {
@@ -141,7 +142,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.85));
+    filter: drop-shadow(0 0 5px rgba(139, 92, 246, 0.85));
   }
 
   .seismic-quake-pin {
@@ -155,8 +156,8 @@
     font-size:var(--fs-xs);
     font-weight: 800;
     letter-spacing: -0.02em;
-    color: #0f172a;
-    border: 1.5px solid #0f172a;
+    color: #111111;
+    border: 1.5px solid #111111;
     box-shadow: 0 0 8px rgba(0, 0, 0, 0.65);
     white-space: nowrap;
   }
@@ -207,7 +208,7 @@
   .telemetry-signal-card {
     padding: 0.55rem 0.65rem;
     border-radius: 6px;
-    background: rgba(15, 23, 42, 0.58);
+    background: rgba(17, 17, 17, 0.58);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -234,9 +235,9 @@
   .ts-tab-btn, .ts-win-btn {
     padding: 0.2rem 0.56rem;
     border-radius: 999px;
-    border: 1px solid rgba(148, 163, 184, 0.28);
-    background: rgba(15, 23, 42, 0.65);
-    color: #94a3b8;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(17, 17, 17, 0.65);
+    color: #a3a3a3;
     font-size:var(--fs-xs);
     font-weight: 700;
     cursor: pointer;
@@ -244,8 +245,8 @@
   }
 
   .ts-tab-btn.is-active {
-    background: rgba(56, 189, 248, 0.2);
-    border-color: #38bdf8;
+    background: rgba(139, 92, 246, 0.2);
+    border-color: #8b5cf6;
     color: #e0f2fe;
   }
 
@@ -282,8 +283,8 @@
   .ts-kpi-card {
     padding: 0.45rem 0.6rem;
     border-radius: 6px;
-    border: 1px solid rgba(51, 65, 85, 0.75);
-    background: rgba(15, 23, 42, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(17, 17, 17, 0.58);
     transition: border-color 0.14s ease, background 0.14s ease;
   }
 
@@ -292,14 +293,14 @@
   }
 
   .ts-kpi-card.is-clickable:hover {
-    border-color: rgba(56, 189, 248, 0.55);
-    background: rgba(30, 41, 59, 0.72);
+    border-color: rgba(139, 92, 246, 0.55);
+    background: rgba(26, 26, 26, 0.72);
   }
 
   .ts-kpi-card.is-selected {
-    border-color: #38bdf8;
+    border-color: #8b5cf6;
     background: rgba(14, 116, 144, 0.22);
-    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.35);
   }
 
   .ts-chart-wrap {
@@ -307,7 +308,7 @@
     width: 100%;
     height: 220px;
     border-radius: 6px;
-    border: 1px solid rgba(51, 65, 85, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     background: rgba(10, 15, 29, 0.72);
     padding: 0.35rem;
   }
@@ -318,9 +319,9 @@
     z-index: 20;
     padding: 0.38rem 0.55rem;
     border-radius: 6px;
-    border: 1px solid rgba(56, 189, 248, 0.45);
-    background: rgba(15, 23, 42, 0.96);
-    color: #e2e8f0;
+    border: 1px solid rgba(139, 92, 246, 0.45);
+    background: rgba(17, 17, 17, 0.96);
+    color: #e5e5e5;
     font-size:var(--fs-xs);
     line-height: 1.4;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
@@ -332,9 +333,9 @@
     width: 12px;
     height: 12px;
     border-radius: 2px;
-    background: rgba(37, 99, 235, 0.92);
-    border: 1.5px solid #93c5fd;
-    box-shadow: 0 0 6px rgba(59, 130, 246, 0.65);
+    background: rgba(124, 58, 237, 0.92);
+    border: 1.5px solid #c4b5fd;
+    box-shadow: 0 0 6px rgba(139, 92, 246, 0.65);
   }
 
   .tac-dprk-pin {
@@ -363,7 +364,7 @@
     height: 17px;
     border-radius: 50%;
     background: rgba(234, 179, 8, 0.92);
-    color: #0f172a;
+    color: #111111;
     border: 1.5px solid #fef08a;
     box-shadow: 0 0 8px rgba(250, 204, 21, 0.78);
     font-size:var(--fs-xs);
@@ -378,7 +379,7 @@
     justify-content: space-between;
     gap: 0.45rem 0.75rem;
     padding: 0.42rem 0.65rem;
-    background: rgba(15, 23, 42, 0.85);
+    background: rgba(17, 17, 17, 0.85);
     border: 1px solid var(--border-color);
     border-radius: 6px;
     margin-bottom: 0.55rem;
@@ -399,16 +400,16 @@
     padding: 0.18rem 0.5rem;
     border-radius: 999px;
     border: 1px solid var(--border-color);
-    background: rgba(28, 38, 55, 0.88);
+    background: rgba(17, 17, 17, 0.88);
     font-size:var(--fs-xs);
     font-weight: 600;
-    color: #cbd5e1;
+    color: #d4d4d4;
     cursor: pointer;
     user-select: none;
   }
 
   .map-layer-chip input {
-    accent-color: #38bdf8;
+    accent-color: #8b5cf6;
     cursor: pointer;
   }
 
@@ -416,35 +417,35 @@
     padding: 0.16rem 0.48rem;
     font-size:var(--fs-xs);
     font-weight: 600;
-    color: #93c5fd;
-    background: rgba(30, 41, 59, 0.9);
-    border: 1px solid rgba(56, 189, 248, 0.28);
+    color: #c4b5fd;
+    background: rgba(26, 26, 26, 0.9);
+    border: 1px solid rgba(139, 92, 246, 0.28);
     border-radius: 4px;
     cursor: pointer;
   }
 
   .map-sector-btn:hover {
-    background: rgba(56, 189, 248, 0.18);
+    background: rgba(139, 92, 246, 0.18);
     color: #ffffff;
   }
 
   .crisis-marker-low {
-    background-color: #64748b;
-    border: 2px solid #cbd5e1;
-    box-shadow: 0 0 6px rgba(148, 163, 184, 0.45);
+    background-color: #8c8c8c;
+    border: 2px solid #d4d4d4;
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.14);
   }
 
   .crisis-marker-info {
-    background-color: #3b82f6;
+    background-color: #8b5cf6;
     border: 2px solid #bfdbfe;
-    box-shadow: 0 0 6px rgba(59, 130, 246, 0.55);
+    box-shadow: 0 0 6px rgba(139, 92, 246, 0.55);
   }
 
   .incident-item[data-sev="critical"] { border-left: 3px solid #ef4444; }
   .incident-item[data-sev="high"]     { border-left: 3px solid #f97316; }
   .incident-item[data-sev="caution"]  { border-left: 3px solid #eab308; }
-  .incident-item[data-sev="low"]      { border-left: 3px solid #64748b; }
-  .incident-item[data-sev="info"]     { border-left: 3px solid #3b82f6; }
+  .incident-item[data-sev="low"]      { border-left: 3px solid #8c8c8c; }
+  .incident-item[data-sev="info"]     { border-left: 3px solid #8b5cf6; }
 
   #situation-map {
     width: 100%;
@@ -492,7 +493,7 @@
     padding: 0.2rem 0.55rem;
     font-size:var(--fs-xs);
     font-weight: 600;
-    color: #cbd5e1;
+    color: #d4d4d4;
     background-color: var(--surface-card);
     border: 1px solid var(--border-color);
     border-radius: 4px;
@@ -505,8 +506,8 @@
 
   .map-view-toggle-btn.is-active {
     color: #ffffff;
-    background-color: #2563eb;
-    border-color: #3b82f6;
+    background-color: #7c3aed;
+    border-color: #8b5cf6;
   }
 
   .map-precision-legend {
@@ -516,7 +517,7 @@
     flex-wrap: wrap;
     font-size:var(--fs-xs);
     color: var(--text-muted);
-    background-color: rgba(15, 23, 42, 0.72);
+    background-color: rgba(17, 17, 17, 0.72);
     border: 1px solid var(--border-color);
     border-radius: 6px;
     padding: 0.45rem 0.75rem;
@@ -525,7 +526,7 @@
 
   .map-precision-legend-title {
     font-weight: 700;
-    color: #e2e8f0;
+    color: #e5e5e5;
   }
 
   .crisis-map-div-icon {
@@ -548,8 +549,8 @@
   }
 
   .crisis-marker-legend-neutral {
-    background-color: #64748b;
-    border: 2px solid #cbd5e1;
+    background-color: #8c8c8c;
+    border: 2px solid #d4d4d4;
   }
 
   /* Precision 1: exact — 특정 시설·지점 좌표 */
@@ -587,7 +588,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background-color: #0f172a;
+    background-color: #111111;
     border: 1.5px solid rgba(255, 255, 255, 0.78);
     transform: translate(-50%, -50%);
     pointer-events: none;
@@ -610,8 +611,8 @@
     letter-spacing: 0.02em;
     background-image: repeating-linear-gradient(
       -45deg,
-      rgba(15, 23, 42, 0.42),
-      rgba(15, 23, 42, 0.42) 3px,
+      rgba(17, 17, 17, 0.42),
+      rgba(17, 17, 17, 0.42) 3px,
       transparent 3px,
       transparent 6px
     );
@@ -674,9 +675,9 @@
   }
 
   .popup-precision-badge.precision-representative {
-    background-color: rgba(56, 189, 248, 0.18);
-    color: #7dd3fc;
-    border: 1px solid #38bdf8;
+    background-color: rgba(139, 92, 246, 0.18);
+    color: #a78bfa;
+    border: 1px solid #8b5cf6;
   }
 
   .popup-precision-badge.precision-area {
@@ -686,13 +687,13 @@
   }
 
   .popup-coord-box {
-    background-color: rgba(15, 23, 42, 0.72);
-    border: 1px solid #334155;
+    background-color: rgba(17, 17, 17, 0.72);
+    border: 1px solid #2a2a2a;
     border-radius: 6px;
     padding: 0.45rem 0.55rem;
     margin-bottom: 0.5rem;
     font-size:var(--fs-xs);
-    color: #cbd5e1;
+    color: #d4d4d4;
   }
 
   .popup-coord-row {
@@ -705,7 +706,7 @@
   }
 
   .popup-coord-label {
-    color: #94a3b8;
+    color: #a3a3a3;
     font-weight: 600;
     margin-right: 0.3rem;
   }
@@ -738,16 +739,16 @@
 
   .leaflet-popup-content-wrapper,
   .leaflet-popup-tip {
-    background-color: #1e293b;
+    background-color: #1a1a1a;
     color: #e6edf3;
-    border: 1px solid #334155;
+    border: 1px solid #2a2a2a;
     border-radius: 8px;
   }
 
   .leaflet-tooltip.crisis-marker-hover-tooltip {
-    background-color: rgba(15, 23, 42, 0.96);
-    color: #e2e8f0;
-    border: 1px solid #475569;
+    background-color: rgba(17, 17, 17, 0.96);
+    color: #e5e5e5;
+    border: 1px solid #3d3d3d;
     border-radius: 6px;
     padding: 0.35rem 0.55rem;
     max-width: none;
@@ -757,7 +758,7 @@
   }
 
   .leaflet-tooltip-top.crisis-marker-hover-tooltip::before {
-    border-top-color: #475569;
+    border-top-color: #3d3d3d;
   }
 
   .tooltip-hover-compact {
@@ -770,11 +771,11 @@
 
   .tooltip-hover-domain {
     font-weight: 700;
-    color: #93c5fd;
+    color: #c4b5fd;
   }
 
   .tooltip-hover-sep {
-    color: #64748b;
+    color: #8c8c8c;
   }
 
   .tooltip-hover-region {
@@ -804,9 +805,9 @@
   }
 
   .safety-grade-GUARDED {
-    background-color: rgba(56, 189, 248, 0.18);
-    color: #7dd3fc;
-    border-color: rgba(56, 189, 248, 0.45);
+    background-color: rgba(139, 92, 246, 0.18);
+    color: #a78bfa;
+    border-color: rgba(139, 92, 246, 0.45);
   }
 
   .safety-grade-ELEVATED {
@@ -844,9 +845,9 @@
     font-size:var(--fs-xs);
     font-weight: 700;
     border-radius: 4px;
-    background-color: rgba(59, 130, 246, 0.22);
-    color: #93c5fd;
-    border: 1px solid #3b82f6;
+    background-color: rgba(139, 92, 246, 0.22);
+    color: #c4b5fd;
+    border: 1px solid #8b5cf6;
     margin-left: 0.35rem;
     margin-bottom: 0.45rem;
   }
@@ -854,7 +855,7 @@
   .popup-articles-list {
     margin: 0.5rem 0 0.35rem 0;
     padding-top: 0.4rem;
-    border-top: 1px solid #334155;
+    border-top: 1px solid #2a2a2a;
     max-height: 140px;
     overflow-y: auto;
   }
@@ -867,17 +868,17 @@
 
   .popup-article-source {
     font-weight: 700;
-    color: #38bdf8;
+    color: #8b5cf6;
     margin-right: 0.25rem;
   }
 
   .popup-article-link {
-    color: #cbd5e1;
+    color: #d4d4d4;
     text-decoration: none;
   }
 
   .popup-article-link:hover {
-    color: #60a5fa;
+    color: #a78bfa;
     text-decoration: underline;
   }
 
@@ -900,15 +901,15 @@
   }
 
   .popup-badge.severity-low {
-    background-color: rgba(148, 163, 184, 0.2);
-    color: #e2e8f0;
-    border: 1px solid #64748b;
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #e5e5e5;
+    border: 1px solid #8c8c8c;
   }
 
   .popup-badge.severity-info {
-    background-color: rgba(59, 130, 246, 0.22);
-    color: #93c5fd;
-    border: 1px solid #3b82f6;
+    background-color: rgba(139, 92, 246, 0.22);
+    color: #c4b5fd;
+    border: 1px solid #8b5cf6;
   }
 
   .popup-title {
@@ -920,13 +921,13 @@
 
   .popup-summary {
     font-size:var(--fs-sm);
-    color: #cbd5e1;
+    color: #d4d4d4;
     margin: 0 0 0.5rem 0;
   }
 
   .popup-meta {
     font-size:var(--fs-xs);
-    color: #94a3b8;
+    color: #a3a3a3;
     margin-bottom: 0.45rem;
   }
 
@@ -934,7 +935,7 @@
     display: inline-block;
     font-size:var(--fs-sm);
     font-weight: 600;
-    color: #60a5fa;
+    color: #a78bfa;
     text-decoration: none;
   }
 
@@ -958,9 +959,9 @@
     font-size:var(--fs-xs);
     font-weight: 600;
     border-radius: 4px;
-    background-color: rgba(56, 189, 248, 0.14);
-    color: #7dd3fc;
-    border: 1px solid rgba(56, 189, 248, 0.45);
+    background-color: rgba(139, 92, 246, 0.14);
+    color: #a78bfa;
+    border: 1px solid rgba(139, 92, 246, 0.45);
   }
 
   .risk-kpi-grid {
@@ -1007,7 +1008,7 @@
 
   .risk-kpi-sub {
     font-size:var(--fs-xs);
-    color: #cbd5e1;
+    color: #d4d4d4;
     margin-top: 0.3rem;
     line-height: 1.35;
   }
@@ -1025,7 +1026,7 @@
   }
 
   .risk-subpanel {
-    background-color: rgba(15, 23, 42, 0.55);
+    background-color: rgba(17, 17, 17, 0.55);
     border: 1px solid var(--border-color);
     border-radius: 6px;
     padding: 0.85rem 0.95rem;
@@ -1034,7 +1035,7 @@
   .risk-subpanel-title {
     font-size:var(--fs-md);
     font-weight: 700;
-    color: #f8fafc;
+    color: #f5f5f5;
     margin-bottom: 0.65rem;
     display: flex;
     justify-content: space-between;
@@ -1068,7 +1069,7 @@
   }
 
   .risk-row-metric {
-    color: #e2e8f0;
+    color: #e5e5e5;
     font-weight: 700;
     white-space: nowrap;
   }
@@ -1083,18 +1084,18 @@
     width: 100%;
     height: 6px;
     border-radius: 999px;
-    background-color: #1e293b;
+    background-color: #1a1a1a;
     overflow: hidden;
   }
 
   .risk-bar-fill {
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #38bdf8 0%, #f97316 100%);
+    background: linear-gradient(90deg, #8b5cf6 0%, #f97316 100%);
   }
 
   .risk-bar-fill-domain {
-    background: linear-gradient(90deg, #3b82f6 0%, #ef4444 100%);
+    background: linear-gradient(90deg, #8b5cf6 0%, #ef4444 100%);
   }
 
   .risk-domain-tag {
@@ -1103,15 +1104,15 @@
     border-radius: 4px;
     font-size:var(--fs-xs);
     font-weight: 600;
-    background-color: rgba(59, 130, 246, 0.18);
-    color: #93c5fd;
-    border: 1px solid rgba(59, 130, 246, 0.45);
+    background-color: rgba(139, 92, 246, 0.18);
+    color: #c4b5fd;
+    border: 1px solid rgba(139, 92, 246, 0.45);
   }
 
   /* Task S-01: Unlocated Security Events Panel */
   .unlocated-events-panel {
     margin-top: 0.9rem;
-    background-color: rgba(15, 23, 42, 0.68);
+    background-color: rgba(17, 17, 17, 0.68);
     border: 1px solid var(--border-color);
     border-radius: 6px;
     padding: 0.85rem 0.95rem;
@@ -1139,7 +1140,7 @@
     padding: 0.2rem 0.55rem;
     font-size:var(--fs-xs);
     font-weight: 600;
-    color: #cbd5e1;
+    color: #d4d4d4;
     background-color: var(--surface-card);
     border: 1px solid var(--border-color);
     border-radius: 4px;
@@ -1152,14 +1153,14 @@
 
   .unlocated-toggle-btn.is-active {
     color: #ffffff;
-    background-color: #2563eb;
-    border-color: #3b82f6;
+    background-color: #7c3aed;
+    border-color: #8b5cf6;
   }
 
   .unlocated-events-title {
     font-size:var(--fs-md);
     font-weight: 700;
-    color: #f8fafc;
+    color: #f5f5f5;
   }
 
   .unlocated-events-list {
@@ -1200,9 +1201,9 @@
     font-size:var(--fs-xs);
     font-weight: 600;
     border-radius: 4px;
-    background-color: rgba(148, 163, 184, 0.16);
-    color: #e2e8f0;
-    border: 1px solid #475569;
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #e5e5e5;
+    border: 1px solid #3d3d3d;
   }
 
   .unlocated-event-title {
@@ -1216,12 +1217,12 @@
 
   .unlocated-event-title:hover {
     text-decoration: underline;
-    color: #93c5fd;
+    color: #c4b5fd;
   }
 
   .unlocated-event-summary {
     font-size:var(--fs-xs);
-    color: #cbd5e1;
+    color: #d4d4d4;
     margin-bottom: 0.35rem;
     line-height: 1.35;
   }
@@ -1242,7 +1243,7 @@
 
   /* Task S-02: Live Incidents Multi-Axis Filter Bar, Cursor Pagination & Map Focus */
   .incident-filter-bar {
-    background-color: rgba(15, 23, 42, 0.72);
+    background-color: rgba(17, 17, 17, 0.72);
     border: 1px solid var(--border-color);
     border-radius: 6px;
     padding: 0.75rem;
@@ -1281,7 +1282,7 @@
 
   .incident-filter-control:focus {
     outline: none;
-    border-color: #60a5fa;
+    border-color: #a78bfa;
   }
 
   .incident-btn {
@@ -1289,15 +1290,15 @@
     font-size:var(--fs-xs);
     font-weight: 600;
     color: #fff;
-    background-color: #2563eb;
-    border: 1px solid #3b82f6;
+    background-color: #7c3aed;
+    border: 1px solid #8b5cf6;
     border-radius: 4px;
     cursor: pointer;
     white-space: nowrap;
   }
 
   .incident-btn:hover:not(:disabled) {
-    background-color: #1d4ed8;
+    background-color: #6d28d9;
   }
 
   .incident-btn:disabled {
@@ -1308,7 +1309,7 @@
   .incident-btn-secondary {
     background-color: var(--surface-card);
     border-color: var(--border-color);
-    color: #cbd5e1;
+    color: #d4d4d4;
   }
 
   .incident-btn-secondary:hover:not(:disabled) {
@@ -1319,15 +1320,15 @@
     padding: 0.14rem 0.48rem;
     font-size:var(--fs-xs);
     font-weight: 600;
-    color: #93c5fd;
-    background-color: rgba(59, 130, 246, 0.14);
-    border: 1px solid rgba(59, 130, 246, 0.45);
+    color: #c4b5fd;
+    background-color: rgba(139, 92, 246, 0.14);
+    border: 1px solid rgba(139, 92, 246, 0.45);
     border-radius: 4px;
     cursor: pointer;
   }
 
   .incident-map-focus-btn:hover {
-    background-color: rgba(59, 130, 246, 0.28);
+    background-color: rgba(139, 92, 246, 0.28);
   }
 
   .incident-pagination-bar {
@@ -1367,9 +1368,9 @@
   }
 
   .llm-status-off {
-    background: rgba(148, 163, 184, 0.14);
-    color: #cbd5e1;
-    border-color: rgba(148, 163, 184, 0.3);
+    background: rgba(255, 255, 255, 0.14);
+    color: #d4d4d4;
+    border-color: rgba(255, 255, 255, 0.14);
   }
 
   .ai-verdict-badge {
@@ -1383,27 +1384,27 @@
   }
 
   .ai-verdict-active {
-    background: rgba(56, 189, 248, 0.16);
-    color: #7dd3fc;
-    border-color: rgba(56, 189, 248, 0.35);
+    background: rgba(139, 92, 246, 0.16);
+    color: #a78bfa;
+    border-color: rgba(139, 92, 246, 0.35);
   }
 
   .ai-verdict-dissent {
-    background: rgba(100, 116, 139, 0.18);
-    color: #94a3b8;
-    border: 1px dashed #64748b;
+    background: rgba(255, 255, 255, 0.14);
+    color: #a3a3a3;
+    border: 1px dashed #8c8c8c;
   }
 
   .ai-verdict-nonrisk {
-    background: rgba(148, 163, 184, 0.14);
-    color: #cbd5e1;
-    border-color: rgba(148, 163, 184, 0.3);
+    background: rgba(255, 255, 255, 0.14);
+    color: #d4d4d4;
+    border-color: rgba(255, 255, 255, 0.14);
   }
 
   .incident-ai-reason {
     margin-top: 0.3rem;
     font-size:var(--fs-xs);
-    color: #93c5fd;
+    color: #c4b5fd;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1443,7 +1444,7 @@
     border-radius: 999px;
     font-size:var(--fs-xs);
     font-weight: 600;
-    color: #cbd5e1;
+    color: #d4d4d4;
     background-color: var(--surface-card);
     border: 1px solid var(--border-color);
     text-decoration: none;
@@ -1456,18 +1457,18 @@
 
   .scope-pill-btn.is-active {
     color: #ffffff;
-    background-color: #2563eb;
-    border-color: #3b82f6;
+    background-color: #7c3aed;
+    border-color: #8b5cf6;
   }
 
   .severity-guide-banner {
-    background-color: rgba(15, 23, 42, 0.78);
+    background-color: rgba(17, 17, 17, 0.78);
     border: 1px solid var(--border-color);
     border-radius: 8px;
     padding: 0.75rem 1.1rem;
     margin-bottom: 1.15rem;
     font-size:var(--fs-xs);
-    color: #cbd5e1;
+    color: #d4d4d4;
     display: flex;
     flex-direction: column;
     gap: 0.45rem;
@@ -1526,7 +1527,7 @@
   .non-geo-card-title {
     font-size:var(--fs-md);
     font-weight: 700;
-    color: #f8fafc;
+    color: #f5f5f5;
   }
 
   .non-geo-card-desc {
@@ -1540,9 +1541,9 @@
     font-weight: 700;
     padding: 0.12rem 0.48rem;
     border-radius: 999px;
-    background: rgba(59, 130, 246, 0.18);
-    color: #93c5fd;
-    border: 1px solid rgba(59, 130, 246, 0.35);
+    background: rgba(139, 92, 246, 0.18);
+    color: #c4b5fd;
+    border: 1px solid rgba(139, 92, 246, 0.35);
     white-space: nowrap;
   }
 
@@ -1554,8 +1555,8 @@
   }
 
   .non-geo-item {
-    background: rgba(15, 23, 42, 0.55);
-    border: 1px solid rgba(51, 65, 85, 0.7);
+    background: rgba(17, 17, 17, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 5px;
     padding: 0.55rem 0.65rem;
   }
@@ -1570,20 +1571,20 @@
   .non-geo-item-title {
     font-size:var(--fs-sm);
     font-weight: 600;
-    color: #e2e8f0;
+    color: #e5e5e5;
     text-decoration: none;
     line-height: 1.35;
   }
 
   .non-geo-item-title:hover {
     text-decoration: underline;
-    color: #93c5fd;
+    color: #c4b5fd;
   }
 
   .non-geo-item-reason {
     margin-top: 0.28rem;
     font-size:var(--fs-xs);
-    color: #93c5fd;
+    color: #c4b5fd;
     line-height: 1.35;
   }
 
@@ -1605,20 +1606,49 @@
 
 {% set _filters = dashboard_filters|default({"window": "24h", "window_hours": 24, "window_label": "최근 24시간", "map_days": 1, "scope": "korea_impact", "scope_label": "한반도", "include_info": false, "include_low": false}) %}
 <script type="application/json" id="dashboard-filters-data">{{ _filters | tojson }}</script>
+<!-- T20 Step 4: top situation strip (4 KPI cards, <= 96px). The gradient band belongs to the featured card only. -->
+{% set _k = kpis|default(none) %}
+{% if _k %}
+<section id="kpi-strip" class="kpi-strip" aria-label="상황 요약">
+  <a href="#tabpanel-feed" class="kpi-card is-featured" id="kpi-highest" data-kpi-link data-kpi-target="feed" data-kpi-severity="{{ _k.highest_key if _k.highest_key != 'none' else '' }}">
+    <span class="kpi-label">{{ _filters.window_label }} 최고 심각도</span>
+    <span class="kpi-value kpi-text {% if _k.highest_key in ('critical', 'high', 'caution') %}kpi-sev-{{ _k.highest_key }}{% else %}kpi-muted{% endif %}">{{ _k.highest_label }}{% if _k.highest_key in ('critical', 'high', 'caution') %} <span class="kpi-sub" style="display:inline;">{{ _k.highest_key|upper }}</span>{% endif %}</span>
+  </a>
+  <a href="#tabpanel-feed" class="kpi-card" id="kpi-new-incidents" data-kpi-link data-kpi-target="feed" data-kpi-severity="critical,high">
+    <span class="kpi-label">신규 사건 (심각·경계)</span>
+    <span class="kpi-value">{{ _k.alert_count }}{% if _k.count_is_lower_bound %}+{% endif %}</span>
+    <span class="kpi-sub">심각 {{ _k.critical_count }} · 경계 {{ _k.high_count }}</span>
+  </a>
+  <a href="#tabpanel-sensors" class="kpi-card" id="kpi-gps-jamming" data-kpi-link data-kpi-target="sensors">
+    <span class="kpi-label">GPS 교란 지수</span>
+    {% if _k.gps %}
+      <span class="kpi-value {% if _k.gps.state == 'suspect' %}kpi-sev-caution{% elif _k.gps.state == 'insufficient' %}kpi-muted{% endif %}">{{ _k.gps.value }}</span>
+      <span class="kpi-sub" title="{{ _k.gps.title|default('') }}">{{ _k.gps.sub }}</span>
+    {% else %}
+      <span class="kpi-value kpi-text kpi-muted">준비 중</span>
+    {% endif %}
+  </a>
+  <a href="#tabpanel-feed" class="kpi-card" id="kpi-last-collected" data-kpi-link data-kpi-target="feed" data-kpi-severity="">
+    <span class="kpi-label">마지막 수집</span>
+    <span class="kpi-value kpi-text {% if not _k.last_collected_at %}kpi-muted{% endif %}">{{ _k.last_collected_at|relative_time if _k.last_collected_at else '기록 없음' }}</span>
+    {% if _k.last_collected_at %}<span class="kpi-sub">{{ _k.last_collected_at|kst_time }}</span>{% endif %}
+  </a>
+</section>
+{% endif %}
 <!-- Compact Collapsible Severity Criteria & Ops Framing Strip -->
 <section id="severity-criteria-guide" class="severity-guide-banner" style="padding:0.3rem 0.75rem;margin-bottom:0.5rem;" aria-label="위험 등급 및 기간 기준 안내">
   <details>
     <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;font-size:var(--fs-xs);">
       <span>
-        <strong style="color:#7dd3fc;">관제 체계</strong>
-        <span style="color:#cbd5e1;">한반도 안보·재난 조기경보 + 사이버·보건·경제안보 하이브리드 관제</span>
+        <strong style="color:#a78bfa;">관제 체계</strong>
+        <span style="color:#d4d4d4;">한반도 안보·재난 조기경보 + 사이버·보건·경제안보 하이브리드 관제</span>
       </span>
-      <span style="display:inline-flex;align-items:center;gap:0.55rem;color:#94a3b8;">
+      <span style="display:inline-flex;align-items:center;gap:0.55rem;color:#a3a3a3;">
         <span><strong>기준:</strong> {{ _filters.window_label|default('최근 24시간') }} · {{ _filters.scope_label|default('한반도') }} · {{ 'LOW 포함' if _filters.include_low else 'LOW 분리' }} · {{ 'INFO 포함' if _filters.include_info else 'INFO 제외' }}</span>
-        <span style="padding:0.12rem 0.45rem;border-radius:4px;border:1px solid var(--border-color);background:var(--surface-card);color:#cbd5e1;font-size:var(--fs-xs);">등급 기준 ▾</span>
+        <span style="padding:0.12rem 0.45rem;border-radius:4px;border:1px solid var(--border-color);background:var(--surface-card);color:#d4d4d4;font-size:var(--fs-xs);">등급 기준 ▾</span>
       </span>
     </summary>
-    <div class="severity-guide-items" style="margin-top:0.55rem;padding-top:0.5rem;border-top:1px solid rgba(51,65,85,0.65);">
+    <div class="severity-guide-items" style="margin-top:0.55rem;padding-top:0.5rem;border-top:1px solid rgba(255, 255, 255, 0.14);">
       <span><span class="badge badge-crit" style="font-size:var(--fs-xs);">심각 CRITICAL</span> 즉각 대피·탄도미사일·핵/화생방·대형 재난</span>
       <span><span class="badge badge-high" style="font-size:var(--fs-xs);">경계 HIGH</span> 무력 충돌·사이버 침해·산불/화재 2단계+·경보</span>
       <span><span class="badge badge-caut" style="font-size:var(--fs-xs);">주의 CAUTION</span> 군사훈련·태풍/호우/홍수 주의보·감염병/금융 경고</span>
@@ -1685,18 +1715,18 @@
   <!-- Tactical Map Layer Toggles & Sector Quick-Jump Bar -->
   <div class="map-layer-toolbar" aria-label="지도 전술 레이어 및 권역 빠른 이동">
     <div class="map-layer-pills">
-      <label class="map-layer-chip"><input type="checkbox" id="layer-toggle-incidents" checked />🚨 위기 사건</label>
-      <label class="map-layer-chip"><input type="checkbox" id="layer-toggle-bases" checked />🛡️ 한미 주요 기지</label>
-      <label class="map-layer-chip"><input type="checkbox" id="layer-toggle-dprk" checked />🚀 북한 미사일·핵</label>
-      <label class="map-layer-chip"><input type="checkbox" id="layer-toggle-borders" checked />🚧 DMZ · NLL</label>
-      <label class="map-layer-chip"><input type="checkbox" id="toggle-mil-adsb-markers" checked />✈️ 군용기 ADS-B</label>
-      <label class="map-layer-chip"><input type="checkbox" id="toggle-ais-vessel-grid" checked />🚢 연안 AIS 해구</label>
-      <label class="map-layer-chip"><input type="checkbox" id="toggle-aisstream-vessels" checked />{% if _filters.scope == 'global' %}🌍 실시간 선박·선종구분{% else %}🌍 실시간 선박·선종구분{% endif %}</label>
-      <label class="map-layer-chip" title="전략 화물선(유조선·케미컬)만 지도 위에서 집중 표시"><input type="checkbox" id="toggle-tankers-only" />🛢️ 유조선·케미컬만</label>
-      <label class="map-layer-chip"><input type="checkbox" id="toggle-gfw-fishing-sar" checked />{% if _filters.scope == 'global' %}🛰️ GFW 선박밀집(선종미구분){% else %}🛰️ 중국어선·SAR(GFW){% endif %}</label>
-      <label class="map-layer-chip"><input type="checkbox" id="toggle-usgs-earthquakes" checked />🌋 지진(24h M4.5+)</label>
-      <label class="map-layer-chip"><input type="checkbox" id="layer-toggle-chokepoints" {% if _filters.scope == 'global' %}checked{% endif %} />🌐 해상 요충지</label>
-      <label class="map-layer-chip" title="한국 4대 원전 본부 및 글로벌 주요 전략 원전 위치"><input type="checkbox" id="layer-toggle-nuclear" checked />☢️ 원전 시설</label>
+      <label class="map-layer-chip"><input type="checkbox" id="layer-toggle-incidents" checked />{{ ic('alert', 14) }} 위기 사건</label>
+      <label class="map-layer-chip"><input type="checkbox" id="layer-toggle-bases" checked />{{ ic('shield', 14) }} 한미 주요 기지</label>
+      <label class="map-layer-chip"><input type="checkbox" id="layer-toggle-dprk" checked />{{ ic('rocket', 14) }} 북한 미사일·핵</label>
+      <label class="map-layer-chip"><input type="checkbox" id="layer-toggle-borders" checked />{{ ic('barrier', 14) }} DMZ · NLL</label>
+      <label class="map-layer-chip"><input type="checkbox" id="toggle-mil-adsb-markers" checked />{{ ic('plane', 14) }} 군용기 ADS-B</label>
+      <label class="map-layer-chip"><input type="checkbox" id="toggle-ais-vessel-grid" checked />{{ ic('ship', 14) }} 연안 AIS 해구</label>
+      <label class="map-layer-chip"><input type="checkbox" id="toggle-aisstream-vessels" checked />{% if _filters.scope == 'global' %}{{ ic('globe', 14) }} 실시간 선박·선종구분{% else %}{{ ic('globe', 14) }} 실시간 선박·선종구분{% endif %}</label>
+      <label class="map-layer-chip" title="전략 화물선(유조선·케미컬)만 지도 위에서 집중 표시"><input type="checkbox" id="toggle-tankers-only" />{{ ic('barrel', 14) }} 유조선·케미컬만</label>
+      <label class="map-layer-chip"><input type="checkbox" id="toggle-gfw-fishing-sar" checked />{% if _filters.scope == 'global' %}{{ ic('satellite', 14) }} GFW 선박밀집(선종미구분){% else %}{{ ic('satellite', 14) }} 중국어선·SAR(GFW){% endif %}</label>
+      <label class="map-layer-chip"><input type="checkbox" id="toggle-usgs-earthquakes" checked />{{ ic('quake', 14) }} 지진(24h M4.5+)</label>
+      <label class="map-layer-chip"><input type="checkbox" id="layer-toggle-chokepoints" {% if _filters.scope == 'global' %}checked{% endif %} />{{ ic('globe', 14) }} 해상 요충지</label>
+      <label class="map-layer-chip" title="한국 4대 원전 본부 및 글로벌 주요 전략 원전 위치"><input type="checkbox" id="layer-toggle-nuclear" checked />{{ ic('nuclear', 14) }} 원전 시설</label>
     </div>
     <div class="map-sector-pills" id="map-sector-jump-bar">
       {% if _filters.scope == 'global' %}
@@ -1740,8 +1770,8 @@
     </div>
     <aside id="korea-telemetry-sidebar" aria-label="한반도 영공 군용기 및 해역 선박 현황">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
-        <strong style="font-size:var(--fs-sm);color:#e2e8f0;">{% if _filters.scope == 'global' %}🌐 글로벌 전술 레이더 · 요충지{% else %}🛰️ 한반도 전술 레이더 · 거점{% endif %}</strong>
-        <span style="font-size:var(--fs-xs);color:#7dd3fc;">{% if _filters.scope == 'global' %}GLOBAL · LIVE{% else %}31~44°N · 122~134°E{% endif %}</span>
+        <strong style="font-size:var(--fs-sm);color:#e5e5e5;">{% if _filters.scope == 'global' %}{{ ic('globe', 14) }} 글로벌 전술 레이더 · 요충지{% else %}{{ ic('satellite', 14) }} 한반도 전술 레이더 · 거점{% endif %}</strong>
+        <span style="font-size:var(--fs-xs);color:#a78bfa;">{% if _filters.scope == 'global' %}GLOBAL · LIVE{% else %}31~44°N · 122~134°E{% endif %}</span>
       </div>
 
       <div class="sidebar-tabs" role="tablist">
@@ -1753,11 +1783,11 @@
       <div id="sidebar-panel-live" class="sidebar-tab-panel" style="display:flex;flex-direction:column;gap:0.5rem;">
         <div class="korea-telemetry-block">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.3rem;">
-            <span style="font-size:var(--fs-xs);font-weight:700;color:#93c5fd;">{% if _filters.scope == 'global' %}✈️ 글로벌 공개 군용기 ADS-B{% else %}✈️ 공개 군용기 ADS-B{% endif %}</span>
-            <span id="sidebar-mil-count-badge" style="font-size:var(--fs-xs);font-weight:700;color:#f8fafc;">확인 중...</span>
+            <span style="font-size:var(--fs-xs);font-weight:700;color:#c4b5fd;">{% if _filters.scope == 'global' %}{{ ic('plane', 14) }} 글로벌 공개 군용기 ADS-B{% else %}{{ ic('plane', 14) }} 공개 군용기 ADS-B{% endif %}</span>
+            <span id="sidebar-mil-count-badge" data-loading-placeholder data-loading-short="데이터 없음" data-loading-cause="ADS-B 공개 피드(airplanes.live 등) 응답이 없거나 수신 가능한 군용기가 없습니다. 상류 장애일 수 있습니다." style="font-size:var(--fs-xs);font-weight:700;color:#f5f5f5;">확인 중...</span>
           </div>
           <div id="sidebar-mil-aircraft-list" style="display:flex;flex-direction:column;gap:0.3rem;">
-            <div style="font-size:var(--fs-xs);color:var(--text-muted);">군용기 ADS-B 수신 중...</div>
+            <div data-loading-placeholder data-loading-cause="ADS-B 공개 피드 응답이 10초 넘게 없습니다(상류 장애 또는 일시적 지연)." style="font-size:var(--fs-xs);color:var(--text-muted);">군용기 ADS-B 수신 중...</div>
           </div>
           <div style="font-size:var(--fs-xs);color:var(--text-muted);margin-top:0.32rem;line-height:1.3;">
             ※ ADS-B 송출 수송기·헬기·정찰기 중심 탐지 (실전 전투기 비노출)
@@ -1766,27 +1796,27 @@
 
         <div class="korea-telemetry-block">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.2rem;">
-            <span style="font-size:var(--fs-xs);font-weight:700;color:#cbd5e1;">{% if _filters.scope == 'global' %}🛫 글로벌 항공 · FAA 공항 통제{% else %}🛫 한반도 상공 전체 항공기{% endif %}</span>
+            <span style="font-size:var(--fs-xs);font-weight:700;color:#d4d4d4;">{% if _filters.scope == 'global' %}{{ ic('plane', 14) }} 글로벌 항공 · FAA 공항 통제{% else %}{{ ic('plane', 14) }} 한반도 상공 전체 항공기{% endif %}</span>
             <span id="sidebar-civil-count-badge" style="font-size:var(--fs-xs);font-weight:700;color:#6ee7b7;">-</span>
           </div>
-          <div id="sidebar-civil-countries" style="font-size:var(--fs-xs);color:var(--text-muted);line-height:1.35;">OpenSky 실시간 수신 중...</div>
+          <div id="sidebar-civil-countries" data-loading-placeholder data-loading-cause="OpenSky 응답이 없습니다(익명 호출 한도 초과 또는 상류 장애)." style="font-size:var(--fs-xs);color:var(--text-muted);line-height:1.35;">OpenSky 실시간 수신 중...</div>
         </div>
 
         <div class="korea-telemetry-block">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.25rem;">
-            <span style="font-size:var(--fs-xs);font-weight:700;color:#cbd5e1;">{% if _filters.scope == 'global' %}🚢 글로벌 해상 요충지 · 선박{% else %}🚢 연안 AIS 선박 · 항모 현황{% endif %}</span>
-            <span id="sidebar-vessel-count-badge" style="font-size:var(--fs-xs);font-weight:700;color:#fcd34d;">AIS 확인 중</span>
+            <span style="font-size:var(--fs-xs);font-weight:700;color:#d4d4d4;">{% if _filters.scope == 'global' %}{{ ic('ship', 14) }} 글로벌 해상 요충지 · 선박{% else %}{{ ic('ship', 14) }} 연안 AIS 선박 · 항모 현황{% endif %}</span>
+            <span id="sidebar-vessel-count-badge" data-loading-placeholder data-loading-short="데이터 없음" data-loading-cause="AISStream 키 미설정 또는 상류 장애로 선박 데이터를 받지 못했습니다." style="font-size:var(--fs-xs);font-weight:700;color:#fcd34d;">AIS 확인 중</span>
           </div>
           <div id="sidebar-vessel-summary" style="font-size:var(--fs-xs);color:var(--text-muted);line-height:1.4;margin-bottom:0.32rem;">
             <div>• <strong>군함·항모</strong>: 보안상 AIS 미송출 (공식 보도 추적)</div>
             <div>• <strong>연안 AIS</strong>: 해구별 통계 수신 중...</div>
           </div>
           <div id="sidebar-vessel-area-bar" style="display:none;margin-bottom:0.32rem;"></div>
-          <div id="sidebar-vessel-flags" style="font-size:var(--fs-xs);color:#93c5fd;margin-bottom:0.32rem;line-height:1.4;"></div>
-          <div id="sidebar-gfw-summary" style="font-size:var(--fs-xs);color:#cbd5e1;margin-bottom:0.32rem;line-height:1.4;"></div>
+          <div id="sidebar-vessel-flags" style="font-size:var(--fs-xs);color:#c4b5fd;margin-bottom:0.32rem;line-height:1.4;"></div>
+          <div id="sidebar-gfw-summary" style="font-size:var(--fs-xs);color:#d4d4d4;margin-bottom:0.32rem;line-height:1.4;"></div>
           <div id="sidebar-vessel-top-grids" style="display:flex;flex-direction:column;gap:0.25rem;"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;margin-top:0.35rem;padding-top:0.3rem;border-top:1px solid rgba(51,65,85,0.55);font-size:var(--fs-xs);color:#94a3b8;">
-            <span id="sidebar-kodis-summary">해양기상 확인 중...</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;margin-top:0.35rem;padding-top:0.3rem;border-top:1px solid rgba(255, 255, 255, 0.14);font-size:var(--fs-xs);color:#a3a3a3;">
+            <span id="sidebar-kodis-summary" data-loading-placeholder data-loading-cause="해양기상(KODIS/KMA) 키 미설정 또는 상류 장애로 응답이 없습니다.">해양기상 확인 중...</span>
             <span id="sidebar-kodis-status-badge" style="font-weight:700;white-space:nowrap;">대기</span>
           </div>
         </div>
@@ -1794,16 +1824,16 @@
 
       <div id="sidebar-panel-bases" class="sidebar-tab-panel" hidden style="display:flex;flex-direction:column;gap:0.5rem;">
         <div class="korea-telemetry-block">
-          <div style="font-size:var(--fs-xs);font-weight:700;color:#93c5fd;margin-bottom:0.35rem;">🛡️ 한미 주요 전략 기지 (클릭 시 이동)</div>
+          <div style="font-size:var(--fs-xs);font-weight:700;color:#c4b5fd;margin-bottom:0.35rem;">{{ ic('shield', 14) }} 한미 주요 전략 기지 (클릭 시 이동)</div>
           <div id="sidebar-bases-list" style="display:flex;flex-direction:column;gap:0.26rem;"></div>
         </div>
         <div class="korea-telemetry-block">
-          <div style="font-size:var(--fs-xs);font-weight:700;color:#fda4af;margin-bottom:0.35rem;">🚀 북한 핵·미사일·해군 거점</div>
+          <div style="font-size:var(--fs-xs);font-weight:700;color:#fda4af;margin-bottom:0.35rem;">{{ ic('rocket', 14) }} 북한 핵·미사일·해군 거점</div>
           <div id="sidebar-dprk-list" style="display:flex;flex-direction:column;gap:0.26rem;"></div>
         </div>
         <div class="korea-telemetry-block">
-          <div style="font-size:var(--fs-xs);font-weight:700;color:#fde047;margin-bottom:0.2rem;">☢️ 주요 원자력 발전소 ({% if _filters.scope == 'global' %}글로벌 주요 단지 · 부지 기준{% else %}국내 5대 본부 · 연구로{% endif %})</div>
-          <div style="font-size:var(--fs-xs);color:#94a3b8;margin-bottom:0.3rem;">※ 1개 발전소 부지(단지) 안에 다수 원자로(호기)가 밀집해 있습니다.</div>
+          <div style="font-size:var(--fs-xs);font-weight:700;color:#fde047;margin-bottom:0.2rem;">{{ ic('nuclear', 14) }} 주요 원자력 발전소 ({% if _filters.scope == 'global' %}글로벌 주요 단지 · 부지 기준{% else %}국내 5대 본부 · 연구로{% endif %})</div>
+          <div style="font-size:var(--fs-xs);color:#a3a3a3;margin-bottom:0.3rem;">※ 1개 발전소 부지(단지) 안에 다수 원자로(호기)가 밀집해 있습니다.</div>
           <div id="sidebar-nuclear-list" style="display:flex;flex-direction:column;gap:0.26rem;"></div>
         </div>
       </div>
@@ -1811,10 +1841,10 @@
       <div id="sidebar-panel-quakes" class="sidebar-tab-panel" hidden style="display:flex;flex-direction:column;gap:0.5rem;">
         <div class="korea-telemetry-block">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
-            <span style="font-size:var(--fs-xs);font-weight:700;color:#fca5a5;">🌋 24시간 지진 현황 (USGS)</span>
-            <span id="sidebar-quake-summary-badge" style="font-size:var(--fs-xs);color:#94a3b8;font-weight:700;">대기</span>
+            <span style="font-size:var(--fs-xs);font-weight:700;color:#fca5a5;">{{ ic('quake', 14) }} 24시간 지진 현황 (USGS)</span>
+            <span id="sidebar-quake-summary-badge" style="font-size:var(--fs-xs);color:#a3a3a3;font-weight:700;">대기</span>
           </div>
-          <div style="font-size:var(--fs-xs);color:#94a3b8;margin-bottom:0.4rem;">한반도 M2.5+ · 글로벌 M4.5+ (클릭 시 진앙으로 이동)</div>
+          <div style="font-size:var(--fs-xs);color:#a3a3a3;margin-bottom:0.4rem;">한반도 M2.5+ · 글로벌 M4.5+ (클릭 시 진앙으로 이동)</div>
           <div id="sidebar-quakes-list" style="display:flex;flex-direction:column;gap:0.28rem;"></div>
         </div>
       </div>
@@ -1843,6 +1873,7 @@
         <div class="incident-filter-grid">
           <select id="filter-severity" name="severity" class="incident-filter-control" aria-label="심각도 필터">
             <option value="">전체 심각도</option>
+            <option value="critical,high">심각·경계 (CRITICAL+HIGH)</option>
             <option value="critical">심각 (CRITICAL)</option>
             <option value="high">경계 (HIGH)</option>
             <option value="caution">주의 (CAUTION)</option>
@@ -1950,7 +1981,7 @@
       <article class="non-geo-domain-card" data-domain-key="{{ card.key }}">
         <div class="non-geo-card-header">
           <div>
-            <div class="non-geo-card-title">{{ card.icon }} {{ card.label }}</div>
+            <div class="non-geo-card-title">{{ ic(card.icon, 16) }} {{ card.label }}</div>
             <div class="non-geo-card-desc">{{ card.description }}</div>
           </div>
           <div style="display:flex;align-items:center;gap:0.35rem;">
@@ -1998,10 +2029,10 @@
 <!-- Real-Time Quantitative Sensors & Market Signals Ticker -->
 <div id="live-telemetry-signals-strip" class="card" style="padding:0.75rem 1rem;" aria-label="실시간 정량 위기 신호">
   <div class="risk-subpanel-title" style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem;">
-    <span>📡 실시간 비뉴스 원천 센서 &amp; 시장 징후 (유가 · 환율 · 코스피 · 한반도 ADS-B · 연안 AIS · USGS 지진 · NOAA 전파)</span>
+    <span>{{ ic('radar', 14) }} 실시간 비뉴스 원천 센서 &amp; 시장 징후 (유가 · 환율 · 코스피 · 한반도 ADS-B · 연안 AIS · USGS 지진 · NOAA 전파)</span>
     <div style="display:inline-flex;align-items:center;gap:0.5rem;">
-      <span id="telemetry-overall-badge" style="font-size:var(--fs-xs);padding:0.12rem 0.5rem;border-radius:999px;border:1px solid var(--border-color);color:#94a3b8;">수신 중...</span>
-      <button type="button" id="telemetry-refresh-btn" style="padding:0.14rem 0.5rem;border-radius:4px;border:1px solid var(--border-color);background:var(--surface-card);color:#cbd5e1;font-size:var(--fs-xs);cursor:pointer;">새로고침</button>
+      <span id="telemetry-overall-badge" style="font-size:var(--fs-xs);padding:0.12rem 0.5rem;border-radius:999px;border:1px solid var(--border-color);color:#a3a3a3;">수신 중...</span>
+      <button type="button" id="telemetry-refresh-btn" style="padding:0.14rem 0.5rem;border-radius:4px;border:1px solid var(--border-color);background:var(--surface-card);color:#d4d4d4;font-size:var(--fs-xs);cursor:pointer;">새로고침</button>
     </div>
   </div>
   <div id="telemetry-signals-grid" class="telemetry-signals-grid">
@@ -2014,8 +2045,8 @@
 <section id="telemetry-timeseries-panel" class="card" style="padding:0.8rem 1rem;" aria-label="전술 시계열 추이 및 이상징후 분석">
   <div class="ts-toolbar">
     <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-      <strong style="font-size:var(--fs-md);color:#e2e8f0;">📈 센서·선박·GFW 시계열 변화 &amp; 기준선 이상징후</strong>
-      <span id="ts-anomaly-overall-badge" style="font-size:var(--fs-xs);padding:0.12rem 0.5rem;border-radius:999px;border:1px solid var(--border-color);color:#94a3b8;">분석 중...</span>
+      <strong style="font-size:var(--fs-md);color:#e5e5e5;">{{ ic('chart', 14) }} 센서·선박·GFW 시계열 변화 &amp; 기준선 이상징후</strong>
+      <span id="ts-anomaly-overall-badge" style="font-size:var(--fs-xs);padding:0.12rem 0.5rem;border-radius:999px;border:1px solid var(--border-color);color:#a3a3a3;">분석 중...</span>
     </div>
     <div class="ts-pill-group" role="group" aria-label="시계열 기간 선택">
       <button type="button" class="ts-win-btn is-active" data-ts-window="24h">24시간</button>
@@ -2027,12 +2058,12 @@
 
   <div class="ts-toolbar" style="margin-bottom:0.5rem;">
     <div class="ts-pill-group" role="tablist" aria-label="시계열 주제 탭">
-      <button type="button" class="ts-tab-btn is-active" data-ts-tab="air">✈️ 군용기 · GPS 교란</button>
-      <button type="button" class="ts-tab-btn" data-ts-tab="sea">🛢️ 유조선/케미컬 · 연안 선박</button>
-      <button type="button" class="ts-tab-btn" data-ts-tab="gfw">🛰️ 중국어선 · SAR (GFW)</button>
-      <button type="button" class="ts-tab-btn" data-ts-tab="market">{% if _filters.scope == 'global' %}🌐 유가 · 글로벌 주요 통화{% else %}💹 유가 · 환율 · 코스피{% endif %}</button>
+      <button type="button" class="ts-tab-btn is-active" data-ts-tab="air">{{ ic('plane', 14) }} 군용기 · GPS 교란</button>
+      <button type="button" class="ts-tab-btn" data-ts-tab="sea">{{ ic('barrel', 14) }} 유조선/케미컬 · 연안 선박</button>
+      <button type="button" class="ts-tab-btn" data-ts-tab="gfw">{{ ic('satellite', 14) }} 중국어선 · SAR (GFW)</button>
+      <button type="button" class="ts-tab-btn" data-ts-tab="market">{% if _filters.scope == 'global' %}{{ ic('globe', 14) }} 유가 · 글로벌 주요 통화{% else %}{{ ic('chart', 14) }} 유가 · 환율 · 코스피{% endif %}</button>
     </div>
-    <span id="ts-sample-meta" style="font-size:var(--fs-xs);color:#94a3b8;">스냅샷 로딩 중...</span>
+    <span id="ts-sample-meta" style="font-size:var(--fs-xs);color:#a3a3a3;">스냅샷 로딩 중...</span>
   </div>
 
   <div id="ts-kpi-strip" class="ts-kpi-strip"></div>
@@ -2040,9 +2071,9 @@
   <div class="ts-chart-wrap">
     <canvas id="ts-trend-canvas" style="width:100%;height:100%;display:block;"></canvas>
     <div id="ts-chart-tooltip" class="ts-chart-tooltip"></div>
-    <div id="ts-chart-empty" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:1rem;font-size:var(--fs-xs);color:#94a3b8;"></div>
+    <div id="ts-chart-empty" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:1rem;font-size:var(--fs-xs);color:#a3a3a3;"></div>
   </div>
-  <div id="ts-chart-legend" style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.38rem;font-size:var(--fs-xs);color:#94a3b8;"></div>
+  <div id="ts-chart-legend" style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.38rem;font-size:var(--fs-xs);color:#a3a3a3;"></div>
 </section>
 
 
@@ -2064,7 +2095,7 @@
       <div class="risk-kpi-label">체감 안전 점수 &amp; 7일 누적 평균 비교</div>
       <div class="risk-kpi-value">
         {% set _s_grade = risk_board.safety_grade|default('SAFE') %}
-        {% set _s_color = '#6ee7b7' if _s_grade == 'SAFE' else ('#93c5fd' if _s_grade == 'GUARDED' else ('#fde047' if _s_grade == 'ELEVATED' else '#fca5a5')) %}
+        {% set _s_color = '#6ee7b7' if _s_grade == 'SAFE' else ('#c4b5fd' if _s_grade == 'GUARDED' else ('#fde047' if _s_grade == 'ELEVATED' else '#fca5a5')) %}
         <span style="color:{{ _s_color }};">{{ risk_board.safety_score|default(100.0) }}점</span>
         <span style="font-size:var(--fs-xs);color:var(--text-muted);">/100</span>
         <span class="safety-grade-badge safety-grade-{{ _s_grade }}">{{ risk_board.safety_label|default('안전 (평시 수준)') }}</span>
@@ -2125,7 +2156,7 @@
       <div class="risk-kpi-label">최다 위험 분야 &amp; 집중 위치</div>
       <div class="risk-kpi-value" style="font-size:var(--fs-lg);">
         <span>{{ risk_board.top_domain.label|default('관측 없음') }}</span>
-        <span style="color:#7dd3fc;">{{ risk_board.top_domain.pct|default(0.0) }}%</span>
+        <span style="color:#a78bfa;">{{ risk_board.top_domain.pct|default(0.0) }}%</span>
       </div>
       <div class="risk-kpi-sub">
         집중 위치: <strong>{{ risk_board.top_region.region|default('관측 없음') }}</strong> ({{ risk_board.top_region.pct|default(0.0) }}%, {{ risk_board.top_region.count|default(0) }}건)
@@ -2268,6 +2299,7 @@
   integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
   crossorigin=""
 ></script>
+<script src="/static/js/loading_states.js?v=20261126a"></script>
 <script src="/static/js/display_format.js?v=20261124a"></script>
 <script>
   WarAlarmDisplay.setNoiseRules({{ DISPLAY_NOISE_RULES|tojson }});
@@ -2767,6 +2799,21 @@
           fetchIncidentsPage({ append: true });
         });
       }
+      // T20 Step 4: KPI cards jump to the matching tab / feed filter.
+      document.querySelectorAll("[data-kpi-link]").forEach((card) => {
+        card.addEventListener("click", (evt) => {
+          evt.preventDefault();
+          const target = card.getAttribute("data-kpi-target") || "feed";
+          const tabBtn = document.getElementById(target === "sensors" ? "tab-sensors" : "tab-feed");
+          if (tabBtn) tabBtn.click();
+          if (target === "feed") {
+            if (filterSeverityEl) filterSeverityEl.value = card.getAttribute("data-kpi-severity") || "";
+            fetchIncidentsPage({ append: false });
+          }
+          const panel = document.getElementById(target === "sensors" ? "tabpanel-sensors" : "tabpanel-feed");
+          if (panel && typeof panel.scrollIntoView === "function") panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
       if (feedListEl) {
         feedListEl.addEventListener("click", (evt) => {
           const btn = evt.target && evt.target.closest ? evt.target.closest(".incident-map-focus-btn") : null;
@@ -2934,7 +2981,7 @@
           popupAnchor: [0, -8],
         });
         const m = L.marker([site.lat, site.lon], { icon });
-        m.bindTooltip("🛡️ " + escapeHtml(site.name), { direction: "top", offset: [0, -8], className: "crisis-marker-hover-tooltip", opacity: 0.94 });
+        m.bindTooltip("" + escapeHtml(site.name), { direction: "top", offset: [0, -8], className: "crisis-marker-hover-tooltip", opacity: 0.94 });
         m.bindPopup(buildTacticalRefPopup(site, "한미 전략 기지", "#60a5fa"));
         m.addTo(basesLayer);
         tacticalRefMarkers.set("base-" + idx, m);
@@ -2948,7 +2995,7 @@
           popupAnchor: [0, -8],
         });
         const m = L.marker([site.lat, site.lon], { icon });
-        m.bindTooltip("🚀 " + escapeHtml(site.name), { direction: "top", offset: [0, -8], className: "crisis-marker-hover-tooltip", opacity: 0.94 });
+        m.bindTooltip("" + escapeHtml(site.name), { direction: "top", offset: [0, -8], className: "crisis-marker-hover-tooltip", opacity: 0.94 });
         m.bindPopup(buildTacticalRefPopup(site, "북한 핵·미사일 거점", "#fb7185"));
         m.addTo(dprkLayer);
         tacticalRefMarkers.set("dprk-" + idx, m);
@@ -2962,7 +3009,7 @@
           popupAnchor: [0, -8],
         });
         const m = L.marker([site.lat, site.lon], { icon });
-        m.bindTooltip("⚓ " + escapeHtml(site.name), { direction: "top", offset: [0, -8], className: "crisis-marker-hover-tooltip", opacity: 0.94 });
+        m.bindTooltip("" + escapeHtml(site.name), { direction: "top", offset: [0, -8], className: "crisis-marker-hover-tooltip", opacity: 0.94 });
         m.bindPopup(buildTacticalRefPopup(site, "전략 해상 요충지", "#fbbf24"));
         m.addTo(chokepointsLayer);
         tacticalRefMarkers.set("choke-" + idx, m);
@@ -3033,13 +3080,13 @@
       activeNuclearPlants.forEach((site, idx) => {
         const icon = L.divIcon({
           className: "crisis-map-div-icon",
-          html: '<span class="tac-nuclear-pin">☢</span>',
+          html: '<span class="tac-nuclear-pin"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M12 4a8 8 0 00-6.9 4l5.2 3M18.9 16a8 8 0 01-9.4 3.4l2.5-5M5.1 8A8 8 0 0012 20"/></svg></span>',
           iconSize: [18, 18],
           iconAnchor: [9, 9],
           popupAnchor: [0, -9],
         });
         const m = L.marker([site.lat, site.lon], { icon });
-        m.bindTooltip("☢️ " + escapeHtml(site.name), { direction: "top", offset: [0, -9], className: "crisis-marker-hover-tooltip", opacity: 0.94 });
+        m.bindTooltip("" + escapeHtml(site.name), { direction: "top", offset: [0, -9], className: "crisis-marker-hover-tooltip", opacity: 0.94 });
         m.bindPopup(buildTacticalRefPopup(site, "원자력 발전소", "#facc15"));
         m.addTo(nuclearPlantsLayer);
         tacticalRefMarkers.set("nuclear-" + idx, m);
@@ -3082,7 +3129,7 @@
       if (sidebarNuclearListEl) {
         sidebarNuclearListEl.innerHTML = activeNuclearPlants.map((s, idx) => (
           '<div class="strategic-site-item" data-faction="nuclear" data-marker-key="nuclear-' + idx + '" data-lat="' + s.lat + '" data-lon="' + s.lon + '">' +
-            '<div style="font-weight:700;color:#fef08a;">☢️ ' + escapeHtml(s.name) + '</div>' +
+            '<div style="font-weight:700;color:#fef08a;">' + escapeHtml(s.name) + '</div>' +
             '<div style="font-size:var(--fs-xs);color:#cbd5e1;">' + escapeHtml(s.role) + '</div>' +
           '</div>'
         )).join("");
@@ -3366,7 +3413,7 @@
           const altLabel = ac.on_ground ? "지상(ground)" : (typeof ac.altitude_ft === "number" ? ac.altitude_ft.toLocaleString() + " ft" : "-");
           const spdLabel = typeof ac.speed_kts === "number" ? ac.speed_kts + " kts" : "-";
           const nacpBadge = isLowNacp
-            ? '<span class="severity-badge" style="background:rgba(245,158,11,0.2);color:#fde047;border:1px solid #f59e0b;">⚠️ GPS 저정밀 NACp=' + ac.nac_p + '</span>'
+            ? '<span class="severity-badge" style="background:rgba(245,158,11,0.2);color:#fde047;border:1px solid #f59e0b;">GPS 저정밀 NACp=' + ac.nac_p + '</span>'
             : "";
           const popup =
             '<div class="crisis-popup">' +
@@ -3379,7 +3426,7 @@
             '</div>';
           const m = L.marker([ac.lat, ac.lon], { icon });
           m.bindTooltip(
-            (isLowNacp ? "⚠️ " : "✈️ ") + escapeHtml(ac.callsign || "MIL") + " · " + escapeHtml(ac.aircraft_type || "") + " (" + escapeHtml(altLabel) + ")" + (isLowNacp ? (" · NACp " + ac.nac_p) : ""),
+            (isLowNacp ? "" : "") + escapeHtml(ac.callsign || "MIL") + " · " + escapeHtml(ac.aircraft_type || "") + " (" + escapeHtml(altLabel) + ")" + (isLowNacp ? (" · NACp " + ac.nac_p) : ""),
             {
               direction: "top",
               offset: [0, -11],
@@ -3441,7 +3488,7 @@
         if (code === "GB") return "🇬🇧";
         if (code === "GR") return "🇬🇷";
         if (code === "NO") return "🇳🇴";
-        return "🚢";
+        return "";
       }
 
       function focusVesselOnMap(mmsiKey, lat, lon, zoomTarget) {
@@ -3604,7 +3651,7 @@
           const sogStr = typeof v.sog_kts === "number" ? (v.sog_kts + " kts") : "-";
           const m = L.marker([v.lat, v.lon], { icon });
           m.bindTooltip(
-            "[실시간 AISStream] " + (isTanker ? "🛢️ " : "") + flagEmoji + " " + escapeHtml(v.flag_country || "미상") + " · " + escapeHtml(typeLabel) + " · " + escapeHtml(labelName),
+            "[실시간 AISStream] " + (isTanker ? "" : "") + flagEmoji + " " + escapeHtml(v.flag_country || "미상") + " · " + escapeHtml(typeLabel) + " · " + escapeHtml(labelName),
             { direction: "top", offset: [0, -8], className: "crisis-marker-hover-tooltip", opacity: 0.95 }
           );
           m.bindPopup(
@@ -3695,7 +3742,7 @@
 
           const marker = L.marker([eq.lat, eq.lon], { icon });
           marker.bindTooltip(
-            "🌋 M" + mag.toFixed(1) + " · " + escapeHtml(eq.place || "미상 지역"),
+            "M" + mag.toFixed(1) + " · " + escapeHtml(eq.place || "미상 지역"),
             { direction: "top", offset: [0, -10], className: "crisis-marker-hover-tooltip", opacity: 0.96 }
           );
           marker.bindPopup(
@@ -3730,7 +3777,7 @@
               return (
                 '<div class="seismic-event-item" data-quake-key="' + escapeHtml(key) + '" data-lat="' + eq.lat + '" data-lon="' + eq.lon + '">' +
                   '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;font-weight:700;">' +
-                    '<span style="color:' + magColor + ';">M' + mag.toFixed(1) + (eq.tsunami ? " 🌊" : "") + '</span>' +
+                    '<span style="color:' + magColor + ';">M' + mag.toFixed(1) + (eq.tsunami ? " " : "") + '</span>' +
                     '<span style="font-size:var(--fs-xs);color:#94a3b8;">' + eq.lat.toFixed(2) + ', ' + eq.lon.toFixed(2) + escapeHtml(depthText) + '</span>' +
                   '</div>' +
                   '<div style="color:#e2e8f0;font-size:var(--fs-xs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + escapeHtml(eq.place || "") + '">' +
@@ -3832,7 +3879,7 @@
             rect.bindPopup(
               '<div class="crisis-popup">' +
                 '<div class="crisis-popup-badges">' +
-                  '<span class="severity-badge" style="background:rgba(6,182,212,0.2);color:#67e8f9;border:1px solid #06b6d4;">🛰️ GFW 선박 통행 밀집 (선종 미구분)</span>' +
+                  '<span class="severity-badge" style="background:rgba(6,182,212,0.2);color:#67e8f9;border:1px solid #06b6d4;">GFW 선박 통행 밀집 (선종 미구분)</span>' +
                 '</div>' +
                 '<h4>주요 국적: ' + escapeHtml(h.flag_country || "다국적") + '</h4>' +
                 '<div class="crisis-popup-meta">집계: <strong>' + cnt.toLocaleString() + '척</strong> · 체류/통행 <strong>' + hrs.toLocaleString() + 'h</strong></div>' +
@@ -3874,7 +3921,7 @@
               const key = "gfw-pres-" + idx;
               return (
                 '<div class="gfw-hotspot-item" data-gfw-key="' + escapeHtml(key) + '" data-lat="' + h.lat + '" data-lon="' + h.lon + '" style="display:flex;justify-content:space-between;align-items:center;padding:0.26rem 0.4rem;border-radius:4px;border:1px solid rgba(34,211,238,0.32);background:rgba(6,182,212,0.08);cursor:pointer;font-size:var(--fs-xs);">' +
-                  '<span>🟦 ' + escapeHtml(h.flag_country || "다국적") + ' (' + h.lat.toFixed(1) + ', ' + h.lon.toFixed(1) + ')</span>' +
+                  '<span>' + escapeHtml(h.flag_country || "다국적") + ' (' + h.lat.toFixed(1) + ', ' + h.lon.toFixed(1) + ')</span>' +
                   '<strong style="color:#67e8f9;">' + Number(h.vessel_count || 0) + '척 · ' + Number(h.fishing_hours || 0).toFixed(0) + 'h</strong>' +
                 '</div>'
               );
@@ -3883,7 +3930,7 @@
             gfwEl.innerHTML =
               '<div style="padding-top:0.32rem;border-top:1px solid rgba(51,65,85,0.55);">' +
                 '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;margin-bottom:0.22rem;">' +
-                  '<span style="color:#67e8f9;font-weight:700;">🛰️ GFW 선박 밀집 (위성)</span>' +
+                  '<span style="color:#67e8f9;font-weight:700;">GFW 선박 밀집 (위성)</span>' +
                   '<span style="font-size:var(--fs-xs);color:#fcd34d;font-weight:700;">' + escapeHtml(lagBadgeText) + '</span>' +
                 '</div>' +
                 '<div style="display:flex;align-items:center;gap:0.28rem;margin-bottom:0.24rem;flex-wrap:wrap;">' +
@@ -3958,7 +4005,7 @@
               }
             );
             rect.bindTooltip(
-              "📡 SAR 미식별(AIS 미송출) · " + det + "건 (" + escapeHtml(sarPeriod) + ")",
+              "SAR 미식별(AIS 미송출) · " + det + "건 (" + escapeHtml(sarPeriod) + ")",
               { direction: "top", className: "crisis-marker-hover-tooltip", opacity: 0.96 }
             );
             rect.bindPopup(
@@ -4051,7 +4098,7 @@
             const key = (h.kind || "gfw") + "-" + idx;
             const isDark = h.kind === "sar_dark";
             const label = isDark
-              ? ("📡 SAR 미송출 (" + h.lat.toFixed(1) + ", " + h.lon.toFixed(1) + ")")
+              ? ("SAR 미송출 (" + h.lat.toFixed(1) + ", " + h.lon.toFixed(1) + ")")
               : ("🇨🇳 중국어선 (" + h.lat.toFixed(1) + ", " + h.lon.toFixed(1) + ")");
             const metric = isDark
               ? (Number(h.sar_detections || 0) + "건")
@@ -4069,7 +4116,7 @@
           gfwEl.innerHTML =
             '<div style="padding-top:0.28rem;border-top:1px solid rgba(51,65,85,0.55);">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;margin-bottom:0.22rem;">' +
-                '<span style="color:#fda4af;font-weight:700;">🛰️ 서해 중국어선·SAR</span>' +
+                '<span style="color:#fda4af;font-weight:700;">서해 중국어선·SAR</span>' +
                 '<span style="font-size:var(--fs-xs);color:#fcd34d;font-weight:700;" title="GFW 위성 파이프라인 공개 지연">' + escapeHtml(lagBadgeText) + '</span>' +
               '</div>' +
               '<div style="display:flex;align-items:center;gap:0.28rem;margin-bottom:0.24rem;flex-wrap:wrap;">' +
@@ -4291,7 +4338,7 @@
                       '</span>'
                     )).join("") +
                     (Number(kt.gps_low_nacp_count || 0) > 0
-                      ? '<span style="padding:0.08rem 0.36rem;border-radius:999px;background:rgba(245,158,11,0.16);color:#fde047;border:1px solid rgba(245,158,11,0.4);font-size:var(--fs-xs);font-weight:700;">⚠️ GPS저정밀 ' + Number(kt.gps_low_nacp_count) + '</span>'
+                      ? '<span style="padding:0.08rem 0.36rem;border-radius:999px;background:rgba(245,158,11,0.16);color:#fde047;border:1px solid rgba(245,158,11,0.4);font-size:var(--fs-xs);font-weight:700;">GPS저정밀 ' + Number(kt.gps_low_nacp_count) + '</span>'
                       : '') +
                   '</div>'
                 )
@@ -4305,7 +4352,7 @@
                   return (
                     '<div class="korea-mil-aircraft-item" data-lat="' + ac.lat + '" data-lon="' + ac.lon + '">' +
                       '<div style="display:flex;justify-content:space-between;font-weight:600;color:' + (isLowNacp ? "#fde047" : "#e0f2fe") + ';">' +
-                        '<span>' + (isLowNacp ? "⚠️ " : "") + escapeHtml(ac.callsign || ac.hex) + ' (' + escapeHtml(ac.aircraft_type || "MIL") + ')</span>' +
+                        '<span>' + (isLowNacp ? "" : "") + escapeHtml(ac.callsign || ac.hex) + ' (' + escapeHtml(ac.aircraft_type || "MIL") + ')</span>' +
                         '<span>' + escapeHtml(altStr) + '</span>' +
                       '</div>' +
                       '<div style="font-size:var(--fs-xs);color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
@@ -4446,13 +4493,13 @@
                 const trackedListHtml = activeCode
                   ? (matchedTankers.length > 0
                       ? '<div style="display:flex;flex-direction:column;gap:0.18rem;margin-top:0.22rem;">' +
-                          '<div style="font-size:var(--fs-xs);color:#fde68a;font-weight:700;">🎯 ' + escapeHtml(selectedTankerFlag.country) + ' 유조선·케미컬 추적 중 (' + matchedTankers.length + '척)</div>' +
+                          '<div style="font-size:var(--fs-xs);color:#fde68a;font-weight:700;">' + escapeHtml(selectedTankerFlag.country) + ' 유조선·케미컬 추적 중 (' + matchedTankers.length + '척)</div>' +
                           matchedTankers.slice(0, 6).map((v) => {
                             const nm = v.ship_name || ("MMSI " + v.mmsi);
                             const sogTxt = typeof v.sog_kts === "number" ? (v.sog_kts + "kts") : "";
                             return (
                               '<div class="ais-live-vessel-jump" data-mmsi="' + escapeHtml(v.mmsi) + '" data-lat="' + v.lat + '" data-lon="' + v.lon + '" style="display:flex;justify-content:space-between;align-items:center;padding:0.22rem 0.38rem;border-radius:4px;border:1px solid rgba(245,158,11,0.55);background:rgba(120,53,15,0.28);cursor:pointer;font-size:var(--fs-xs);">' +
-                                '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:68%;">🛢️ ' + escapeHtml(nm) + (sogTxt ? (' · ' + sogTxt) : '') + '</span>' +
+                                '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:68%;">' + escapeHtml(nm) + (sogTxt ? (' · ' + sogTxt) : '') + '</span>' +
                                 '<strong style="color:#fbbf24;white-space:nowrap;">위치 추적</strong>' +
                               '</div>'
                             );
@@ -4464,7 +4511,7 @@
                 return (
                   '<div style="margin:0.22rem 0 0.25rem;padding:0.28rem 0.35rem;border-radius:5px;border:1px solid rgba(245,158,11,0.28);background:rgba(15,23,42,0.48);">' +
                     '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;margin-bottom:0.2rem;">' +
-                      '<span style="font-size:var(--fs-xs);color:#fcd34d;font-weight:700;">🛢️ 나라별 유조선·케미컬 · ' + headerSub + '</span>' +
+                      '<span style="font-size:var(--fs-xs);color:#fcd34d;font-weight:700;">나라별 유조선·케미컬 · ' + headerSub + '</span>' +
                       clearBtn +
                     '</div>' +
                     (countryBtns ? ('<div style="display:flex;flex-wrap:wrap;gap:0.22rem;">' + countryBtns + '</div>') : '') +
@@ -4614,8 +4661,8 @@
                     );
                   }).join("");
                   const scopeTitle = scopeKey === "global"
-                    ? '🌍 AISStream 실시간 (글로벌·한반도 포함)'
-                    : '🌍 한반도 AIS 선종·국적 (' + sampleCount + '척)';
+                    ? 'AISStream 실시간 (글로벌·한반도 포함)'
+                    : '한반도 AIS 선종·국적 (' + sampleCount + '척)';
 
                   vFlagsEl.innerHTML =
                     '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;margin-bottom:0.2rem;">' +
@@ -4910,7 +4957,7 @@
               rows: [],
               kpis: gfwKpis,
               series: [],
-              emptyMsg: "🛰️ GFW 위성 데이터는 처리 특성상 약 4일 지연되므로 24시간·48시간 구간에서 제외됩니다. 상단 '7일' 또는 '한 달 (30일)' 버튼을 선택해 주세요.",
+              emptyMsg: "GFW 위성 데이터는 처리 특성상 약 4일 지연되므로 24시간·48시간 구간에서 제외됩니다. 상단 '7일' 또는 '한 달 (30일)' 버튼을 선택해 주세요.",
             };
           }
           const hasGfw = gfw.length > 0;

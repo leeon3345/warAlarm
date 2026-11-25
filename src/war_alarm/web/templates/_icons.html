@@ -1,0 +1,23 @@
+{# Mono-colour inline SVG icon set (T20 Step 4). stroke = currentColor; no emoji, no external request, CSP unchanged. #}
+{% macro ic(name, size=16) -%}
+<svg class="ui-icon" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {%- if name == 'alert' %}<path d="M12 4l9 15H3L12 4z"/><path d="M12 10v4M12 16.5v.5"/>
+  {%- elif name == 'shield' %}<path d="M12 3l7 3v5c0 4.4-2.9 8-7 10-4.1-2-7-5.6-7-10V6l7-3z"/>
+  {%- elif name == 'rocket' %}<path d="M12 3c3 2.5 4.5 6 4.5 9.5L14 15h-4l-2.5-2.5C7.5 9 9 5.5 12 3z"/><circle cx="12" cy="9.5" r="1.4"/><path d="M9.5 15l-1.5 4M14.5 15l1.5 4"/>
+  {%- elif name == 'barrier' %}<path d="M3 8h18v5H3zM6 13v6M18 13v6M7 8l3 5M14 8l3 5"/>
+  {%- elif name == 'plane' %}<path d="M3 13l8-2V5.5a1 1 0 012 0V11l8 2v2l-8-1.5V18l2 1.5V21l-3-.8-3 .8v-1.5l2-1.5v-4.5L3 15z"/>
+  {%- elif name == 'ship' %}<path d="M3 15l2 4h14l2-4H3z"/><path d="M6 15V9h12v6M12 9V5h3"/>
+  {%- elif name == 'globe' %}<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/>
+  {%- elif name == 'barrel' %}<ellipse cx="12" cy="6" rx="6" ry="2.5"/><path d="M6 6v12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6M6 12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/>
+  {%- elif name == 'satellite' %}<rect x="9" y="9" width="6" height="6" rx="1" transform="rotate(45 12 12)"/><path d="M4 8l3 3M17 13l3 3M5 19l3-3M16 8l3-3"/>
+  {%- elif name == 'quake' %}<path d="M2 12h4l2-5 3 10 3-8 2 3h6"/>
+  {%- elif name == 'nuclear' %}<circle cx="12" cy="12" r="2"/><path d="M12 10V4a8 8 0 00-6.9 4M13.7 13l5.2 3a8 8 0 01-9.4 3.4M10.3 13l-5.2 3A8 8 0 019.5 4.6" opacity=".001"/><path d="M12 4a8 8 0 00-6.9 4l5.2 3M18.9 16a8 8 0 01-9.4 3.4l2.5-5M5.1 8A8 8 0 0012 20"/>
+  {%- elif name == 'radar' %}<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-4"/>
+  {%- elif name == 'chart' %}<path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-7"/>
+  {%- elif name == 'target' %}<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>
+  {%- elif name == 'virus' %}<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>
+  {%- elif name == 'bell' %}<path d="M6 17V11a6 6 0 0112 0v6l1.5 2h-15L6 17z"/><path d="M10 21h4"/>
+  {%- elif name == 'anchor' %}<circle cx="12" cy="5" r="2"/><path d="M12 7v13M5 13c0 4 3 7 7 7s7-3 7-7M8 11h8"/>
+  {%- else %}<circle cx="12" cy="12" r="8.5"/>{% endif -%}
+</svg>
+{%- endmacro %}
