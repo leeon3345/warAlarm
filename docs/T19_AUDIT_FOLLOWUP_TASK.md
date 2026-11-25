@@ -229,3 +229,54 @@
 - Step 2·7: 위 측정 스니펫의 전/후 수치
 - Step 6: dry-run 병합 계획 요약
 - 남은 이슈와 판단이 필요한 지점(사람에게 물어볼 것)
+
+
+---
+
+## 10. 완료 보고
+
+브랜치 `claude/t19-audit-followup-957bf0`. 최종 테스트: PG 포함 `662 passed, 0 skipped`(T19-B 이후), `verify_all.py` PASS.
+
+| Step | 상태 | 커밋 |
+|---|---|---|
+| 1 관리 API 차단 | 완료 | `c4b07d5` |
+| 2 화면 데이터 정리 | 완료 | `aeef9a1` |
+| 3 약칭 헤드라인 | 완료 | `d041b7b` |
+| 4 정정·오발령 | 완료 | `c289a02` |
+| 5 LLM 거부권 하한선 | 완료 | `e2ed0f4` (정책 보정은 T19-B `3cbf2f2`) |
+| 6 중복 사건 병합 | 완료 | `1175582` |
+| 7 UI 정돈 | **부분 — 보류** | WIP 브랜치 `claude/t19-step7-ui-wip` (`664ea70`), 동결 태그 이후 별도 진행 |
+
+### Step 1 — 변경 파일과 증빙
+- 변경: `config.py`, `api/deps.py`(`require_admin`/`optional_admin`), `api/errors.py`, `api/app.py`, `api/v1/alerts.py`, `api/v1/status.py`, `web/router.py`, `deploy/ncp/lb-mon/nginx/nginx.conf`, `scripts/bootstrap-lb-mon.sh`, `.env.example`류, `scripts/evidence_admin_lockdown.sh`, `tests/test_t19_admin_lockdown.py`.
+- `/history`에는 `refresh` 파라미터가 없어 별도 조치가 필요 없었다.
+- 로컬 실행 결과(`evidence_admin_lockdown.sh`, development + 관리자 비밀번호 설정):
+
+| 요청 | 기대 | 상태 |
+|---|---|---|
+| GET /admin (무인증) | 401 | 401 |
+| PUT preferences (무인증) | 401 | 401 |
+| GET signals?refresh=true (무인증) | 200(캐시) | 200 |
+| GET /api/v1/map/incidents | 200 | 200 |
+| GET /health/ready | 200 | 200 |
+| PUT preferences (인증, 잘못된 본문) | 422(쓰기 없음) | 422 |
+| GET /admin (인증) | 200 | 200 |
+| PUT preferences (비밀번호 오류) | 401 | 401 |
+| production + 비밀번호 미설정: /admin, PUT | 503 | 503 |
+| production: /docs, /openapi.json | 404 | 404 |
+
+- nginx 실측(컨테이너, 스텁 업스트림): 비관리자 `/admin`·`/docs`·`/openapi.json`·`PUT`·`POST` 403, 공개 GET 200, 80회 버스트에서 200 39 / 429 41, 관리자·제외 IP는 80/80 200. 허용 목록 파일이 없으면 `nginx -t` 실패(fail-closed).
+- allowlist 파일은 compose를 건드리지 않기 위해 certs 디렉터리(`/etc/nginx/certs/`)에 둔다.
+
+### Step 2·7 측정(1440×900, 로컬 DB 복제본 2,610건)
+- Step 2(SSR 대시보드 텍스트): `RSS 피드는 개인 리더` 4→0, `None` 9→0, `+00:00` 64→0, `\[`류 12→0, `□` 6→0. 브라우저 `innerText`(JS 렌더 카드 포함)에서도 0(OSM 저작자 표기 `©` 1건 제외), 콘솔 에러 0.
+- Step 7 전(기준선): `h=8396, mapTop=391, fonts=33, tiny=146`. 부분 진행(WIP 브랜치) 중간값: `h=3585, mapTop=212`(위치 미상·하이브리드 접기와 글자 토큰화 적용 전). **목표 미달성 — 후속 세션에서 완료한다**(남은 일: 실패 테스트 2개 수정, 재측정, 문구 정리).
+
+### Step 6 — dry-run (`war-alarm incidents consolidate --hours 72 --dry-run`, 로컬 복제 DB)
+- 전체 사건 2,610, 최근 72h ACTIVE 1,825. 기본 상한(500) 검사: 병합 계획 11건(전부 `general_alert` 동일 제목 중복), 상한 3000(전체 검사): 28건. 병합 후 개수는 각각 −11 / −28. 아웃박스 변화 0(dry-run은 롤백).
+- 울릉도 사건군(#2379, #2692, #2596, #2542, #2072)은 병합되지 않았다(제목 유사도 기준 미달 + 링커 창 2시간). #2424(reaction)는 억지로 합치지 않음. 기준 완화는 하지 않고 REPORT.md §10 "알려진 한계"에 기록했다.
+
+### 남은 이슈 / 사람 판단
+- Step 7 완료(동결 태그 이후).
+- `/api/v1/alerts/preferences` 변경을 쓰는 외부 클라이언트가 있으면 Basic 인증이 필요하다.
+- 실제 `.env`에 `WAR_ALARM_ADMIN_PASSWORD`를 넣어야 한다(production 미설정 시 관리 경로 503).

@@ -92,3 +92,33 @@
 - 결정 5 확인 결과(잡 모드)
 - 병합 커밋과 태그 이름
 - 사람이 판단해야 할 남은 사항
+
+
+---
+
+## 완료 보고
+
+| Step | 상태 | 커밋 |
+|---|---|---|
+| A 레이트 리밋 공정성 | 완료 | `15f618b` |
+| B 문서 동기화 | 완료 | `15f618b` |
+| C 잡 모드 명시 | 완료 | `15f618b` |
+| D AI 이견 발송 보정 | 완료(카운터 항목 생략) | `3cbf2f2` |
+| E 게이트·병합·태그 | 아래 참조 | 병합 커밋·태그는 아래 |
+
+- **pytest**: PG 포함 `662 passed, 0 skipped`. `verify_all.py` 5개 게이트 PASS(ruff, mypy, secret-scan, pytest, runtime smoke).
+- **alembic 왕복**: `upgrade head → downgrade -1 → upgrade head` 성공, 현재 `0012_t19_incident_correction (head)`.
+- **nginx -t**: `nginx.conf`, `nginx.baseline.conf` 모두 통과(더미 certs + allowlist 사용).
+- **baseline vs nginx.conf diff**: 두 파일은 캐시 관련 줄(`proxy_cache_path`, `proxy_cache*`, `X-Cache-Status`, 헤더 3줄, 주석)만 다르다. 보안 블록(`geo/map/limit_req_zone`, admin location, `limit_except`, `limit_req`)은 동일. `tests/test_t19_admin_lockdown.py`가 이를 검증한다.
+- **T14 재측정**(`evidence/t14_benchmark_after_t19.txt`): 하드스킵 3, LLM 호출 13.
+
+| 모드 | 지도 오탐 | 전체 오경보 | 실제 위기 재현율 | 4대 분야 정확도 |
+|---|---|---|---|---|
+| pre_t14_baseline | 4/6 (66.7%) | 5/6 (83.3%) | 6/6 | 3/4 (75%) |
+| t14_deterministic | 0/6 (0%) | 2/6 (33.3%) | 6/6 | 3/4 (75%) |
+| t14_hybrid_gemini | 0/6 (0%) | 0/6 (0%) | 6/6 | 4/4 (100%) |
+
+- **결정 5 확인**: orchestrator `consolidate_incidents` 잡은 **apply 모드**(트랜잭션 커밋)다. CLI는 기본 dry-run. 코드 주석과 `wiki/OPERATIONS.md`에 명시. 이미 dry-run으로 돌던 것을 바꾼 것은 아니다.
+- **결정 6**: 모든 fresh event 레코드가 `ai_dissent`이고 심각도가 CRITICAL이 아니면 `action=LOG_ONLY`, `matched_conditions.dispatch_held="ai_dissent"`. CRITICAL은 발송(+"AI 이견"). `allow_single_source_high` 옵션도 이 보류를 덮어쓰지 못한다. 카드에는 "AI 이견"과 "검토 필요" 배지. 테스트: 공식+HIGH+이견→아웃박스 0, 공식+CRITICAL+이견→1(payload `ai_dissent`), 이견 없는 공식 HIGH→1(회귀 방지), 보류 코드를 끄면 실패하는 변이 검증 포함.
+- **Prometheus 카운터 `war_alarm_ai_dissent_total`: 생략.** 워커/엔진에는 메트릭 엔드포인트가 없고 `MetricsCollector`는 API 앱 전용이다. 트레이드오프 근거는 `matched_conditions.dispatch_held`가 담긴 `event_assessments`를 집계해서 얻을 수 있다.
+- **gitleaks**: 병합 후 메인 저장소에서 git 모드로 실행한 결과는 아래 "병합" 항목 참조.
