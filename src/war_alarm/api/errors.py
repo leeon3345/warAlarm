@@ -33,6 +33,7 @@ class APIError(Exception):
         detail: str,
         code: str,
         error_type: str = "about:blank",
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(detail)
         self.status_code = status_code
@@ -40,6 +41,7 @@ class APIError(Exception):
         self.detail = detail
         self.code = code
         self.error_type = error_type
+        self.headers = headers
 
 
 class NotFoundError(APIError):
@@ -96,4 +98,31 @@ class DatabaseUnavailableError(APIError):
             detail=detail,
             code=code,
             error_type="https://war-alarm.local/errors/database-unavailable",
+        )
+
+
+class AdminAuthRequiredError(APIError):
+    """Operator credentials missing or invalid (HTTP 401, Basic challenge)."""
+
+    def __init__(self, detail: str = "Operator authentication required.") -> None:
+        super().__init__(
+            status_code=401,
+            title="Unauthorized",
+            detail=detail,
+            code="ADMIN_AUTH_REQUIRED",
+            error_type="https://war-alarm.local/errors/unauthorized",
+            headers={"WWW-Authenticate": 'Basic realm="war-alarm-admin", charset="UTF-8"'},
+        )
+
+
+class AdminNotConfiguredError(APIError):
+    """Production deployment without an admin password (HTTP 503, fail-closed)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            status_code=503,
+            title="Admin Access Not Configured",
+            detail="Operator endpoints are disabled until WAR_ALARM_ADMIN_PASSWORD is configured.",
+            code="ADMIN_NOT_CONFIGURED",
+            error_type="https://war-alarm.local/errors/admin-not-configured",
         )

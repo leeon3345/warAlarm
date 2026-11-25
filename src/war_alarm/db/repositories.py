@@ -474,6 +474,71 @@ def recover_stale_record_locks(
     return len(stale_records)
 
 
+CORRECTION_LINK_WINDOW_HOURS = 48
+CORRECTION_NOTE_MAX_CHARS = 500
+
+
+def find_correction_target_incidents(
+    session: Session,
+    *,
+    candidate: NormalizedIncidentCandidate,
+    window_hours: int = CORRECTION_LINK_WINDOW_HOURS,
+) -> list[Incident]:
+    """Find earlier ACTIVE *event* incidents that a correction/false-alarm report refers to (T19 Step 4).
+
+    A correction targets incidents in the SAME canonical region observed within `window_hours` before the
+    correction and of the same (or a related: air_raid/missile/evacuation/...) incident type. Reports without a
+    resolvable region never match: guessing a target would silence the wrong alert.
+    """
+    from war_alarm.engine.rules import GLOBAL_UNASSIGNED_ROOT, RELATED_TYPE_GROUPS, resolve_canonical_root
+
+    root = resolve_canonical_root(candidate.primary_region)
+    if root == GLOBAL_UNASSIGNED_ROOT:
+        return []
+
+    reference = candidate.event_time or candidate.observed_at
+    since = reference - timedelta(hours=window_hours)
+    rows = session.scalars(
+        select(Incident)
+        .where(
+            Incident.status == IncidentStatus.ACTIVE,
+            Incident.report_kind == "event",
+            Incident.region.is_not(None),
+            Incident.last_observed_at >= since,
+            Incident.first_observed_at <= candidate.observed_at,
+        )
+        .order_by(Incident.last_observed_at.desc(), Incident.id.desc())
+    ).all()
+
+    def _related(a: str, b: str) -> bool:
+        return a == b or any(a in group and b in group for group in RELATED_TYPE_GROUPS)
+
+    return [
+        inc
+        for inc in rows
+        if resolve_canonical_root(inc.region) == root and _related(inc.incident_type, candidate.incident_type)
+    ]
+
+
+def mark_incidents_corrected(
+    session: Session,
+    incidents: Sequence[Incident],
+    *,
+    note: str,
+    now: datetime | None = None,
+) -> int:
+    """Record a correction on each incident (`correction_note`, `corrected_at`). Never touches alert rows."""
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+    clean_note = " ".join((note or "").split())[:CORRECTION_NOTE_MAX_CHARS] or "정정 보도"
+    for inc in incidents:
+        if inc.corrected_at is None:
+            inc.corrected_at = current_time
+        inc.correction_note = clean_note
+    session.flush()
+    return len(incidents)
+
+
 def record_assessment_and_enqueue_alerts(
     session: Session,
     *,
@@ -511,6 +576,16 @@ def record_assessment_and_enqueue_alerts(
     resolved_now = now() if callable(now) else now
     enqueued_at = ensure_utc(resolved_now) or decision.assessed_at or utc_now()
     created_alerts: list[AlertOutbox] = []
+    if incident.corrected_at is not None and alert_inputs:
+        # T19 Step 4: a correction / false-alarm report is linked to this incident, so no NEW outbound alert may be
+        # created. The assessment is still recorded for audit; alerts that were already sent stay untouched.
+        logger.info(
+            "Suppressed %d new alert(s) for incident %d: correction recorded at %s",
+            len(alert_inputs),
+            incident.id,
+            incident.corrected_at.isoformat(),
+        )
+        alert_inputs = ()
     for item in alert_inputs:
         if item.incident_id != decision.incident_id:
             raise ValueError(
@@ -2521,12 +2596,28 @@ def list_incidents_paginated(
                 "event_time": inc.event_time.isoformat() if inc.event_time else None,
                 "sources_count": len(inc.source_links),
                 "latest_action": latest_action,
+                "correction_note": inc.correction_note,
+                "corrected_at": inc.corrected_at.isoformat() if inc.corrected_at else None,
                 "created_at": inc.created_at.isoformat(),
                 "updated_at": inc.updated_at.isoformat(),
             }
         )
 
     return results, next_cursor, has_more
+
+
+def list_corrected_incident_ids(session: Session, *, window_hours: int = 168, limit: int = 500) -> list[int]:
+    """IDs of recently observed incidents that carry a correction (used to dim their map markers; T19 Step 4)."""
+    since = utc_now() - timedelta(hours=window_hours)
+    return [
+        int(row)
+        for row in session.scalars(
+            select(Incident.id)
+            .where(Incident.corrected_at.is_not(None), Incident.last_observed_at >= since)
+            .order_by(Incident.id.desc())
+            .limit(limit)
+        ).all()
+    ]
 
 
 def get_incident_overview_counts(session: Session) -> dict[str, int]:
@@ -2640,6 +2731,8 @@ def get_incident_detail_with_provenance(
         "first_observed_at": incident.first_observed_at.isoformat(),
         "last_observed_at": incident.last_observed_at.isoformat(),
         "event_time": incident.event_time.isoformat() if incident.event_time else None,
+        "correction_note": incident.correction_note,
+        "corrected_at": incident.corrected_at.isoformat() if incident.corrected_at else None,
         "created_at": incident.created_at.isoformat(),
         "updated_at": incident.updated_at.isoformat(),
         "provenance": provenance,
@@ -4319,14 +4412,61 @@ def consolidate_duplicate_incidents(
     session: Session,
     *,
     window_hours: int = 24,
-) -> dict[str, int]:
-    """Merge fragmented duplicate Incident rows sharing canonical root, incident_type, and entity/title signature (P1-1)."""
+    since_hours: int = 72,
+    max_incidents: int = 500,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Merge fragmented duplicate Incident rows sharing canonical root, incident_type, and entity/title signature (P1-1).
+
+    T19 Step 6 hardening (the function is now run periodically and by the CLI):
+    - Only ACTIVE incidents observed within `since_hours` are considered, newest `max_incidents` at most, so one pass
+      is bounded (candidates are bucketed by (incident_type, canonical root) instead of an all-pairs scan).
+    - Incidents that currently own a PROCESSING `alert_outbox` row (a notifier holds a lease on it) are skipped for
+      this pass, as neither source nor target: re-pointing a leased row mid-delivery is unsafe.
+    - No outbox row is ever created: existing rows are only re-pointed to the surviving incident (so
+      `alert_outbox.incident_id` ON DELETE RESTRICT is never violated and nothing is re-sent).
+    - `corrected_at` / `correction_note` (T19 Step 4) survive the merge, so a corrected cluster stays silent.
+
+    The caller owns the transaction: commit to apply, roll back for a dry-run. The returned `plan` lists every merge.
+    """
     from war_alarm.engine.linker import (
         _extract_entity_signature_tokens,
         extract_title_tokens,
         jaccard_similarity,
     )
     from war_alarm.engine.rules import resolve_canonical_root
+
+    current_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert current_time is not None
+    cutoff = current_time - timedelta(hours=max(1, int(since_hours)))
+
+    recent_ids = list(
+        session.scalars(
+            select(Incident.id)
+            .where(Incident.status == IncidentStatus.ACTIVE, Incident.last_observed_at >= cutoff)
+            .order_by(Incident.last_observed_at.desc(), Incident.id.desc())
+            .limit(max(1, int(max_incidents)))
+        ).all()
+    )
+    if not recent_ids:
+        return {
+            "scanned": 0,
+            "merged_incidents": 0,
+            "repointed_links": 0,
+            "upgraded_multi_source": 0,
+            "remaining_incidents": 0,
+            "skipped_processing": 0,
+            "plan": [],
+        }
+
+    processing_ids = set(
+        session.scalars(
+            select(AlertOutbox.incident_id)
+            .where(AlertOutbox.incident_id.in_(recent_ids), AlertOutbox.status == AlertOutboxStatus.PROCESSING)
+            .distinct()
+        ).all()
+    )
+    eligible_ids = [i for i in recent_ids if i not in processing_ids]
 
     stmt = (
         select(Incident)
@@ -4337,7 +4477,7 @@ def consolidate_duplicate_incidents(
             selectinload(Incident.assessments),
             selectinload(Incident.alerts),
         )
-        .where(Incident.status == IncidentStatus.ACTIVE)
+        .where(Incident.id.in_(eligible_ids))
         .order_by(Incident.id.asc())
     )
     incidents = list(session.scalars(stmt).unique().all())
@@ -4345,11 +4485,13 @@ def consolidate_duplicate_incidents(
     repointed_links = 0
     upgraded_multi_source = 0
     max_delta_sec = max(1, int(window_hours)) * 3600
+    plan: list[dict[str, Any]] = []
 
     def _norm_headline(t: str) -> str:
         return _HEADLINE_OUTLET_SUFFIX_RE.sub("", (t or "")).strip().lower()
 
-    kept: list[Incident] = []
+    kept_by_key: dict[tuple[str, str], list[Incident]] = {}
+    kept_count = 0
     for inc in incidents:
         inc_norm_title = _norm_headline(inc.representative_title)
         inc_tokens = extract_title_tokens(inc_norm_title)
@@ -4360,14 +4502,10 @@ def consolidate_duplicate_incidents(
         inc_root = resolve_canonical_root(inc.region)
         inc_first = ensure_utc(inc.first_observed_at) or utc_now()
         inc_last = ensure_utc(inc.last_observed_at) or inc_first
+        bucket = kept_by_key.setdefault((inc.incident_type, inc_root), [])
 
         target_primary: Incident | None = None
-        for cand_primary in kept:
-            if cand_primary.incident_type != inc.incident_type:
-                continue
-            cand_root = resolve_canonical_root(cand_primary.region)
-            if cand_root != inc_root:
-                continue
+        for cand_primary in bucket:
             cand_first = ensure_utc(cand_primary.first_observed_at) or utc_now()
             cand_last = ensure_utc(cand_primary.last_observed_at) or cand_first
             gap_sec = max(
@@ -4395,8 +4533,22 @@ def consolidate_duplicate_incidents(
                 break
 
         if target_primary is None:
-            kept.append(inc)
+            bucket.append(inc)
+            kept_count += 1
             continue
+
+        plan.append(
+            {
+                "merged_id": inc.id,
+                "into_id": target_primary.id,
+                "incident_type": inc.incident_type,
+                "region": inc.region,
+                "title": inc.representative_title,
+                "into_title": target_primary.representative_title,
+                "links": len(inc.source_links),
+                "alerts": len(inc.alerts),
+            }
+        )
 
         # Merge `inc` into `target_primary`
         existing_rec_ids = {lnk.source_record_id for lnk in target_primary.source_links}
@@ -4418,6 +4570,12 @@ def consolidate_duplicate_incidents(
             inc.alerts.remove(al)
             al.incident = target_primary
             al.incident_id = target_primary.id
+
+        # T19 Step 4: a correction on either fragment applies to the merged cluster (it must stay silent)
+        if inc.corrected_at is not None:
+            if target_primary.corrected_at is None or inc.corrected_at < target_primary.corrected_at:
+                target_primary.corrected_at = inc.corrected_at
+            target_primary.correction_note = target_primary.correction_note or inc.correction_note
 
         p_first = ensure_utc(target_primary.first_observed_at) or inc_first
         p_last = ensure_utc(target_primary.last_observed_at) or inc_last
@@ -4464,7 +4622,9 @@ def consolidate_duplicate_incidents(
         "merged_incidents": merged_incidents,
         "repointed_links": repointed_links,
         "upgraded_multi_source": upgraded_multi_source,
-        "remaining_incidents": len(kept),
+        "remaining_incidents": kept_count,
+        "skipped_processing": len(processing_ids),
+        "plan": plan,
     }
 
 

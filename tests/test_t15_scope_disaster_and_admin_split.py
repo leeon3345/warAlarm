@@ -583,7 +583,7 @@ async def test_user_dashboard_filters_info_foreign_and_sorts_by_priority_while_a
             assert admin.status_code == 200
             admin_html = admin.text
             assert "운영자 시스템 콘솔" in admin_html
-            assert "t15-v3" in admin_html
+            assert "t19-v1" in admin_html
             assert "STALE" in admin_html
             assert "수집 주기 2~5배 경과" in admin_html
             assert 'id="sources-freshness-tbody"' in admin_html
@@ -1352,7 +1352,9 @@ async def test_notification_preferences_api_filtering_low_tier_and_moui_false_po
         environment="testing",
         database_url=f"sqlite:///{tmp_path / 't16_prefs.db'}",
         test_database_url=f"sqlite:///{tmp_path / 't16_prefs_test.db'}",
+        admin_password="t19-test-pass",
     )
+    admin_auth = ("operator", "t19-test-pass")
     app = create_app(settings)
     app.state.engine = engine
     app.state.session_factory = factory
@@ -1366,7 +1368,7 @@ async def test_notification_preferences_api_filtering_low_tier_and_moui_false_po
             assert 'id="alert-preferences-drawer"' not in dash_default.text
             assert "공사현장 50대 근로자 추락사" not in dash_default.text
 
-            admin_prefs_page = await client.get("/admin")
+            admin_prefs_page = await client.get("/admin", auth=admin_auth)
             assert admin_prefs_page.status_code == 200
             assert 'id="alert-preferences-drawer"' in admin_prefs_page.text
             assert 'id="alert-preferences-form"' in admin_prefs_page.text
@@ -1378,6 +1380,7 @@ async def test_notification_preferences_api_filtering_low_tier_and_moui_false_po
             # Notification Preferences GET & PUT API
             put_resp = await client.put(
                 "/api/v1/alerts/preferences",
+                auth=admin_auth,
                 json={
                     "enabled": True,
                     "scope": "korea_impact",
@@ -1494,7 +1497,9 @@ async def test_per_channel_preferences_security_headers_and_svg_header(
         database_url=f"sqlite:///{tmp_path / 'per_channel_prefs.db'}",
         test_database_url=f"sqlite:///{tmp_path / 'per_channel_prefs_test.db'}",
         alert_channels=["discord"],
+        admin_password="t19-test-pass",
     )
+    admin_auth = ("operator", "t19-test-pass")
     assert normalize_preference_channel("discord:korea_security") == "korea_security"
     assert normalize_preference_channel("discord") == "default"
     assert normalize_preference_channel("discord:unknown") == "default"
@@ -1542,6 +1547,7 @@ async def test_per_channel_preferences_security_headers_and_svg_header(
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         put_resp = await client.put(
             "/api/v1/alerts/preferences",
+            auth=admin_auth,
             json={
                 "channel": "disaster",
                 "enabled": True,
@@ -1565,7 +1571,7 @@ async def test_per_channel_preferences_security_headers_and_svg_header(
         assert get_disaster.status_code == 200
         assert get_disaster.json()["allowed_domains"] == ["natural_disaster", "fire_explosion"]
 
-        admin_resp = await client.get("/admin")
+        admin_resp = await client.get("/admin", auth=admin_auth)
         assert admin_resp.status_code == 200
         assert 'id="pref-channel"' in admin_resp.text
         assert 'id="alert-channel-prefs-data"' in admin_resp.text

@@ -63,6 +63,7 @@
 ## 4. 보안 아키텍처 및 DevSecOps · Policy-as-Code
 
 ### 4.1 경계 방어 및 최소 권한 통제
+- **관리 표면 차단 (T19)**: ① 앱 레벨 HTTP Basic 인증이 `PUT /api/v1/alerts/preferences`·`/admin`·`signals?refresh=true`를 보호하며 production에서 `WAR_ALARM_ADMIN_PASSWORD` 미설정 시 401이 아니라 503으로 fail-closed, `/docs`·`/openapi.json`은 production에서 비활성. ② nginx가 관리 경로와 GET/HEAD 외 메서드를 관리자 CIDR로만 허용하고 `limit_req`(10r/s, burst 30, 초과 시 429)를 적용(관리자·`LOADTEST_CIDR`은 레이트 리밋 제외). ③ allowlist(`admin_allow.conf`, `rate_limit_exempt.conf`)는 `docker-compose.yml`을 바꾸지 않기 위해 이미 마운트된 certs 디렉터리(`/etc/nginx/certs/`)에 두며 `bootstrap-lb-mon.sh`가 `ADMIN_SSH_CIDR`로 생성한다(파일이 없으면 `nginx -t`가 실패하는 fail-closed). 캐시 OFF 기준선(`nginx.baseline.conf`)도 동일한 보안 블록을 갖는다.
 - **NACL / ACG / 호스트 방화벽 3중 통제**: Public HTTP/HTTPS(`80/443`) 및 관리자 고정 IP(`admin_ssh_cidr`) SSH(`22`) 외 모든 인바운드 차단, Private Subnet NACL 명시적 `197/198/199` DROP 규칙 및 40개 규칙 상한 준수.
 - **아웃바운드 프록시 및 IMDS 차단**: 사설 VM과 앱 컨테이너의 `HTTP_PROXY`/`HTTPS_PROXY`를 `10.30.1.10:8888`(`tinyproxy` 도메인 Allowlist + IP 리터럴 차단)으로 강제하고, `DOCKER-USER` iptables 체인에서 전 VM 공통으로 `169.254.0.0/16` DROP 적용.
 - **컨테이너 최소 권한**: 앱 이미지(`Dockerfile`) 비루트 UID/GID `10001`, 사설 API 컨테이너 `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`.
@@ -156,10 +157,19 @@
 
 | 비교 모드 | 오탐 트랩 지도 노출 (`map_eligible`) | 전체 오탐·오경보율 (지도 또는 비-INFO) | 실제 위기 지도 재현율 (위치 포함) | 4대 분야 비물리 지표 정확도 |
 | :--- | :--- | :--- | :--- | :--- |
-| **`pre_t14_baseline`** (T14 이전 기준선) | `4/6` (**`66.7%`**) | `5/6` (**`83.3%`**) | `6/6` (`100.0%`) | `4/4` (`100.0%`) |
-| **`t14_deterministic`** (T14 규칙 안전망, `LLM OFF`) | `1/6` (**`16.7%`**) | `3/6` (**`50.0%`**) | `6/6` (`100.0%`) | `4/4` (`100.0%`) |
+| **`pre_t14_baseline`** (T14 이전 기준선) | `4/6` (**`66.7%`**) | `5/6` (**`83.3%`**) | `6/6` (`100.0%`) | `3/4` (`75.0%`) |
+| **`t14_deterministic`** (T14 규칙 안전망, `LLM OFF`) | `0/6` (**`0.0%`**) | `2/6` (**`33.3%`**) | `6/6` (`100.0%`) | `3/4` (`75.0%`) |
 | **`t14_hybrid_gemini`** (T14 규칙 + Gemini AI 오버레이) | **`0/6` (`0.0%`)** | **`0/6` (`0.0%`)** | **`6/6` (`100.0%`)** | **`4/4` (`100.0%`)** |
+
+> ※ **T19 이후 재측정**(`evidence/t14_benchmark_after_t19.txt`): 회고 기사 규칙 보강(`1952년 기록 편지 … 당시 … 상황 회고`류를 결정론적으로 제외)으로 하드스킵 2→3, LLM 호출 14→13이 되었고 `t14_deterministic`의 지도 노출이 `1/6`→`0/6`, 오경보가 `3/6`→`2/6`로 개선되었다. 기준선·결정론 행의 4대 분야 정확도는 재측정 실제값(`3/4`)으로 정정했다. 하이브리드 행은 변동이 없다.
 
 - **오프라인 `yonhap_northkorea_83.xml`(83건 실기사) 대조**: `historical_event` 1건·`non_security_lifestyle` 2건·`digest_article` 3건·`non_event_report` 4건·`location_unknown` 7건·`non_security_type` 61건을 결정론적으로 선별하고 실제 위기 사건 5건만 지도에 유지함.
 - **5-Gate 자동 검증 파이프라인 (`scripts/verify_all.py`)**: `ruff` 린트(보안 `S` 규칙 포함), `mypy` 정적 타입 검사, `AIza` 시크릿 리터럴 스캔, `pytest` 전체 비-PG 스위트(Hypothesis 속성 기반 불변량 테스트 5종 포함), `scripts/run_local_mock.py --smoke` 오프라인 E2E 스모크 테스트를 단일 명령으로 자동 실행·기록함.
 - **오픈소스·외부 API 라이선스 준수 (`THIRD_PARTY.md`)**: 신규 런타임 Python 패키지 `0개` 추가 원칙을 유지했고, 개발 검증 도구(`ruff`, `mypy`, `hypothesis`) 및 신규 무료 공개 피드 4종·Gemini API 약관 출처를 [`THIRD_PARTY.md`](../THIRD_PARTY.md)에 전수 등재함.
+
+---
+
+## 10. 알려진 한계
+
+- **하루에 걸쳐 보도된 단일 사건의 분할**: 인제스트 링커 시간 창이 2시간이고 병합 기준(동일 제목·엔티티 서명·제목 유사도 ≥ 0.55)이 보수적이라, 하루에 걸쳐 보도된 하나의 사건(예: 울릉도 러시아 군용기 접근)이 여러 사건으로 남을 수 있다(로컬 데이터 dry-run에서 해당 사건군은 병합되지 않음). 사건 삭제를 동반하는 기준 완화는 회귀 위험이 커서 보류했다. 향후 개선: 삭제 없는 '관련 사건 묶음' 표시.
+- **AI 이견 트레이드오프**: 공식 출처의 룰 오탐은 LLM이 단독으로 삭제하지 못하게 했다(미탐 방지). 대신 CRITICAL이 아니면 발송을 보류(`dispatch_held=ai_dissent`, 검토 필요)해 오탐 알림을 막는다. CRITICAL만 "AI 이견" 표시와 함께 발송된다.

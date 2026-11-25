@@ -360,8 +360,8 @@ def test_cli_recalculate_map_use_llm_and_missing_key_guard(
             source_id="us-dod-releases-rss",
             external_id="DOD-OLD-1",
             url="https://www.defense.gov/1",
-            title="1952년 기록 편지 묶음 공개…당시 포격 상황 회고",
-            body_or_summary="평양 인근에서 작성된 옛 편지가 박물관에 기증됐다.",
+            title="평양 인근 폐쇄 미사일 시험장 터 방문기",
+            body_or_summary="한 작가가 평양 인근의 폐쇄된 미사일 시험장 터를 둘러본 방문 후기를 공개했다.",
             published_at=now - timedelta(hours=1),
             observed_at=now - timedelta(hours=1),
             dedupe_key="dod-old-1",
@@ -372,8 +372,8 @@ def test_cli_recalculate_map_use_llm_and_missing_key_guard(
         session.add_all([src, rec])
         session.flush()
         inc = Incident(
-            representative_title="1952년 기록 편지 묶음 공개…당시 포격 상황 회고",
-            summary="평양 인근에서 작성된 옛 편지가 박물관에 기증됐다.",
+            representative_title="평양 인근 폐쇄 미사일 시험장 터 방문기",
+            summary="한 작가가 평양 인근의 폐쇄된 미사일 시험장 터를 둘러본 방문 후기를 공개했다.",
             incident_type="missile",
             region="평양",
             report_kind="event",

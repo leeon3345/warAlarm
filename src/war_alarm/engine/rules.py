@@ -790,13 +790,18 @@ def evaluate_record_severity(
     never page operators merely because they contain "missile".
     """
     from war_alarm.pipeline.normalizer import (
+        find_missile_launch_terms,
         is_digest_article,
         is_historical_or_memorial_article,
         is_individual_accident,
         is_non_security_lifestyle_article,
         is_routine_inspection_or_admin,
+        normalize_for_matching,
         strip_dateline,
     )
+
+    # Matching-only copy: abbreviated 北/南 headlines must reach the same keyword rules as 북한/남한.
+    content_text = normalize_for_matching(content_text)
 
     first_line, _, rest_body = content_text.partition("\n")
     clean_first, _ = strip_dateline(first_line)
@@ -1017,6 +1022,9 @@ def _evaluate_keyword_severity(
     from war_alarm.pipeline.normalizer import strip_figurative_crisis_metaphors
 
     content_text = strip_figurative_crisis_metaphors(content_text)
+    from war_alarm.pipeline.normalizer import find_missile_launch_terms, normalize_for_matching
+
+    content_text = normalize_for_matching(content_text)
     lower = content_text.lower()
     clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(content_text) if c.strip()]
     if not clauses:
@@ -1061,6 +1069,13 @@ def _evaluate_keyword_severity(
 
     # 2. Check for HIGH crisis keywords
     matched_high: list[str] = [kw for kw in HIGH_KEYWORDS if kw in content_text or kw.lower() in lower]
+    # T19: designators (SRBM/SLBM/KN-23/화성-n/단거리탄도탄) or missile nouns sharing a clause with a launch verb
+    # (발사/쏴/쐈다/쏜 ...) are launch events even without the literal "미사일 발사". ICBM/탄도미사일 are already
+    # CRITICAL keywords above; headline capability claims are excluded by _NON_LAUNCH_CRITICAL_HEADLINE_RE.
+    if _NON_LAUNCH_CRITICAL_HEADLINE_RE.search(first_line_text) is None:
+        for launch_term in find_missile_launch_terms(content_text):
+            if launch_term not in matched_high:
+                matched_high.append(launch_term)
 
     matched_drill = [dr for dr in MODIFIERS_DOWNGRADE_TO_CAUTION if dr in content_text or dr.lower() in lower]
     matched_cleared = [cl for cl in MODIFIERS_DOWNGRADE_TO_INFO if cl in content_text or cl.lower() in lower]

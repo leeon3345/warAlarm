@@ -137,6 +137,64 @@ CIVILIAN_NUCLEAR_EXCLUSION_KEYWORDS: tuple[str, ...] = (
     "소형모듈원전",
 )
 
+# ---------------------------------------------------------------------------
+# Abbreviated-headline support (T19 Step 3)
+# ---------------------------------------------------------------------------
+# Matching-only normalisation: Korean wire headlines abbreviate 北/南. The ORIGINAL text is never altered;
+# only the copy handed to keyword matching is rewritten. Neighbouring ideographs (北京, 南京, 越南, ...) are protected.
+_HANJA_NORTH_RE = re.compile(r"(?<![一-鿿])北(?![一-鿿])")
+_HANJA_SOUTH_RE = re.compile(r"(?<![一-鿿])南(?![一-鿿])")
+
+
+def normalize_for_matching(text: str | None) -> str:
+    """Return a matching-only copy of ``text`` with standalone 北/南 expanded to 북한/남한."""
+    if not text:
+        return ""
+    return _HANJA_SOUTH_RE.sub("남한", _HANJA_NORTH_RE.sub("북한", text))
+
+
+# Ballistic-missile designators that headlines use instead of the generic word "미사일".
+_MISSILE_DESIGNATOR_RE = re.compile(
+    r"\b(?:srbm|mrbm|irbm|icbm|slbm|kn-\d{1,3})\b"
+    r"|화성(?:-\d{1,2}|\d{1,2}(?:형|호))"
+    r"|단거리\s*탄도탄|중거리\s*탄도탄|장거리\s*탄도탄|탄도탄"
+    r"|(?<![가-힣])순항\s*미사일",
+    re.IGNORECASE,
+)
+_MISSILE_NOUN_RE = re.compile(r"미사일|탄도|순항|방사포|\bmissile\b", re.IGNORECASE)
+# 발사 + colloquial/inflected launch verbs (발사대·발사관·발사장·발사체·발사지 are NOT a launch)
+_LAUNCH_VERB_RE = re.compile(r"발사(?![대관장체지])|쏴|쏘[아았]|쐈|쏜")
+_LAUNCH_CLAUSE_SPLIT_RE = re.compile(r"[\n\r.!?；;,~]")
+_MISSILE_LAUNCH_NON_ACTUAL_RE = re.compile(
+    r"(?:\b(?:claims|claimed|warns|could|may|threatens?)\b|발사\s*(?:가능성|능력|준비|계획|임박)|(?:가능성|우려|위협)\s*(?:이|은|을)?\s*)",
+    re.IGNORECASE,
+)
+
+
+def find_missile_launch_terms(text: str | None) -> list[str]:
+    """Return missile designators/nouns that share a clause with a launch verb (matching copy is built internally).
+
+    Used for severity calibration: ``SRBM``/``SLBM``/``단거리탄도탄``/``화성-n`` + 발사·쏴·쐈다 etc. are launch events
+    even when the headline never says the literal "미사일 발사".
+    """
+    norm = normalize_for_matching(text)
+    if not norm:
+        return []
+    terms: list[str] = []
+    for clause in _LAUNCH_CLAUSE_SPLIT_RE.split(norm):
+        if _LAUNCH_VERB_RE.search(clause) is None:
+            continue
+        if _MISSILE_LAUNCH_NON_ACTUAL_RE.search(clause) is not None:
+            continue
+        designators = [m.group(0) for m in _MISSILE_DESIGNATOR_RE.finditer(clause)]
+        nouns = [m.group(0) for m in _MISSILE_NOUN_RE.finditer(clause)]
+        for term in designators + nouns:
+            if term not in terms:
+                terms.append(term)
+    # drop terms that are substrings of a longer matched term ("탄도탄" within "단거리탄도탄")
+    return [t for t in terms if not any(t != other and t.lower() in other.lower() for other in terms)]
+
+
 _MISSILE_WEAPON_STEMS: tuple[str, ...] = (
     "탄도미사일",
     "순항미사일",
@@ -162,6 +220,10 @@ _MISSILE_WEAPON_STEMS: tuple[str, ...] = (
     "kn-",
     "slbm",
     "icbm",
+    "srbm",
+    "mrbm",
+    "irbm",
+    "탄도탄",
     "ballistic missile",
     "cruise missile",
     "missile",
@@ -226,6 +288,12 @@ _CRISIS_TAXONOMY: list[tuple[str, list[str]]] = [
             "방사포",
             "포격",
             "slbm",
+            "srbm",
+            "mrbm",
+            "irbm",
+            "단거리탄도탄",
+            "탄도탄",
+            "kn-",
             "ballistic missile",
             "cruise missile",
             "icbm",
@@ -1130,6 +1198,67 @@ def strip_dateline(text: str | None) -> tuple[str, str | None]:
     return cleaned, dateline_loc
 
 
+# ---------------------------------------------------------------------------
+# Display-noise scrubbing (T19 Step 2): RSS copyright/redistribution notices, app-download promos,
+# escaped-markdown residue and KISA-style bullet markers.
+#
+# SINGLE SOURCE OF TRUTH: these rules are applied at ingest (strip_boilerplate_sections), at render time
+# for rows stored before this fix (Jinja filter) and in the dashboard JavaScript (the rules are injected
+# as JSON). Therefore every pattern must be valid in BOTH Python `re` and JavaScript `RegExp` (no inline
+# flags, no named groups, no variable-width lookbehind) and every replacement must be a literal string.
+# Each rule is (pattern, replacement, required_literal_or_empty); a rule with a non-empty third element
+# only runs when that literal occurs in the ORIGINAL text.
+# ---------------------------------------------------------------------------
+DISPLAY_NOISE_RULES: tuple[tuple[str, str, str], ...] = (
+    # "ⓒ SBS & SBS i / RSS 피드는 개인 리더 이용 목적으로 허용 되어 있습니다. 피드를 이용한 ... 금지 되어 있습니다."
+    (
+        r"(?:[©ⓒ]\s*[^/\n.]{1,30}/\s*)?RSS\s*피드는\s*개인\s*리더[^.。\n]*[.。](?:\s*피드를\s*이용한[^.。\n]*[.。])?",
+        "",
+        "",
+    ),
+    # "▶ SBS 뉴스 앱 다운로드", "▶ 뉴스에 지식을 담다 - 스브스프리미엄 앱 다운로드"
+    (r"[▶▷]\s*[^▶▷\n]{0,40}앱\s*다운로드", "", ""),
+    # "ⓒ SBS & SBS i : 무단복제 및 재배포 금지", "ⓒ 동아일보 무단 전재 및 재배포 금지"
+    (r"[©ⓒ]\s*[^:：\n]{1,40}?[:：]?\s*무단\s*(?:전재|복제)\s*(?:및|,|·)?\s*(?:재?배포\s*)?금지\s*(?:되어\s*있습니다)?\.?", "", ""),
+    (r"무단\s*(?:전재|복제)\s*(?:및|,|·)?\s*(?:재?배포\s*)?금지", "", ""),
+    # "'SBS '를 정확히 밝혀주시기 바랍니다.", "저작권은 SBS에 있습니다."
+    (r"(?:['‘][^'’\n]{0,20})?['’]?\s*를\s*정확히\s*밝혀주시기\s*바랍니다\.?", "", ""),
+    (r"저작권은\s*[가-힣A-Za-z&\s]{1,20}에\s*있습니다\.?", "", ""),
+    # Escaped markdown punctuation -> literal characters
+    (r"\\\[", "[", ""),
+    (r"\\\]", "]", ""),
+    (r"\\\(", "(", ""),
+    (r"\\\)", ")", ""),
+    # Footnote markers such as [1], [2](3)
+    (r"\[\d{1,2}\](?:\(\d{1,2}\))?", "", ""),
+    # KISA security-notice outline: "□ 개요 o 항목 o 항목 □ 설명 o ..."
+    (r"□\s*", "", "□"),
+    (r"(?:^|(?<=\s))[oO○ㅇ]\s+(?=[가-힣A-Za-z0-9\[(])", "· ", "□"),
+    # Leftover runs of blanks
+    (r"[ \t]{2,}", " ", ""),
+)
+_DISPLAY_NOISE_COMPILED: tuple[tuple[re.Pattern[str], str, str], ...] = tuple(
+    (re.compile(pattern), repl, required) for pattern, repl, required in DISPLAY_NOISE_RULES
+)
+
+
+def scrub_display_noise(text: str | None) -> str:
+    """Remove copyright/redistribution notices, app promos and markdown/bullet residue from article text.
+
+    Idempotent and conservative: only fixed, source-specific phrases and escaped punctuation are touched.
+    """
+    if not text:
+        return ""
+    cleaned = text
+    for pattern, replacement, required in _DISPLAY_NOISE_COMPILED:
+        # `required` is evaluated against the ORIGINAL text so an earlier rule (which may delete the
+        # marker itself) cannot disable the later rules that depend on it.
+        if required and required not in text:
+            continue
+        cleaned = pattern.sub(replacement, cleaned)
+    return cleaned.strip()
+
+
 def strip_boilerplate_sections(text: str | None) -> str:
     """Strip out-of-body boilerplate (e.g. [관련기사], [많이 본 뉴스]) from article body.
 
@@ -1137,6 +1266,10 @@ def strip_boilerplate_sections(text: str | None) -> str:
     preventing accidental truncation of normal body sentences mentioning '관련 기사' or '주요 뉴스'.
     Emits a warning log if more than 50% of the original body length is removed.
     """
+    if not text:
+        return ""
+
+    text = scrub_display_noise(text)
     if not text:
         return ""
 
@@ -1272,7 +1405,7 @@ def clean_and_normalize_text(raw_text: str | None) -> str:
     return text.strip()
 
 
-ReportKind = Literal["event", "reaction", "analysis", "other"]
+ReportKind = Literal["event", "reaction", "analysis", "other", "correction"]
 
 HARD_MAP_EXCLUSION_REASONS: frozenset[str] = frozenset(
     {
@@ -1395,6 +1528,8 @@ _POST_INCIDENT_LEGAL_TITLE_KO_RE = re.compile(
     r"(?:"
     r"(?:^|[^가-힣])(?:불구속|구속|무더기|일괄|추가|약식|집단)?\s*기소(?:\s|했|하|되|된|돼|로|까지|에|…|\.|,|·|\"|'|$)"
     r"|재판(?:에\s*넘겨|행)|첫\s*공판|결심\s*공판|선고\s*공판|항소심|상고심|파기환송|대법원\s*확정"
+    r"|(?:19|20)\d{2}\s*년[^\n]{0,60}?(?:[1-3]심|항소심|상고심|선고|판결)"
+    r"|[1-3]심\s*(?:선고|판결|재판|에서|서)"
     r"|(?:징역\s*\d+|금고\s*\d+|벌금\s*\d+|실형|집행유예|무죄|유죄)[^\n]{0,16}(?:선고|확정|구형|판결)"
     r"|검찰[^\n]{0,16}(?:징역|벌금|금고|법정\s*최고형)[^\n]{0,8}구형"
     r"|구속영장\s*(?:청구|신청|발부|기각|심사)|영장\s*실질심사"
@@ -1769,6 +1904,44 @@ def is_digest_article(title: str | None) -> bool:
     return _DIGEST_TITLE_RE.search(title) is not None
 
 
+# ---------------------------------------------------------------------------
+# Correction / false-alarm reports (T19 Step 4)
+# ---------------------------------------------------------------------------
+# A report whose headline/lead says the earlier alert was wrong ("오발령", "재난문자 오류", "정정", "오보", ...)
+# AND that talks about an alert channel (경보/재난문자/사이렌/대피/공습 ...) is a CORRECTION of an earlier event,
+# not a new event. Negations ("오류가 아니라 실제 상황") are never corrections.
+_CORRECTION_CUE_RE = re.compile(
+    r"(?:오발령|오류로\s*발송|잘못\s*발송|잘못\s*발령|오발송|정정|오보|사실무근|해프닝"
+    r"|(?:재난\s*)?문자\s*(?:오류|혼선|오발송)|경보\s*(?:오류|오작동|혼선)|사이렌\s*(?:오류|오작동)|시스템\s*오류"
+    r"|['‘\"]오류['’\"])"
+)
+_CORRECTION_ALERT_CONTEXT_RE = re.compile(
+    r"(?:경보|재난\s*문자|긴급\s*문자|위급\s*문자|사이렌|대피|공습|안전\s*안내\s*문자|문자\s*발송|문자\s*(?:오류|혼선|오발송))"
+)
+_CORRECTION_NEGATION_RE = re.compile(
+    r"(?:오류가\s*아(?:니|닌)|오발령이\s*아(?:니|닌)|오보가\s*아(?:니|닌)|오발령은\s*아(?:니|닌)|실제\s*상황|사실로\s*확인|정정\s*(?:요구|요청|보도\s*요청)\s*(?:을\s*)?거부)"
+)
+
+
+def is_correction_report(title: str | None, body: str | None = None) -> bool:
+    """True when the headline or lead reports that an earlier alert/notice was erroneous (false alarm / correction)."""
+    clean_title = (title or "").strip()
+    lead = (body or "").strip()[:240]
+    probe = f"{clean_title}\n{lead}" if lead else clean_title
+    if not probe:
+        return False
+    if _CORRECTION_NEGATION_RE.search(probe) is not None:
+        return False
+    # The cue must be in the headline, or in the lead when the headline itself already names an alert channel.
+    cue_in_title = _CORRECTION_CUE_RE.search(clean_title) is not None
+    cue_in_lead = bool(lead) and _CORRECTION_CUE_RE.search(lead) is not None
+    if not (cue_in_title or cue_in_lead):
+        return False
+    if not cue_in_title and _CORRECTION_ALERT_CONTEXT_RE.search(clean_title) is None:
+        return False
+    return _CORRECTION_ALERT_CONTEXT_RE.search(probe) is not None
+
+
 def classify_report_kind(title: str | None, body: str | None = None) -> ReportKind:
     """Classify an article into 'event' (actual occurrence), 'reaction' (commentary/condemnation), or 'analysis' (B'-5, B''-3).
 
@@ -1786,6 +1959,9 @@ def classify_report_kind(title: str | None, body: str | None = None) -> ReportKi
     """
     clean_title = (title or "").strip()
     lower_title = clean_title.lower()
+
+    if is_correction_report(clean_title, body):
+        return "correction"
 
     if clean_title and _HEADLINE_CLEARANCE_OR_DISPLAY_OTHER_RE.search(clean_title) is not None:
         return "other"
@@ -1851,6 +2027,15 @@ def classify_report_kind(title: str | None, body: str | None = None) -> ReportKi
     return "event"
 
 
+# Retrospective phrasing the keyword list above cannot express: "1952년 기록 편지 묶음 공개…당시 … 상황 회고",
+# "옛 편지가 박물관에 기증돼 당시 포격전 증언이 공개" (T19 Step 5: previously only the LLM caught these).
+_HISTORICAL_RETROSPECTIVE_KO_RE = re.compile(
+    r"(?:당시[^\n]{0,30}?(?:상황|사건|전투|포격전?|참상)[^\n]{0,10}?(?:회고|재조명|돌아보|되짚)"
+    r"|(?:옛|오래된)\s*(?:편지|기록|사진|일기)[^\n]{0,30}?(?:기증|공개|발견)"
+    r"|(?:19\d{2}|20[01]\d)\s*년[^\n]{0,20}?(?:기록(?!적)|편지|일기)\s*(?:묶음|문서)?[^\n]{0,20}?(?:공개|기증|발굴))"
+)
+
+
 def is_historical_or_memorial_article(
     title: str | None,
     body: str | None = None,
@@ -1887,6 +2072,8 @@ def is_historical_or_memorial_article(
     if _HISTORICAL_YEARS_AGO_KO_RE.search(combined) or _HISTORICAL_YEARS_AGO_EN_RE.search(combined):
         return True
     if _HISTORICAL_WAR_REMAINS_RE.search(combined):
+        return True
+    if _HISTORICAL_RETROSPECTIVE_KO_RE.search(combined):
         return True
 
     if clean_title and (
@@ -1926,6 +2113,36 @@ _SPORTS_OR_GOSSIP_CONTEXT_RE = re.compile(
 )
 
 
+_GAME_PROMO_CUE_RES: tuple[re.Pattern[str], ...] = (
+    re.compile(r"신작"),
+    re.compile(r"\b(?:fps|rpg|mmorpg|e스포츠|esports)\b", re.IGNORECASE),
+    re.compile(r"게임"),
+    re.compile(r"이벤트"),
+    re.compile(r"업데이트"),
+    re.compile(r"이용자"),
+)
+# Real-world security subjects: when present the article is NOT a game promotion, whatever else it says.
+_GAME_PROMO_REAL_SECURITY_SUBJECT_RE = re.compile(
+    r"(?:북한|합참|합동참모본부|국방부|주한미군|인민군|군\s*당국|우리\s*군|영공|영해|\bnll\b|\bdmz\b|\bmdl\b|경계경보|공습경보|대피령)"
+    r"|(?:해킹|랜섬웨어|디도스|악성코드|개인정보|정보\s*유출|침해\s*사고|계정\s*탈취|서버\s*마비)",
+    re.IGNORECASE,
+)
+
+
+def is_game_or_event_promotion(title: str | None, body: str | None = None) -> bool:
+    """True for game/promotional-event copy that merely borrows crisis vocabulary (e.g. FPS '탄도미사일 발사' event).
+
+    Requires at least two distinct game/promotion cues and NO real-world security or cyber-incident subject,
+    so a genuine game-company breach ("게임 이용자 정보 유출") or a DPRK launch is never suppressed.
+    """
+    combined = " ".join(part for part in ((title or "").strip(), (body or "").strip()[:500]) if part)
+    if not combined:
+        return False
+    if _GAME_PROMO_REAL_SECURITY_SUBJECT_RE.search(combined) is not None:
+        return False
+    return sum(1 for cue in _GAME_PROMO_CUE_RES if cue.search(combined) is not None) >= 2
+
+
 def is_non_security_lifestyle_article(
     title: str | None,
     body: str | None = None,
@@ -1937,6 +2154,9 @@ def is_non_security_lifestyle_article(
     combined = " ".join(part for part in (clean_title, (body or "").strip()[:500]) if part)
     sanitized_title = strip_figurative_crisis_metaphors(clean_title)
     sanitized_combined = strip_figurative_crisis_metaphors(combined)
+
+    if is_game_or_event_promotion(clean_title, body):
+        return True
 
     if (
         _CIVIC_HUMAN_INTEREST_ANECDOTE_RE.search(combined) is not None
@@ -2668,13 +2888,15 @@ class RecordNormalizer(BaseNormalizer):
         - '정보 유출' / '데이터 유출': excluded for non-cyber political/secret/exam/spoiler leaks unless technical cyber cues exist.
         - '침투' in border_clash: excluded when context is cyber/network intrusion rather than physical border infiltration.
         """
-        raw_sanitized_text = strip_figurative_crisis_metaphors(text)
+        raw_sanitized_text = strip_figurative_crisis_metaphors(normalize_for_matching(text))
         title_line, active_sentences, sanitized_text = _filter_active_crisis_sentences(raw_sanitized_text)
         lower_text = sanitized_text.lower()
         matched_keywords: list[str] = []
         primary_incident_type = "general_alert"
 
-        has_missile_weapon = any(stem in sanitized_text or stem in lower_text for stem in _MISSILE_WEAPON_STEMS)
+        has_missile_weapon = any(stem in sanitized_text or stem in lower_text for stem in _MISSILE_WEAPON_STEMS) or (
+            _MISSILE_DESIGNATOR_RE.search(sanitized_text) is not None
+        )
         has_dprk_subject = any(sub in sanitized_text or sub in lower_text for sub in _DPRK_LAUNCH_SUBJECT_STEMS)
         has_recon_satellite = any(
             sat in sanitized_text or sat in lower_text
@@ -2810,6 +3032,16 @@ class RecordNormalizer(BaseNormalizer):
 
             if category_matched and primary_incident_type == "general_alert":
                 primary_incident_type = category
+
+        # Designators the keyword table cannot express as plain words (화성-18형, KN-23, 화성18호 ...)
+        if primary_incident_type == "general_alert" and not has_civilian_launch:
+            designator = _MISSILE_DESIGNATOR_RE.search(sanitized_text)
+            if designator is not None and _sentence_supports_polysemous_keyword(
+                designator.group(0).lower(), "missile", title_line, active_sentences
+            ):
+                primary_incident_type = "missile"
+                if designator.group(0).lower() not in matched_keywords:
+                    matched_keywords.append(designator.group(0).lower())
 
         return primary_incident_type, matched_keywords
 

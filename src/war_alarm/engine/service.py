@@ -29,14 +29,17 @@ from war_alarm.db.models import (
     SourceRecord,
 )
 from war_alarm.db.repositories import (
+    CORRECTION_LINK_WINDOW_HOURS,
     block_record_linking_config_error_cas,
     claim_source_records_for_linking,
     complete_record_linking_cas,
     create_incident_with_link,
     fail_record_linking_cas,
     fetch_open_incidents_in_window,
+    find_correction_target_incidents,
     get_notification_preferences,
     link_record_to_incident,
+    mark_incidents_corrected,
     matches_notification_preferences,
     normalize_preference_channel,
     record_assessment_and_enqueue_alerts,
@@ -215,6 +218,8 @@ def build_alert_inputs(
             "url": article_url,
             "summary": article_summary,
         }
+        if decision.matched_conditions.get("ai_dissent"):
+            payload["ai_dissent"] = True
         alert_inputs.append(
             AlertOutboxItemInput(
                 incident_id=incident.id,
@@ -421,6 +426,29 @@ class IncidentEngineService:
             now=eval_time,
         )
 
+        # 5-B. T19 Step 4: a correction / false-alarm report is attached to the incident(s) it corrects instead of
+        # opening a new alerting incident; the corrected incidents then stop producing NEW outbox rows.
+        if candidate.report_kind == "correction":
+            correction_targets = find_correction_target_incidents(
+                session,
+                candidate=candidate,
+                window_hours=CORRECTION_LINK_WINDOW_HOURS,
+            )
+            if correction_targets:
+                mark_incidents_corrected(session, correction_targets, note=candidate.title, now=eval_time)
+                link_result = link_result.model_copy(
+                    update={
+                        "decision": LinkDecision.MERGE,
+                        "target_incident_id": correction_targets[0].id,
+                        "link_reason": "correction_of_incident",
+                    }
+                )
+                logger.info(
+                    "Correction record %d marked incidents %s as corrected",
+                    ctx.record_id,
+                    [inc.id for inc in correction_targets],
+                )
+
         prev_severity = None
         prev_verification = None
         prev_action = None
@@ -557,6 +585,7 @@ class IncidentEngineService:
             primary_prefs.get("allow_single_source_high")
             and not ai_fallback_blocks_single_source_dispatch
             and decision.action == AssessmentAction.LOG_ONLY
+            and not decision.matched_conditions.get("dispatch_held")  # T19-B: AI-dissent holds are never overridden
             and decision.verification_status == VerificationStatus.SINGLE_SOURCE
             and decision.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH)
         ):

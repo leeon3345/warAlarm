@@ -1388,6 +1388,12 @@
     border-color: rgba(56, 189, 248, 0.35);
   }
 
+  .ai-verdict-dissent {
+    background: rgba(100, 116, 139, 0.18);
+    color: #94a3b8;
+    border: 1px dashed #64748b;
+  }
+
   .ai-verdict-nonrisk {
     background: rgba(148, 163, 184, 0.14);
     color: #cbd5e1;
@@ -2066,8 +2072,8 @@
                   <div class="non-geo-item-reason">{{ item.reason_ko }}</div>
                 {% endif %}
                 <div class="non-geo-item-meta">
-                  <span>{{ item.region }}</span>
-                  <span>발생: {{ item.event_time }}</span>
+                  <span>{{ item.region|display_value }}</span>
+                  <span>발생: {{ item.event_time|kst_time }}</span>
                 </div>
               </li>
             {% endfor %}
@@ -2177,6 +2183,9 @@
                 {% endif %}
 
                 <!-- Axis 3: Action -->
+                {% if inc.corrected_at %}
+                  <span class="badge badge-correction" title="{{ inc.correction_note|display_text }}">정정 보도 있음</span>
+                {% endif %}
                 {% if inc.latest_action and inc.latest_action.value == 'urgent_alert' %}
                   <span class="badge badge-urgent">긴급발송</span>
                 {% elif inc.latest_action and inc.latest_action.value == 'standard_alert' %}
@@ -2191,13 +2200,13 @@
 
             {% if inc.summary %}
               <p style="font-size:0.875rem;color:#cbd5e1;margin-bottom:0.4rem;">
-                {{ inc.summary }}
+                {{ inc.summary|display_text }}
               </p>
             {% endif %}
 
             {% set _ai = inc.ai_classification if inc.ai_classification is mapping else none %}
             <div class="incident-meta">
-              <span>권역: <strong>{{ inc.region|default('전국/미지정') }}</strong></span>
+              <span>권역: <strong>{{ inc.region|display_value }}</strong></span>
               {% if inc.theater == 'korea_peninsula' %}
                 <span class="risk-domain-tag">한반도</span>
               {% elif inc.theater == 'global' %}
@@ -2206,7 +2215,10 @@
                 <span class="risk-domain-tag">한반도·글로벌</span>
               {% endif %}
               {% if _ai %}
-                {% if _ai.get('is_active_risk') %}
+                {% if _ai.get('ai_dissent') %}
+                  <span class="ai-verdict-badge ai-verdict-dissent" title="규칙은 위험으로 판정했으나 AI는 비위험으로 판단">AI 이견</span>
+                  {% if inc.severity.value != 'critical' %}<span class="ai-verdict-badge ai-verdict-dissent" title="AI 이견 + CRITICAL 미만: 자동 발송 보류 (dispatch_held=ai_dissent)">검토 필요</span>{% endif %}
+                {% elif _ai.get('is_active_risk') %}
                   <span class="ai-verdict-badge ai-verdict-active">AI 활성</span>
                 {% else %}
                   <span class="ai-verdict-badge ai-verdict-nonrisk">AI 비위험</span>
@@ -2214,8 +2226,8 @@
               {% endif %}
               <span>유형: {{ inc.incident_type }}</span>
               <span>수합 출처: {{ inc.sources_count }}개</span>
-              <span>발생: {{ inc.event_time or inc.last_observed_at }}</span>
-              <span>관측: {{ inc.last_observed_at }}</span>
+              <span>발생: {{ (inc.event_time or inc.last_observed_at)|kst_time }}</span>
+              <span>관측: {{ inc.last_observed_at|kst_time }}</span>
               {% if inc.region and inc.region not in ['미지정', '위치 미상', '전국/미지정', '__global_unassigned__'] %}
                 <button
                   type="button"
@@ -2256,9 +2268,14 @@
   integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
   crossorigin=""
 ></script>
+<script src="/static/js/display_format.js?v=20261124a"></script>
+<script>
+  WarAlarmDisplay.setNoiseRules({{ DISPLAY_NOISE_RULES|tojson }});
+</script>
 <script>
   (function initKoreanPeninsulaCrisisMap() {
     const RISK_DOMAIN_RULES = {{ (risk_domain_rules | default({})) | tojson }};
+    const CORRECTED_INCIDENT_IDS = new Set({{ (corrected_incident_ids | default([])) | tojson }});
     const DASHBOARD_FILTERS = {{ (dashboard_filters | default({"window": "72h", "window_hours": 72, "map_days": 3, "scope": "korea_impact", "include_info": false, "include_low": false})) | tojson }};
 
     function escapeHtml(raw) {
@@ -2350,9 +2367,9 @@
       const sevLabel = escapeHtml(inc.severity_label || (inc.severity || "CAUTION").toUpperCase());
       const verLabel = escapeHtml(inc.verification_label || "미검증");
       const title = escapeHtml(inc.title || "Untitled Incident");
-      const summary = escapeHtml(inc.summary || "");
-      const observedAt = escapeHtml((inc.last_observed_at || "").replace("T", " ").replace("Z", " UTC"));
-      const region = escapeHtml(inc.region || "미지정");
+      const summary = escapeHtml(WarAlarmDisplay.cleanDisplayText(inc.summary));
+      const observedAt = escapeHtml(WarAlarmDisplay.formatKst(inc.last_observed_at));
+      const region = escapeHtml(WarAlarmDisplay.displayValue(inc.region));
       const precisionMeta = getPrecisionMeta(inc.precision);
       const coordSourceText = formatCoordSource(inc.coord_source);
       const reviewStatusText = inc.needs_review ? "좌표 미검증 (검토 필요)" : "검토 필요 플래그 없음";
@@ -2533,8 +2550,8 @@
         const verLabel = String(ev.verification_label || "미검증");
         const domainLabel = classifyRiskDomainJs(ev);
         const title = escapeHtml(ev.title || "Untitled Event");
-        const summary = escapeHtml(ev.summary || "");
-        const observedAt = escapeHtml((ev.last_observed_at || "").replace("T", " ").replace("Z", " UTC"));
+        const summary = escapeHtml(WarAlarmDisplay.cleanDisplayText(ev.summary));
+        const observedAt = escapeHtml(WarAlarmDisplay.formatKst(ev.last_observed_at));
         const incType = escapeHtml(ev.incident_type || "general_alert");
         const detailHref = "/incidents/" + encodeURIComponent(ev.incident_id);
         const safeArticleUrl = sanitizeHttpUrl(ev.article_url);
@@ -2626,14 +2643,18 @@
       const theaterBadgeHtml = theaterLabel
         ? '<span class="risk-domain-tag">' + escapeHtml(theaterLabel) + '</span>'
         : "";
-      const summaryHtml = inc.summary
-        ? '<p style="font-size:0.875rem;color:#cbd5e1;margin-bottom:0.4rem;">' + escapeHtml(inc.summary) + '</p>'
+      const cleanedSummary = WarAlarmDisplay.cleanDisplayText(inc.summary);
+      const summaryHtml = cleanedSummary
+        ? '<p style="font-size:0.875rem;color:#cbd5e1;margin-bottom:0.4rem;">' + escapeHtml(cleanedSummary) + '</p>'
         : "";
       const aiObj = inc.ai_classification && typeof inc.ai_classification === "object"
         ? inc.ai_classification
         : null;
       const aiBadgeHtml = aiObj
-        ? (aiObj.is_active_risk
+        ? (aiObj.ai_dissent
+            ? '<span class="ai-verdict-badge ai-verdict-dissent" title="규칙은 위험으로 판정했으나 AI는 비위험으로 판단">AI 이견</span>' +
+              (sev !== "critical" ? '<span class="ai-verdict-badge ai-verdict-dissent" title="AI 이견 + CRITICAL 미만: 자동 발송 보류 (dispatch_held=ai_dissent)">검토 필요</span>' : "")
+            : aiObj.is_active_risk
             ? '<span class="ai-verdict-badge ai-verdict-active">AI 활성</span>'
             : '<span class="ai-verdict-badge ai-verdict-nonrisk">AI 비위험</span>')
         : "";
@@ -2649,18 +2670,19 @@
             '<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">' +
               '<span class="badge ' + sevBadgeClass + '">' + escapeHtml(sevLabel) + '</span>' +
               '<span class="badge ' + verTuple[0] + '">' + verTuple[1] + '</span>' +
+              (inc.corrected_at ? '<span class="badge badge-correction" title="' + escapeHtml(WarAlarmDisplay.cleanDisplayText(inc.correction_note)) + '">정정 보도 있음</span>' : '') +
               actionBadge +
             '</div>' +
           '</div>' +
           summaryHtml +
           '<div class="incident-meta">' +
-            '<span>권역: <strong>' + escapeHtml(rawRegion || "전국/미지정") + '</strong></span>' +
+            '<span>권역: <strong>' + escapeHtml(WarAlarmDisplay.displayValue(rawRegion)) + '</strong></span>' +
             theaterBadgeHtml +
             aiBadgeHtml +
             '<span>유형: ' + escapeHtml(inc.incident_type || "") + '</span>' +
             '<span>수합 출처: ' + escapeHtml(inc.sources_count ?? 0) + '개</span>' +
-            '<span>발생: ' + escapeHtml(inc.event_time || inc.last_observed_at || "") + '</span>' +
-            '<span>관측: ' + escapeHtml(inc.last_observed_at || "") + '</span>' +
+            '<span>발생: ' + escapeHtml(WarAlarmDisplay.formatKst(inc.event_time || inc.last_observed_at)) + '</span>' +
+            '<span>관측: ' + escapeHtml(WarAlarmDisplay.formatKst(inc.last_observed_at)) + '</span>' +
             focusBtnHtml +
           '</div>' +
           aiReasonHtml +
@@ -4265,6 +4287,9 @@
             });
 
             const marker = L.marker([inc.latitude, inc.longitude], { icon });
+            if (CORRECTED_INCIDENT_IDS.has(Number(inc.incident_id))) {
+              marker.setOpacity(0.35);  // T19: a correction / false-alarm report exists for this incident
+            }
             marker.bindTooltip(tooltipHtml, {
               direction: "top",
               offset: [0, -precisionMeta.iconAnchor[1]],

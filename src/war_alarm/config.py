@@ -94,6 +94,17 @@ class Settings(BaseSettings):
     alert_safety_margin_sec: float = Field(default=2.0, ge=0.5, le=30.0)
     alert_max_retry_after_sec: int = Field(default=900, ge=1, le=3600)
 
+    # Operator (admin) access: HTTP Basic guarding preference writes, /admin and forced signal refresh (T19)
+    admin_username: str = Field(
+        default="operator",
+        min_length=1,
+        description="HTTP Basic username for operator-only endpoints.",
+    )
+    admin_password: SecretStr | None = Field(
+        default=None,
+        description="HTTP Basic password for operator-only endpoints. Required when environment=production.",
+    )
+
     # Multi-channel notification adapter credentials (T06, SecretStr prevents plain-text log leaks)
     telegram_bot_token: SecretStr | None = Field(default=None)
     telegram_chat_id: str | None = Field(default=None)
@@ -200,6 +211,24 @@ class Settings(BaseSettings):
         gt=0,
         le=3600,
         description="Interval between periodic watchdog health evaluations (default 60s).",
+    )
+    incident_consolidation_interval_sec: int = Field(
+        default=600,
+        ge=0,
+        le=86400,
+        description="Interval of the duplicate-incident consolidation job (default 600s; 0 disables the job) (T19).",
+    )
+    incident_consolidation_since_hours: int = Field(
+        default=72,
+        ge=1,
+        le=720,
+        description="Only incidents observed within this many hours are considered for consolidation (T19).",
+    )
+    incident_consolidation_max_incidents: int = Field(
+        default=500,
+        ge=10,
+        le=5000,
+        description="Upper bound of incidents examined per consolidation pass (T19).",
     )
     scheduler_tick_interval_sec: float = Field(
         default=1.0,

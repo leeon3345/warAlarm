@@ -99,7 +99,13 @@ def _is_non_risk_excluded(rec: NormalizedIncidentCandidate) -> bool:
     if is_non_security_lifestyle_article(getattr(rec, "title", None), getattr(rec, "summary", None)):
         return True
     ai_cls = getattr(rec, "ai_classification", None)
-    return isinstance(ai_cls, dict) and ai_cls.get("is_active_risk") is False
+    # A recorded AI dissent (rule HIGH/CRITICAL vs. LLM "not a risk") is NOT an exclusion (T19 Step 5).
+    return isinstance(ai_cls, dict) and ai_cls.get("is_active_risk") is False and not ai_cls.get("ai_dissent")
+
+
+def _is_ai_dissent(rec: NormalizedIncidentCandidate) -> bool:
+    ai_cls = getattr(rec, "ai_classification", None)
+    return isinstance(ai_cls, dict) and bool(ai_cls.get("ai_dissent"))
 
 
 def _extract_primary_ai_metadata(
@@ -217,6 +223,7 @@ class RuleEvaluator(BaseRuleEvaluator):
                 or (
                     isinstance(getattr(r, "ai_classification", None), dict)
                     and (getattr(r, "ai_classification", None) or {}).get("is_active_risk") is False
+                    and not _is_ai_dissent(r)
                 )
                 for r in fresh_records
             )
@@ -372,8 +379,36 @@ class RuleEvaluator(BaseRuleEvaluator):
                 f"capped from {capped_from_severity} to caution (needs_ai_review=True)]"
             )
 
+        # 2-C. T19 Step 5: every fresh event record carries an AI dissent (rules say HIGH/CRITICAL, LLM says "not a
+        # risk"). Independently confirmed incidents keep their severity and are only flagged; single-source or
+        # unverified ones are capped to CAUTION (consistent with R005: unconfirmed claims never page as HIGH/CRITICAL).
+        ai_dissent = bool(fresh_event_records) and all(_is_ai_dissent(r) for r in fresh_event_records)
+        dissent_capped_from: str | None = None
+        if ai_dissent:
+            needs_ai_review = True
+            if verification not in (
+                VerificationStatus.OFFICIAL_CONFIRMED,
+                VerificationStatus.MULTI_SOURCE_CONFIRMED,
+            ) and _SEVERITY_RANK[severity] > _SEVERITY_RANK[SeverityLevel.CAUTION]:
+                dissent_capped_from = severity.value
+                severity = SeverityLevel.CAUTION
+                max_reason = (
+                    f"{max_reason} [T19 AI dissent: rules judged {dissent_capped_from} but the LLM disagreed and the "
+                    f"incident is not independently confirmed; capped to caution]"
+                )
+
         # 3. Axis 3: Rule matrix matching (Section 6.2)
         rule_id, action, matrix_reason = match_rule_matrix(verification, severity)
+
+        # 3-B. T19-B: AI dissent + below CRITICAL -> hold automatic dispatch ("검토 필요"). The rules say HIGH/CAUTION
+        # but the LLM disagrees, so a (possibly false) Discord alert is not worth the noise; CRITICAL still dispatches
+        # (with the "AI 이견" label) so a genuine event is never silenced.
+        dispatch_held: str | None = None
+        if ai_dissent and severity != SeverityLevel.CRITICAL:
+            dispatch_held = "ai_dissent"
+            if action != AssessmentAction.LOG_ONLY:
+                matrix_reason = f"{matrix_reason} [T19-B dispatch held: AI dissent below CRITICAL -> LOG_ONLY, needs review]"
+                action = AssessmentAction.LOG_ONLY
 
         # 4. Check for duplicate reporting suppression (R007)
         decision_reason = f"[{rule_id}] {matrix_reason} (Max Severity: {severity.value} due to {max_reason})"
@@ -391,6 +426,9 @@ class RuleEvaluator(BaseRuleEvaluator):
             "verification_notes": verification_reasons,
             "needs_ai_review": needs_ai_review,
             **({"unverified_rule_fallback_capped_from": capped_from_severity} if capped_from_severity else {}),
+            **({"ai_dissent": True} if ai_dissent else {}),
+            **({"ai_dissent_capped_from": dissent_capped_from} if dissent_capped_from else {}),
+            **({"dispatch_held": dispatch_held} if dispatch_held else {}),
             **ai_meta,
         }
 

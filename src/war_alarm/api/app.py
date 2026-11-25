@@ -117,7 +117,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version="0.1.0",
         description="Read-only status, crisis incidents, source freshness, and alert telemetry API.",
         lifespan=lifespan,
-        docs_url="/docs",
+        # Interactive schema is operator tooling: never expose it in production.
+        docs_url=None if cfg.environment == "production" else "/docs",
+        openapi_url=None if cfg.environment == "production" else "/openapi.json",
         redoc_url=None,
     )
 
@@ -196,6 +198,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             status_code=exc.status_code,
             content=problem.model_dump(),
             media_type="application/problem+json",
+            headers=exc.headers,
         )
 
     @app.exception_handler(RequestValidationError)

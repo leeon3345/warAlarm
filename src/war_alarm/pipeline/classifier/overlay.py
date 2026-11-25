@@ -53,13 +53,14 @@ _PRIORITY_1_EVENT_TYPES: frozenset[str] = frozenset(
 
 _AMBIGUOUS_CRISIS_OR_SECURITY_CUE_RE = re.compile(
     r"(?:"
-    r"북한|북,|합참|합동참모본부|국방부|주한미군|미군|유엔사|안보|군사|미사일|발사체|탄도|순항|방사포|포격|공습|사이렌|경계경보|대피령|대피|방공호"
+    r"북한|北|북,|합참|합동참모본부|국방부|주한미군|미군|유엔사|안보|군사|미사일|발사체|탄도|순항|방사포|포격|공습|사이렌|경계경보|대피령|대피|방공호"
     r"|핵실험|방사능|화생방|정찰위성|오물풍선|쓰레기풍선|전파\s*교란|gps\s*교란|침범|경고사격|무인기|드론|잠수함|교전|도발|격추|요격|피격|폭격"
     r"|해킹|사이버|랜섬웨어|디도스|악성코드|개인정보\s*유출|개인정보유출|정보\s*유출|정보유출|데이터\s*유출|데이터유출|고객정보\s*유출"
     r"|침해\s*사고|침해사고|보안\s*사고|보안사고|전산망|전산\s*마비|전산마비|시스템\s*마비|서버\s*마비|먹통|계정\s*탈취|라자루스|김수키|안다리엘|개보위|개인정보보호위"
     r"|감염병|전염병|팬데믹|조류인플루엔자|콜레라|에볼라|엠폭스|검역\s*강화|공중보건\s*비상"
     r"|금융위기|금융시장\s*충격|서킷브레이커|유동성\s*스왑|통화\s*스왑|호르무즈|홍해|대만해협|남중국해|유가\s*급등|외환위기|뱅크런"
     r"|대형\s*화재|대형화재|산불|화재\s*대응|산불\s*대응|가스\s*폭발|화학물질\s*유출|지진|지진해일|쓰나미|태풍|호우|홍수|산사태|대설|폭염\s*경보|한파\s*경보|강풍\s*경보|긴급재난문자"
+    r"|\bkn-\d{1,3}\b|\b(?:srbm|mrbm|irbm|slbm|icbm)\b"
     r"|\b(?:dprk|north\s+korea|pyongyang|usfk|missile|ballistic|artillery|shelling|air\s+raid|siren|evacuation|fpcon|nuclear|cbrn|drone|incursion|submarine|intercept"
     r"|cyber|cyberattack|hack|hacked|ransomware|zero-day|data\s+breach|credential\s+theft|ddos|outage|lazarus|kimsuky|andariel"
     r"|outbreak|pandemic|avian\s+influenza|cholera|ebola|quarantine"
@@ -90,6 +91,8 @@ def classify_candidate_priority(candidate: NormalizedIncidentCandidate) -> int:
     """
     if candidate.is_digest:
         return 0
+    if candidate.report_kind == "correction":
+        return 0  # T19 Step 4: deterministic correction notices never spend LLM quota
     if candidate.map_exclusion_reason in _DETERMINISTIC_HARD_SKIPS:
         return 0
 
@@ -195,7 +198,11 @@ def apply_ai_classification(
     audit_payload = build_ai_classification_audit_payload(ai_result)
 
     # Preserve deterministic hard skips (digest, stale, missing published_at, explicit historical/lifestyle)
-    if candidate.is_digest or candidate.map_exclusion_reason in _DETERMINISTIC_HARD_SKIPS:
+    if (
+        candidate.is_digest
+        or candidate.report_kind == "correction"
+        or candidate.map_exclusion_reason in _DETERMINISTIC_HARD_SKIPS
+    ):
         return candidate.model_copy(
             update={
                 "risk_domain": ai_result.risk_domain,
@@ -206,6 +213,24 @@ def apply_ai_classification(
         )
 
     if not ai_result.is_active_risk or ai_result.risk_domain == "irrelevant" or ai_result.exclude_reason != "none":
+        # T19 Step 5: the LLM is a second opinion, not a veto. When the deterministic rules treat the record as an
+        # actual EVENT and already rate it HIGH/CRITICAL (the hard exclusions - historical/lifestyle/stale/digest - are
+        # applied inside evaluate_record_severity), keep the rule verdict and record the disagreement for operators.
+        # Records the rules themselves classify as reaction/analysis/other are not "events": there the LLM and the rules
+        # agree it is not an occurrence, so the LLM exclusion stands.
+        rule_severity, _terms, _reason = evaluate_record_severity(
+            candidate.content_text,
+            base_incident_type=candidate.incident_type,
+            source_id=candidate.source_id,
+            regions=candidate.regions,
+        )
+        if candidate.report_kind == "event" and rule_severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH):
+            return candidate.model_copy(
+                update={
+                    "ai_classification": {**audit_payload, "ai_dissent": True},
+                    "needs_ai_review": True,
+                }
+            )
         exclude_reason = ai_result.exclude_reason if ai_result.exclude_reason != "none" else "non_risk"
         eligible, exclusion = evaluate_map_eligibility(
             incident_type="general_alert",

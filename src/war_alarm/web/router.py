@@ -10,7 +10,8 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from war_alarm.api.deps import get_readonly_db_session
+from war_alarm.api.deps import get_readonly_db_session, require_admin
+from war_alarm.web.display import DISPLAY_NOISE_RULES, clean_display_text, display_value, format_kst
 from war_alarm.config import get_settings
 from war_alarm.db.models import Incident
 from war_alarm.db.repositories import (
@@ -21,6 +22,7 @@ from war_alarm.db.repositories import (
     get_notification_preferences,
     get_risk_baseline_telemetry,
     get_system_status_telemetry,
+    list_corrected_incident_ids,
     list_incidents_paginated,
     list_sources_with_freshness,
 )
@@ -31,6 +33,10 @@ BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+templates.env.filters["display_text"] = clean_display_text
+templates.env.filters["display_value"] = display_value
+templates.env.filters["kst_time"] = format_kst
+templates.env.globals["DISPLAY_NOISE_RULES"] = [list(rule) for rule in DISPLAY_NOISE_RULES]
 
 web_router = APIRouter(include_in_schema=False)
 
@@ -714,6 +720,7 @@ def render_dashboard(
         baseline_stats=baseline_stats,
     )
     non_geo_domain_cards = build_non_geo_domain_cards(incidents)
+    corrected_incident_ids = list_corrected_incident_ids(session, window_hours=max(window_hours, map_days * 24))
     dashboard_filters = {
         "window": window,
         "window_hours": window_hours,
@@ -737,6 +744,7 @@ def render_dashboard(
             "non_geo_domain_cards": non_geo_domain_cards,
             "dashboard_filters": dashboard_filters,
             "risk_domain_rules": RISK_DOMAIN_RULES,
+            "corrected_incident_ids": corrected_incident_ids,
         },
     )
 
@@ -744,6 +752,7 @@ def render_dashboard(
 @web_router.get("/admin", response_class=HTMLResponse)
 def render_admin_dashboard(
     request: Request,
+    _operator: str = Depends(require_admin),  # first: authenticate before opening a DB session
     session: Session = Depends(get_readonly_db_session),
 ) -> HTMLResponse:
     """Render the operator-only Admin Console (sources freshness, outbox queue, AI telemetry, alert prefs)."""
@@ -795,6 +804,7 @@ def render_admin_dashboard(
 
 
 _REPORT_KIND_LABELS: dict[str, str] = {
+    "correction": "정정·오발령 보도 (correction)",
     "event": "실제 발생 사건 (event)",
     "reaction": "반응·입장 담화 (reaction)",
     "analysis": "분석·해설 (analysis)",

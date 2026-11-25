@@ -112,4 +112,32 @@ iptables -A DOCKER-USER -s 172.30.10.0/24 -d 10.30.1.10 -p tcp --dport 8888 -j R
 iptables -A DOCKER-USER -s 172.30.10.0/24 -j DROP
 iptables -A DOCKER-USER -j RETURN
 
+# 6. nginx operator allowlist (T19). Files live in the already-mounted certs dir so docker-compose.yml is untouched.
+#    admin_allow.conf        -> /admin, /docs, /openapi.json and mutating verbs
+#    rate_limit_exempt.conf  -> sources never counted by limit_req (operator + optional k6 load generator)
+NGINX_CERTS_DIR="${NGINX_CERTS_DIR:-/etc/waralarm/certs}"
+LOADTEST_CIDR="${LOADTEST_CIDR:-}"
+CIDR_RE='^[0-9a-fA-F:.]+(/[0-9]{1,3})?$'
+for cidr in "$ADMIN_SSH_CIDR" "$LOADTEST_CIDR"; do
+  if [[ -n "$cidr" ]] && ! [[ "$cidr" =~ $CIDR_RE ]]; then
+    echo "Refusing malformed CIDR for nginx allowlist: $cidr" >&2
+    exit 1
+  fi
+done
+if [[ "$LOADTEST_CIDR" == "0.0.0.0/0" ]] || [[ "$LOADTEST_CIDR" == "::/0" ]]; then
+  echo "Refusing unrestricted LOADTEST_CIDR=$LOADTEST_CIDR" >&2
+  exit 1
+fi
+install -d -m 0755 "$NGINX_CERTS_DIR"
+tmp_allow="$(mktemp)"; tmp_exempt="$(mktemp)"
+printf 'allow %s;\n' "$ADMIN_SSH_CIDR" > "$tmp_allow"
+printf '%s 1;\n' "$ADMIN_SSH_CIDR" > "$tmp_exempt"
+if [[ -n "$LOADTEST_CIDR" ]]; then printf '%s 1;\n' "$LOADTEST_CIDR" >> "$tmp_exempt"; fi
+install -m 0644 -o root -g root "$tmp_allow" "$NGINX_CERTS_DIR/admin_allow.conf"
+install -m 0644 -o root -g root "$tmp_exempt" "$NGINX_CERTS_DIR/rate_limit_exempt.conf"
+rm -f "$tmp_allow" "$tmp_exempt"
+if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx waralarm_lb_nginx; then
+  docker exec waralarm_lb_nginx nginx -t && docker exec waralarm_lb_nginx nginx -s reload
+fi
+
 echo "[OK] vm-lb-mon bootstrap completed."

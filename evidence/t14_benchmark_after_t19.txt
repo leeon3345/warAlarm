@@ -1,0 +1,5 @@
+T14 benchmark re-measured after T19 (retrospective-rule reinforcement + AI-dissent policy)
+total_benchmark_cases 16 | deterministic_hard_skip_count 3 | llm_batch_invoked_count 13
+pre_t14_baseline: FP_map=4/6 (66.7%) ids=[1, 2, 4, 5] | false_alarm=5/6 (83.3%) ids=[1, 2, 3, 4, 5] | TP_hits=6/6 (100.0%) | domain_hits=3/4 (75.0%)
+t14_deterministic: FP_map=0/6 (0.0%) ids=[] | false_alarm=2/6 (33.3%) ids=[3, 4] | TP_hits=6/6 (100.0%) | domain_hits=3/4 (75.0%)
+t14_hybrid_gemini: FP_map=0/6 (0.0%) ids=[] | false_alarm=0/6 (0.0%) ids=[] | TP_hits=6/6 (100.0%) | domain_hits=4/4 (100.0%)
