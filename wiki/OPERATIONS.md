@@ -321,6 +321,13 @@ docker compose -f deploy/docker-compose.yml stop
    - `failover` 드릴은 HTTP 요청별 실패(`[FAILOVER_HTTP_FAILURE]`)를 `pre_fault` / `during_stop` / `post_stop`으로 분리해 **무중단 전환 여부(`zero_downtime_transition`)**를 장애 주입 시작(`fault_start_epoch_ms`) 이후 실패 건수로만 판정하고, 이와 별개로 `docker stop waralarm_web01_api` 완료 직후(`fault_done_epoch_ms`) 이후 시작된 `[FAILOVER_PROBE]`만으로 **첫 성공 시간(`fault_done_to_first_ok_ms`)**과 **연속 `RECOVERY_STREAK`(5회) 성공 확인 완료 시간(`fault_done_to_stabilized_confirmed_ms`)** 및 `post_stop_degraded_probe_count`(정지 중 지연 `during_stop_degraded_probe_count` 분리)를 기록합니다.
    - **Prometheus 시간축 오차**: `prometheus.yml`의 `scrape_interval: 15s`·`evaluation_interval: 15s`로 인해 `query_range`(`step=5s`)·주기 폴링(`10s`) 기반 `up`/`ALERTS` 시각은 실제 이벤트 대비 **최대 `+0~15초`의 관측 지연 오차**를 가집니다(`WarAlarmApiDown`은 `for: 1m` 규칙 대기 포함).
 
+4. **k6 출처 IP와 레이트 리밋 (T19)**: k6 출처 IP는 `ADMIN_SSH_CIDR` 또는 `LOADTEST_CIDR`에 있어야 한다. 없으면 nginx 레이트 리밋(10r/s, burst 30)에 걸려 429로 측정이 오염된다. 두 CIDR은 `bootstrap-lb-mon.sh`가 certs 디렉터리(`/etc/waralarm/certs/rate_limit_exempt.conf`, `admin_allow.conf`)에 생성한다. 레이트 리밋 자체의 동작 증빙은 별도로 [`scripts/evidence_rate_limit.sh`](../scripts/evidence_rate_limit.sh) 상단 절차(본인 IP 줄을 잠시 주석 처리 → reload → 실행 → **원복 → reload**)로 수행한다.
+
+### 6.5-b 중복 사건 병합(`consolidate_incidents`) 실행 모드 (T19)
+
+- **orchestrator 잡 `consolidate_incidents`는 apply 모드**로 실행된다(`WAR_ALARM_INCIDENT_CONSOLIDATION_INTERVAL_SEC`, 기본 600초, `0`이면 비활성). 1회 1트랜잭션이며 실패하면 롤백 후 다음 주기에 재시도한다. 대상은 최근 72시간·최대 500건이고, `PROCESSING` 아웃박스가 있는 사건은 건너뛴다.
+- **CLI `war-alarm incidents consolidate`는 기본 dry-run**(병합 계획 출력 후 롤백)이다. 실제 반영은 `--apply`가 있어야 한다.
+
 ### 6.6 `T14` Gemini 무료 API 키 관리 · `--use-llm` 백필 및 자동 검증
 
 1. **API 키 저장 및 시크릿 보호 원칙**:

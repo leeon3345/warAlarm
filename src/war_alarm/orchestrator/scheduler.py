@@ -193,7 +193,7 @@ class PipelineOrchestrator:
     # -------------------------------------------------------------------------
 
     def _run_consolidate_incidents_action(self) -> Any:
-        """Merge fragmented duplicate incidents (single transaction; rolled back on any error)."""
+        """Merge fragmented duplicate incidents. APPLY mode: the transaction commits (CLI default is dry-run)."""
         assert self.session_factory is not None
         with session_scope(self.session_factory) as session:
             result = consolidate_duplicate_incidents(

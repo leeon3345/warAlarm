@@ -229,9 +229,22 @@ def test_nginx_conf_locks_operator_surfaces_and_rate_limits():
     assert "proxy_cache_valid 200 5s;" in conf
 
 
-def test_nginx_baseline_conf_untouched_by_lockdown():
-    baseline = (_LB / "nginx" / "nginx.baseline.conf").read_text(encoding="utf-8")
-    assert "admin_allow" not in baseline and "limit_req" not in baseline
+def test_nginx_baseline_differs_from_production_conf_only_by_cache_lines():
+    """T19-B: the cache-OFF baseline must carry the SAME security blocks, so a cache on/off comparison stays clean."""
+    import difflib
+
+    prod = (_LB / "nginx" / "nginx.conf").read_text(encoding="utf-8").splitlines()
+    base = (_LB / "nginx" / "nginx.baseline.conf").read_text(encoding="utf-8").splitlines()
+    changed = [
+        line[2:]
+        for line in difflib.unified_diff(prod, base, lineterm="", n=0)
+        if line[:1] in "+-" and line[:3] not in ("+++", "---")
+    ]
+    security_markers = ("admin_allow", "limit_req", "rate_limit_exempt", "api_limit_key", "limit_except", "deny all")
+    assert not [c for c in changed if any(m in c for m in security_markers)], changed
+    cache_markers = ("proxy_cache", "keys_zone", "levels=", "max_size", "inactive=", "use_temp_path", "X-Cache-Status",
+                     "Cache-OFF", "micro-cache", "Strict-Transport", "X-Content-Type", "X-Frame", "levels")
+    assert all(any(m in c for m in cache_markers) or not c.strip() for c in changed), changed
 
 
 def test_bootstrap_generates_allowlists_without_unrestricted_cidr():
