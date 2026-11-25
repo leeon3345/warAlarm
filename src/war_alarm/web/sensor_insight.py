@@ -8,7 +8,7 @@ visible here; ADS-B-visible traffic is mostly US/ROK military and civil flights.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from statistics import median
 from typing import Any
 

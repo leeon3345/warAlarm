@@ -633,6 +633,7 @@ def recheck_correction_links(
             try:
                 candidate = NormalizedIncidentCandidate.model_validate(payload)
             except Exception:
+                logger.warning("recheck_correction_links: record %s has an invalid normalized_payload; skipped", rec.id)
                 continue
             candidate = candidate.model_copy(update={"report_kind": "correction"})
             note = rec.title or note
