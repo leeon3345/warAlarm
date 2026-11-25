@@ -82,6 +82,27 @@
     </section>
   {% endif %}
 
+  {% if sensor_context %}
+    <section id="incident-sensor-context" class="sensor-context" aria-label="전후 센서 맥락">
+      <h3 class="related-reports-title">전후 센서 맥락 <span class="related-reports-count">발생 시각 ±{{ 6 }}시간 · 기준: 직전 7일 같은 시간대 중앙값</span></h3>
+      {% if sensor_context.status == 'before_collection' %}
+        <p class="related-reports-note">수집 이전: 이 사건 시각에는 센서 스냅샷 수집이 시작되기 전이라 맥락 값을 보여줄 수 없습니다(보간하지 않음).</p>
+      {% elif sensor_context.status == 'no_snapshots' %}
+        <p class="related-reports-note">이 구간에는 수집된 센서 스냅샷이 없습니다(수집 중단 또는 누락). 보간하지 않습니다.</p>
+      {% else %}
+        <table class="sensor-context-table">
+          <thead><tr><th>지표</th><th>사건 전후</th><th>평시(7일 중앙값)</th><th>차이</th></tr></thead>
+          <tbody>
+            {% for row in sensor_context.rows %}
+              <tr><td>{{ row.label }}</td><td>{{ row.current_text }}</td><td>{{ row.baseline_text }}</td><td>{{ row.diff_text }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="related-reports-note">스냅샷 {{ sensor_context.snapshot_count }}건 · 기준선에 쓰인 과거 일수 {{ sensor_context.baseline_days_used }}/7일{% if sensor_context.baseline_days_used < 7 %} (수집 기간이 짧아 기준선이 불완전합니다){% endif %}. 공개 신호만 집계하며 군용기 수는 ADS-B 송출 기체만 포함합니다. 인과관계를 뜻하지 않습니다.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+
   {% if geo_meta %}
     <div id="incident-geo-meta-card" style="background:rgba(17, 17, 17, 0.68);border:1px solid var(--border-color);border-radius:6px;padding:0.85rem 1rem;">
       <h3 style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.55rem;text-transform:uppercase;">지도 적격성 및 좌표 메타데이터</h3>

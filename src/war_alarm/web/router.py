@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -25,6 +26,7 @@ from war_alarm.web.display import (
 )
 from war_alarm.config import get_settings
 from war_alarm.db.models import Incident
+from war_alarm.domain.keys import utc_now as utc_now_local
 from war_alarm.db.repositories import (
     get_alert_outbox_summary,
     get_all_notification_preferences,
@@ -40,6 +42,12 @@ from war_alarm.db.repositories import (
 )
 from war_alarm.domain.coordinates import resolve_coordinate_details
 from war_alarm.pipeline.classifier.base import CLASSIFIER_PROMPT_VERSION
+from war_alarm.web.sensor_insight import (
+    compute_gps_jamming_index,
+    compute_incident_sensor_context,
+    gps_kpi,
+    telemetry_scope_for,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -846,6 +854,59 @@ def build_dashboard_kpis(
     }
 
 
+def build_domain_weekly_trend(session: Session, *, days: int = 7) -> dict[str, Any]:
+    """Alert-grade incidents per risk domain per day for the last `days` days (title/type based; no AI overlay).
+
+    One light column-only query (T20 Step 5 analysis tab); days are KST calendar days, oldest first.
+    """
+    from sqlalchemy import select as _select
+
+    from war_alarm.domain.enums import SeverityLevel as _Sev
+
+    now = utc_now_local()
+    since = now - timedelta(days=days)
+    rows = session.execute(
+        _select(
+            Incident.incident_type,
+            Incident.representative_title,
+            Incident.summary,
+            Incident.event_time,
+            Incident.last_observed_at,
+        )
+        .where(
+            Incident.severity.in_([_Sev.CRITICAL, _Sev.HIGH, _Sev.CAUTION]),
+            Incident.last_observed_at >= since,
+        )
+        .limit(3000)
+    ).all()
+    kst = timezone(timedelta(hours=9))
+    today = now.astimezone(kst).date()
+    day_list = [today - timedelta(days=i) for i in range(days - 1, -1, -1)]
+    counts: dict[str, list[int]] = {e["key"]: [0] * days for e in RISK_DOMAIN_CATALOG}
+    for inc_type, title, summary, event_time, last_obs in rows:
+        when = (event_time or last_obs)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        day = when.astimezone(kst).date()
+        if day not in day_list:
+            continue
+        key = classify_risk_domain(inc_type, title, summary)["key"]
+        counts[key][day_list.index(day)] += 1
+    series = [
+        {
+            "key": e["key"],
+            "label": e["label"],
+            "counts": counts[e["key"]],
+            "total": sum(counts[e["key"]]),
+            "max": max(counts[e["key"]] or [0]),
+        }
+        for e in RISK_DOMAIN_CATALOG
+    ]
+    series = [s for s in series if s["total"] > 0]
+    series.sort(key=lambda s: s["total"], reverse=True)
+    return {"days": [d.strftime("%m/%d") for d in day_list], "series": series}
+
+
 @web_router.get("/", response_class=HTMLResponse)
 def render_dashboard(
     request: Request,
@@ -885,6 +946,8 @@ def render_dashboard(
         baseline_stats=baseline_stats,
     )
     non_geo_domain_cards = build_non_geo_domain_cards(risk_sample)
+    gps_summary = compute_gps_jamming_index(session, scope=scope)
+    domain_trend = build_domain_weekly_trend(session)
     corrected_incident_ids = list_corrected_incident_ids(session, window_hours=max(window_hours, map_days * 24))
     dashboard_filters = {
         "window": window,
@@ -904,9 +967,12 @@ def render_dashboard(
             "system_status": system_status,
             "incidents": incidents,
             "feed_groups": build_feed_groups(incidents),
+            "gps_summary": gps_summary,
+            "domain_trend": domain_trend,
             "kpis": build_dashboard_kpis(
                 risk_sample,
                 system_status,
+                gps=gps_kpi(gps_summary),
                 sample_saturated=bool(
                     risk_sample_has_more
                     and _enum_lower(_extract_value(risk_sample[-1], "severity")) in ("critical", "high")
@@ -1203,6 +1269,11 @@ def render_incident_detail(
     ai_meta = build_incident_ai_meta(detail)
     system_status = get_system_status_telemetry(session)
     related_reports = build_related_incident_reports(session, id)
+    sensor_context = (
+        compute_incident_sensor_context(session, inc_row, scope=telemetry_scope_for(str(detail.get("theater") or "")))
+        if inc_row is not None
+        else None
+    )
 
     return templates.TemplateResponse(
         request=request,
@@ -1210,6 +1281,7 @@ def render_incident_detail(
         context={
             "system_status": system_status,
             "related_reports": related_reports,
+            "sensor_context": sensor_context,
             "incident": detail,
             "geo_meta": geo_meta,
             "ai_meta": ai_meta,
