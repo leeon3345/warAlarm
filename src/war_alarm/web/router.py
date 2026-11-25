@@ -254,6 +254,7 @@ _UNLOCATED_REGION_TOKENS: frozenset[str] = frozenset(
 )
 
 DASHBOARD_RISK_BOARD_SAMPLE_LIMIT: int = 30
+DASHBOARD_FEED_PAGE_SIZE: int = 10
 
 RISK_DOMAIN_RULES: dict[str, Any] = {
     "cyber_incident_types": ["cyber_attack"],
@@ -705,26 +706,30 @@ def render_dashboard(
     window_hours, map_days, window_label = _WINDOW_CONFIG[window]
     scope_label = _SCOPE_LABELS[scope]
     system_status = get_system_status_telemetry(session)
+    feed_filters: dict[str, Any] = {
+        "window_hours": window_hours,
+        "exclude_info": (not include_info),
+        "exclude_low": (not include_low),
+        "scope": scope,
+        "sort": "event_priority",
+    }
+    # The feed shows one short page (more via the cursor-based "더 보기"); the risk board / hybrid cards keep
+    # summarising the larger sample so the default tab stays about three screens tall (T19 Step 7).
     incidents, next_cursor, has_more = list_incidents_paginated(
-        session,
-        window_hours=window_hours,
-        exclude_info=(not include_info),
-        exclude_low=(not include_low),
-        scope=scope,
-        sort="event_priority",
-        limit=DASHBOARD_RISK_BOARD_SAMPLE_LIMIT,
+        session, limit=DASHBOARD_FEED_PAGE_SIZE, **feed_filters
     )
+    risk_sample, _, _ = list_incidents_paginated(session, limit=DASHBOARD_RISK_BOARD_SAMPLE_LIMIT, **feed_filters)
     baseline_stats = get_risk_baseline_telemetry(
         session,
         window_hours=window_hours,
         scope=scope,
     )
     risk_board = build_risk_board_summary(
-        incidents,
+        risk_sample,
         sample_limit=DASHBOARD_RISK_BOARD_SAMPLE_LIMIT,
         baseline_stats=baseline_stats,
     )
-    non_geo_domain_cards = build_non_geo_domain_cards(incidents)
+    non_geo_domain_cards = build_non_geo_domain_cards(risk_sample)
     corrected_incident_ids = list_corrected_incident_ids(session, window_hours=max(window_hours, map_days * 24))
     dashboard_filters = {
         "window": window,
