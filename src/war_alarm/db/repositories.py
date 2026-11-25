@@ -1960,6 +1960,7 @@ def get_system_status_telemetry(
     healthy_sources = 0
     degraded_sources = 0
     down_sources = 0
+    last_collected_at: datetime | None = None
 
     for src in sources:
         if not src.is_enabled:
@@ -1967,6 +1968,8 @@ def get_system_status_telemetry(
         active_sources += 1
         st = src.state
         last_succ = st.last_success_at if st else None
+        if last_succ is not None and (last_collected_at is None or last_succ > last_collected_at):
+            last_collected_at = last_succ
         consec_failures = st.consecutive_failures if st else 0
 
         if last_succ is not None:
@@ -2043,6 +2046,7 @@ def get_system_status_telemetry(
             "healthy_sources": healthy_sources,
             "degraded_sources": degraded_sources,
             "down_sources": down_sources,
+            "last_collected_at": last_collected_at.isoformat() if last_collected_at else None,
         },
         "alert_pipeline": {
             "pending_count": pending_count,

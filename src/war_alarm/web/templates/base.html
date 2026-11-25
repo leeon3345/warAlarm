@@ -10,27 +10,22 @@
 <body>
   <header class="header-bar">
     <div style="display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;">
-      <a href="/" data-dashboard-link class="header-title" style="display:inline-flex;align-items:center;gap:0.55rem;">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink:0;filter:drop-shadow(0 0 6px rgba(56,189,248,0.45));">
-          <path d="M12 2L4 5.5V11.2C4 16.4 7.4 20.9 12 22.3C16.6 20.9 20 16.4 20 11.2V5.5L12 2Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6"/>
-          <circle cx="12" cy="11.5" r="4.8" stroke="#0284c7" stroke-width="1.2" stroke-dasharray="2.5 2"/>
-          <path d="M12 11.5L15.4 8.1" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round"/>
-          <circle cx="12" cy="11.5" r="1.7" fill="#ef4444"/>
-        </svg>
-        <span>WAR-ALARM SITUATION ROOM</span>
+      <a href="/" data-dashboard-link class="header-title" aria-label="WAR-ALARM 상황판">
+        <svg class="wordmark-mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.5-5"/></svg>
+        <span class="wordmark-text">WAR-ALARM</span>
       </a>
       {% set _current_path = request.url.path if request is defined and request.url is defined else '/' %}
       {% set _is_admin_page = _current_path.startswith('/admin') %}
       <nav class="header-nav" aria-label="주 메뉴">
         <a href="/" data-dashboard-link id="nav-dashboard-link" class="nav-pill {% if not _is_admin_page %}is-active{% endif %}">상황판</a>
-        <a href="/admin" id="nav-admin-link" class="nav-pill {% if _is_admin_page %}is-active{% endif %}">관리자 콘솔</a>
+        <a href="/admin" id="nav-admin-link" class="nav-pill nav-pill-cta {% if _is_admin_page %}is-active{% endif %}">관리자 콘솔</a>
       </nav>
     </div>
     <div class="header-gauges">
       {% block header_gauges %}
-        <div class="gauge-item">
+        <div class="header-status" id="header-system-status" title="시스템 상태: {{ system_status.status|default('healthy') }} · 활성 수집 출처 {{ system_status.collectors.active_sources|default(0) }}개">
           <span class="status-dot status-{{ system_status.status|default('healthy') }}"></span>
-          <span style="font-weight:600;color:#e2e8f0;">한반도 중심 안보·재난·하이브리드 위기 조기경보</span>
+          <span>{{ {'healthy': '정상', 'degraded': '일부 지연', 'unhealthy': '이상'}.get(system_status.status|default('healthy'), '정상') }}</span>
         </div>
       {% endblock %}
     </div>

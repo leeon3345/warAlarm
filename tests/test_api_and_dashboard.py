@@ -771,7 +771,7 @@ async def test_dashboard_ssr_rendering(client, session_factory):
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
     html = resp.text
-    assert "WAR-ALARM SITUATION ROOM" in html
+    assert "WAR-ALARM" in html and 'class="wordmark-text"' in html  # T20 Step 4 wordmark header
     assert "실시간 위기 사건" in html and "(Live Incidents)" not in html
     assert "SSR Crisis Incident Header" in html
     assert "CRITICAL" in html

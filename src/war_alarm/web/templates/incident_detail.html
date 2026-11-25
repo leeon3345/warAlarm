@@ -83,7 +83,7 @@
   {% endif %}
 
   {% if geo_meta %}
-    <div id="incident-geo-meta-card" style="background:rgba(15,23,42,0.68);border:1px solid var(--border-color);border-radius:6px;padding:0.85rem 1rem;">
+    <div id="incident-geo-meta-card" style="background:rgba(17, 17, 17, 0.68);border:1px solid var(--border-color);border-radius:6px;padding:0.85rem 1rem;">
       <h3 style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.55rem;text-transform:uppercase;">지도 적격성 및 좌표 메타데이터</h3>
       <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:0.65rem;font-size:0.84rem;color:var(--text-main);">
         <div>
@@ -126,7 +126,7 @@
   {% endif %}
 
   {% if ai_meta %}
-    <div id="incident-ai-audit-card" style="background:rgba(15,23,42,0.68);border:1px solid var(--border-color);border-radius:6px;padding:0.85rem 1rem;margin-top:0.85rem;">
+    <div id="incident-ai-audit-card" style="background:rgba(17, 17, 17, 0.68);border:1px solid var(--border-color);border-radius:6px;padding:0.85rem 1rem;margin-top:0.85rem;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem;">
         <h3 style="font-size:0.82rem;color:var(--text-muted);text-transform:uppercase;">AI 의미 분류 및 위험 영향 근거 (T14)</h3>
         <span style="font-size:0.72rem;color:var(--text-muted);">정보 제공 전용 · 투자/종목 추천 아님</span>
@@ -167,7 +167,7 @@
           </div>
         </div>
         {% if ai_meta.reason_ko %}
-          <div style="font-size:0.85rem;color:#e2e8f0;background:rgba(0,0,0,0.22);padding:0.55rem 0.7rem;border-radius:4px;">
+          <div style="font-size:0.85rem;color:#e5e5e5;background:rgba(0,0,0,0.22);padding:0.55rem 0.7rem;border-radius:4px;">
             <strong>AI 분류 근거:</strong> {{ ai_meta.reason_ko }}
           </div>
         {% endif %}
@@ -200,10 +200,10 @@
               </span>
               <span style="font-size:0.75rem;color:var(--text-muted);">{{ prov.observed_at|kst_time }}</span>
             </div>
-            <div style="font-size:0.9rem;margin-bottom:0.4rem;color:#e2e8f0;">
+            <div style="font-size:0.9rem;margin-bottom:0.4rem;color:#e5e5e5;">
               {% set _prov_url = (prov.url or '') | trim %}
               {% if _prov_url and (_prov_url.startswith('http://') or _prov_url.startswith('https://')) and '@' not in _prov_url.split('/', 3)[2] %}
-                <a href="{{ _prov_url }}" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:none;">
+                <a href="{{ _prov_url }}" target="_blank" rel="noopener noreferrer" style="color:#c4b5fd;text-decoration:none;">
                   {{ prov.original_title }} ↗
                 </a>
               {% else %}
