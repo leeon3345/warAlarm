@@ -1007,8 +1007,10 @@ async def test_risk_domain_classification_python_and_js_rules_consistency(client
 
 @pytest.mark.anyio
 async def test_dashboard_incident_filter_bar_cursor_pagination_and_map_focus(client, session_factory):
-    """Task S-02: Verify SSR filter bar, cursor pagination controls (>30 rows), and map focus buttons."""
+    """Task S-02: Verify SSR filter bar, cursor pagination controls (more rows than one page), and map focus buttons."""
     import re
+
+    from war_alarm.web.router import DASHBOARD_FEED_PAGE_SIZE
 
     now = utc_now()
     with session_factory() as session:
@@ -1053,7 +1055,7 @@ async def test_dashboard_incident_filter_bar_cursor_pagination_and_map_focus(cli
     assert 'id="incident-filter-reset"' in html
     assert 'id="incident-feed-list"' in html
     assert 'id="incident-feed-counter"' in html
-    assert "총 30건 표시" in html
+    assert f"총 {DASHBOARD_FEED_PAGE_SIZE}건 표시" in html  # T19 Step 7: the feed shows one short page first
 
     # Map focus buttons appear for located incidents (e.g. 동해)
     assert 'class="incident-map-focus-btn"' in html
@@ -1067,11 +1069,11 @@ async def test_dashboard_incident_filter_bar_cursor_pagination_and_map_focus(cli
     m_cursor = re.search(r'data-next-cursor="([^"]+)"', btn_tag)
     assert m_cursor is not None and m_cursor.group(1), f"Expected non-empty cursor in {btn_tag}"
 
-    # Verify extracted cursor works against GET /api/v1/incidents to load remaining 5 items
+    # Verify extracted cursor works against GET /api/v1/incidents to load the remaining rows
     page2_resp = await client.get(f"/api/v1/incidents?limit=30&cursor={m_cursor.group(1)}")
     assert page2_resp.status_code == 200
     page2 = page2_resp.json()
-    assert len(page2["items"]) == 5
+    assert len(page2["items"]) == 35 - DASHBOARD_FEED_PAGE_SIZE
     assert page2["has_more"] is False
 
 

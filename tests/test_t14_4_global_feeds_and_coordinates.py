@@ -473,8 +473,9 @@ async def test_dashboard_hides_disabled_sources_and_renders_ai_status_and_verdic
 
                 assert "sources-freshness-tbody" not in html_off
                 assert "dashboard-llm-status-badge" not in html_off
-                assert "AI 활성" in html_off
-                assert "AI 근거: 부산 검역 콜레라 환자 발생 확인" in html_off
+                assert "AI 위험 확인" in html_off  # T19 Step 7: plain-language verdict (tooltip keeps is_active_risk)
+                assert "AI 판단 근거" in html_off  # collapsed <details> summary
+                assert "부산 검역 콜레라 환자 발생 확인" in html_off
 
                 admin_off = await client.get("/admin")
                 assert admin_off.status_code == 200
