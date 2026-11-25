@@ -378,3 +378,17 @@ main.container { margin-top: 0.5rem; }
 .non-geo-collapse[open] > summary { margin-bottom: 0.75rem; }
 .non-geo-collapse > summary::after { content: "펼치기 ▾"; color: #94a3b8; font-size: var(--fs-xs); margin-left: 0.75rem; white-space: nowrap; }
 .non-geo-collapse[open] > summary::after { content: "접기 ▴"; }
+#incident-feed-list .incident-item { padding: 0.75rem 1rem; margin-bottom: 0.5rem; }
+
+/* T19 Step 7: in the unlocated-events list only the severity badge keeps a colour; the rest is muted grey. */
+.unlocated-events-panel .badge-official,
+.unlocated-events-panel .badge-multi,
+.unlocated-events-panel .badge-single,
+.unlocated-events-panel .badge-unverified,
+.unlocated-events-panel .unlocated-domain-badge,
+.unlocated-events-panel .popup-multi-source-badge,
+.non-geo-domain-card .non-geo-count-pill {
+  background: rgba(100, 116, 139, 0.18) !important;
+  color: #94a3b8 !important;
+  border: 1px solid #475569 !important;
+}

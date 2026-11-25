@@ -245,7 +245,7 @@
 | 4 정정·오발령 | 완료 | `c289a02` |
 | 5 LLM 거부권 하한선 | 완료 | `e2ed0f4` (정책 보정은 T19-B `3cbf2f2`) |
 | 6 중복 사건 병합 | 완료 | `1175582` |
-| 7 UI 정돈 | **부분 — 보류** | WIP 브랜치 `claude/t19-step7-ui-wip` (`664ea70`), 동결 태그 이후 별도 진행 |
+| 7 UI 정돈 | **완료(브랜치 `claude/t19-step7-ui-wip`, main 미병합)** | 아래 "Step 7 완료 보고" 참조 |
 
 ### Step 1 — 변경 파일과 증빙
 - 변경: `config.py`, `api/deps.py`(`require_admin`/`optional_admin`), `api/errors.py`, `api/app.py`, `api/v1/alerts.py`, `api/v1/status.py`, `web/router.py`, `deploy/ncp/lb-mon/nginx/nginx.conf`, `scripts/bootstrap-lb-mon.sh`, `.env.example`류, `scripts/evidence_admin_lockdown.sh`, `tests/test_t19_admin_lockdown.py`.
@@ -280,3 +280,34 @@
 - Step 7 완료(동결 태그 이후).
 - `/api/v1/alerts/preferences` 변경을 쓰는 외부 클라이언트가 있으면 Basic 인증이 필요하다.
 - 실제 `.env`에 `WAR_ALARM_ADMIN_PASSWORD`를 넣어야 한다(production 미설정 시 관리 경로 503).
+
+### Step 7 완료 보고 (브랜치 `claude/t19-step7-ui-wip`, `measure-freeze-2026-11` 위로 rebase, main 미병합)
+
+변경 범위는 `web/`(router, 템플릿, 정적 CSS/JS)와 관련 테스트뿐이며 `/api/v1/*`·`/health/*` 응답 계약은 바꾸지 않았다.
+
+**측정 스니펫 결과 (1440×900, 로컬 DB 복제본 2,610건, 기본 탭=사건 피드)**
+
+| 지표 | 전(동결 태그) | 후 | 목표 |
+|---|---|---|---|
+| `mapTop` | 391.5px | **210.0px** | ≤ 220 |
+| `h` (기본 탭) | 8,396px | **2,626px** | ≤ 2,700 |
+| `fonts` (글자 크기 종류) | 33 | **7** (12/13/14/16/20/22px + 브라우저 기본 버튼 13.33px) | ≤ 10 |
+| `tiny` (<11px 리프 텍스트) | 156 | **0** | 0 |
+| 콘솔 에러 | 0 | **0** | 0 |
+
+다른 탭 높이: 센서·시장 1,612px, 분석 1,709px. 레이어 패널(체크박스 12개)이 지도 안에서 열리고 닫히며, 센서 탭 전환 시 시계열 캔버스가 정상 재렌더(2728×420)된다.
+
+**구현 요약**
+- 첫 화면: 레이어 체크박스·좌표 정밀도 범례·권역 점프를 지도 우상단 "레이어" 접이식 패널로 이동, 기간·범위 필터는 한 줄로 압축.
+- 탭 3개(사건 피드 기본 · 센서·시장 · 분석): DOM과 `id`를 유지하고 표시만 전환(키보드 화살표·`#tab-*` 해시 지원). 위치 미상 패널(기본 접힘)과 하이브리드 3단(기본 접힘)은 사건 피드 안으로.
+- 사건 피드는 첫 페이지 10건(`DASHBOARD_FEED_PAGE_SIZE`)이며 이후는 기존 cursor "더 보기". 위험 지표 보드·하이브리드 카드는 기존 30건 표본으로 계속 집계.
+- 사건 카드: 색 있는 배지는 **심각도 하나**. "정정 보도 있음"·"AI 이견"·"검토 필요"는 회색(점선 테두리), 검증·발송·AI 판정은 회색 한 줄 텍스트, AI 근거는 접힘. 위치 미상 목록의 검증·분야 배지도 회색.
+- 타이포 토큰 `--fs-xs/sm/md/lg/xl/2xl`(12/13/14/16/20/24px)을 정의하고 대시보드 CSS·인라인·JS 문자열의 `font-size`를 일괄 치환, 캔버스 글꼴 10→12px.
+- 문구: 섹션 제목에서 영문 병기 제거, 내부 용어를 운영자 용어로(`기록전용`→`알림 없음(기록만)`, `일반발송`→`일반 알림 발송`, `needs_review`→`좌표 확인 필요`, `exact/representative/area`→`지점/대표점/영역`, `AI 활성`→`AI 위험 확인`) 바꾸고 원래 용어는 `title` 툴팁에 보존.
+- `/admin`은 범위 밖(공용 헤더는 이미 동일 스타일).
+
+**테스트/게이트**: `verify_all.py` PASS(ruff, mypy, secret-scan, pytest, runtime smoke), PG 포함 `662 passed, 0 skipped`. 문구·페이지 크기가 바뀐 단언 3곳만 수정(`총 10건 표시`, `AI 위험 확인`/`AI 판단 근거`, 영문 병기 제거).
+
+**스크린샷**: `evidence/ui_before_after/` — `1_first_screen_{before,after}.jpg`(첫 화면), `2_incident_feed_{before,after}.jpg`(사건 피드). "전"은 동결 태그를 임시 워크트리로 띄워 촬영.
+
+**남은 사항**: main 병합은 "실측 끝" 확인 후. 병합 시 `dashboard.html` 충돌은 없다(태그 위로 rebase 완료).

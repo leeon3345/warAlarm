@@ -1719,19 +1719,19 @@
     <span class="map-precision-legend-title">좌표 정밀도:</span>
     <span class="map-legend-item" title="특정 시설·지점 좌표">
       <span class="crisis-marker-dot crisis-marker-legend-neutral crisis-marker-precision-exact"></span>
-      <strong>지점 (exact)</strong>: 특정 시설·지점 좌표
+      <strong title="exact">지점</strong>: 특정 시설·지점 좌표
     </span>
     <span class="map-legend-item" title="행정구역 중심이나 해역 대표점">
       <span class="crisis-marker-dot crisis-marker-legend-neutral crisis-marker-precision-representative"></span>
-      <strong>대표점 (representative)</strong>: 행정구역 중심이나 해역 대표점
+      <strong title="representative">대표점</strong>: 행정구역 중심이나 해역 대표점
     </span>
     <span class="map-legend-item" title="선·구역 등 영역을 나타내는 임시 대표 좌표">
       <span class="crisis-marker-dot crisis-marker-legend-neutral crisis-marker-precision-area">영역</span>
-      <strong>영역 (area)</strong>: 선·구역 등 영역을 나타내는 임시 대표 좌표
+      <strong title="area">영역</strong>: 선·구역 등 영역을 나타내는 임시 대표 좌표
     </span>
     <span class="map-legend-item" title="정밀도와 별개의 좌표 검토 상태">
       <span class="crisis-marker-dot crisis-marker-legend-neutral crisis-marker-unverified"></span>
-      <strong>좌표 미검증 (needs_review)</strong>: 검토 필요 상태 (정밀도와 별개)
+      <strong title="needs_review">좌표 확인 필요</strong>(미검증): 검토 필요 상태 (정밀도와 별개)
     </span>
   </div>
 
@@ -1834,7 +1834,7 @@
   <section>
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title">실시간 위기 사건 (Live Incidents)</h2>
+        <h2 class="card-title">실시간 위기 사건</h2>
         <span id="incident-feed-counter" style="font-size:var(--fs-md);color:var(--text-muted);">총 {{ incidents|length }}건 표시</span>
       </div>
 
@@ -1990,7 +1990,7 @@
 
   <div id="unlocated-events-panel" class="unlocated-events-panel" aria-label="위치 미상 주요 안보 사건">
     <div class="unlocated-events-header">
-      <span class="unlocated-events-title">위치 미상 주요 안보 사건 (Unlocated Security Events)</span>
+      <span class="unlocated-events-title">위치 미상 주요 안보 사건</span>
       <div class="unlocated-events-header-actions">
         <span id="unlocated-events-counter" style="font-size:var(--fs-xs);color:var(--text-muted);">위치 미상 사건 로딩 중...</span>
         <button
@@ -2121,7 +2121,7 @@
 <!-- Risk Indicator Summary Alert Board -->
 <section id="risk-indicator-board" class="card" aria-label="위험 지표 요약 알림 보드">
   <div class="card-header">
-    <h2 class="card-title">위험 지표 요약 알림 보드 (Risk Indicator Summary)</h2>
+    <h2 class="card-title">위험 지표 요약 알림 보드</h2>
     <div class="risk-board-header-meta">
       <span class="risk-disclaimer-badge">관측 사건 기반 통계 지표 (발발 확률 예측 아님)</span>
       <span><strong>최근 활성·갱신 사건 최대 {{ risk_board.sample_limit|default(30) }}건 표본 기준</strong> ({{ _filters.window_label|default('최근 3일') }} · {{ _filters.scope_label|default('한반도·한국 영향') }} · 현재 {{ risk_board.total_count|default(0) }}건 집계 · 전체 7일 누적 집계 아님)</span>
@@ -2377,7 +2377,7 @@
       if (normalized === "exact") {
         return {
           code: "exact",
-          badgeLabel: "지점 좌표 (exact)",
+          badgeLabel: "지점 좌표",
           shortLabel: "지점",
           description: "특정 시설·지점 좌표",
           markerClass: "crisis-marker-precision-exact",
@@ -2391,7 +2391,7 @@
       if (normalized === "area") {
         return {
           code: "area",
-          badgeLabel: "영역 임시 대표 좌표 (area)",
+          badgeLabel: "영역 임시 대표 좌표",
           shortLabel: "영역 임시 대표",
           description: "선·구역 등 영역을 나타내는 임시 대표 좌표",
           markerClass: "crisis-marker-precision-area",
@@ -2404,7 +2404,7 @@
       }
       return {
         code: "representative",
-        badgeLabel: "대표 좌표 (representative)",
+        badgeLabel: "대표 좌표",
         shortLabel: "대표점",
         description: "행정구역 중심이나 해역 대표점",
         markerClass: "crisis-marker-precision-representative",
@@ -2441,7 +2441,7 @@
       const region = escapeHtml(WarAlarmDisplay.displayValue(inc.region));
       const precisionMeta = getPrecisionMeta(inc.precision);
       const coordSourceText = formatCoordSource(inc.coord_source);
-      const reviewStatusText = inc.needs_review ? "좌표 미검증 (검토 필요)" : "검토 필요 플래그 없음";
+      const reviewStatusText = inc.needs_review ? "좌표 확인 필요 (미검증)" : "검토 필요 플래그 없음";
 
       const precisionBadge = '<span class="' + precisionMeta.badgeClass + '" title="' + escapeHtml(precisionMeta.description) + '">' + escapeHtml(precisionMeta.badgeLabel) + '</span>';
       const coordReviewBadge = inc.needs_review
