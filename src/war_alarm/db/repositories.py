@@ -539,6 +539,137 @@ def mark_incidents_corrected(
     return len(incidents)
 
 
+def recheck_correction_links(
+    session: Session,
+    *,
+    hours: int = 72,
+    apply: bool = False,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Re-judge recent incidents with the CURRENT correction patterns and refresh correction links (T20 Step 2).
+
+    Rows processed before T19 Step 4 (or before a pattern was added) were never re-evaluated, so a correction report such as
+    "잘못 보낸 '북한 항공기' 경보 문자" still shows as an ordinary event and its original incident has no
+    "정정 보도 있음" badge. For every ACTIVE incident observed within `hours`:
+
+    - a holder whose records are ALL corrections is a correcting incident: it is re-labelled `report_kind='correction'`
+      (off the map, never alerting) and the earlier event incident(s) it refers to are marked corrected;
+    - a holder that mixes a correction record with ordinary records (the T19-4 merge shape) is marked corrected itself.
+
+    It writes `corrected_at`/`correction_note`/`report_kind`/map flags only: no outbox rows, no assessments, no new
+    incidents. With `apply=False` the same plan is computed and flushed so the caller can roll back (default dry-run).
+    """
+    from war_alarm.pipeline.base import NormalizedIncidentCandidate
+    from war_alarm.pipeline.normalizer import (
+        clean_and_normalize_text,
+        is_correction_report,
+        strip_boilerplate_sections,
+    )
+
+    reference_time = ensure_utc(now, field_name="now") if now else utc_now()
+    assert reference_time is not None
+    since = reference_time - timedelta(hours=max(1, int(hours)))
+
+    holders = session.scalars(
+        select(Incident)
+        .options(selectinload(Incident.source_links).selectinload(IncidentSource.source_record))
+        .where(Incident.status == IncidentStatus.ACTIVE, Incident.last_observed_at >= since)
+        .order_by(Incident.id.asc())
+    ).all()
+
+    def _record_is_correction(rec: SourceRecord) -> bool:
+        title = clean_and_normalize_text(rec.title or "")
+        body = strip_boilerplate_sections(clean_and_normalize_text(rec.body_or_summary or ""))
+        return is_correction_report(title, body)
+
+    pure: dict[int, tuple[Incident, list[SourceRecord]]] = {}
+    mixed: list[tuple[Incident, list[SourceRecord]]] = []
+    for inc in holders:
+        records = [link.source_record for link in inc.source_links if link.source_record is not None]
+        if not records:
+            continue  # orphan incidents have no provenance to re-judge
+        flagged = [rec for rec in records if _record_is_correction(rec)]
+        if not flagged:
+            continue
+        if len(flagged) == len(records):
+            pure[inc.id] = (inc, flagged)
+        else:
+            mixed.append((inc, flagged))
+
+    result: dict[str, Any] = {
+        "apply": apply,
+        "hours": hours,
+        "scanned_incidents": len(holders),
+        "correction_incidents": [],
+        "mixed_incidents": [],
+        "newly_corrected_ids": [],
+        "already_corrected_ids": [],
+        "unmatched": [],
+    }
+    newly: set[int] = set()
+    already: set[int] = set()
+
+    def _mark(targets: Sequence[Incident], note: str) -> None:
+        # Classify by the state BEFORE this run touched the row: a target hit by several corrections is "new" once.
+        fresh = []
+        for t in targets:
+            if t.id in newly or t.id in already:
+                continue
+            if t.corrected_at is None:
+                newly.add(t.id)
+                fresh.append(t)
+            else:
+                already.add(t.id)
+        if fresh:
+            mark_incidents_corrected(session, fresh, note=note, now=reference_time)
+
+    for holder_id, (holder, flagged_records) in pure.items():
+        target_ids: list[int] = []
+        note = holder.representative_title
+        for rec in flagged_records:
+            payload = rec.normalized_payload if isinstance(rec.normalized_payload, dict) else None
+            if not payload:
+                continue
+            try:
+                candidate = NormalizedIncidentCandidate.model_validate(payload)
+            except Exception:
+                continue
+            candidate = candidate.model_copy(update={"report_kind": "correction"})
+            note = rec.title or note
+            for target in find_correction_target_incidents(session, candidate=candidate):
+                if target.id == holder_id or target.id in pure or target.id in target_ids:
+                    continue
+                target_ids.append(target.id)
+        targets = [session.get(Incident, tid) for tid in target_ids]
+        _mark([t for t in targets if t is not None], note)
+        entry = {
+            "incident_id": holder_id,
+            "title": holder.representative_title,
+            "previous_report_kind": holder.report_kind,
+            "target_incident_ids": target_ids,
+        }
+        result["correction_incidents"].append(entry)
+        if not target_ids:
+            result["unmatched"].append(holder_id)
+        if holder.report_kind != "correction":
+            holder.report_kind = "correction"
+            holder.map_eligible = False
+            holder.map_exclusion_reason = "non_event_report"
+        for rec in flagged_records:
+            if isinstance(rec.normalized_payload, dict) and rec.normalized_payload.get("report_kind") != "correction":
+                rec.normalized_payload = {**rec.normalized_payload, "report_kind": "correction"}
+
+    for holder, flagged_records in mixed:
+        note = flagged_records[0].title or holder.representative_title
+        _mark([holder], note)
+        result["mixed_incidents"].append({"incident_id": holder.id, "title": holder.representative_title})
+
+    session.flush()
+    result["newly_corrected_ids"] = sorted(newly)
+    result["already_corrected_ids"] = sorted(already)
+    return result
+
+
 def record_assessment_and_enqueue_alerts(
     session: Session,
     *,
