@@ -1,36 +1,36 @@
 {
-  "generated_at_utc": "2026-11-24T09:53:26.024216+00:00",
+  "generated_at_utc": "2026-11-25T16:29:28.360486+00:00",
   "all_passed": true,
   "gates": [
     {
       "name": "ruff-lint",
       "passed": true,
-      "duration_ms": 80,
+      "duration_ms": 15,
       "summary": "All checks passed!"
     },
     {
       "name": "mypy-typecheck",
       "passed": true,
-      "duration_ms": 1037,
+      "duration_ms": 818,
       "summary": "Success: no issues found in 10 source files"
     },
     {
       "name": "secret-scan",
       "passed": true,
-      "duration_ms": 67,
+      "duration_ms": 64,
       "summary": "0 hardcoded AIza key literals across tracked source/docs/deploy paths"
     },
     {
       "name": "pytest-offline-and-property",
       "passed": true,
-      "duration_ms": 22375,
-      "summary": "tests/test_t15_scope_disaster_and_admin_split.py .....................   [ 98%] | tests/test_t17_telemetry_timeseries_and_tankers.py ........              [100%] | ======================= 538 passed, 30 skipped in 19.52s ======================="
+      "duration_ms": 33933,
+      "summary": "tests/test_t20_step5_sensor_insight.py .........                         [ 99%] | tests/test_t20_step6_about.py .....                                      [100%] | ============================= 707 passed in 31.71s ============================="
     },
     {
       "name": "runtime-e2e-smoke",
       "passed": true,
-      "duration_ms": 7495,
-      "summary": "WARNI [war_alarm.pipeline.classifier.chain] LLM provider 'gemini:gemini-3.1-flash-lite' rejected request: Gemini API rejected request with HTTP 403: Request to POST /v1/interactions on generativelanguage.googleapis.com not allowed by policy | WARNI [war_alarm.pipeline.classifier.chain] LLM provider 'gemini:gemini-2.5-flash' rejected request: Gemini API rejected request with HTTP 403: Request to POST /v1/interactions on generativelanguage.googleapis.com not allowed by policy | WARNI [war_alarm.monitoring.telemetry_signals] AISStream background stream (korea) reconnecting: Unexpected WebSocket status: HTTP/1.1 403 Forbidden"
+      "duration_ms": 8050,
+      "summary": "INFO  [alembic.runtime.migration] Running upgrade 0009_t13_incident_event_time -> 0010_t16_alert_prefs, Add notification_preferences table for outbound Discord/channel filtering. | INFO  [alembic.runtime.migration] Running upgrade 0010_t16_alert_prefs -> 0011_t17_telemetry_snapshots, Add telemetry_snapshots time-series table for 24h/48h/7d/30d trend and anomaly analysis. | INFO  [alembic.runtime.migration] Running upgrade 0011_t17_telemetry_snapshots -> 0012_t19_incident_correction, Add correction_note / corrected_at to incidents (T19 Step 4: correction & false-alarm reports)."
     }
   ]
 }

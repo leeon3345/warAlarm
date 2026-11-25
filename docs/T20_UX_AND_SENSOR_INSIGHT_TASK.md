@@ -195,3 +195,84 @@
 - Step 4 적용한 토큰 표(최종값), 폰트를 자체 호스팅했다면 THIRD_PARTY.md 반영 여부
 - Step 6 `/about` 스크린샷 경로와 숫자 카드의 실제 값
 - 병합 시 주의사항(새 마이그레이션 유무). 배포 후 k6를 짧게 다시 돌려야 하는지 판단 근거
+
+---
+
+## 완료 보고
+
+- **브랜치**: `claude/t20-ux-sensor` 대신 이 워크트리의 `claude/t20-ux-design-e58088`을 `claude/t19-step7-ui-wip`(5495eee) 위에서 `git switch -c claude/t20-ux-sensor`로 만들었다. 즉 작업 브랜치 이름은 **`claude/t20-ux-sensor`**. main에는 병합하지 않았다(사람이 "실측 끝"이라고 하기 전까지 보류).
+- `design_ref/` 시안은 없어 토큰 표대로 진행했다.
+
+### Step별 상태와 커밋
+
+| Step | 상태 | 커밋 | 비고 |
+|---|---|---|---|
+| 1 조회 기간 유지·24h | 완료 | 9b6550f | `dashboard_filters.js` 신규, 라우트 기본값만 24h(API 기본값 불변) |
+| 2 정정 보도 보강 | 완료 | ba5f350 | 패턴 추가 + `incidents recheck-corrections` |
+| 3 사건 묶음 | 완료 | 4313be8 | 표시 단계 묶음, 카드 마크업 서버 렌더로 단일화 |
+| 4 디자인 | 완료 | 0c4a870 | 토큰·헤더·KPI 줄·한국어 라벨·SVG 아이콘 |
+| 5 센서 지표 | **5-A, 5-B 완료, 5-C 미구현** | 8035008 | 5-C(`aircraft_sightings` 새 테이블)는 시간 순서 규칙에 따라 생략 → 새 마이그레이션 없음 |
+| 6 `/about` | 완료 | (이 보고와 같은 커밋) | |
+
+주요 변경 파일: `web/router.py`, `web/display.py`, `web/sensor_insight.py`(신규), `web/about.py`(신규), `web/templates/{base,dashboard,incident_detail,about,_feed_cards,_icons}.html`, `web/static/css/{dashboard,about}.css`, `web/static/js/{dashboard_filters,loading_states}.js`, `db/repositories.py`, `cli.py`, `pipeline/normalizer.py`, `api/schemas/incidents.py`.
+
+### 검증 게이트
+- `verify_all.py`: **PASS** (ruff, mypy, secret-scan, pytest, runtime smoke)
+- PostgreSQL 포함 전체 pytest(`WAR_ALARM_TEST_DATABASE_URL` 지정): **`707 passed, 0 skipped`**
+- 브라우저 콘솔 에러: 상황판, `/about`, 사건 상세, "더 보기" 클릭 후 모두 **0건**
+
+### Step 1 브라우저 확인
+- `/?window=6h` 진입 → localStorage `waralarm.dashboard.filters.v1`에 6h 저장 → 사건 상세의 헤더 "상황판"/"돌아가기" 링크 href가 `/?window=6h&scope=korea_impact&include_info=false&include_low=false`로 갱신됨.
+- 쿼리 없는 `/` 재방문 시 `location.replace`로 한 번만 이동(`?window=6h…`), 이동 후에는 다시 이동하지 않음(가드).
+- 저장값을 지운 새 방문은 쿼리 없이 **24시간**. 관리자 콘솔은 인증이 필요해 같은 `base.html` 링크를 쓰는 사건 상세로 검증했다.
+
+### Step 2 dry-run (로컬 Docker DB, 72시간, 변경 없음)
+`scanned 2694 incidents, correction incidents 5, newly corrected [2072, 2379, 2596, 2750, 2855], already corrected [], mixed 1, unmatched [2120, 2245]`
+- **#2805 → [2750, 2596, 2379, 2072], #2692 → [2596, 2379, 2072]**: 두 건 모두 원 사건 **#2379**에 연결됨.
+- #2891(같은 제목의 재보도)도 정정으로 판정, #2072는 정정 기사가 이미 합쳐진 혼합 건.
+- #2120, #2245는 원 사건이 48시간 연결 창 밖이라 대상 없음(정정 라벨만 갱신).
+- `--apply`는 로컬 DB에 실행하지 않았다. 새 아웃박스는 만들지 않는다(회귀 테스트로 확인).
+
+### Step 3 묶기 전/후 (실제 DB, 첫 화면 raw 10건)
+- 72시간: **카드 10장 → 5장**(울릉도 건 5건이 1장 + "관련 보도 4건")
+- 24시간: 10장 → 9장
+- 한계: `evacuation` 유형이나 본문에 "주민 대피"가 있는 기사는 위험 분야가 `민방위·주민대피`로 분류돼 군사 분야 묶음과 갈라진다(#2750, #2891). `recheck-corrections --apply` 후에는 정정 건이 같은 지역·분야 묶음에 합류한다. 관련 보도 한 줄의 "출처"는 출처 개수로 표시한다(목록 API가 출처 이름을 주지 않음).
+
+### Step 4 측정 (1440×900, 로컬 DB, 기본 24h)
+| 지표 | 값 | 목표 |
+|---|---|---|
+| `mapTop` | **304px** | ≤ 320 |
+| 지도 첫 화면 가시 높이 | **540px** | ≥ 400 |
+| `h` (기본 탭) | 2,573px | (T19: ≤ 2,700) |
+| `fonts` | **8종** (12/14/16/20/22/28/48px + 브라우저 기본 버튼 13.33px) | ≤ 10 |
+| `tiny` | **0** | 0 |
+| KPI 카드 높이 | 96px ×4 | ≤ 96 |
+
+회색 텍스트 대비(WCAG AA 4.5:1): `#a3a3a3` on `#000` 8.33, on `#111` 7.49, on `#1a1a1a` 6.90 / `#8c8c8c` on `#111` 5.62 / 강조 텍스트 `#a78bfa` on `#111` 6.94. 강조색 `#8b5cf6`은 `#111` 위 4.46이라 **텍스트에는 쓰지 않고**(`--accent-text`로 대체) 채움·포커스 링에만 쓴다.
+
+최종 토큰: `--bg #000`, `--surface #111`, `--surface-2 #1a1a1a`, `--line rgba(255,255,255,.08)`, `--text #f5f5f5`, `--text-muted #a3a3a3`, `--accent #8b5cf6`, `--accent-text #a78bfa`(추가), `--accent-grad linear-gradient(135deg,#5b21b6,#a78bfa)`, `--sev-critical/high/caution #ef4444/#f97316/#eab308`, `--radius-lg/md/pill 20px/12px/999px`, 글자 크기 `12/14/16/20/28/48px`(기존 이름 `--fs-sm`과 `--fs-md`는 둘 다 14px로 매핑해 밀도 유지). 기존 변수명(`--surface-card` 등)은 새 토큰의 별칭으로 남겼다. 폰트는 시스템 스택만 써서 **자체 호스팅·`THIRD_PARTY.md` 변경 없음**(Pretendard 미사용).
+- 지도 마커·JS 안의 레이어 색은 바꾸지 않았다(CSS 블록과 마크업만 마이그레이션).
+- 이모지는 전부 단색 인라인 SVG로 교체(`_icons.html`). 한국 국기 이모지 등 데이터성 국가 플래그는 유지.
+- 상태 칩은 카드당 1개: AI 이견 > 운영자 확인 필요 > 알림 발송 > AI 판단.
+- 사이드 레이더의 "수신 중..."은 10초 후 "데이터 없음"으로 바뀌고 원인 툴팁이 달린다(`loading_states.js`).
+- 전후 스크린샷: `evidence/ui_t20/before_*`(main 코드, 72h)와 `after_*`.
+
+### Step 5
+- **5-A 구현**: KPI 카드 + 분석 탭 패널(24시간/7일 추이). 현재값은 최근 6시간 합산(표본 10 미만이면 "표본 부족"), 기준은 직전 7일 중앙값(유효 스냅샷 24건 미만이면 "기준선 수집 중"). 중앙값 2배 이상 + 표본 20 이상일 때만 "교란 의심". **자동 디스코드 발송 없음.** `GPS 교란` 키워드 사건이 최근 2일에 있으면 링크.
+- **5-B 구현**: 사건 상세 "전후 센서 맥락" 표(±6시간 vs 직전 7일 같은 시간대 중앙값). 스냅샷이 없으면 "수집 이전"/"수집 없음", 보간 없음.
+- **5-C 미구현**: 새 테이블이 필요해 시간 순서 규칙대로 생략.
+- 분석 탭: 안전 점수 등 합성 지표는 접힘 섹션으로 내리고, GPS 지수와 분야별 최근 7일 건수 추이를 위로 올림(분야별 추이는 제목·유형 기준 분류).
+- **표본 부족 구간(실제 DB)**: 스냅샷은 2026-11-23 13:30부터라 사건 #2379(11/24 05:01)는 기준선이 0/7일이라 모든 행이 "기준 없음", #2855는 1/7일. 실측 증거 캡처는 `incident_2855_sensor_context_1440x1500.png`.
+
+### Step 6 `/about`
+- 스크린샷: `evidence/ui_t20/about_1440x900.png`, `about_1440x900_full.png`, `about_375x812.jpg`(375px 실제 에뮬레이션, 가로 넘침 없음·1열 전환).
+- 숫자 카드(로컬 DB, 서버 계산): 활성 수집 출처 **27**, 누적 분석 기사 **4,298**, 센서 스냅샷 주기 **10분**, 지도 오탐 **66.7% → 0%**(`evidence/t14_benchmark_after_t19.txt`에서 파싱, 파일이 없거나 형식이 틀리면 카드 숨김).
+- 이미지는 직접 그린 SVG(등고선·레이더 스윕·점선 항적)뿐이다. 미리보기 한 장은 실제 상황판 캡처이며 OSM 귀속 문구가 그대로 보인다. 외부 URL 0건(템플릿·CSS 정적 검사 + 렌더 결과 검사).
+
+### 병합 시 주의사항
+- **새 마이그레이션 없음**(5-C 생략). 새 테이블·컬럼 없음.
+- **Docker 이미지에는 `evidence/`가 복사되지 않는다**(`COPY src`, `migrations`만). 그대로 배포하면 `/about`의 벤치마크 카드는 숨겨진다. 보이려면 이미지에 `evidence/t14_benchmark_after_t19.txt`를 포함하거나 파일을 `src` 아래로 옮겨야 한다.
+- `pyproject.toml` package-data에 `*.png` 추가(`web/static/img/dashboard_preview.png`).
+- 스키마 변경은 추가뿐: 사건 목록 항목의 `report_kind`, 시스템 상태 `collectors.last_collected_at`. 새 엔드포인트: `GET /ui/incident-feed`, `GET /about`.
+- 배포 후 정정 연결을 반영하려면 `war-alarm incidents recheck-corrections --hours 72`(dry-run 확인) 후 `--apply`를 별도로 실행해야 한다. 자동 실행되지 않는다.
+- **k6 재실행 판단**: k6가 호출하는 `/api/v1/incidents`, `/health/*`, `/api/v1/map/incidents`의 파라미터 기본값과 응답 계약은 그대로다. 다만 `/`(SSR)에 쿼리가 늘었고(GPS 지수·분야별 추이) 상태 텔레메트리에 필드가 하나 늘었으므로, `/health/ready`와 `/`에 대한 **짧은 스모크 1회**는 권장한다(필수 아님).

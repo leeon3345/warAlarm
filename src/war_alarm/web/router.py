@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -42,6 +42,7 @@ from war_alarm.db.repositories import (
 )
 from war_alarm.domain.coordinates import resolve_coordinate_details
 from war_alarm.pipeline.classifier.base import CLASSIFIER_PROMPT_VERSION
+from war_alarm.web import about as about_data
 from war_alarm.web.sensor_insight import (
     compute_gps_jamming_index,
     compute_incident_sensor_context,
@@ -987,6 +988,25 @@ def render_dashboard(
             "corrected_incident_ids": corrected_incident_ids,
             "map_tile": _map_tile_context(request),
         },
+    )
+
+
+@web_router.get("/about", response_class=HTMLResponse)
+def render_about(
+    request: Request,
+    session: Session = Depends(get_readonly_db_session),
+) -> HTMLResponse:
+    """Public, read-only service intro page (T20 Step 6): no auth, no DB writes, no external requests."""
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    cards = about_data.build_about_cards(
+        session,
+        snapshot_interval_sec=int(settings.telemetry_snapshot_interval_sec),
+        benchmark_path=about_data.BENCHMARK_PATH,
+    )
+    return templates.TemplateResponse(
+        request=request,
+        name="about.html",
+        context={"cards": cards, "system_status": get_system_status_telemetry(session)},
     )
 
 

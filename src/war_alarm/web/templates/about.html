@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}소개 — WAR-ALARM{% endblock %}
+
+{% block content %}
+{% from "_icons.html" import ic %}
+<link rel="stylesheet" href="/static/css/about.css?v=20261126a">
+
+<section class="about-hero" aria-labelledby="about-headline">
+  {# Hand-made abstract SVG only: contour lines, radar sweep, dashed flight path. No photo, weapon, flag or third-party image. #}
+  <svg class="about-hero-art" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="glow" cx="72%" cy="38%" r="55%">
+        <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.55"/>
+        <stop offset="45%" stop-color="#5b21b6" stop-opacity="0.22"/>
+        <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="1200" height="640" fill="url(#glow)"/>
+    <g fill="none" stroke="#a78bfa" stroke-opacity="0.28" stroke-width="1.2">
+      <path d="M760 80c60-30 150-20 200 30s40 120-10 170-120 70-190 40-100-90-80-150 30-60 80-90z"/>
+      <path d="M770 110c50-22 125-14 165 28s32 100-8 142-100 58-158 33-84-76-66-125 25-50 67-78z"/>
+      <path d="M782 140c40-16 100-9 130 25s24 80-6 114-80 46-126 26-67-60-52-100 20-40 54-65z"/>
+      <path d="M796 170c30-11 74-6 96 19s17 60-4 85-58 33-92 19-48-44-37-73 14-30 37-50z"/>
+      <path d="M810 198c20-7 50-4 64 13s11 40-3 57-39 22-62 12-32-30-25-49 9-20 26-33z"/>
+    </g>
+    <g fill="none" stroke="#a78bfa" stroke-opacity="0.2" stroke-width="1.2">
+      <circle cx="880" cy="250" r="120"/><circle cx="880" cy="250" r="210"/><circle cx="880" cy="250" r="300"/><circle cx="880" cy="250" r="390"/>
+    </g>
+    <g stroke="#a78bfa" stroke-linecap="round">
+      <line x1="880" y1="250" x2="1130" y2="105" stroke-opacity="0.65" stroke-width="2"/>
+      <line x1="880" y1="250" x2="1120" y2="150" stroke-opacity="0.25" stroke-width="2"/>
+      <line x1="880" y1="250" x2="1100" y2="195" stroke-opacity="0.1" stroke-width="2"/>
+    </g>
+    <path d="M80 540C260 470 330 560 520 470S760 380 900 330 1080 250 1160 190" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.6" stroke-dasharray="3 9" stroke-linecap="round"/>
+    <circle cx="900" cy="330" r="5" fill="#ffffff"/>
+    <circle cx="900" cy="330" r="14" fill="none" stroke="#ffffff" stroke-opacity="0.45"/>
+  </svg>
+  <div class="about-hero-copy">
+    <p class="about-eyebrow">OPEN-SOURCE SIGNAL MONITOR</p>
+    <h1 id="about-headline" class="about-headline">Signal before noise.</h1>
+    <p class="about-subline">뉴스·군용기·선박·지진·시장 신호를 하나의 상황판으로</p>
+    <a href="/" data-dashboard-link class="about-cta" id="about-open-dashboard">상황판 열기 →</a>
+  </div>
+</section>
+
+<section class="about-section" aria-label="핵심 수치">
+  <div class="about-stats">
+    {% for card in cards %}
+      <div class="about-stat" data-card="{{ card.key }}">
+        <div class="about-stat-value">{{ card.value }}</div>
+        <div class="about-stat-label">{{ card.label }}</div>
+        <div class="about-stat-note">{{ card.note }}</div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="about-section" aria-labelledby="about-how">
+  <h2 id="about-how" class="about-h2">어떻게 동작하나</h2>
+  <div class="about-steps">
+    <article class="about-step">
+      <span class="about-step-icon">{{ ic('radar', 28) }}</span>
+      <h3>수집</h3>
+      <p>공공 기관·언론·센서 출처를 주기적으로 읽어 하나의 형식으로 정규화합니다.</p>
+    </article>
+    <article class="about-step">
+      <span class="about-step-icon">{{ ic('shield', 28) }}</span>
+      <h3>규칙 + AI 이중 검증</h3>
+      <p>규칙이 먼저 위험도를 매기고 AI가 맥락을 다시 확인합니다. 둘이 엇갈리면 자동 발송을 보류합니다.</p>
+    </article>
+    <article class="about-step">
+      <span class="about-step-icon">{{ ic('bell', 28) }}</span>
+      <h3>경보 발송</h3>
+      <p>검증을 통과한 사건만 중복 없이 알립니다. 정정 보도가 나오면 추가 알림을 멈춥니다.</p>
+    </article>
+  </div>
+</section>
+
+<section class="about-section" aria-labelledby="about-features">
+  <h2 id="about-features" class="about-h2">평소와 무엇이 달라졌는지 보여줍니다</h2>
+  <div class="about-features">
+    <article class="about-feature">
+      <h3>GPS 교란 지수</h3>
+      <p>항공기 ADS-B 위치 정확도가 떨어지는 비율을 직전 7일 중앙값과 비교합니다. 평시의 2배를 넘고 표본이 충분할 때만 "교란 의심"으로 표시합니다.</p>
+    </article>
+    <article class="about-feature">
+      <h3>사건 전후 센서 맥락</h3>
+      <p>사건 발생 시각 앞뒤 6시간의 군용기·선박·시장 신호를 같은 시간대 평시 값과 나란히 보여줍니다. 수집 이전 구간은 추정하지 않고 비워 둡니다.</p>
+    </article>
+  </div>
+</section>
+
+<section class="about-section" aria-label="상황판 미리보기">
+  <figure class="about-preview">
+    <img src="/static/img/dashboard_preview.png" alt="WAR-ALARM 상황판 화면 (요약 줄, 지도, 사건 피드)" width="1440" height="900" loading="lazy">
+    <figcaption>실제 상황판 화면 · 지도 © OpenStreetMap contributors</figcaption>
+  </figure>
+</section>
+
+<section class="about-section about-limits" aria-label="한계 고지">
+  <p>공개 신호만 집계합니다. 비공개 군용기·선박 활동은 탐지할 수 없습니다. 공식 경보는 재난문자와 정부 발표를 우선하세요.</p>
+</section>
+
+<footer class="about-footer">
+  <span class="about-footer-mark">WAR-ALARM</span>
+  <span>저장소 링크 (공개 전환 후 추가)</span>
+  <span>인프라 설계 및 구축 2026 기말과제</span>
+</footer>
+{% endblock %}

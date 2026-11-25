@@ -527,3 +527,11 @@ body .incident-group-fold > summary { color: var(--accent-text); font-weight: 60
 .sensor-context-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); margin-top: 0.4rem; }
 .sensor-context-table th, .sensor-context-table td { padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; background: transparent; }
 .sensor-context-table th { color: var(--text-muted); font-weight: 600; }
+
+/* T20 Step 6: small screens (375px) - header wraps instead of overflowing */
+@media (max-width: 640px) {
+  body .header-bar { flex-wrap: wrap; gap: 0.4rem; padding: 0.5rem 1rem; }
+  body .header-title { letter-spacing: 0.22em; }
+  body .nav-pill { padding: 0.3rem 0.6rem; }
+  body .nav-pill-cta { margin-left: 0.2rem; }
+}
