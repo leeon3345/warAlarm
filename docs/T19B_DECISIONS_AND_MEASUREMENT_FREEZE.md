@@ -122,3 +122,9 @@
 - **결정 6**: 모든 fresh event 레코드가 `ai_dissent`이고 심각도가 CRITICAL이 아니면 `action=LOG_ONLY`, `matched_conditions.dispatch_held="ai_dissent"`. CRITICAL은 발송(+"AI 이견"). `allow_single_source_high` 옵션도 이 보류를 덮어쓰지 못한다. 카드에는 "AI 이견"과 "검토 필요" 배지. 테스트: 공식+HIGH+이견→아웃박스 0, 공식+CRITICAL+이견→1(payload `ai_dissent`), 이견 없는 공식 HIGH→1(회귀 방지), 보류 코드를 끄면 실패하는 변이 검증 포함.
 - **Prometheus 카운터 `war_alarm_ai_dissent_total`: 생략.** 워커/엔진에는 메트릭 엔드포인트가 없고 `MetricsCollector`는 API 앱 전용이다. 트레이드오프 근거는 `matched_conditions.dispatch_held`가 담긴 `event_assessments`를 집계해서 얻을 수 있다.
 - **gitleaks**: 병합 후 메인 저장소에서 git 모드로 실행한 결과는 아래 "병합" 항목 참조.
+
+### 병합·동결 결과
+- 병합 커밋: `afa8d6c` (`main`, `--no-ff`). 병합 후 메인 트리에서 `662 passed, 0 skipped`, gitleaks(git 모드, 45 커밋) `no leaks found`. (병합 전 워크트리 `--no-git` 스캔의 4건은 기존 테스트 파일의 합성 값으로, git 모드의 `.gitleaksignore` fingerprint로 허용되는 항목이다.)
+- 태그: `measure-freeze-2026-11` (이 보고 문서를 담은 `main` 커밋). **push는 하지 않았다** — 사람이 확인한 뒤 `git push origin main measure-freeze-2026-11`.
+- 포함되지 않은 것: T19 Step 7(UI) — `claude/t19-step7-ui-wip` 브랜치에 보관.
+- 배포 전 사람이 할 일: 실제 `deploy/ncp/*/.env`에 `WAR_ALARM_ADMIN_PASSWORD` 추가, `bootstrap-lb-mon.sh` 재실행으로 `admin_allow.conf`·`rate_limit_exempt.conf` 생성(없으면 nginx 기동 실패), k6 출발 IP가 `ADMIN_SSH_CIDR`/`LOADTEST_CIDR`에 있는지 확인.
