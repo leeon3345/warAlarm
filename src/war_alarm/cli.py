@@ -252,6 +252,18 @@ def consolidate_incidents(
     return {"apply": apply, **stats}
 
 
+def recheck_corrections(
+    session: Session,
+    *,
+    hours: int = 72,
+    apply: bool = False,
+) -> dict[str, Any]:
+    """Re-judge recent incidents with the current correction patterns; links only, no new outbox rows (T20 Step 2)."""
+    from war_alarm.db.repositories import recheck_correction_links
+
+    return recheck_correction_links(session, hours=hours, apply=apply)
+
+
 def requeue_dead_letter_alerts(
     session: Session,
     *,
@@ -465,6 +477,18 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=False,
         help="Persist the merges (deletes the merged duplicate incidents; defaults to dry-run like the other commands)",
+    )
+
+    recheck_cmd = incidents_sub.add_parser(
+        "recheck-corrections",
+        help="Re-judge recent incidents against the current correction patterns and refresh correction links (no alerts)",
+    )
+    recheck_cmd.add_argument("--hours", type=int, default=72, help="Lookback window in hours (default: 72)")
+    recheck_cmd.add_argument(
+        "--apply",
+        action="store_true",
+        default=False,
+        help="Persist the correction links (defaults to dry-run, which rolls everything back)",
     )
 
     alerts_parser = subparsers.add_parser("alerts", help="Alert outbox operations")
@@ -705,6 +729,41 @@ def main(argv: Sequence[str] | None = None) -> int:
                 session.rollback()
                 print(
                     f"[ERROR] Failed to execute consolidate: {sanitize_error_message(str(e))}",
+                    file=sys.stderr,
+                )
+                return 1
+
+    if args.subcommand == "incidents" and args.incident_command == "recheck-corrections":
+        settings = get_settings()
+        session_factory = create_session_factory(settings.database_url)
+        with session_factory() as session:
+            try:
+                res = recheck_corrections(session, hours=int(args.hours), apply=bool(args.apply))
+                header = (
+                    f"scanned {res['scanned_incidents']} incidents, correction incidents {len(res['correction_incidents'])}, "
+                    f"newly corrected {res['newly_corrected_ids']}, already corrected {res['already_corrected_ids']}, "
+                    f"mixed {len(res['mixed_incidents'])}, unmatched {res['unmatched']}"
+                )
+                if args.apply:
+                    session.commit()
+                    print(f"[APPLIED] {header}.")
+                else:
+                    session.rollback()
+                    print(f"[DRY-RUN] {header}.")
+                for item in res["correction_incidents"]:
+                    print(
+                        f"  - #{item['incident_id']} ({item['previous_report_kind']} -> correction) "
+                        f"'{(item['title'] or '')[:50]}' corrects {item['target_incident_ids'] or 'nothing found'}"
+                    )
+                for item in res["mixed_incidents"]:
+                    print(f"  - #{item['incident_id']} (correction merged in) '{(item['title'] or '')[:50]}'")
+                if not args.apply:
+                    print("Nothing was changed. Run with '--apply' to persist these correction links.")
+                return 0
+            except Exception as e:
+                session.rollback()
+                print(
+                    f"[ERROR] Failed to execute recheck-corrections: {sanitize_error_message(str(e))}",
                     file=sys.stderr,
                 )
                 return 1

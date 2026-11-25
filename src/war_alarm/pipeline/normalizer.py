@@ -1911,7 +1911,7 @@ def is_digest_article(title: str | None) -> bool:
 # AND that talks about an alert channel (경보/재난문자/사이렌/대피/공습 ...) is a CORRECTION of an earlier event,
 # not a new event. Negations ("오류가 아니라 실제 상황") are never corrections.
 _CORRECTION_CUE_RE = re.compile(
-    r"(?:오발령|오류로\s*발송|잘못\s*발송|잘못\s*발령|오발송|정정|오보|사실무근|해프닝"
+    r"(?:오발령|오류로\s*발송|잘못\s*발송|잘못\s*발령|잘못\s*보낸|잘못\s*보내|오발송|정정|오보|사실무근|해프닝|오인\s*경보"
     r"|(?:재난\s*)?문자\s*(?:오류|혼선|오발송)|경보\s*(?:오류|오작동|혼선)|사이렌\s*(?:오류|오작동)|시스템\s*오류"
     r"|['‘\"]오류['’\"])"
 )
