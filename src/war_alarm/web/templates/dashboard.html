@@ -2080,6 +2080,51 @@
 </div>
 
 <div id="tabpanel-analysis" class="dash-tabpanel" role="tabpanel" aria-labelledby="tab-analysis" hidden>
+{% set _g = gps_summary|default(none) %}
+{% if _g %}
+<section id="gps-jamming-panel" class="card" aria-label="GPS 교란 지수">
+  <div class="card-header">
+    <h2 class="card-title">GPS 교란 지수 <span class="kpi-sub" style="font-weight:400;">· 평시 대비 변화</span></h2>
+    <span class="meta-chip meta-chip-quiet">{% if _g.state == 'suspect' %}교란 의심{% elif _g.state == 'insufficient' %}표본 부족{% else %}평시 범위{% endif %}</span>
+  </div>
+  <div class="insight-grid">
+    <div class="insight-stat">
+      <div class="kpi-label">최근 6시간 (ADS-B 위치 정확도 저하 비율)</div>
+      <div class="kpi-value {% if _g.state == 'suspect' %}kpi-sev-caution{% elif _g.state == 'insufficient' %}kpi-muted kpi-text{% endif %}" id="gps-panel-current">{{ _g.current_text }}</div>
+      <div class="kpi-sub">표본 {{ _g.sample }}건 · 평시(7일 중앙값) {{ _g.baseline_text }}{% if _g.baseline_snapshots < _g.baseline_needed %} ({{ _g.baseline_snapshots }}/{{ _g.baseline_needed }}건){% endif %}{% if _g.ratio is not none %} · ×{{ '%.1f'|format(_g.ratio) }}{% endif %}</div>
+    </div>
+    <div class="insight-spark">
+      <div class="kpi-label">24시간 추이 (시간별)</div>
+      {% if _g.spark_24h %}<svg viewBox="0 0 240 48" width="240" height="48" role="img" aria-label="GPS 교란 지수 24시간 추이"><polyline points="{{ _g.spark_24h }}" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linejoin="round"/></svg>{% else %}<div class="state-empty">표본 부족</div>{% endif %}
+    </div>
+    <div class="insight-spark">
+      <div class="kpi-label">7일 추이 (일별)</div>
+      {% if _g.spark_7d %}<svg viewBox="0 0 240 48" width="240" height="48" role="img" aria-label="GPS 교란 지수 7일 추이"><polyline points="{{ _g.spark_7d }}" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linejoin="round"/></svg>{% else %}<div class="state-empty">표본 부족</div>{% endif %}
+    </div>
+  </div>
+  {% if _g.keyword_incident %}<p class="kpi-sub" style="margin-top:0.6rem;white-space:normal;">같은 기간 관련 사건: <a href="/incidents/{{ _g.keyword_incident.id }}" style="color:var(--accent-text);">[{{ _g.keyword_incident.id }}] {{ _g.keyword_incident.title }}</a></p>{% endif %}
+  <p class="kpi-sub" style="margin-top:0.5rem;white-space:normal;">한계: 공개 ADS-B 신호만 집계합니다. 러시아·중국·북한 군용기는 ADS-B를 켜지 않아 포함되지 않으며, 지수가 낮다고 교란이 없다는 뜻은 아닙니다. 교란 의심 상태에서도 자동 알림은 발송하지 않습니다.</p>
+</section>
+{% endif %}
+{% set _t = domain_trend|default(none) %}
+{% if _t and _t.series %}
+<section id="domain-weekly-trend" class="card" aria-label="분야별 최근 7일 건수 추이">
+  <div class="card-header"><h2 class="card-title">분야별 최근 7일 경보급 건수</h2><span class="kpi-sub">제목·유형 기준 분류 · 한국시간 일 단위</span></div>
+  <div class="trend-table">
+    {% for row in _t.series %}
+      <div class="trend-row">
+        <span class="trend-label">{{ row.label }}</span>
+        <span class="trend-bars" role="img" aria-label="{{ row.label }} 최근 7일 {{ row.counts|join(', ') }}건">
+          {% for c in row.counts %}<span class="trend-bar" title="{{ _t.days[loop.index0] }} · {{ c }}건" style="height:{{ (4 + (c / row.max * 24)) if row.max else 4 }}px;{% if c == 0 %}opacity:.25;{% endif %}"></span>{% endfor %}
+        </span>
+        <span class="trend-total">{{ row.total }}건</span>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+<details id="legacy-composite-metrics" class="analysis-legacy">
+<summary>종합 위험 지표 · 체감 안전 점수 (합성 점수, 참고용) ▾</summary>
 <!-- Risk Indicator Summary Alert Board -->
 <section id="risk-indicator-board" class="card" aria-label="위험 지표 요약 알림 보드">
   <div class="card-header">
@@ -2232,7 +2277,7 @@
     </div>
   </div>
 </section>
-
+</details>
 
 </div>
 
