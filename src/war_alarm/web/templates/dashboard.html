@@ -1603,7 +1603,8 @@
   }
 </style>
 
-{% set _filters = dashboard_filters|default({"window": "72h", "window_hours": 72, "window_label": "최근 3일", "map_days": 3, "scope": "korea_impact", "scope_label": "한반도", "include_info": false, "include_low": false}) %}
+{% set _filters = dashboard_filters|default({"window": "24h", "window_hours": 24, "window_label": "최근 24시간", "map_days": 1, "scope": "korea_impact", "scope_label": "한반도", "include_info": false, "include_low": false}) %}
+<script type="application/json" id="dashboard-filters-data">{{ _filters | tojson }}</script>
 <!-- Compact Collapsible Severity Criteria & Ops Framing Strip -->
 <section id="severity-criteria-guide" class="severity-guide-banner" style="padding:0.3rem 0.75rem;margin-bottom:0.5rem;" aria-label="위험 등급 및 기간 기준 안내">
   <details>
@@ -1613,7 +1614,7 @@
         <span style="color:#cbd5e1;">한반도 안보·재난 조기경보 + 사이버·보건·경제안보 하이브리드 관제</span>
       </span>
       <span style="display:inline-flex;align-items:center;gap:0.55rem;color:#94a3b8;">
-        <span><strong>기준:</strong> {{ _filters.window_label|default('최근 3일') }} · {{ _filters.scope_label|default('한반도') }} · {{ 'LOW 포함' if _filters.include_low else 'LOW 분리' }} · {{ 'INFO 포함' if _filters.include_info else 'INFO 제외' }}</span>
+        <span><strong>기준:</strong> {{ _filters.window_label|default('최근 24시간') }} · {{ _filters.scope_label|default('한반도') }} · {{ 'LOW 포함' if _filters.include_low else 'LOW 분리' }} · {{ 'INFO 포함' if _filters.include_info else 'INFO 제외' }}</span>
         <span style="padding:0.12rem 0.45rem;border-radius:4px;border:1px solid var(--border-color);background:var(--surface-card);color:#cbd5e1;font-size:var(--fs-xs);">등급 기준 ▾</span>
       </span>
     </summary>
@@ -1630,7 +1631,7 @@
 <!-- Korean Peninsula / Global Interactive Crisis Map (Geo-Spatial Intelligence) -->
 <section id="crisis-map-section" class="card" aria-label="한반도 전구 위기 지도">
   <div class="card-header">
-    <h2 class="card-title">실시간 전술 위기 지도 ({{ _filters.scope_label|default('한반도') }} · {{ _filters.window_label|default('최근 3일') }})</h2>
+    <h2 class="card-title">실시간 전술 위기 지도 ({{ _filters.scope_label|default('한반도') }} · {{ _filters.window_label|default('최근 24시간') }})</h2>
     <div class="map-header-meta">
       <div class="map-legend">
         <span class="map-legend-item"><span class="crisis-marker-dot crisis-marker-critical"></span> CRITICAL</span>
@@ -1644,7 +1645,7 @@
         {% endif %}
       </div>
       <button type="button" id="map-recenter-btn" class="map-view-toggle-btn" title="현재 대상 범위의 기본 중심 좌표로 지도 이동">중심 복귀</button>
-      <span id="map-incident-counter">{{ _filters.window_label|default('최근 3일') }} 경보 마커 로딩 중...</span>
+      <span id="map-incident-counter">{{ _filters.window_label|default('최근 24시간') }} 경보 마커 로딩 중...</span>
     </div>
   </div>
   <!-- Unified Period & Scope Controls (지도 · 지표 · 사건 목록 공통 적용) -->
@@ -1869,7 +1870,7 @@
           </select>
 
           <select id="filter-window" name="window_hours" class="incident-filter-control" aria-label="조회 기간 필터">
-            <option value="">전체 기간 (상단 기준: {{ _filters.window_label|default('최근 3일') }})</option>
+            <option value="">전체 기간 (상단 기준: {{ _filters.window_label|default('최근 24시간') }})</option>
             <option value="1">최근 1시간</option>
             <option value="6">최근 6시간</option>
             <option value="12">최근 12시간</option>
@@ -1968,7 +1969,7 @@
         {% endfor %}
       {% else %}
         <p class="incident-feed-empty">
-          선택된 기간({{ _filters.window_label|default('최근 72시간') }})·범위({{ _filters.scope_label|default('한반도·한국 영향') }}) 내 조건에 맞는 경보 사건이 없습니다. 상단에서 조회 기간을 `7일`로 넓히거나 `일반 참고(INFO) 포함 보기`를 선택해 보세요.
+          선택된 기간({{ _filters.window_label|default('최근 24시간') }})·범위({{ _filters.scope_label|default('한반도·한국 영향') }}) 내 조건에 맞는 경보 사건이 없습니다. 상단에서 조회 기간을 `7일`로 넓히거나 `일반 참고(INFO) 포함 보기`를 선택해 보세요.
         </p>
       {% endif %}
       </div>
@@ -2052,7 +2053,7 @@
             {% endfor %}
           </ul>
         {% else %}
-          <p class="non-geo-empty">현재 {{ _filters.window_label|default('최근 72시간') }} · {{ _filters.scope_label|default('한반도') }} 범위 내 {{ card.label }} 경보가 없습니다.</p>
+          <p class="non-geo-empty">현재 {{ _filters.window_label|default('최근 24시간') }} · {{ _filters.scope_label|default('한반도') }} 범위 내 {{ card.label }} 경보가 없습니다.</p>
         {% endif %}
       </article>
     {% endfor %}
@@ -2124,7 +2125,7 @@
     <h2 class="card-title">위험 지표 요약 알림 보드</h2>
     <div class="risk-board-header-meta">
       <span class="risk-disclaimer-badge">관측 사건 기반 통계 지표 (발발 확률 예측 아님)</span>
-      <span><strong>최근 활성·갱신 사건 최대 {{ risk_board.sample_limit|default(30) }}건 표본 기준</strong> ({{ _filters.window_label|default('최근 3일') }} · {{ _filters.scope_label|default('한반도·한국 영향') }} · 현재 {{ risk_board.total_count|default(0) }}건 집계 · 전체 7일 누적 집계 아님)</span>
+      <span><strong>최근 활성·갱신 사건 최대 {{ risk_board.sample_limit|default(30) }}건 표본 기준</strong> ({{ _filters.window_label|default('최근 24시간') }} · {{ _filters.scope_label|default('한반도·한국 영향') }} · 현재 {{ risk_board.total_count|default(0) }}건 집계 · 전체 7일 누적 집계 아님)</span>
     </div>
   </div>
 
@@ -2345,7 +2346,7 @@
   (function initKoreanPeninsulaCrisisMap() {
     const RISK_DOMAIN_RULES = {{ (risk_domain_rules | default({})) | tojson }};
     const CORRECTED_INCIDENT_IDS = new Set({{ (corrected_incident_ids | default([])) | tojson }});
-    const DASHBOARD_FILTERS = {{ (dashboard_filters | default({"window": "72h", "window_hours": 72, "map_days": 3, "scope": "korea_impact", "include_info": false, "include_low": false})) | tojson }};
+    const DASHBOARD_FILTERS = {{ (dashboard_filters | default({"window": "24h", "window_hours": 24, "map_days": 1, "scope": "korea_impact", "include_info": false, "include_low": false})) | tojson }};
 
     function escapeHtml(raw) {
       if (!raw) return "";
@@ -4311,7 +4312,7 @@
       async function refreshMapMarkers() {
         try {
           const mapDays = encodeURIComponent(String(DASHBOARD_FILTERS.map_days || 3));
-          const mapHours = encodeURIComponent(String(DASHBOARD_FILTERS.window_hours || 72));
+          const mapHours = encodeURIComponent(String(DASHBOARD_FILTERS.window_hours || 24));
           const mapScope = encodeURIComponent(String(DASHBOARD_FILTERS.scope || "korea_impact"));
           const mapSevs = ["critical", "high", "caution"];
           if (DASHBOARD_FILTERS.include_low) mapSevs.push("low");

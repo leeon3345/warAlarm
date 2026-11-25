@@ -685,6 +685,8 @@ _WINDOW_CONFIG: dict[str, tuple[int, int, str]] = {
     "72h": (72, 3, "최근 3일"),
     "7d": (168, 7, "최근 7일"),
 }
+# Dashboard-only default (T20 Step 1). The JSON API keeps its own defaults so k6 / client contracts do not move.
+DASHBOARD_DEFAULT_WINDOW: str = "24h"
 _SCOPE_LABELS: dict[str, str] = {
     "korea_impact": "한반도",
     "korea": "한반도",
@@ -696,7 +698,7 @@ _SCOPE_LABELS: dict[str, str] = {
 @web_router.get("/", response_class=HTMLResponse)
 def render_dashboard(
     request: Request,
-    window: Literal["1h", "6h", "12h", "24h", "3d", "72h", "7d"] = Query("72h"),
+    window: Literal["1h", "6h", "12h", "24h", "3d", "72h", "7d"] = Query(DASHBOARD_DEFAULT_WINDOW),
     scope: Literal["korea_impact", "global", "korea", "all"] = Query("korea_impact"),
     include_info: bool = Query(False),
     include_low: bool = Query(False),
