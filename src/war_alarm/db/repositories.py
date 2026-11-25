@@ -2720,6 +2720,7 @@ def list_incidents_paginated(
                 "location_role": location_role,
                 "ai_classification": ai_cls,
                 "severity": eff_severity,
+                "report_kind": inc.report_kind,
                 "verification_status": inc.verification_status,
                 "status": inc.status,
                 "first_observed_at": inc.first_observed_at.isoformat(),
@@ -2735,6 +2736,64 @@ def list_incidents_paginated(
         )
 
     return results, next_cursor, has_more
+
+
+def list_group_candidate_items(
+    session: Session,
+    incident_id: int,
+    *,
+    window_hours: int = 36,
+    limit: int = 300,
+) -> list[dict[str, Any]]:
+    """Feed-shaped dicts for `incident_id` and every located ACTIVE/UPDATED incident within `window_hours` of it (T20 Step 3).
+
+    Used by the detail page to find "the other reports of the same story" with the SAME grouping rule the feed uses
+    (`web.display.same_incident_group`); read-only, no DB change.
+    """
+    target = session.get(Incident, incident_id)
+    if target is None:
+        return []
+    center = ensure_utc(target.event_time or target.last_observed_at)
+    assert center is not None
+    event_order_expr = func.coalesce(Incident.event_time, Incident.last_observed_at)
+    rows = session.scalars(
+        select(Incident)
+        .where(
+            Incident.status.in_([IncidentStatus.ACTIVE, IncidentStatus.UPDATED]),
+            Incident.region.is_not(None),
+            event_order_expr >= center - timedelta(hours=window_hours),
+            event_order_expr <= center + timedelta(hours=window_hours),
+        )
+        .options(selectinload(Incident.source_links).joinedload(IncidentSource.source_record))
+        .order_by(event_order_expr.desc(), Incident.id.desc())
+        .limit(limit)
+    ).unique().all()
+    if all(row.id != target.id for row in rows):
+        rows = [target, *rows]
+    items: list[dict[str, Any]] = []
+    for inc in rows:
+        risk_domain, theater, _, ai_cls = _extract_incident_ai_fields(inc.source_links)
+        items.append(
+            {
+                "id": inc.id,
+                "representative_title": inc.representative_title,
+                "summary": inc.summary,
+                "incident_type": inc.incident_type,
+                "region": inc.region,
+                "risk_domain": risk_domain,
+                "theater": theater,
+                "ai_classification": ai_cls,
+                "severity": inc.severity,
+                "report_kind": inc.report_kind,
+                "verification_status": inc.verification_status,
+                "event_time": inc.event_time.isoformat() if inc.event_time else None,
+                "last_observed_at": inc.last_observed_at.isoformat(),
+                "sources_count": len(inc.source_links),
+                "correction_note": inc.correction_note,
+                "corrected_at": inc.corrected_at.isoformat() if inc.corrected_at else None,
+            }
+        )
+    return items
 
 
 def list_corrected_incident_ids(session: Session, *, window_hours: int = 168, limit: int = 500) -> list[int]:

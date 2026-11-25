@@ -1055,7 +1055,7 @@ async def test_dashboard_incident_filter_bar_cursor_pagination_and_map_focus(cli
     assert 'id="incident-filter-reset"' in html
     assert 'id="incident-feed-list"' in html
     assert 'id="incident-feed-counter"' in html
-    assert f"총 {DASHBOARD_FEED_PAGE_SIZE}건 표시" in html  # T19 Step 7: the feed shows one short page first
+    assert f"사건 {DASHBOARD_FEED_PAGE_SIZE}건" in html  # T19 Step 7 short first page; T20 Step 3 also reports the grouped card count
 
     # Map focus buttons appear for located incidents (e.g. 동해)
     assert 'class="incident-map-focus-btn"' in html
