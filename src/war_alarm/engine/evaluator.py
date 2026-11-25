@@ -400,6 +400,16 @@ class RuleEvaluator(BaseRuleEvaluator):
         # 3. Axis 3: Rule matrix matching (Section 6.2)
         rule_id, action, matrix_reason = match_rule_matrix(verification, severity)
 
+        # 3-B. T19-B: AI dissent + below CRITICAL -> hold automatic dispatch ("검토 필요"). The rules say HIGH/CAUTION
+        # but the LLM disagrees, so a (possibly false) Discord alert is not worth the noise; CRITICAL still dispatches
+        # (with the "AI 이견" label) so a genuine event is never silenced.
+        dispatch_held: str | None = None
+        if ai_dissent and severity != SeverityLevel.CRITICAL:
+            dispatch_held = "ai_dissent"
+            if action != AssessmentAction.LOG_ONLY:
+                matrix_reason = f"{matrix_reason} [T19-B dispatch held: AI dissent below CRITICAL -> LOG_ONLY, needs review]"
+                action = AssessmentAction.LOG_ONLY
+
         # 4. Check for duplicate reporting suppression (R007)
         decision_reason = f"[{rule_id}] {matrix_reason} (Max Severity: {severity.value} due to {max_reason})"
 
@@ -418,6 +428,7 @@ class RuleEvaluator(BaseRuleEvaluator):
             **({"unverified_rule_fallback_capped_from": capped_from_severity} if capped_from_severity else {}),
             **({"ai_dissent": True} if ai_dissent else {}),
             **({"ai_dissent_capped_from": dissent_capped_from} if dissent_capped_from else {}),
+            **({"dispatch_held": dispatch_held} if dispatch_held else {}),
             **ai_meta,
         }
 

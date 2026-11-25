@@ -585,6 +585,7 @@ class IncidentEngineService:
             primary_prefs.get("allow_single_source_high")
             and not ai_fallback_blocks_single_source_dispatch
             and decision.action == AssessmentAction.LOG_ONLY
+            and not decision.matched_conditions.get("dispatch_held")  # T19-B: AI-dissent holds are never overridden
             and decision.verification_status == VerificationStatus.SINGLE_SOURCE
             and decision.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH)
         ):

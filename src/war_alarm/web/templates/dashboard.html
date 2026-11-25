@@ -2217,6 +2217,7 @@
               {% if _ai %}
                 {% if _ai.get('ai_dissent') %}
                   <span class="ai-verdict-badge ai-verdict-dissent" title="규칙은 위험으로 판정했으나 AI는 비위험으로 판단">AI 이견</span>
+                  {% if inc.severity.value != 'critical' %}<span class="ai-verdict-badge ai-verdict-dissent" title="AI 이견 + CRITICAL 미만: 자동 발송 보류 (dispatch_held=ai_dissent)">검토 필요</span>{% endif %}
                 {% elif _ai.get('is_active_risk') %}
                   <span class="ai-verdict-badge ai-verdict-active">AI 활성</span>
                 {% else %}
@@ -2651,7 +2652,8 @@
         : null;
       const aiBadgeHtml = aiObj
         ? (aiObj.ai_dissent
-            ? '<span class="ai-verdict-badge ai-verdict-dissent" title="규칙은 위험으로 판정했으나 AI는 비위험으로 판단">AI 이견</span>'
+            ? '<span class="ai-verdict-badge ai-verdict-dissent" title="규칙은 위험으로 판정했으나 AI는 비위험으로 판단">AI 이견</span>' +
+              (sev !== "critical" ? '<span class="ai-verdict-badge ai-verdict-dissent" title="AI 이견 + CRITICAL 미만: 자동 발송 보류 (dispatch_held=ai_dissent)">검토 필요</span>' : "")
             : aiObj.is_active_risk
             ? '<span class="ai-verdict-badge ai-verdict-active">AI 활성</span>'
             : '<span class="ai-verdict-badge ai-verdict-nonrisk">AI 비위험</span>')
