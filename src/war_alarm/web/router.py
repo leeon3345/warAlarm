@@ -6,12 +6,23 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from war_alarm.api.deps import get_readonly_db_session, require_admin
-from war_alarm.web.display import DISPLAY_NOISE_RULES, clean_display_text, display_value, format_kst
+from war_alarm.web.display import (
+    DISPLAY_NOISE_RULES,
+    card_status,
+    clean_display_text,
+    display_value,
+    format_kst,
+    format_relative,
+    group_incident_items,
+    incident_type_label,
+    same_incident_group,
+    verification_label,
+)
 from war_alarm.config import get_settings
 from war_alarm.db.models import Incident
 from war_alarm.db.repositories import (
@@ -23,6 +34,7 @@ from war_alarm.db.repositories import (
     get_risk_baseline_telemetry,
     get_system_status_telemetry,
     list_corrected_incident_ids,
+    list_group_candidate_items,
     list_incidents_paginated,
     list_sources_with_freshness,
 )
@@ -36,6 +48,10 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.filters["display_text"] = clean_display_text
 templates.env.filters["display_value"] = display_value
 templates.env.filters["kst_time"] = format_kst
+templates.env.filters["relative_time"] = format_relative
+templates.env.filters["type_label"] = incident_type_label
+templates.env.filters["verification_label"] = verification_label
+templates.env.filters["card_status"] = card_status
 templates.env.globals["DISPLAY_NOISE_RULES"] = [list(rule) for rule in DISPLAY_NOISE_RULES]
 
 web_router = APIRouter(include_in_schema=False)
@@ -690,6 +706,96 @@ _SCOPE_LABELS: dict[str, str] = {
 }
 
 
+def _group_domain_key(item: Mapping[str, Any]) -> str:
+    return classify_risk_domain(
+        _extract_value(item, "incident_type"),
+        _extract_value(item, "representative_title"),
+        _extract_value(item, "summary"),
+        ai_risk_domain=_extract_value(item, "risk_domain"),
+    )["key"]
+
+
+def build_feed_groups(items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Fold one feed page into cards (display only; the DB and the JSON API are untouched, T20 Step 3)."""
+    groups = group_incident_items(items, domain_of=_group_domain_key)
+    for group in groups:
+        group["domain_key"] = _group_domain_key(group["rep"])
+    return groups
+
+
+@web_router.get("/ui/incident-feed")
+def render_incident_feed_fragment(
+    request: Request,
+    severity: str | None = Query(None),
+    verification: str | None = Query(None),
+    region: str | None = Query(None),
+    domain: str | None = Query(None),
+    window_hours: int | None = Query(None, ge=1, le=720),
+    exclude_info: bool = Query(False),
+    exclude_low: bool = Query(False),
+    scope: Literal["all", "korea_impact", "korea", "global"] | None = Query(None),
+    sort: Literal["observed", "event_priority"] = Query("event_priority"),
+    cursor: str | None = Query(None),
+    limit: int = Query(30, ge=1, le=100),
+    session: Session = Depends(get_readonly_db_session),
+) -> JSONResponse:
+    """Server-rendered feed cards for "더 보기" and the filter bar (one markup, grouped per page; T20 Step 3)."""
+    from war_alarm.api.v1.incidents import _parse_enum_list
+    from war_alarm.api.errors import BadRequestError
+    from war_alarm.domain.enums import SeverityLevel, VerificationStatus
+
+    try:
+        items, next_cursor, has_more = list_incidents_paginated(
+            session,
+            severity=_parse_enum_list(severity, SeverityLevel, "severity"),
+            verification=_parse_enum_list(verification, VerificationStatus, "verification"),
+            region=region,
+            domain=domain,
+            window_hours=window_hours,
+            exclude_info=exclude_info,
+            exclude_low=exclude_low,
+            scope=scope,
+            sort=sort,
+            cursor=cursor,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise BadRequestError(str(exc), code="INVALID_CURSOR") from exc
+    groups = build_feed_groups(items)
+    html = templates.get_template("_feed_cards.html").module.feed_groups(groups)
+    return JSONResponse(
+        {
+            "html": str(html),
+            "incident_count": len(items),
+            "card_count": len(groups),
+            "next_cursor": next_cursor,
+            "has_more": has_more,
+        }
+    )
+
+
+def build_related_incident_reports(session: Session, incident_id: int) -> list[dict[str, Any]]:
+    """Other reports of the same story as `incident_id`, using the feed's grouping rule (T20 Step 3)."""
+    items = list_group_candidate_items(session, incident_id)
+    target = next((i for i in items if i["id"] == incident_id), None)
+    if target is None:
+        return []
+    related = [
+        item
+        for item in items
+        if item["id"] != incident_id
+        and same_incident_group(target, item, domain_of=_group_domain_key)
+    ]
+    # Transitive members (single linkage, as in the feed): extend once through the direct neighbours.
+    seen = {incident_id, *(r["id"] for r in related)}
+    for neighbour in list(related):
+        for item in items:
+            if item["id"] not in seen and same_incident_group(neighbour, item, domain_of=_group_domain_key):
+                related.append(item)
+                seen.add(item["id"])
+    return related
+
+
 @web_router.get("/", response_class=HTMLResponse)
 def render_dashboard(
     request: Request,
@@ -745,6 +851,7 @@ def render_dashboard(
         context={
             "system_status": system_status,
             "incidents": incidents,
+            "feed_groups": build_feed_groups(incidents),
             "incidents_next_cursor": next_cursor,
             "incidents_has_more": has_more,
             "risk_board": risk_board,
@@ -1034,12 +1141,14 @@ def render_incident_detail(
     geo_meta = build_incident_geo_meta(detail, inc_row)
     ai_meta = build_incident_ai_meta(detail)
     system_status = get_system_status_telemetry(session)
+    related_reports = build_related_incident_reports(session, id)
 
     return templates.TemplateResponse(
         request=request,
         name="incident_detail.html",
         context={
             "system_status": system_status,
+            "related_reports": related_reports,
             "incident": detail,
             "geo_meta": geo_meta,
             "ai_meta": ai_meta,

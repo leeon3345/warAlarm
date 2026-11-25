@@ -59,12 +59,28 @@
 
   <div class="incident-meta" style="margin-bottom:1rem;">
     <span>권역: <strong>{{ incident.region|display_value }}</strong></span>
-    <span>사건 유형: <strong>{{ incident.incident_type }}</strong></span>
+    <span title="{{ incident.incident_type }}">사건 유형: <strong>{{ incident.incident_type|type_label }}</strong></span>
     <span>상태: <strong>{{ incident.status.value|upper }}</strong></span>
     <span>최초 관측: {{ incident.first_observed_at|kst_time }}</span>
     <span>최종 관측: {{ incident.last_observed_at|kst_time }}</span>
     {% if incident.event_time %}<span>발생 시각: {{ incident.event_time|kst_time }}</span>{% endif %}
   </div>
+
+  {% if related_reports %}
+    <section id="incident-related-reports" class="related-reports" aria-label="같은 묶음의 다른 보도">
+      <h3 class="related-reports-title">같은 묶음의 다른 보도 <span class="related-reports-count">{{ related_reports|length }}건</span></h3>
+      <ul class="incident-group-list">
+        {% for m in related_reports %}
+          {% set _rsev = m.severity.value if m.severity.value is defined else m.severity %}
+          <li class="incident-group-row" data-sev="{{ _rsev }}">
+            <a href="/incidents/{{ m.id }}" class="incident-group-title">[{{ m.id }}] {{ m.representative_title }}</a>
+            <span class="incident-group-meta">{{ m.region|display_value }} · 출처 {{ m.sources_count }}개 · {{ (m.event_time or m.last_observed_at)|relative_time }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="related-reports-note">같은 권역·위험 분야에서 36시간 이내 발생하고 제목 핵심어 또는 유형이 겹치는 사건입니다. 표시용 묶음이며 데이터는 합쳐지지 않습니다.</p>
+    </section>
+  {% endif %}
 
   {% if geo_meta %}
     <div id="incident-geo-meta-card" style="background:rgba(15,23,42,0.68);border:1px solid var(--border-color);border-radius:6px;padding:0.85rem 1rem;">

@@ -1,0 +1,93 @@
+{# Shared incident feed card (T20 Step 3/4). Rendered by dashboard.html (SSR) and by /ui/incident-feed ("더 보기"/filters),
+   so the feed has ONE markup. `group` comes from web.display.group_incident_items. #}
+
+{% macro domain_icon(key) -%}
+  {# Mono-colour inline SVG set (stroke = currentColor). No emoji, no external request (CSP unchanged). #}
+  <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {% if key == 'war_military' %}<path d="M12 3l7 3v5c0 4.4-2.9 8-7 10-4.1-2-7-5.6-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>
+    {% elif key == 'cyber_hacking' %}<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10l3 2-3 2M12 15h5"/>
+    {% elif key == 'financial_sanctions' %}<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M9.5 9.5h3.8a1.7 1.7 0 010 3.4h-2.6a1.7 1.7 0 000 3.4H15"/>
+    {% elif key == 'civil_defense' %}<path d="M12 4l9 15H3L12 4z"/><path d="M12 10v4M12 16.5v.5"/>
+    {% elif key == 'disease_health' %}<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>
+    {% elif key == 'disaster_safety' %}<path d="M3 15c2.2 0 2.2-2 4.5-2s2.3 2 4.5 2 2.3-2 4.5-2 2.3 2 4.5 2"/><path d="M3 19c2.2 0 2.2-2 4.5-2s2.3 2 4.5 2 2.3-2 4.5-2 2.3 2 4.5 2" opacity=".55"/><path d="M12 3v6"/>
+    {% else %}<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/>
+    {% endif %}
+  </svg>
+{%- endmacro %}
+
+{% macro severity_badge(sev) -%}
+  {% if sev == 'critical' %}<span class="badge badge-crit">심각 CRITICAL</span>
+  {% elif sev == 'high' %}<span class="badge badge-high">경계 HIGH</span>
+  {% elif sev == 'caution' %}<span class="badge badge-caut">주의 CAUTION</span>
+  {% elif sev == 'low' %}<span class="badge badge-low">경미 LOW</span>
+  {% else %}<span class="badge badge-info">참고 INFO</span>{% endif %}
+{%- endmacro %}
+
+{% macro feed_card(group, domain_key='') %}
+  {% set inc = group.rep %}
+  {% set _sev = inc.severity.value if inc.severity.value is defined else inc.severity %}
+  {% set _ai = inc.ai_classification if inc.ai_classification is mapping else none %}
+  {% set _status = inc|card_status %}
+  <div class="incident-item" data-sev="{{ _sev }}" data-incident-count="{{ group.size }}" data-incident-id="{{ inc.id }}">
+    <div class="incident-title-row">
+      <a href="/incidents/{{ inc.id }}" class="incident-title">
+        <span class="incident-domain-icon" title="{{ domain_key }}">{{ domain_icon(domain_key) }}</span>[{{ inc.id }}] {{ inc.representative_title }}
+      </a>
+      <div class="incident-flags">
+        {{ severity_badge(_sev) }}
+        {% if group.corrected %}
+          <span class="badge badge-correction" title="{{ group.correction_note|display_text }}">정정 보도 있음</span>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if inc.summary %}
+      <p class="incident-summary">{{ inc.summary|display_text }}</p>
+    {% endif %}
+
+    <div class="incident-meta">
+      <div class="incident-meta-where">
+        <span class="meta-chip" title="{{ inc.incident_type }}">{{ inc.region|display_value }} · {{ inc.incident_type|type_label }}</span>
+        {% if inc.theater == 'korea_peninsula' %}<span class="meta-chip meta-chip-quiet">한반도</span>
+        {% elif inc.theater == 'global' %}<span class="meta-chip meta-chip-quiet">글로벌</span>
+        {% elif inc.theater == 'both' %}<span class="meta-chip meta-chip-quiet">한반도·글로벌</span>{% endif %}
+        {% if inc.region and inc.region not in ['미지정', '위치 미상', '전국/미지정', '__global_unassigned__'] %}
+          <button type="button" class="incident-map-focus-btn" data-incident-id="{{ inc.id }}" data-region="{{ inc.region }}">지도에서 보기</button>
+        {% endif %}
+      </div>
+      <div class="incident-meta-when">
+        <span class="meta-chip meta-chip-quiet" title="발생 {{ (inc.event_time or inc.last_observed_at)|kst_time }} · 관측 {{ inc.last_observed_at|kst_time }}">{{ (inc.event_time or inc.last_observed_at)|relative_time }}</span>
+        <span class="meta-chip meta-chip-quiet" title="{{ inc.verification_status.value if inc.verification_status.value is defined else inc.verification_status }} · 출처 {{ inc.sources_count }}개">{{ inc.verification_status|verification_label }}</span>
+        {% if _status %}<span class="meta-chip meta-chip-status meta-status-{{ _status.kind }}" title="{{ _status.title }}">{{ _status.label }}</span>{% endif %}
+      </div>
+    </div>
+
+    {% if _ai and _ai.get('reason_ko') %}
+      <details class="incident-ai-details">
+        <summary>AI 판단 근거</summary>
+        <div class="incident-ai-reason">{{ _ai.get('reason_ko') }}</div>
+      </details>
+    {% endif %}
+
+    {% if group.members %}
+      <details class="incident-group-fold">
+        <summary>관련 보도 {{ group.members|length }}건 ▾</summary>
+        <ul class="incident-group-list">
+          {% for m in group.members %}
+            {% set _msev = m.severity.value if m.severity.value is defined else m.severity %}
+            <li class="incident-group-row" data-sev="{{ _msev }}">
+              <a href="/incidents/{{ m.id }}" class="incident-group-title">[{{ m.id }}] {{ m.representative_title }}</a>
+              <span class="incident-group-meta">출처 {{ m.sources_count }}개 · {{ (m.event_time or m.last_observed_at)|relative_time }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      </details>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro feed_groups(groups) %}
+  {% for group in groups %}
+    {{ feed_card(group, group.domain_key) }}
+  {% endfor %}
+{% endmacro %}

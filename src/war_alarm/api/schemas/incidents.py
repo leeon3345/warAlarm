@@ -26,6 +26,7 @@ class IncidentListItemResponse(BaseModel):
     location_role: str | None = None
     ai_classification: dict[str, Any] | None = None
     severity: SeverityLevel
+    report_kind: str | None = None
     verification_status: VerificationStatus
     status: IncidentStatus
     first_observed_at: str

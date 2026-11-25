@@ -392,3 +392,18 @@ main.container { margin-top: 0.5rem; }
   color: #94a3b8 !important;
   border: 1px solid #475569 !important;
 }
+
+/* T20 Step 3: grouped feed cards */
+.incident-group-fold { margin-top: 0.5rem; }
+.incident-group-fold > summary { cursor: pointer; font-size: var(--fs-xs, 12px); color: var(--text-muted); list-style: none; }
+.incident-group-list { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.25rem; }
+.incident-group-row { display: flex; justify-content: space-between; gap: 0.75rem; align-items: baseline; padding: 0.25rem 0 0.25rem 0.6rem; border-left: 2px solid var(--border-color); font-size: var(--fs-xs, 12px); }
+.incident-group-row[data-sev="critical"] { border-left-color: #ef4444; }
+.incident-group-row[data-sev="high"] { border-left-color: #f97316; }
+.incident-group-row[data-sev="caution"] { border-left-color: #eab308; }
+.incident-group-title { color: var(--text-main); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.incident-group-meta { color: var(--text-muted); white-space: nowrap; }
+.related-reports { margin: 1rem 0; }
+.related-reports-title { font-size: 0.9rem; margin-bottom: 0.4rem; }
+.related-reports-count { color: var(--text-muted); font-weight: 400; }
+.related-reports-note { color: var(--text-muted); font-size: 0.75rem; margin-top: 0.4rem; }
