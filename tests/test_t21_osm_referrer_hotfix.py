@@ -22,7 +22,7 @@ def sqlite_engine():
     modified = []
     for table in Base.metadata.tables.values():
         for col in table.columns:
-            if isinstance(col.type, BigInteger):
+            if isinstance(col.type, BigInteger) and "sqlite" not in getattr(col.type, "_variant_mapping", {}):
                 modified.append((col, col.type))
                 col.type = col.type.with_variant(Integer, "sqlite")
     engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
