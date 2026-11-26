@@ -56,6 +56,20 @@ def _points(rows: Sequence[TelemetrySnapshot], flags: Sequence[bool], attr: str)
     return out
 
 
+def chart_start(points: Sequence[m.Point], *, window_start: datetime, bucket_hours: int) -> datetime:
+    """Where a snapshot chart begins: the window start, or the first snapshot's bucket if collection began later.
+
+    Time before the first snapshot is "not collected yet", not a collection gap, so it is not drawn as one.
+    """
+    if not points:
+        return window_start
+    step = timedelta(hours=bucket_hours)
+    first = min(p.at for p in points)
+    if first <= window_start:
+        return window_start
+    return window_start + step * int((first - window_start) / step)
+
+
 def _snapshot_card(
     key: str,
     label: str,
@@ -68,7 +82,8 @@ def _snapshot_card(
     definition: str,
     unavailable_reason: str | None = None,
 ) -> dict[str, Any]:
-    start = now - timedelta(days=WINDOW_DAYS[window])
+    window_start = now - timedelta(days=WINDOW_DAYS[window])
+    start = chart_start(points, window_start=window_start, bucket_hours=BUCKET_HOURS[window])
     series = m.bucket_series(points, start=start, end=now, bucket_hours=BUCKET_HOURS[window])
     if unavailable_reason is not None:
         calc: dict[str, Any] = {
@@ -96,7 +111,7 @@ def _snapshot_card(
         "chip": chip,
         "coverage": dict(coverage),
         "series": series,
-        "extra": {},
+        "extra": {"data_start": series[0]["t"] if series else None, "window_start": window_start.isoformat()},
     }
 
 
@@ -220,6 +235,7 @@ def build_maritime_analysis(
     )
     warship_points = _points(scope_rows, scope_flags, "warship_count")
     vessels["extra"] = {
+        **vessels["extra"],
         "collection_by_day": coverage["daily"],
         "warships": {
             "reference_only": True,

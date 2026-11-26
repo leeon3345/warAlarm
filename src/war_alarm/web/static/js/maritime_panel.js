@@ -225,6 +225,15 @@
       '<div class="mt-ref" title="' + esc(w.note || "") + '">참고용 · AIS 군함 ' + esc(w.latest == null ? "–" : fmt(w.latest, 0) + "척") + " (대부분 AIS를 꺼서 실제 수가 아님)</div>" + footnote(v));
 
     document.getElementById("mt-grid").innerHTML = html;
+    var startNote = document.getElementById("mt-start-note");
+    if (startNote) {
+      var ds = v.extra && v.extra.data_start;
+      var ws = v.extra && v.extra.window_start;
+      var trimmed = ds && ws && Date.parse(ds) - Date.parse(ws) > 86400000;
+      startNote.textContent = trimmed
+        ? "수집은 " + new Date(ds).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }) + "부터 시작되어 그 이후 구간만 그렸습니다. 그 이전은 공백이 아니라 아직 수집하지 않은 기간입니다."
+        : "";
+    }
     var evNote = document.getElementById("mt-events-note");
     if (evNote) {
       evNote.textContent = ev.length ? "점선 = 같은 기간 해역 관련 사건 " + ev.length + "건 (클릭하면 사건 상세)" : "같은 기간 해역 관련 사건 없음";

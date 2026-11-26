@@ -149,6 +149,19 @@ def test_bucket_series_marks_empty_buckets_as_gaps_not_zero() -> None:
     assert [s["v"] for s in series[1:]] == [None] * 5 and all(s["gap"] for s in series[1:])
 
 
+def test_chart_start_trims_the_axis_to_when_collection_began() -> None:
+    from war_alarm.analysis.maritime_report import chart_start
+
+    window_start = NOW - timedelta(days=30)
+    early = [m.Point(window_start - timedelta(hours=1), 1.0, False)]
+    late = [m.Point(NOW - timedelta(hours=50, minutes=20), 1.0, False), m.Point(NOW - timedelta(hours=2), 1.0, False)]
+    assert chart_start(early, window_start=window_start, bucket_hours=6) == window_start
+    assert chart_start([], window_start=window_start, bucket_hours=6) == window_start
+    start = chart_start(late, window_start=window_start, bucket_hours=6)
+    assert (start - window_start) % timedelta(hours=6) == timedelta(0), "stays on the bucket grid"
+    assert start <= late[0].at < start + timedelta(hours=6), "the first snapshot falls in the first bucket"
+
+
 def test_daily_collection_rate_per_kst_day() -> None:
     flags = [(NOW - timedelta(hours=h), h % 4 == 0) for h in range(0, 8)]  # 12:00 KST back to 05:00 KST: 2 gaps of 8
     daily = m.daily_collection_rate(flags, now=NOW, days=3)
@@ -337,10 +350,13 @@ async def test_endpoint_schema_with_thin_data_shows_insufficient_not_zero(mariti
     assert {"korea", "global", "brent"} <= set(tankers)
     assert tankers["korea"]["status"] == "insufficient" and tankers["korea"]["valid_samples"] == 10
     assert body["coverage"]["snapshots"] == 10 and body["coverage"]["rate"] == 1.0
-    # empty buckets are gaps (null), never 0
-    series = body["metrics"]["vessels"]["series"]
-    assert len(series) == 7 * 24
-    assert all(p["v"] is None and p["gap"] for p in series[:100])
+    # the chart starts where collection started: time before the first snapshot is not drawn as a "gap"
+    vessels = body["metrics"]["vessels"]
+    series = vessels["series"]
+    assert 5 <= len(series) <= 7
+    assert vessels["extra"]["data_start"] == series[0]["t"] and vessels["extra"]["window_start"] < series[0]["t"]
+    assert series[0]["v"] is not None
+    assert all(p["v"] is not None or p["gap"] for p in series), "an empty bucket is a gap (null), never 0"
 
 
 @pytest.mark.anyio
@@ -363,7 +379,7 @@ async def test_endpoint_ok_state_has_baseline_ratio_and_z(maritime_app: Any) -> 
         async with AsyncClient(transport=ASGITransport(app=maritime_app), base_url="http://testserver") as client:
             body = (await client.get("/api/v1/analysis/maritime?window=30d")).json()
     vessels = body["metrics"]["vessels"]
-    assert body["window"] == "30d" and len(vessels["series"]) == 30 * 4
+    assert body["window"] == "30d" and 14 <= len(vessels["series"]) <= 17  # 96h of data in 6h buckets, not 30 days of mostly empty axis
     assert vessels["status"] == "ok"
     assert vessels["baseline"] is not None and vessels["ratio"] == pytest.approx(1.0, abs=0.2)
     assert vessels["chip"]["kind"] in ("normal", "notable")

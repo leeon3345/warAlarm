@@ -2114,6 +2114,7 @@
   </div>
   <div id="mt-grid" class="mt-grid" aria-live="polite"><div class="mt-empty" style="grid-column:1/-1;">불러오는 중…</div></div>
   <p class="kpi-sub" style="margin-top:0.6rem;white-space:normal;"><span id="mt-events-note">같은 기간 해역 관련 사건을 확인하는 중</span></p>
+  <p class="kpi-sub" style="margin-top:0.35rem;white-space:normal;" id="mt-start-note"></p>
   <p class="kpi-sub" style="margin-top:0.35rem;white-space:normal;">수집이 끊긴 구간은 0이 아니라 빈 칸으로 보이고 집계에서 빠집니다. 표본이 적으면 배수와 z 값을 숨깁니다. 이 화면은 같은 기간 함께 변한 지표를 보여줄 뿐 서로의 관계를 단정하지 않습니다.</p>
 </section>
 <script src="{{ static_url('js/maritime_panel.js') }}" defer></script>
@@ -2952,6 +2953,7 @@
         referrerPolicy: "strict-origin-when-cross-origin",
       }).addTo(map);
 
+      const INCIDENT_MARKER_Z_OFFSET = 10000;
       const markerLayer = L.layerGroup().addTo(map);
       activeMarkerLayer = markerLayer;
       const basesLayer = L.layerGroup().addTo(map);
@@ -4282,7 +4284,8 @@
               popupAnchor: precisionMeta.popupAnchor,
             });
 
-            const marker = L.marker([inc.latitude, inc.longitude], { icon });
+            // Leaflet stacks markers by latitude; crisis incidents must sit above bases, aircraft, vessels and quakes.
+            const marker = L.marker([inc.latitude, inc.longitude], { icon, zIndexOffset: INCIDENT_MARKER_Z_OFFSET });
             if (CORRECTED_INCIDENT_IDS.has(Number(inc.incident_id))) {
               marker.setOpacity(0.35);  // T19: a correction / false-alarm report exists for this incident
             }
