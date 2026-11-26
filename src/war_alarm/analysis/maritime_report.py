@@ -17,7 +17,7 @@ from war_alarm.domain.enums import IncidentStatus
 from war_alarm.domain.keys import ensure_utc, utc_now
 
 WINDOW_DAYS = {"7d": 7, "30d": 30}
-BUCKET_HOURS = {"7d": 1, "30d": 6}
+BUCKET_HOURS = {"7d": 3, "30d": 12}  # coarse enough that sparse snapshots do not leave a bucket empty every other step
 EVENT_INCIDENT_TYPES = ("border_clash", "force_protection")
 EVENT_LIMIT = 20
 
@@ -25,6 +25,10 @@ DEFINITIONS = {
     "fishing": "서해(한국 EEZ 인접) 중국 국적 선박의 AIS 조업시간(GFW 일별 합계). 기준선은 지연 구간(최근 4일)을 뺀 최근 30일 일별 중앙값, 현재는 지연 구간을 뺀 최근 3일 평균.",
     "dark_ratio": "다크 비율 = SAR 위성이 탐지한 선박 중 AIS 신호와 매칭되지 않은 건수 ÷ SAR 전체 탐지 건수(AIS 매칭 + 미매칭, GFW 4Wings SAR 응답의 flag 없는 탐지 / 전체 탐지). 하루 탐지 5건 미만이면 값이 없는 날로 둔다. AIS를 끄고 움직이는 선박의 비중이며, 화면에는 변화 사실만 표시한다.",
     "tankers": "유조선 수는 AIS 스냅샷 기준. 같은 시간대(한국시간 시) 최근 7일 중앙값 대비 배수. 브렌트유 변화율은 같은 기간 함께 보여줄 뿐 상관을 계산하지 않는다.",
+    "activity": "전 세계 주요 해상 요충지(호르무즈·말라카·대만해협·바브엘만데브·수에즈) 해역에서 GFW가 관측한 AIS 선박 출현 시간의 일별 합계(선종 구분 없음). 기준선은 지연 구간(최근 4일)을 뺀 최근 30일 일별 중앙값, 현재는 지연 구간을 뺀 최근 3일 평균.",
+    "chokepoints": "AIS 수신 범위 안의 요충지 7곳별 유조선 수. 현재 값은 방금 수신한 선박 목록 기준이고, 평시 대비 배수는 요충지별 기록이 24개 이상 쌓이면 같은 시간대(한국시간) 최근 7일 중앙값과 비교해 표시한다(기록은 이번 업데이트부터 쌓이기 시작).",
+    "tankers_global": "요충지 AIS 수신 범위의 유조선 수 합계. 같은 시간대(한국시간 시) 최근 7일 중앙값 대비 배수. 브렌트유 변화율은 같은 기간 함께 보여줄 뿐 상관을 계산하지 않는다.",
+    "vessels_global": "요충지 AIS 수신 선박 수(표본)와 수집률. AIS 군함 수는 군함 대부분이 AIS를 끄므로 참고용이며 평시 대비 판단에 쓰지 않는다.",
     "vessels": "한국 연안 AIS 선박 수와 수집률. AIS 군함 수는 군함 대부분이 AIS를 끄므로 참고용이며 평시 대비 판단에 쓰지 않는다.",
 }
 
@@ -115,11 +119,14 @@ def _snapshot_card(
     }
 
 
-def _gfw_card(key: str, label: str, unit: str, days: list[dict[str, Any]], *, definition: str) -> dict[str, Any]:
+def _gfw_card(
+    key: str, label: str, unit: str, days: list[dict[str, Any]], *, definition: str, display_days: int
+) -> dict[str, Any]:
+    """The baseline always uses every available day (up to 30); only the drawn series follows the 7d/30d window."""
     calc = m.gfw_metric(days)
     chip = m.chip_for(calc["status"], calc["ratio"], calc["robust_z"], reason=calc["reason"])
     averages = m.moving_average([d["v"] for d in days])
-    series = [{**d, "ma": ma} for d, ma in zip(days, averages, strict=True)]
+    series = [{**d, "ma": ma} for d, ma in zip(days, averages, strict=True)][-display_days:]
     return {
         "key": key,
         "label": label,
@@ -129,7 +136,7 @@ def _gfw_card(key: str, label: str, unit: str, days: list[dict[str, Any]], *, de
         "chip": chip,
         "coverage": {"snapshots": 0, "gap_snapshots": 0, "rate": None},
         "series": series,
-        "extra": {"lag_days": m.GFW_LAG_DAYS},
+        "extra": {"lag_days": m.GFW_LAG_DAYS, "display_days": display_days, "baseline_days": len(days)},
     }
 
 
@@ -166,6 +173,156 @@ def _events(session: Session, *, scope: str, since: datetime, now: datetime) -> 
     return out
 
 
+def _brent_series(market_history: Mapping[str, Mapping[str, float]] | None, rows: Sequence[TelemetrySnapshot], *, ts: datetime, window: str) -> list[dict[str, Any]]:
+    brent_daily = {d: v["brent_crude"] for d, v in (market_history or {}).items() if v.get("brent_crude")}
+    if not brent_daily:  # no market history (offline / provider down): fall back to the snapshots' own Brent column
+        for r in rows:
+            at = ensure_utc(r.recorded_at)
+            if at is not None and r.brent_crude:
+                brent_daily[at.astimezone(m.KST).date().isoformat()] = float(r.brent_crude)
+    brent_cut = (ts - timedelta(days=WINDOW_DAYS[window])).astimezone(m.KST).date().isoformat()
+    return m.percent_change_series({d: v for d, v in brent_daily.items() if d >= brent_cut})
+
+
+def _warships_extra(points: Sequence[m.Point], *, ts: datetime, window: str) -> dict[str, Any]:
+    return {
+        "reference_only": True,
+        "latest": next((p.value for p in reversed(points) if not p.gap and p.value is not None), None),
+        "series": m.bucket_series(points, start=ts - timedelta(days=WINDOW_DAYS[window]), end=ts, bucket_hours=BUCKET_HOURS[window] * 4),
+        "note": "AIS를 켠 군함만 보입니다. 군함 대부분은 AIS를 끄므로 실제 수가 아니며 평시 대비 판단에 쓰지 않습니다.",
+    }
+
+
+def _chokepoint_card(
+    rows: Sequence[TelemetrySnapshot],
+    flags: Sequence[bool],
+    *,
+    now_counts: Mapping[str, Mapping[str, int]] | None,
+    ts: datetime,
+    window: str,
+) -> dict[str, Any]:
+    """Per-chokepoint tanker counts: live "now" value, plus history/baseline from snapshots that recorded them."""
+    from war_alarm.monitoring.telemetry_signals import CHOKEPOINT_NAMES
+
+    recorded = sum(1 for r in rows if isinstance(r.metrics_json, dict) and r.metrics_json.get("chokepoint_tankers"))
+    items = []
+    for name in CHOKEPOINT_NAMES:
+        pts: list[m.Point] = []
+        for row, gap in zip(rows, flags, strict=True):
+            mj = row.metrics_json if isinstance(row.metrics_json, dict) else {}
+            per = mj.get("chokepoint_tankers")
+            if not isinstance(per, dict) or name not in per:
+                continue
+            at = ensure_utc(row.recorded_at)
+            assert at is not None
+            pts.append(m.Point(at=at, value=float(per[name]), gap=gap))
+        calc = m.snapshot_metric(pts, now=ts) if pts else {
+            "status": m.STATUS_INSUFFICIENT, "reason": "기록 없음", "current": None, "baseline": None,
+            "ratio": None, "robust_z": None, "valid_samples": 0, "required_samples": m.MIN_VALID_SNAPSHOTS,
+        }
+        if calc["status"] != m.STATUS_OK:
+            calc["ratio"], calc["robust_z"] = None, None
+        now = (now_counts or {}).get(name)
+        items.append(
+            {
+                "name": name,
+                "tankers_now": None if now is None else int(now["tankers"]),
+                "vessels_now": None if now is None else int(now["vessels"]),
+                **calc,
+                "chip": m.chip_for(calc["status"], calc["ratio"], calc["robust_z"]),
+                "series": m.bucket_series(
+                    pts, start=chart_start(pts, window_start=ts - timedelta(days=WINDOW_DAYS[window]), bucket_hours=BUCKET_HOURS[window]),
+                    end=ts, bucket_hours=BUCKET_HOURS[window],
+                ) if len(pts) >= 2 else [],
+            }
+        )
+    ok = [i for i in items if i["status"] == m.STATUS_OK]
+    have_now = any(i["tankers_now"] is not None for i in items)
+    if ok:
+        status, reason = m.STATUS_OK, None
+    else:
+        status = m.STATUS_INSUFFICIENT
+        reason = f"요충지별 기록 {recorded}/{m.MIN_VALID_SNAPSHOTS}개 — 이번부터 쌓이는 중이라 현재 값만 표시" if have_now else "요충지별 기록과 현재 수신 값이 없습니다"
+    notable = [i for i in ok if i["chip"]["kind"] == "notable"]
+    chip = m.chip_for(status, None, None)
+    if notable:
+        chip = {"kind": "notable", "text": f"평시와 다른 요충지 {len(notable)}곳"}
+    elif ok:
+        chip = {"kind": "normal", "text": "정상 범위"}
+    return {
+        "key": "chokepoints",
+        "label": "요충지별 유조선 현황",
+        "unit": "척",
+        "definition": DEFINITIONS["chokepoints"],
+        "status": status,
+        "reason": reason,
+        "current": None, "baseline": None, "ratio": None, "robust_z": None,
+        "valid_samples": recorded,
+        "required_samples": m.MIN_VALID_SNAPSHOTS,
+        "chip": chip,
+        "coverage": {"snapshots": len(rows), "gap_snapshots": sum(1 for f in flags if f), "rate": None},
+        "series": [],
+        "extra": {"items": items},
+    }
+
+
+def _build_global(
+    session: Session,
+    *,
+    window: str,
+    ts: datetime,
+    global_rows: Sequence[TelemetrySnapshot],
+    global_flags: Sequence[bool],
+    gfw_daily_series: Sequence[Mapping[str, Any]] | None,
+    market_history: Mapping[str, Mapping[str, float]] | None,
+    chokepoint_now: Mapping[str, Mapping[str, int]] | None,
+) -> dict[str, Any]:
+    """Global scope: chokepoint traffic, GFW vessel presence there, AIS reception - not a copy of the Korea cards."""
+    week_cut = ts - timedelta(days=m.BASELINE_DAYS)
+    week_flags = [(ensure_utc(r.recorded_at), f) for r, f in zip(global_rows, global_flags, strict=True)]
+    week_flags = [(at, f) for at, f in week_flags if at is not None and at >= week_cut]
+    coverage = m.coverage_summary([f for _, f in week_flags])
+    coverage["window_days"] = m.BASELINE_DAYS
+    coverage["daily"] = m.daily_collection_rate(week_flags, now=ts)
+    cov_all = {**m.coverage_summary(global_flags), "window_days": m.BASELINE_DAYS}
+
+    today = ts.astimezone(m.KST).date()
+    days = m.gfw_day_values(list(gfw_daily_series or []), "presence_hours", today=today)
+    activity = _gfw_card("activity", "요충지 해역 선박 활동량", "시간/일", days, definition=DEFINITIONS["activity"], display_days=WINDOW_DAYS[window])
+
+    chokepoints = _chokepoint_card(global_rows, global_flags, now_counts=chokepoint_now, ts=ts, window=window)
+    gt = _snapshot_card(
+        "tankers_global", "요충지 유조선 합계", "척", _points(global_rows, global_flags, "tanker_count"),
+        now=ts, window=window, coverage=cov_all, definition=DEFINITIONS["tankers_global"],
+    )
+    tankers = {
+        "key": "tankers", "label": "유조선 통항과 유가", "definition": DEFINITIONS["tankers_global"],
+        "korea": None, "global": gt, "brent": _brent_series(market_history, global_rows, ts=ts, window=window),
+    }
+    vessels = _snapshot_card(
+        "vessels", "요충지 AIS 수신 선박 + 수집률", "척", _points(global_rows, global_flags, "aisstream_sample_count"),
+        now=ts, window=window, coverage=cov_all, definition=DEFINITIONS["vessels_global"],
+    )
+    vessels["extra"] = {
+        **vessels["extra"],
+        "collection_by_day": coverage["daily"],
+        "warships": _warships_extra(_points(global_rows, global_flags, "warship_count"), ts=ts, window=window),
+    }
+    return {
+        "window": window,
+        "scope": "global",
+        "generated_at": ts.isoformat(),
+        "coverage": coverage,
+        "metrics": {"activity": activity, "chokepoints": chokepoints, "tankers": tankers, "vessels": vessels},
+        "events": _events(session, scope="global", since=ts - timedelta(days=WINDOW_DAYS[window]), now=ts),
+        "notes": [
+            "수집이 끊긴 구간은 0이 아니라 빈 칸(수집 공백)으로 표시하고 집계에서 뺍니다.",
+            "GFW 자료는 약 4일 늦게 공개되므로 최근 4일은 흐리게 표시하고 기준선 계산에서 뺍니다.",
+            "AIS는 요충지 일부 해역만 수신하는 표본입니다. 실제 통항량 전체가 아닙니다.",
+        ],
+    }
+
+
 def build_maritime_analysis(
     session: Session,
     *,
@@ -174,6 +331,7 @@ def build_maritime_analysis(
     now: datetime | None = None,
     gfw_daily_series: Sequence[Mapping[str, Any]] | None = None,
     market_history: Mapping[str, Mapping[str, float]] | None = None,
+    chokepoint_now: Mapping[str, Mapping[str, int]] | None = None,
 ) -> dict[str, Any]:
     eff_scope = "global" if scope == "global" else "korea_impact"
     eff_window = window if window in WINDOW_DAYS else "7d"
@@ -186,7 +344,12 @@ def build_maritime_analysis(
     korea_flags = m.flag_gaps([r.aisstream_sample_count for r in korea_rows])
     global_flags = m.flag_gaps([r.aisstream_sample_count for r in global_rows])
 
-    scope_rows, scope_flags = (global_rows, global_flags) if eff_scope == "global" else (korea_rows, korea_flags)
+    if eff_scope == "global":
+        return _build_global(
+            session, window=eff_window, ts=ts, global_rows=global_rows, global_flags=global_flags,
+            gfw_daily_series=gfw_daily_series, market_history=market_history, chokepoint_now=chokepoint_now,
+        )
+    scope_rows, scope_flags = korea_rows, korea_flags
     week_cut = ts - timedelta(days=m.BASELINE_DAYS)
     week_flags = [
         (ensure_utc(r.recorded_at), f) for r, f in zip(scope_rows, scope_flags, strict=True) if ensure_utc(r.recorded_at) >= week_cut  # type: ignore[operator]
@@ -197,16 +360,15 @@ def build_maritime_analysis(
 
     today = ts.astimezone(m.KST).date()
     days = list(gfw_daily_series or [])
-    korea_only = eff_scope != "global"
-    gfw_reason = None if korea_only else "서해 중국어선·SAR 지표는 한반도 범위에서만 제공합니다"
-
-    fishing_days = m.gfw_day_values(days, "chn_fishing_hours", today=today) if korea_only else []
-    dark_days = m.dark_ratio_rows(days, today=today) if korea_only else []
-    fishing = _gfw_card("fishing", "서해 중국어선 조업시간", "시간/일", fishing_days, definition=DEFINITIONS["fishing"])
-    dark = _gfw_card("dark_ratio", "다크 선박 비율", "비율", dark_days, definition=DEFINITIONS["dark_ratio"])
-    if gfw_reason:
-        for card in (fishing, dark):
-            card["reason"] = gfw_reason
+    shown_days = WINDOW_DAYS[eff_window]
+    fishing = _gfw_card(
+        "fishing", "서해 중국어선 조업시간", "시간/일", m.gfw_day_values(days, "chn_fishing_hours", today=today),
+        definition=DEFINITIONS["fishing"], display_days=shown_days,
+    )
+    dark = _gfw_card(
+        "dark_ratio", "다크 선박 비율", "비율", m.dark_ratio_rows(days, today=today),
+        definition=DEFINITIONS["dark_ratio"], display_days=shown_days,
+    )
 
     korea_cov = {**m.coverage_summary(korea_flags), "window_days": m.BASELINE_DAYS}
     global_cov = {**m.coverage_summary(global_flags), "window_days": m.BASELINE_DAYS}
@@ -218,31 +380,19 @@ def build_maritime_analysis(
         "tankers_global", "글로벌 요충지 유조선", "척", _points(global_rows, global_flags, "tanker_count"),
         now=ts, window=eff_window, coverage=global_cov, definition=DEFINITIONS["tankers"],
     )
-    brent_daily = {d: v["brent_crude"] for d, v in (market_history or {}).items() if v.get("brent_crude")}
-    if not brent_daily:  # no market history (offline / provider down): fall back to the snapshots' own Brent column
-        for r in korea_rows:
-            at = ensure_utc(r.recorded_at)
-            if at is not None and r.brent_crude:
-                brent_daily[at.astimezone(m.KST).date().isoformat()] = float(r.brent_crude)
-    brent_cut = (ts - timedelta(days=WINDOW_DAYS[eff_window])).astimezone(m.KST).date().isoformat()
-    brent = m.percent_change_series({d: v for d, v in brent_daily.items() if d >= brent_cut})
-    tankers = {"korea": kt, "global": gt, "brent": brent, "key": "tankers", "label": "유조선 통항과 유가", "definition": DEFINITIONS["tankers"]}
+    tankers = {
+        "korea": kt, "global": gt, "brent": _brent_series(market_history, korea_rows, ts=ts, window=eff_window),
+        "key": "tankers", "label": "유조선 통항과 유가", "definition": DEFINITIONS["tankers"],
+    }
 
     vessels = _snapshot_card(
         "vessels", "연안 선박 수 변화 + 수집률", "척", _points(korea_rows, korea_flags, "coastal_ais_count"),
         now=ts, window=eff_window, coverage=korea_cov, definition=DEFINITIONS["vessels"],
-        unavailable_reason=None if korea_only else "연안 AIS는 한반도 범위에서만 집계합니다",
     )
-    warship_points = _points(scope_rows, scope_flags, "warship_count")
     vessels["extra"] = {
         **vessels["extra"],
         "collection_by_day": coverage["daily"],
-        "warships": {
-            "reference_only": True,
-            "latest": next((p.value for p in reversed(warship_points) if not p.gap and p.value is not None), None),
-            "series": m.bucket_series(warship_points, start=ts - timedelta(days=WINDOW_DAYS[eff_window]), end=ts, bucket_hours=BUCKET_HOURS[eff_window] * 6),
-            "note": "AIS를 켠 군함만 보입니다. 군함 대부분은 AIS를 끄므로 실제 수가 아니며 평시 대비 판단에 쓰지 않습니다.",
-        },
+        "warships": _warships_extra(_points(scope_rows, scope_flags, "warship_count"), ts=ts, window=eff_window),
     }
 
     return {

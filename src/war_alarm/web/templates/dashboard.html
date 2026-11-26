@@ -2103,7 +2103,7 @@
 {% endif %}
 <section id="maritime-trend-panel" class="card" aria-label="해상 동향" data-scope="{{ (dashboard_filters|default({})).get('scope', 'korea_impact') }}">
   <div class="card-header">
-    <h2 class="card-title">해상 동향 <span class="kpi-sub" style="font-weight:400;">· 평시 대비 변화</span></h2>
+    <h2 class="card-title">해상 동향 <span id="mt-subtitle" class="kpi-sub" style="font-weight:400;">· 평시 대비 변화</span></h2>
     <div class="mt-head-tools">
       <span id="mt-coverage" class="mt-chip mt-chip-insufficient">수집률 –</span>
       <span class="mt-window" role="group" aria-label="조회 기간">
@@ -2127,7 +2127,7 @@
       <div class="trend-row">
         <span class="trend-label">{{ row.label }}</span>
         <span class="trend-bars" role="img" aria-label="{{ row.label }} 최근 7일 {{ row.counts|join(', ') }}건">
-          {% for c in row.counts %}<span class="trend-bar" title="{{ _t.days[loop.index0] }} · {{ c }}건" style="height:{{ (4 + (c / row.max * 24)) if row.max else 4 }}px;{% if c == 0 %}opacity:.25;{% endif %}"></span>{% endfor %}
+          {% for c in row.counts %}<span class="trend-bar" tabindex="0" data-tip="{{ _t.days[loop.index0] }}&#10;{{ row.label }} {{ c }}건" aria-label="{{ _t.days[loop.index0] }} {{ row.label }} {{ c }}건" style="height:{{ (4 + (c / row.max * 24)) if row.max else 4 }}px;{% if c == 0 %}opacity:.25;{% endif %}"></span>{% endfor %}
         </span>
         <span class="trend-total">{{ row.total }}건</span>
       </div>

@@ -147,7 +147,10 @@ def snapshot_metric(points: Sequence[Point], *, now: datetime) -> dict[str, Any]
     if len(baseline_values) < SAME_HOUR_MIN_SAMPLES:
         out.update(
             status=STATUS_INSUFFICIENT,
-            reason=f"같은 시간대 기준선 표본 {len(baseline_values)}/{SAME_HOUR_MIN_SAMPLES}개",
+            reason=(
+                f"같은 시간대(한국시간 {min(hours)}시" + (f"~{max(hours)}시" if min(hours) != max(hours) else "") + ")의 과거 유효 표본 "
+                f"{len(baseline_values)}/{SAME_HOUR_MIN_SAMPLES}개"
+            ),
         )
         return out
     mid, mad = median_mad(baseline_values) or (0.0, 0.0)

@@ -49,7 +49,7 @@ class TankerCard(BaseModel):
     key: Literal["tankers"]
     label: str
     definition: str
-    korea: MetricCard
+    korea: MetricCard | None = Field(default=None, description="Absent in the global scope.")
     global_: MetricCard = Field(alias="global")
     brent: list[dict[str, Any]] = Field(description="Brent % change vs the first day of the window (no correlation is computed).")
 
@@ -57,8 +57,12 @@ class TankerCard(BaseModel):
 
 
 class MaritimeMetrics(BaseModel):
-    fishing: MetricCard
-    dark_ratio: MetricCard
+    """korea_impact: fishing, dark_ratio, tankers, vessels. global: activity, chokepoints, tankers, vessels."""
+
+    fishing: MetricCard | None = None
+    dark_ratio: MetricCard | None = None
+    activity: MetricCard | None = None
+    chokepoints: MetricCard | None = None
     tankers: TankerCard
     vessels: MetricCard
 

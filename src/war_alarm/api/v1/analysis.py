@@ -13,7 +13,11 @@ from war_alarm.api.cache import read_map_cache_json, write_map_cache_json
 from war_alarm.api.deps import get_readonly_db_session
 from war_alarm.api.schemas.analysis import MaritimeAnalysisResponse
 from war_alarm.config import get_settings
-from war_alarm.monitoring.telemetry_signals import collect_live_telemetry_signals, fetch_market_history_30d
+from war_alarm.monitoring.telemetry_signals import (
+    collect_live_telemetry_signals,
+    count_chokepoint_vessels,
+    fetch_market_history_30d,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -47,15 +51,17 @@ def get_maritime_analysis(
             logger.warning("Invalid cached maritime payload for %s; recomputing.", cache_key)
             outcome = "error"
 
-    gfw_daily: list[dict] = []
-    market: dict = {}
-    if scope == "korea_impact":
-        live = collect_live_telemetry_signals(settings=cfg, force_refresh=False, scope="korea_impact")
-        gfw_daily = list(((live.get("korea_telemetry") or {}).get("vessels") or {}).get("gfw_daily_series") or [])
+    live = collect_live_telemetry_signals(
+        settings=cfg, force_refresh=False, scope=scope, vessel_area="chokepoints"
+    )
+    vessels = (live.get("korea_telemetry") or {}).get("vessels") or {}
+    gfw_daily = list(vessels.get("gfw_daily_series") or [])
+    chokepoint_now = count_chokepoint_vessels(vessels.get("live_vessels")) if scope == "global" and vessels.get("live_vessels") else None
     market = fetch_market_history_30d(settings=cfg, window="30d")
 
     payload = build_maritime_analysis(
-        session, scope=scope, window=window, gfw_daily_series=gfw_daily, market_history=market
+        session, scope=scope, window=window, gfw_daily_series=gfw_daily, market_history=market,
+        chokepoint_now=chokepoint_now,
     )
     result = MaritimeAnalysisResponse.model_validate(payload)
     if client is not None:

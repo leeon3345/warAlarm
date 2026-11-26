@@ -546,7 +546,7 @@ body .incident-group-fold > summary { color: var(--accent-text); font-weight: 60
 .mt-card { background: var(--surface-2); border-radius: var(--radius-lg); padding: 0.8rem 1rem; display: grid; align-content: start; gap: 0.45rem; min-width: 0; }
 .mt-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
 .mt-card-title { margin: 0; font-size: var(--fs-sm); font-weight: 700; line-height: 1.35; color: var(--text); }
-.mt-info { border: 0; background: transparent; color: var(--text-muted); cursor: help; font: inherit; font-size: var(--fs-xs); padding: 0 0.15rem; }
+.mt-info { border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font: inherit; font-size: var(--fs-xs); padding: 0 0.15rem; }
 .mt-chip { flex: none; font-size: var(--fs-xs); line-height: 1.35; padding: 0.1rem 0.55rem; border-radius: 999px; white-space: nowrap; background: rgba(255, 255, 255, 0.08); color: var(--text-muted); }
 .mt-chip-normal { color: #6ee7b7; background: rgba(110, 231, 183, 0.12); }
 .mt-chip-notable { color: var(--sev-caution); background: rgba(234, 179, 8, 0.15); }
@@ -563,7 +563,15 @@ body .incident-group-fold > summary { color: var(--accent-text); font-weight: 60
 .mt-line.is-global { stroke: #7dd3fc; }
 .mt-line.is-coastal { stroke: #6ee7b7; }
 .mt-line.is-brent { stroke: var(--sev-caution); }
-.mt-gap { fill: rgba(255, 255, 255, 0.07); }
+.mt-gap { fill: rgba(255, 255, 255, 0.04); }
+.mt-line.is-bridge { stroke-opacity: 0.55; }
+.mt-dot { fill: var(--accent-text); }
+.mt-dot.is-global { fill: #7dd3fc; }
+.mt-dot.is-coastal { fill: #6ee7b7; }
+.mt-axis { display: flex; justify-content: space-between; font-size: var(--fs-xs); line-height: 1.35; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.mt-def { font-size: var(--fs-xs); line-height: 1.5; color: var(--text); background: var(--surface); border-radius: 12px; padding: 0.6rem 0.8rem; }
+.mt-def[hidden] { display: none; }
+.mt-info { min-width: 24px; min-height: 24px; }
 .mt-event line { stroke: var(--sev-high, #f97316); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .mt-event { cursor: pointer; }
 .mt-legend { display: flex; gap: 0.75rem; flex-wrap: wrap; font-size: var(--fs-xs); line-height: 1.35; color: var(--text-muted); }
@@ -575,3 +583,17 @@ body .incident-group-fold > summary { color: var(--accent-text); font-weight: 60
 .mt-cov-bar { width: 10px; background: #6ee7b7; border-radius: 2px; }
 .mt-cov-bar.is-none { background: rgba(255, 255, 255, 0.15); }
 .mt-ref { font-size: var(--fs-xs); line-height: 1.35; color: #8a8a8a; cursor: help; }
+
+/* Instant tooltip for [data-tip] (hover_tips.js) */
+.hover-tip { position: fixed; z-index: 10000; pointer-events: none; max-width: 260px; padding: 0.4rem 0.65rem; border-radius: 10px; background: #000; color: #fff; border: 1px solid var(--border-color); font-size: var(--fs-xs); line-height: 1.45; white-space: pre-line; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); font-variant-numeric: tabular-nums; }
+.hover-tip[hidden] { display: none; }
+[data-tip] { cursor: default; }
+.trend-bar:hover, .trend-bar:focus-visible { filter: brightness(1.25); outline: none; }
+.mt-hit { fill: transparent; pointer-events: all; }
+.mt-bar:hover { filter: brightness(1.25); }
+.mt-rank-row { display: grid; grid-template-columns: minmax(110px, 1.1fr) minmax(90px, 2fr) auto; gap: 0.6rem; align-items: center; font-size: var(--fs-sm); line-height: 1.35; }
+.mt-rank-name { color: var(--text); }
+.mt-rank-track { height: 10px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; }
+.mt-rank-fill { display: block; height: 100%; background: linear-gradient(90deg, #7dd3fc, var(--accent-text)); border-radius: 999px; }
+.mt-rank-val { font-variant-numeric: tabular-nums; color: var(--text); min-width: 4.5rem; text-align: right; }
+.mt-rank-list { display: grid; gap: 0.5rem; }

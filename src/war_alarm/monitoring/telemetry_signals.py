@@ -13,6 +13,7 @@ import ssl
 import struct
 import threading
 import time
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import httpx
@@ -1297,6 +1298,35 @@ _AISSTREAM_BBOX_PRESETS: dict[str, list[list[list[float]]]] = {
     ],
     "world": [[[-90.0, -180.0], [90.0, 180.0]]],
 }
+
+# Names in the same order as `_AISSTREAM_BBOX_PRESETS["chokepoints"]`.
+CHOKEPOINT_NAMES: tuple[str, ...] = (
+    "호르무즈 해협",
+    "말라카·싱가포르 해협",
+    "대만해협",
+    "바브엘만데브·홍해",
+    "수에즈 운하",
+    "지브롤터 해협",
+    "보스포루스 해협",
+)
+
+
+def count_chokepoint_vessels(live_vessels: Sequence[Mapping[str, Any]] | None) -> dict[str, dict[str, int]]:
+    """Per chokepoint: vessels seen and tankers among them (from the AIS live list; a ship counts once, in its first box)."""
+    out = {name: {"vessels": 0, "tankers": 0} for name in CHOKEPOINT_NAMES}
+    boxes = _AISSTREAM_BBOX_PRESETS["chokepoints"]
+    for vessel in live_vessels or ():
+        lat, lon = vessel.get("lat"), vessel.get("lon")
+        if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+            continue
+        for name, ((lat1, lon1), (lat2, lon2)) in zip(CHOKEPOINT_NAMES, boxes, strict=True):
+            if lat1 <= lat <= lat2 and lon1 <= lon <= lon2:
+                out[name]["vessels"] += 1
+                if vessel.get("ship_type") == "유조선·케미컬":
+                    out[name]["tankers"] += 1
+                break
+    return out
+
 
 _AISSTREAM_STREAMS: dict[str, dict[str, Any]] = {
     "korea": {"vessels": _AISSTREAM_VESSELS, "error": None, "connected": False, "thread": None, "key": None},

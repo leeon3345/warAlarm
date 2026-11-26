@@ -124,7 +124,7 @@ def test_snapshot_metric_needs_same_hour_baseline_samples() -> None:
     points = [m.Point(NOW - timedelta(minutes=10 * i), 10.0, False) for i in range(30)]
     out = m.snapshot_metric(points, now=NOW)
     assert out["status"] == m.STATUS_INSUFFICIENT
-    assert "기준선" in out["reason"]
+    assert "과거 유효 표본" in out["reason"]
 
 
 def test_chip_wording_has_no_causal_language() -> None:
@@ -341,7 +341,7 @@ async def test_endpoint_schema_with_thin_data_shows_insufficient_not_zero(mariti
     assert resp.status_code == 200
     body = resp.json()
     assert body["window"] == "7d" and body["scope"] == "korea_impact"
-    assert set(body["metrics"]) == {"fishing", "dark_ratio", "tankers", "vessels"}
+    assert {k for k, v in body["metrics"].items() if v is not None} == {"fishing", "dark_ratio", "tankers", "vessels"}
     for card in (body["metrics"]["fishing"], body["metrics"]["dark_ratio"], body["metrics"]["vessels"]):
         assert {"series", "baseline", "ratio", "robust_z", "coverage", "status", "chip", "valid_samples"} <= set(card)
         assert card["status"] == "insufficient"
@@ -353,7 +353,7 @@ async def test_endpoint_schema_with_thin_data_shows_insufficient_not_zero(mariti
     # the chart starts where collection started: time before the first snapshot is not drawn as a "gap"
     vessels = body["metrics"]["vessels"]
     series = vessels["series"]
-    assert 5 <= len(series) <= 7
+    assert 2 <= len(series) <= 3
     assert vessels["extra"]["data_start"] == series[0]["t"] and vessels["extra"]["window_start"] < series[0]["t"]
     assert series[0]["v"] is not None
     assert all(p["v"] is not None or p["gap"] for p in series), "an empty bucket is a gap (null), never 0"
@@ -379,12 +379,27 @@ async def test_endpoint_ok_state_has_baseline_ratio_and_z(maritime_app: Any) -> 
         async with AsyncClient(transport=ASGITransport(app=maritime_app), base_url="http://testserver") as client:
             body = (await client.get("/api/v1/analysis/maritime?window=30d")).json()
     vessels = body["metrics"]["vessels"]
-    assert body["window"] == "30d" and 14 <= len(vessels["series"]) <= 17  # 96h of data in 6h buckets, not 30 days of mostly empty axis
+    assert body["window"] == "30d" and 7 <= len(vessels["series"]) <= 9  # 96h of data in 12h buckets, not 30 days of mostly empty axis
     assert vessels["status"] == "ok"
     assert vessels["baseline"] is not None and vessels["ratio"] == pytest.approx(1.0, abs=0.2)
     assert vessels["chip"]["kind"] in ("normal", "notable")
     assert vessels["extra"]["warships"]["reference_only"] is True
     assert len(vessels["extra"]["collection_by_day"]) == 7
+
+
+def test_gfw_cards_follow_the_window_but_keep_the_full_baseline(maritime_app: Any) -> None:
+    today = utc_now().astimezone(m.KST).date()
+    rows = []
+    for i in range(30):  # oldest first, newest = 5 days ago (GFW delay)
+        d = today - timedelta(days=34 - i)
+        rows.append({"date": d.isoformat(), "chn_fishing_hours": 100.0 + (i % 5), "sar_total_detections": 20, "sar_dark_detections": 8})
+    with maritime_app.state.session_factory() as session:
+        week = build_maritime_analysis(session, window="7d", gfw_daily_series=rows)["metrics"]["fishing"]
+        month = build_maritime_analysis(session, window="30d", gfw_daily_series=rows)["metrics"]["fishing"]
+    assert len(week["series"]) == 7 and len(month["series"]) == 30
+    assert week["extra"]["display_days"] == 7 and week["extra"]["baseline_days"] == 30
+    assert week["valid_samples"] == month["valid_samples"] and week["baseline"] == month["baseline"], "the window only changes what is drawn"
+    assert week["series"][-1]["date"] == month["series"][-1]["date"]
 
 
 @pytest.mark.anyio
@@ -397,14 +412,116 @@ async def test_endpoint_events_are_maritime_and_not_denied(maritime_app: Any) ->
     assert got == {ids["sea_clash"], ids["misfire"]}, "sea/island regions, border_clash/force_protection only; a denied incident drops out"
 
 
+def _seed_global_with_chokepoints(factory: sessionmaker, *, hours: int = 96) -> None:
+    now = utc_now()
+    with factory() as session:
+        for i in range(hours * 2):
+            at = now - timedelta(minutes=30 * (hours * 2 - i))
+            session.add(
+                TelemetrySnapshot(
+                    scope="global",
+                    recorded_at=at,
+                    aisstream_sample_count=250 + (i % 5),
+                    tanker_count=20 + (i % 3),
+                    warship_count=1,
+                    brent_crude=80.0,
+                    metrics_json={
+                        "chokepoint_tankers": {"호르무즈 해협": 8 + (i % 3), "대만해협": 3, "수에즈 운하": 2},
+                        "chokepoint_vessels": {"호르무즈 해협": 40, "대만해협": 30, "수에즈 운하": 12},
+                    },
+                )
+            )
+        session.commit()
+
+
 @pytest.mark.anyio
-async def test_endpoint_global_scope_marks_korea_only_cards(maritime_app: Any) -> None:
+async def test_global_scope_has_its_own_cards_not_the_korea_set(maritime_app: Any) -> None:
+    _seed_global_with_chokepoints(maritime_app.state.session_factory)
     async with maritime_app.router.lifespan_context(maritime_app):
         async with AsyncClient(transport=ASGITransport(app=maritime_app), base_url="http://testserver") as client:
-            body = (await client.get("/api/v1/analysis/maritime?scope=global")).json()
-    assert body["scope"] == "global"
-    assert "한반도 범위" in body["metrics"]["fishing"]["reason"]
-    assert body["metrics"]["fishing"]["status"] == "insufficient"
+            body = (await client.get("/api/v1/analysis/maritime?scope=global&window=7d")).json()
+    metrics = body["metrics"]
+    assert {k for k, v in metrics.items() if v is not None} == {"activity", "chokepoints", "tankers", "vessels"}
+    assert metrics["fishing"] is None and metrics["dark_ratio"] is None, "Yellow Sea fishing / SAR dark ratio are Korea-only"
+    assert metrics["tankers"]["korea"] is None and metrics["tankers"]["global"]["status"] in ("ok", "insufficient", "gap")
+    assert metrics["vessels"]["label"] == "요충지 AIS 수신 선박 + 수집률"
+    assert metrics["activity"]["status"] == "insufficient", "no GFW series in the test environment: withheld, not zero"
+    assert metrics["chokepoints"]["extra"]["items"][0]["name"] == "호르무즈 해협"
+    assert len(metrics["chokepoints"]["extra"]["items"]) == 7
+
+
+@pytest.mark.anyio
+async def test_korea_scope_does_not_carry_global_cards(maritime_app: Any) -> None:
+    async with maritime_app.router.lifespan_context(maritime_app):
+        async with AsyncClient(transport=ASGITransport(app=maritime_app), base_url="http://testserver") as client:
+            metrics = (await client.get("/api/v1/analysis/maritime?scope=korea_impact")).json()["metrics"]
+    assert metrics["activity"] is None and metrics["chokepoints"] is None
+    assert metrics["tankers"]["korea"] is not None
+
+
+def test_chokepoint_card_baseline_from_recorded_history_and_live_now(maritime_app: Any) -> None:
+    _seed_global_with_chokepoints(maritime_app.state.session_factory)
+    now_counts = {"호르무즈 해협": {"tankers": 21, "vessels": 60}, "대만해협": {"tankers": 3, "vessels": 30}}
+    with maritime_app.state.session_factory() as session:
+        out = build_maritime_analysis(session, scope="global", window="7d", chokepoint_now=now_counts)
+    items = {i["name"]: i for i in out["metrics"]["chokepoints"]["extra"]["items"]}
+    hormuz = items["호르무즈 해협"]
+    assert hormuz["tankers_now"] == 21 and hormuz["vessels_now"] == 60
+    assert hormuz["status"] == "ok" and hormuz["baseline"] == pytest.approx(9.0, abs=1.1)
+    assert hormuz["current"] == pytest.approx(9.0, abs=1.1), "the snapshot history, not the live value, feeds the baseline maths"
+    assert items["말라카·싱가포르 해협"]["status"] == "insufficient" and items["말라카·싱가포르 해협"]["tankers_now"] is None
+    assert out["metrics"]["chokepoints"]["status"] == "ok"
+
+
+def test_chokepoint_card_before_history_exists_shows_now_only(maritime_app: Any) -> None:
+    with maritime_app.state.session_factory() as session:
+        out = build_maritime_analysis(
+            session, scope="global", chokepoint_now={"호르무즈 해협": {"tankers": 5, "vessels": 20}}
+        )
+    card = out["metrics"]["chokepoints"]
+    assert card["status"] == "insufficient" and "쌓이는 중" in card["reason"]
+    assert all(i["ratio"] is None and i["robust_z"] is None for i in card["extra"]["items"])
+    assert card["extra"]["items"][0]["tankers_now"] == 5
+
+
+def test_count_chokepoint_vessels_counts_each_ship_once_by_box() -> None:
+    from war_alarm.monitoring.telemetry_signals import CHOKEPOINT_NAMES, count_chokepoint_vessels
+
+    ships = [
+        {"lat": 26.0, "lon": 56.0, "ship_type": "유조선·케미컬"},  # Hormuz tanker
+        {"lat": 26.1, "lon": 56.1, "ship_type": "화물선"},  # Hormuz cargo
+        {"lat": 2.0, "lon": 103.0, "ship_type": "유조선·케미컬"},  # Malacca tanker
+        {"lat": 37.0, "lon": 127.0, "ship_type": "유조선·케미컬"},  # Korea: outside every chokepoint box
+        {"lat": None, "lon": 56.0, "ship_type": "유조선·케미컬"},  # no position
+    ]
+    out = count_chokepoint_vessels(ships)
+    assert list(out) == list(CHOKEPOINT_NAMES)
+    assert out["호르무즈 해협"] == {"vessels": 2, "tankers": 1}
+    assert out["말라카·싱가포르 해협"] == {"vessels": 1, "tankers": 1}
+    assert sum(v["vessels"] for v in out.values()) == 3
+    assert count_chokepoint_vessels(None)["호르무즈 해협"] == {"vessels": 0, "tankers": 0}
+
+
+def test_global_snapshot_records_per_chokepoint_counts_and_korea_does_not() -> None:
+    from war_alarm.db.repositories import _extract_telemetry_snapshot_fields
+
+    payload = {
+        "korea_telemetry": {
+            "vessels": {
+                "aisstream_sample_count": 3,
+                "live_vessels": [
+                    {"lat": 26.0, "lon": 56.0, "ship_type": "유조선·케미컬"},
+                    {"lat": 30.0, "lon": 32.5, "ship_type": "유조선·케미컬"},
+                ],
+            }
+        },
+        "signals": [],
+    }
+    g = _extract_telemetry_snapshot_fields(payload, scope="global")["metrics_json"]
+    assert g["chokepoint_tankers"]["호르무즈 해협"] == 1 and g["chokepoint_tankers"]["수에즈 운하"] == 1
+    assert g["chokepoint_vessels"]["호르무즈 해협"] == 1
+    k = _extract_telemetry_snapshot_fields(payload, scope="korea_impact")["metrics_json"]
+    assert "chokepoint_tankers" not in k
 
 
 @pytest.mark.anyio
@@ -474,3 +591,24 @@ def test_maritime_section_sits_directly_below_the_gps_panel_and_adds_no_cdn() ->
     assert gps < maritime < trend
     assert 'src="{{ static_url(\'js/maritime_panel.js\') }}"' in html
     assert re.search(r'src="https?://', _maritime_template_section()) is None
+
+
+# ---------------------------------------------------------------------------
+# Hover info: every chart element and the weekly trend bars carry a data-tip
+# ---------------------------------------------------------------------------
+def test_hover_tip_script_is_loaded_and_trend_bars_use_it() -> None:
+    base = (ROOT / "src/war_alarm/web/templates/base.html").read_text(encoding="utf-8")
+    assert "js/hover_tips.js" in base
+    html = (ROOT / "src/war_alarm/web/templates/dashboard.html").read_text(encoding="utf-8")
+    bar = next(line for line in html.splitlines() if 'class="trend-bar"' in line)
+    assert "data-tip=" in bar and "title=" not in bar, "native title tooltips are slow and never show on touch"
+    script = (ROOT / "src/war_alarm/web/static/js/hover_tips.js").read_text(encoding="utf-8")
+    assert "[data-tip]" in script and "touchstart" in script and "focusin" in script
+
+
+def test_maritime_charts_attach_date_and_count_tips() -> None:
+    js = (ROOT / "src/war_alarm/web/static/js/maritime_panel.js").read_text(encoding="utf-8")
+    assert js.count("data-tip=") >= 7  # daily columns, line buckets, brent points, coverage bars, ranking rows, events, warships
+    assert "<title>" not in js
+    for needle in ("mt-hit", "수집 공백(측정값 없음)", "GFW 지연 구간", "7일 평균"):
+        assert needle in js

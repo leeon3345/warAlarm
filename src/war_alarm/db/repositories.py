@@ -5358,6 +5358,20 @@ def _extract_telemetry_snapshot_fields(
     earthquakes = kt.get("earthquakes")
     eq_cnt = len(earthquakes) if isinstance(earthquakes, Sequence) else 0
 
+    metrics_json: dict[str, Any] = {
+        "overall_level": str(payload.get("overall_level") or "normal"),
+        "gfw_presence_1d_hours": vessels.get("gfw_presence_1d_hours"),
+        "faa_ground_stops": kt.get("faa_ground_stops", 0),
+    }
+    if eff_scope == "global":
+        from war_alarm.monitoring.telemetry_signals import count_chokepoint_vessels
+
+        live = vessels.get("live_vessels")
+        if isinstance(live, Sequence) and live:
+            per_point = count_chokepoint_vessels([v for v in live if isinstance(v, Mapping)])
+            metrics_json["chokepoint_tankers"] = {k: v["tankers"] for k, v in per_point.items()}
+            metrics_json["chokepoint_vessels"] = {k: v["vessels"] for k, v in per_point.items()}
+
     return {
         "scope": eff_scope,
         "military_count": max(0, mil_cnt),
@@ -5378,11 +5392,7 @@ def _extract_telemetry_snapshot_fields(
         "usd_krw": sig_nums.get("usd_krw"),
         "kospi": sig_nums.get("kospi"),
         "elevated_count": max(0, int(payload.get("elevated_count") or 0)),
-        "metrics_json": {
-            "overall_level": str(payload.get("overall_level") or "normal"),
-            "gfw_presence_1d_hours": vessels.get("gfw_presence_1d_hours"),
-            "faa_ground_stops": kt.get("faa_ground_stops", 0),
-        },
+        "metrics_json": metrics_json,
     }
 
 

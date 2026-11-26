@@ -8,7 +8,7 @@ Usage:
     python scripts/ui_crossbrowser_check.py [BASE_URL]        # default http://127.0.0.1:8020
 
 For every engine x page x viewport it checks:
-  1. map container >= 300px high and >= 1 loaded tile (dashboard only)
+  1. map container >= 300px high and >= 1 loaded tile (dashboard, Korea and global scope)
   2. no text-bearing element whose content overflows its box while `overflow` is hidden/clip. Intentional multi-line
      truncation (`-webkit-line-clamp`) and the Leaflet map viewport are the only exemptions; single-line ellipsis is still checked vertically, because
      a too-small line box is exactly what clipped KPI labels in Safari.
@@ -108,7 +108,7 @@ def run_checks(base_url: str, out_dir: Path, engines: tuple[str, ...]) -> list[d
     parts = urlsplit(base_url)
     base_origin = f"{parts.scheme}://{parts.netloc}"
     incident_id = _latest_incident_id(base_url)
-    pages: list[tuple[str, str]] = [("dashboard", "/")]
+    pages: list[tuple[str, str]] = [("dashboard", "/"), ("dashboard-global", "/?scope=global")]
     if incident_id is not None:
         pages.append(("incident", f"/incidents/{incident_id}"))
     else:
@@ -142,7 +142,7 @@ def run_checks(base_url: str, out_dir: Path, engines: tuple[str, ...]) -> list[d
                             page.wait_for_load_state("networkidle", timeout=20000)
                         except PlaywrightError:
                             pass  # long-polling / slow tiles: the explicit waits below decide
-                        if page_name == "dashboard":
+                        if page_name.startswith("dashboard"):
                             try:
                                 page.wait_for_selector(".leaflet-tile-loaded", timeout=20000)
                             except PlaywrightError:
@@ -150,7 +150,7 @@ def run_checks(base_url: str, out_dir: Path, engines: tuple[str, ...]) -> list[d
                         page.wait_for_timeout(SETTLE_MS)
 
                         clipped = list(page.evaluate(CLIPPED_JS))
-                        if page_name == "dashboard":
+                        if page_name.startswith("dashboard"):
                             map_info = page.evaluate(MAP_JS)
                             row["map"] = f"{map_info['height']}px/{map_info['tiles']}t"
                             if map_info["height"] < MIN_MAP_HEIGHT:
@@ -192,13 +192,13 @@ def run_checks(base_url: str, out_dir: Path, engines: tuple[str, ...]) -> list[d
 
 
 def print_table(rows: list[dict]) -> None:
-    header = f"{'engine':<9}{'page':<11}{'viewport':<10}{'map':<11}{'clipped':>8}{'console':>8}{'external':>9}  result"
+    header = f"{'engine':<9}{'page':<17}{'viewport':<10}{'map':<11}{'clipped':>8}{'console':>8}{'external':>9}  result"
     print(header)
     print("-" * len(header))
     for row in rows:
         result = "PASS" if not row["failures"] else "FAIL: " + "; ".join(row["failures"])
         print(
-            f"{row['engine']:<9}{row['page']:<11}{row['viewport']:<10}{row.get('map', '-'):<11}"
+            f"{row['engine']:<9}{row['page']:<17}{row['viewport']:<10}{row.get('map', '-'):<11}"
             f"{len(row.get('clipped', [])):>8}{len(row.get('console_errors', [])):>8}{len(row.get('external', [])):>9}  {result}"
         )
     for row in rows:
