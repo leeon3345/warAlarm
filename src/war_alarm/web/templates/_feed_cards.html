@@ -36,7 +36,7 @@
       <div class="incident-flags">
         {{ severity_badge(_sev) }}
         {% if group.corrected %}
-          <span class="badge badge-correction" title="{{ group.correction_note|display_text }}">정정 보도 있음</span>
+          <span class="badge badge-correction" title="{{ group.correction_note|display_text }}" data-correction-kind="{{ group.correction_kind or 'incident_denial' }}">{{ group.correction_label }}</span>
         {% endif %}
       </div>
     </div>

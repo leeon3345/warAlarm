@@ -1,0 +1,10 @@
+# war-alarm incidents recheck-corrections --hours 168 (dry-run) on a scratch copy of the local docker DB, 2026-11-26
+[DRY-RUN] scanned 3360 incidents, correction incidents 5, newly corrected [], already corrected [2072, 2379, 2596, 2750, 2855], relabeled [2072, 2379, 2596, 2750, 2855], mixed 1, unmatched [2120, 2245].
+  kinds: alert_misfire (alerts NOT suppressed) [2072, 2379, 2596, 2750, 2855], incident_denial (alerts suppressed) []
+  - #2120 (correction -> correction, alert_misfire) '경북도, ‘북한 항공기’ 문자 오발송…주민 혼란 [자막뉴스] - 채널A' corrects nothing found
+  - #2245 (correction -> correction, alert_misfire) '러시아기를 북한기로, 훈련을 실제로…반복되는 재난문자 오류' corrects nothing found
+  - #2692 (correction -> correction, alert_misfire) '북 항공기도 영공 침범도 '오류'…울릉 문자 혼선, 왜' corrects [2596, 2379, 2072]
+  - #2805 (correction -> correction, alert_misfire) '잘못 보낸 '북한 항공기' 경보 문자…"전쟁 났나" 당황' corrects [2750, 2596, 2379, 2072]
+  - #2891 (correction -> correction, alert_misfire) '잘못 보낸 '북 항공기' 경보 문자…"전쟁 났나" 당황' corrects [2855, 2750, 2596, 2379, 2072]
+  - #2072 (correction merged in) '이른 아침 경계경보에 놀란 울릉 주민…재난문자오류, 혼란 가중(종합)'
+Nothing was changed. Run with '--apply' to persist these correction links.

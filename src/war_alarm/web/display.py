@@ -13,6 +13,11 @@ from typing import Any
 
 from jinja2 import Undefined
 
+from war_alarm.domain.corrections import (
+    CORRECTION_BADGE_LABELS,
+    effective_correction_kind,
+    stronger_correction_kind,
+)
 from war_alarm.pipeline.normalizer import DISPLAY_NOISE_RULES, scrub_display_noise
 
 KST = timezone(timedelta(hours=9))
@@ -145,6 +150,18 @@ def is_correction_item(item: Mapping[str, Any]) -> bool:
     return str(item.get("report_kind") or "").strip().lower() == "correction"
 
 
+def _item_correction_kind(item: Mapping[str, Any]) -> str:
+    """Kind of the correction an item represents: a corrected incident carries it, a correcting report is re-read."""
+    if item.get("corrected_at"):
+        return effective_correction_kind(item.get("correction_kind"))
+    from war_alarm.pipeline.normalizer import classify_correction_kind
+
+    text_kind = classify_correction_kind(
+        str(item.get("representative_title") or ""), str(item.get("summary") or "")
+    )
+    return effective_correction_kind(text_kind)
+
+
 def same_incident_group(
     a: Mapping[str, Any],
     b: Mapping[str, Any],
@@ -213,13 +230,14 @@ def group_incident_items(
         members = [items[i] for i in ordered[1:]]
         member_times = {id(m): (_item_time(m) or datetime.min.replace(tzinfo=timezone.utc)) for m in members}
         members.sort(key=lambda m: member_times[id(m)], reverse=True)
-        correction_source = next(
-            (m for m in [rep, *members] if m.get("corrected_at") or is_correction_item(m)),
-            None,
-        )
+        correction_sources = [m for m in [rep, *members] if m.get("corrected_at") or is_correction_item(m)]
+        correction_source = correction_sources[0] if correction_sources else None
         note = ""
+        correction_kind: str | None = None
         if correction_source is not None:
             note = str(correction_source.get("correction_note") or correction_source.get("representative_title") or "")
+            for source in correction_sources:  # a denial anywhere in the story wins over an alert-text correction
+                correction_kind = stronger_correction_kind(correction_kind, _item_correction_kind(source))
         groups.append(
             {
                 "rep": rep,
@@ -227,6 +245,8 @@ def group_incident_items(
                 "size": len(indexes),
                 "corrected": correction_source is not None,
                 "correction_note": note,
+                "correction_kind": correction_kind,
+                "correction_label": CORRECTION_BADGE_LABELS[effective_correction_kind(correction_kind)],
             }
         )
     return groups

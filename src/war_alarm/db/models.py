@@ -355,6 +355,9 @@ class Incident(Base):
     # alert_outbox rows are created for the incident (already-sent alerts are never touched).
     correction_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     corrected_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # T21 Step 0: 'alert_misfire' (alert text was wrong, event real: alerts keep flowing) or 'incident_denial'
+    # (event denied: alerts suppressed). NULL on a corrected row = legacy, treated as 'incident_denial'.
+    correction_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime,
         nullable=False,

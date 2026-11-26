@@ -39,6 +39,14 @@ from war_alarm.db.models import (
     SourceState,
     TelemetrySnapshot,
 )
+from war_alarm.domain.corrections import (
+    CORRECTION_KIND_ALERT_MISFIRE,
+    CORRECTION_KIND_INCIDENT_DENIAL,
+    CORRECTION_KINDS,
+    correction_suppresses_alerts,
+    effective_correction_kind,
+    stronger_correction_kind,
+)
 from war_alarm.domain.enums import (
     AlertDeliveryResult,
     AlertOutboxStatus,
@@ -525,15 +533,30 @@ def mark_incidents_corrected(
     incidents: Sequence[Incident],
     *,
     note: str,
+    kind: str | None = None,
+    relabel_legacy: bool = False,
     now: datetime | None = None,
 ) -> int:
-    """Record a correction on each incident (`correction_note`, `corrected_at`). Never touches alert rows."""
+    """Record a correction on each incident (`correction_note`, `corrected_at`, `correction_kind`).
+
+    Never touches alert rows. `kind` is `alert_misfire` / `incident_denial` (None = denial, the T19 behaviour). A denial
+    always wins over an alert-text correction. A legacy corrected row (no kind stored) counts as a denial unless
+    `relabel_legacy` is set (only the operator-driven recheck does that).
+    """
     current_time = ensure_utc(now, field_name="now") if now else utc_now()
     assert current_time is not None
     clean_note = " ".join((note or "").split())[:CORRECTION_NOTE_MAX_CHARS] or "정정 보도"
+    new_kind = kind if kind in CORRECTION_KINDS else CORRECTION_KIND_INCIDENT_DENIAL
     for inc in incidents:
         if inc.corrected_at is None:
             inc.corrected_at = current_time
+            inc.correction_kind = new_kind
+        elif inc.correction_kind is None and relabel_legacy:
+            inc.correction_kind = new_kind
+        else:
+            inc.correction_kind = stronger_correction_kind(
+                inc.correction_kind or CORRECTION_KIND_INCIDENT_DENIAL, new_kind
+            )
         inc.correction_note = clean_note
     session.flush()
     return len(incidents)
@@ -552,6 +575,10 @@ def recheck_correction_links(
     "잘못 보낸 '북한 항공기' 경보 문자" still shows as an ordinary event and its original incident has no
     "정정 보도 있음" badge. For every ACTIVE incident observed within `hours`:
 
+    Each correction is also classified (T21 Step 0): `alert_misfire` (the alert text was wrong, event real: badge
+    "경보 문자 정정 있음", alerts keep flowing) or `incident_denial` (event denied: alerts suppressed). The result lists the
+    corrected incident ids per kind in `by_kind`; a legacy corrected row without a kind gets its real kind (`relabeled_ids`).
+
     - a holder whose records are ALL corrections is a correcting incident: it is re-labelled `report_kind='correction'`
       (off the map, never alerting) and the earlier event incident(s) it refers to are marked corrected;
     - a holder that mixes a correction record with ordinary records (the T19-4 merge shape) is marked corrected itself.
@@ -561,8 +588,8 @@ def recheck_correction_links(
     """
     from war_alarm.pipeline.base import NormalizedIncidentCandidate
     from war_alarm.pipeline.normalizer import (
+        classify_correction_kind,
         clean_and_normalize_text,
-        is_correction_report,
         strip_boilerplate_sections,
     )
 
@@ -577,10 +604,16 @@ def recheck_correction_links(
         .order_by(Incident.id.asc())
     ).all()
 
-    def _record_is_correction(rec: SourceRecord) -> bool:
+    def _record_kind(rec: SourceRecord) -> str | None:
         title = clean_and_normalize_text(rec.title or "")
         body = strip_boilerplate_sections(clean_and_normalize_text(rec.body_or_summary or ""))
-        return is_correction_report(title, body)
+        return classify_correction_kind(title, body)
+
+    def _strongest(kinds: Sequence[str | None]) -> str:
+        merged: str | None = None
+        for kind in kinds:
+            merged = stronger_correction_kind(merged, kind)
+        return merged or CORRECTION_KIND_INCIDENT_DENIAL
 
     pure: dict[int, tuple[Incident, list[SourceRecord]]] = {}
     mixed: list[tuple[Incident, list[SourceRecord]]] = []
@@ -588,7 +621,7 @@ def recheck_correction_links(
         records = [link.source_record for link in inc.source_links if link.source_record is not None]
         if not records:
             continue  # orphan incidents have no provenance to re-judge
-        flagged = [rec for rec in records if _record_is_correction(rec)]
+        flagged = [rec for rec in records if _record_kind(rec) is not None]
         if not flagged:
             continue
         if len(flagged) == len(records):
@@ -604,24 +637,35 @@ def recheck_correction_links(
         "mixed_incidents": [],
         "newly_corrected_ids": [],
         "already_corrected_ids": [],
+        "relabeled_ids": [],
+        "by_kind": {CORRECTION_KIND_ALERT_MISFIRE: [], CORRECTION_KIND_INCIDENT_DENIAL: []},
         "unmatched": [],
     }
     newly: set[int] = set()
     already: set[int] = set()
+    relabeled: set[int] = set()
+    kind_of: dict[int, str] = {}  # final kind of every corrected incident touched by this run
 
-    def _mark(targets: Sequence[Incident], note: str) -> None:
+    def _mark(targets: Sequence[Incident], note: str, kind: str) -> None:
         # Classify by the state BEFORE this run touched the row: a target hit by several corrections is "new" once.
         fresh = []
         for t in targets:
-            if t.id in newly or t.id in already:
-                continue
-            if t.corrected_at is None:
-                newly.add(t.id)
-                fresh.append(t)
-            else:
-                already.add(t.id)
+            if t.id not in newly and t.id not in already:
+                if t.corrected_at is None:
+                    newly.add(t.id)
+                    fresh.append(t)
+                else:
+                    already.add(t.id)
+            if t.corrected_at is not None and t.id in already:
+                before = t.correction_kind
+                # Rows corrected before T21 carry no kind: the recheck is where they get their real one. Note and
+                # timestamp of an existing correction stay as they were.
+                t.correction_kind = kind if before is None else stronger_correction_kind(before, kind)
+                if t.correction_kind != before:
+                    relabeled.add(t.id)
+            kind_of[t.id] = stronger_correction_kind(kind_of.get(t.id), kind) or kind
         if fresh:
-            mark_incidents_corrected(session, fresh, note=note, now=reference_time)
+            mark_incidents_corrected(session, fresh, note=note, kind=kind, now=reference_time)
 
     for holder_id, (holder, flagged_records) in pure.items():
         target_ids: list[int] = []
@@ -641,13 +685,15 @@ def recheck_correction_links(
                 if target.id == holder_id or target.id in pure or target.id in target_ids:
                     continue
                 target_ids.append(target.id)
+        holder_kind = _strongest([_record_kind(rec) for rec in flagged_records])
         targets = [session.get(Incident, tid) for tid in target_ids]
-        _mark([t for t in targets if t is not None], note)
+        _mark([t for t in targets if t is not None], note, holder_kind)
         entry = {
             "incident_id": holder_id,
             "title": holder.representative_title,
             "previous_report_kind": holder.report_kind,
             "target_incident_ids": target_ids,
+            "correction_kind": holder_kind,
         }
         result["correction_incidents"].append(entry)
         if not target_ids:
@@ -662,12 +708,18 @@ def recheck_correction_links(
 
     for holder, flagged_records in mixed:
         note = flagged_records[0].title or holder.representative_title
-        _mark([holder], note)
-        result["mixed_incidents"].append({"incident_id": holder.id, "title": holder.representative_title})
+        mixed_kind = _strongest([_record_kind(rec) for rec in flagged_records])
+        _mark([holder], note, mixed_kind)
+        result["mixed_incidents"].append(
+            {"incident_id": holder.id, "title": holder.representative_title, "correction_kind": mixed_kind}
+        )
 
     session.flush()
     result["newly_corrected_ids"] = sorted(newly)
     result["already_corrected_ids"] = sorted(already)
+    result["relabeled_ids"] = sorted(relabeled)
+    for incident_id, kind in sorted(kind_of.items()):
+        result["by_kind"][kind].append(incident_id)
     return result
 
 
@@ -708,9 +760,10 @@ def record_assessment_and_enqueue_alerts(
     resolved_now = now() if callable(now) else now
     enqueued_at = ensure_utc(resolved_now) or decision.assessed_at or utc_now()
     created_alerts: list[AlertOutbox] = []
-    if incident.corrected_at is not None and alert_inputs:
-        # T19 Step 4: a correction / false-alarm report is linked to this incident, so no NEW outbound alert may be
-        # created. The assessment is still recorded for audit; alerts that were already sent stay untouched.
+    if incident.corrected_at is not None and correction_suppresses_alerts(incident.correction_kind) and alert_inputs:
+        # T19 Step 4: a correction that DENIES the incident is linked to it, so no NEW outbound alert may be
+        # created. (T21 Step 0: a correction of only the alert TEXT, `alert_misfire`, does not suppress.)
+        # The assessment is still recorded for audit; alerts that were already sent stay untouched.
         logger.info(
             "Suppressed %d new alert(s) for incident %d: correction recorded at %s",
             len(alert_inputs),
@@ -2735,6 +2788,7 @@ def list_incidents_paginated(
                 "latest_action": latest_action,
                 "correction_note": inc.correction_note,
                 "corrected_at": inc.corrected_at.isoformat() if inc.corrected_at else None,
+                "correction_kind": inc.correction_kind if inc.corrected_at else None,
                 "created_at": inc.created_at.isoformat(),
                 "updated_at": inc.updated_at.isoformat(),
             }
@@ -2796,19 +2850,26 @@ def list_group_candidate_items(
                 "sources_count": len(inc.source_links),
                 "correction_note": inc.correction_note,
                 "corrected_at": inc.corrected_at.isoformat() if inc.corrected_at else None,
+                "correction_kind": inc.correction_kind if inc.corrected_at else None,
             }
         )
     return items
 
 
 def list_corrected_incident_ids(session: Session, *, window_hours: int = 168, limit: int = 500) -> list[int]:
-    """IDs of recently observed incidents that carry a correction (used to dim their map markers; T19 Step 4)."""
+    """IDs of recently observed incidents whose event was denied (dims their map markers; T19 Step 4, T21 Step 0).
+
+    An alert-text correction (`alert_misfire`) does not dim the marker: the event itself was real."""
     since = utc_now() - timedelta(hours=window_hours)
     return [
         int(row)
         for row in session.scalars(
             select(Incident.id)
-            .where(Incident.corrected_at.is_not(None), Incident.last_observed_at >= since)
+            .where(
+                Incident.corrected_at.is_not(None),
+                or_(Incident.correction_kind.is_(None), Incident.correction_kind != CORRECTION_KIND_ALERT_MISFIRE),
+                Incident.last_observed_at >= since,
+            )
             .order_by(Incident.id.desc())
             .limit(limit)
         ).all()
@@ -2928,6 +2989,7 @@ def get_incident_detail_with_provenance(
         "event_time": incident.event_time.isoformat() if incident.event_time else None,
         "correction_note": incident.correction_note,
         "corrected_at": incident.corrected_at.isoformat() if incident.corrected_at else None,
+        "correction_kind": incident.correction_kind if incident.corrected_at else None,
         "created_at": incident.created_at.isoformat(),
         "updated_at": incident.updated_at.isoformat(),
         "provenance": provenance,
@@ -4766,11 +4828,17 @@ def consolidate_duplicate_incidents(
             al.incident = target_primary
             al.incident_id = target_primary.id
 
-        # T19 Step 4: a correction on either fragment applies to the merged cluster (it must stay silent)
+        # T19 Step 4: a correction on either fragment applies to the merged cluster (it must stay silent).
+        # T21 Step 0: a denial wins over an alert-text correction; a legacy NULL kind counts as a denial.
         if inc.corrected_at is not None:
+            target_was_corrected = target_primary.corrected_at is not None
             if target_primary.corrected_at is None or inc.corrected_at < target_primary.corrected_at:
                 target_primary.corrected_at = inc.corrected_at
             target_primary.correction_note = target_primary.correction_note or inc.correction_note
+            target_primary.correction_kind = stronger_correction_kind(
+                effective_correction_kind(target_primary.correction_kind) if target_was_corrected else None,
+                effective_correction_kind(inc.correction_kind),
+            )
 
         p_first = ensure_utc(target_primary.first_observed_at) or inc_first
         p_last = ensure_utc(target_primary.last_observed_at) or inc_last

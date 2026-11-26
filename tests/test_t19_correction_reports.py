@@ -415,6 +415,7 @@ def test_recheck_corrections_links_two_real_titles_to_original_without_new_outbo
         plan = recheck_correction_links(session, hours=72, apply=False, now=now)
         assert {c["incident_id"] for c in plan["correction_incidents"]} == {wrong_text_id, confusion_id}
         assert plan["newly_corrected_ids"] == [original_id]
+        assert plan["by_kind"] == {"alert_misfire": [original_id], "incident_denial": []}
         assert plan["unmatched"] == []
         for item in plan["correction_incidents"]:
             assert item["target_incident_ids"] == [original_id], "corrections must not target each other or other regions"
@@ -437,7 +438,9 @@ def test_recheck_corrections_links_two_real_titles_to_original_without_new_outbo
         other = session.get(Incident, other_region_id)
         assert other.report_kind == "event" and other.corrected_at is None
         assert [(o.id, o.status) for o in session.scalars(select(AlertOutbox)).all()] == outbox_rows
-        assert original_id in list_corrected_incident_ids(session, window_hours=24 * 3650)
+        # T21 Step 0: both reports only correct the alert TEXT, so the event keeps its marker and its alerts.
+        assert original.correction_kind == "alert_misfire"
+        assert original_id not in list_corrected_incident_ids(session, window_hours=24 * 3650)
 
     # 3) Idempotent.
     with pg_session_factory() as session:

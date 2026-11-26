@@ -36,6 +36,7 @@ class IncidentListItemResponse(BaseModel):
     latest_action: AssessmentAction | None = None
     correction_note: str | None = None
     corrected_at: str | None = None
+    correction_kind: str | None = None
     created_at: str
     updated_at: str
 
@@ -98,6 +99,7 @@ class IncidentDetailResponse(BaseModel):
     event_time: str | None = None
     correction_note: str | None = None
     corrected_at: str | None = None
+    correction_kind: str | None = None
     created_at: str
     updated_at: str
     provenance: list[IncidentProvenanceItem] = Field(default_factory=list)

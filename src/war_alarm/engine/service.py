@@ -79,7 +79,7 @@ from war_alarm.engine.rules import (
     resolve_canonical_root,
 )
 from war_alarm.pipeline.base import NormalizedIncidentCandidate
-from war_alarm.pipeline.normalizer import truncate_summary
+from war_alarm.pipeline.normalizer import classify_correction_kind, truncate_summary
 
 logger = logging.getLogger(__name__)
 
@@ -435,7 +435,13 @@ class IncidentEngineService:
                 window_hours=CORRECTION_LINK_WINDOW_HOURS,
             )
             if correction_targets:
-                mark_incidents_corrected(session, correction_targets, note=candidate.title, now=eval_time)
+                mark_incidents_corrected(
+                    session,
+                    correction_targets,
+                    note=candidate.title,
+                    kind=classify_correction_kind(candidate.title, candidate.summary),
+                    now=eval_time,
+                )
                 link_result = link_result.model_copy(
                     update={
                         "decision": LinkDecision.MERGE,

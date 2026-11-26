@@ -742,7 +742,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 header = (
                     f"scanned {res['scanned_incidents']} incidents, correction incidents {len(res['correction_incidents'])}, "
                     f"newly corrected {res['newly_corrected_ids']}, already corrected {res['already_corrected_ids']}, "
-                    f"mixed {len(res['mixed_incidents'])}, unmatched {res['unmatched']}"
+                    f"relabeled {res['relabeled_ids']}, mixed {len(res['mixed_incidents'])}, unmatched {res['unmatched']}"
                 )
                 if args.apply:
                     session.commit()
@@ -750,9 +750,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 else:
                     session.rollback()
                     print(f"[DRY-RUN] {header}.")
+                print(
+                    "  kinds: "
+                    f"alert_misfire (alerts NOT suppressed) {res['by_kind']['alert_misfire']}, "
+                    f"incident_denial (alerts suppressed) {res['by_kind']['incident_denial']}"
+                )
                 for item in res["correction_incidents"]:
                     print(
-                        f"  - #{item['incident_id']} ({item['previous_report_kind']} -> correction) "
+                        f"  - #{item['incident_id']} ({item['previous_report_kind']} -> correction, {item['correction_kind']}) "
                         f"'{(item['title'] or '')[:50]}' corrects {item['target_incident_ids'] or 'nothing found'}"
                     )
                 for item in res["mixed_incidents"]:

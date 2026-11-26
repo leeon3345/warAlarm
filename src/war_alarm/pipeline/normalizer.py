@@ -17,6 +17,7 @@ import re
 import unicodedata
 from typing import Any, Literal
 
+from war_alarm.domain.corrections import CORRECTION_KIND_ALERT_MISFIRE, CORRECTION_KIND_INCIDENT_DENIAL
 from war_alarm.domain.keys import ensure_utc, normalize_url, utc_now
 from war_alarm.pipeline.base import (
     BaseNormalizer,
@@ -1911,7 +1912,7 @@ def is_digest_article(title: str | None) -> bool:
 # AND that talks about an alert channel (경보/재난문자/사이렌/대피/공습 ...) is a CORRECTION of an earlier event,
 # not a new event. Negations ("오류가 아니라 실제 상황") are never corrections.
 _CORRECTION_CUE_RE = re.compile(
-    r"(?:오발령|오류로\s*발송|잘못\s*발송|잘못\s*발령|잘못\s*보낸|잘못\s*보내|오발송|정정|오보|사실무근|해프닝|오인\s*경보"
+    r"(?:오발령|오류로\s*발송|잘못\s*발송|잘못\s*발령|잘못\s*보낸|잘못\s*보내|오발송|정정|오보|사실무근|해프닝|사실과\s*다르|오인\s*경보"
     r"|(?:재난\s*)?문자\s*(?:오류|혼선|오발송)|경보\s*(?:오류|오작동|혼선)|사이렌\s*(?:오류|오작동)|시스템\s*오류"
     r"|['‘\"]오류['’\"])"
 )
@@ -1940,6 +1941,31 @@ def is_correction_report(title: str | None, body: str | None = None) -> bool:
     if not cue_in_title and _CORRECTION_ALERT_CONTEXT_RE.search(clean_title) is None:
         return False
     return _CORRECTION_ALERT_CONTEXT_RE.search(probe) is not None
+
+
+# T21 Step 0: two kinds of correction. The alert TEXT was wrong (event real) vs. the event itself was denied.
+# "문자 오류" (재난문자오류 ...) is the alert text being wrong, not the event: kept beside the task's own wordings.
+_ALERT_MISFIRE_RE = re.compile(r"(?:잘못\s*보낸|오발송|문자\s*혼선|경보\s*혼선|오인\s*경보|잘못\s*발송|문자\s*오류)")
+# "오발령" (an alert issued in error, no event behind it) stays on the denial side, as it did before T21.
+_INCIDENT_DENIAL_RE = re.compile(r"(?:오보|사실무근|해프닝|사실과\s*다르|오발령)")
+
+
+def classify_correction_kind(title: str | None, body: str | None = None) -> str | None:
+    """Return the correction kind of a correction report, or None when the text is not a correction at all.
+
+    A denial cue (오보, 사실무근, 해프닝, 사실과 다르, 오발령) always wins: if the report both says the alert was misfired and the event
+    was a false report, the event is treated as denied. A correction that carries neither cue set (e.g. plain "정정",
+    "오발령") keeps the conservative T19 behaviour and is treated as a denial.
+    """
+    if not is_correction_report(title, body):
+        return None
+    lead = (body or "").strip()[:240]
+    probe = f"{(title or '').strip()}\n{lead}" if lead else (title or "").strip()
+    if _INCIDENT_DENIAL_RE.search(probe):
+        return CORRECTION_KIND_INCIDENT_DENIAL
+    if _ALERT_MISFIRE_RE.search(probe):
+        return CORRECTION_KIND_ALERT_MISFIRE
+    return CORRECTION_KIND_INCIDENT_DENIAL
 
 
 def classify_report_kind(title: str | None, body: str | None = None) -> ReportKind:
