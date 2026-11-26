@@ -148,6 +148,7 @@ def test_gfw_yellow_sea_builds_30d_daily_series_for_trend_charts() -> None:
     assert daily[0]["date"] == dates[0]
     assert daily[-1]["chn_fishing_hours"] > daily[0]["chn_fishing_hours"]
     assert daily[-1]["sar_dark_detections"] >= 3
+    assert daily[-1]["sar_total_detections"] >= daily[-1]["sar_dark_detections"]  # T21: denominator of the dark ratio
 
 
 def test_telemetry_snapshot_persistence_and_anomaly_detection(

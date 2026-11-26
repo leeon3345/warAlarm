@@ -2101,6 +2101,22 @@
   <p class="kpi-sub" style="margin-top:0.5rem;white-space:normal;">한계: 공개 ADS-B 신호만 집계합니다. 러시아·중국·북한 군용기는 ADS-B를 켜지 않아 포함되지 않으며, 지수가 낮다고 교란이 없다는 뜻은 아닙니다. 교란 의심 상태에서도 자동 알림은 발송하지 않습니다.</p>
 </section>
 {% endif %}
+<section id="maritime-trend-panel" class="card" aria-label="해상 동향" data-scope="{{ (dashboard_filters|default({})).get('scope', 'korea_impact') }}">
+  <div class="card-header">
+    <h2 class="card-title">해상 동향 <span class="kpi-sub" style="font-weight:400;">· 평시 대비 변화</span></h2>
+    <div class="mt-head-tools">
+      <span id="mt-coverage" class="mt-chip mt-chip-insufficient">수집률 –</span>
+      <span class="mt-window" role="group" aria-label="조회 기간">
+        <button type="button" class="is-active" data-mt-window="7d" aria-pressed="true">7일</button>
+        <button type="button" data-mt-window="30d" aria-pressed="false">30일</button>
+      </span>
+    </div>
+  </div>
+  <div id="mt-grid" class="mt-grid" aria-live="polite"><div class="mt-empty" style="grid-column:1/-1;">불러오는 중…</div></div>
+  <p class="kpi-sub" style="margin-top:0.6rem;white-space:normal;"><span id="mt-events-note">같은 기간 해역 관련 사건을 확인하는 중</span></p>
+  <p class="kpi-sub" style="margin-top:0.35rem;white-space:normal;">수집이 끊긴 구간은 0이 아니라 빈 칸으로 보이고 집계에서 빠집니다. 표본이 적으면 배수와 z 값을 숨깁니다. 이 화면은 같은 기간 함께 변한 지표를 보여줄 뿐 서로의 관계를 단정하지 않습니다.</p>
+</section>
+<script src="{{ static_url('js/maritime_panel.js') }}" defer></script>
 {% set _t = domain_trend|default(none) %}
 {% if _t and _t.series %}
 <section id="domain-weekly-trend" class="card" aria-label="분야별 최근 7일 건수 추이">

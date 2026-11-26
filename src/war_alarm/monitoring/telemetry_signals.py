@@ -2303,6 +2303,7 @@ def _fetch_gfw_yellow_sea_vessels(
                 "chn_fishing_hours": day_sum["chn_fishing_hours"],
                 "chn_cell_count": day_sum["chn_cell_count"],
                 "sar_dark_detections": day_sum["sar_dark_detections"],
+                "sar_total_detections": day_sum["sar_total_detections"],
             }
         )
 

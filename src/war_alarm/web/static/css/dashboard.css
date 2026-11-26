@@ -535,3 +535,43 @@ body .incident-group-fold > summary { color: var(--accent-text); font-weight: 60
   body .nav-pill { padding: 0.3rem 0.6rem; }
   body .nav-pill-cta { margin-left: 0.2rem; }
 }
+
+/* 해상 동향 (T21 Step 3): four cards in a 2x2 grid, dark tokens, charts are inline SVG */
+.mt-head-tools { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.mt-window { display: inline-flex; gap: 2px; padding: 2px; background: var(--surface-2); border-radius: 999px; }
+.mt-window button { border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-xs); line-height: 1.35; padding: 0.2rem 0.7rem; border-radius: 999px; cursor: pointer; }
+.mt-window button.is-active { background: var(--accent); color: #fff; }
+.mt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+@media (max-width: 900px) { .mt-grid { grid-template-columns: 1fr; } }
+.mt-card { background: var(--surface-2); border-radius: var(--radius-lg); padding: 0.8rem 1rem; display: grid; align-content: start; gap: 0.45rem; min-width: 0; }
+.mt-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
+.mt-card-title { margin: 0; font-size: var(--fs-sm); font-weight: 700; line-height: 1.35; color: var(--text); }
+.mt-info { border: 0; background: transparent; color: var(--text-muted); cursor: help; font: inherit; font-size: var(--fs-xs); padding: 0 0.15rem; }
+.mt-chip { flex: none; font-size: var(--fs-xs); line-height: 1.35; padding: 0.1rem 0.55rem; border-radius: 999px; white-space: nowrap; background: rgba(255, 255, 255, 0.08); color: var(--text-muted); }
+.mt-chip-normal { color: #6ee7b7; background: rgba(110, 231, 183, 0.12); }
+.mt-chip-notable { color: var(--sev-caution); background: rgba(234, 179, 8, 0.15); }
+.mt-chip-gap, .mt-chip-insufficient { color: var(--text-muted); background: rgba(255, 255, 255, 0.08); }
+.mt-value { font-size: var(--fs-xl, 1.25rem); font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.mt-value.mt-muted { color: var(--text-muted); font-size: var(--fs-lg, 1.05rem); }
+.mt-sub { font-size: var(--fs-xs); font-weight: 400; color: var(--text-muted); line-height: 1.35; }
+.mt-chart { width: 100%; height: auto; display: block; overflow: visible; }
+.mt-bar { fill: var(--accent); }
+.mt-bar.is-lagged { fill-opacity: 0.3; }
+.mt-ma { fill: none; stroke: var(--accent-text); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.mt-baseline { stroke: var(--text-muted); stroke-opacity: 0.7; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.mt-line { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke: var(--accent-text); }
+.mt-line.is-global { stroke: #7dd3fc; }
+.mt-line.is-coastal { stroke: #6ee7b7; }
+.mt-line.is-brent { stroke: var(--sev-caution); }
+.mt-gap { fill: rgba(255, 255, 255, 0.07); }
+.mt-event line { stroke: var(--sev-high, #f97316); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.mt-event { cursor: pointer; }
+.mt-legend { display: flex; gap: 0.75rem; flex-wrap: wrap; font-size: var(--fs-xs); line-height: 1.35; color: var(--text-muted); }
+.mt-foot { font-size: var(--fs-xs); line-height: 1.35; color: var(--text-muted); }
+.mt-empty { min-height: 60px; display: grid; place-items: center; text-align: center; color: var(--text-muted); font-size: var(--fs-sm); line-height: 1.5; background: rgba(255, 255, 255, 0.03); border-radius: var(--radius-lg); padding: 0.5rem; }
+.mt-mini-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.mt-cov-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.5rem; }
+.mt-cov-bars { display: inline-flex; align-items: flex-end; gap: 4px; min-height: 28px; }
+.mt-cov-bar { width: 10px; background: #6ee7b7; border-radius: 2px; }
+.mt-cov-bar.is-none { background: rgba(255, 255, 255, 0.15); }
+.mt-ref { font-size: var(--fs-xs); line-height: 1.35; color: #8a8a8a; cursor: help; }
