@@ -4,7 +4,7 @@
 
 ---
 
-## 1. AI 오류 및 교정 사례 (검증 완료 14건)
+## 1. AI 오류 및 교정 사례 (검증 완료 16건)
 
 ### 사례 1. KVM `g3` 인스턴스에 RHV 전용 블록 디스크 암호화 플래그 오적용
 - **발생 단계**: NCP 3-VM Terraform IaC 작성 (`terraform/main.tf`)
@@ -156,10 +156,25 @@
 - **조치 및 재발 방지**:
   - `Referrer-Policy`를 `strict-origin-when-cross-origin`으로 조정(외부에는 origin만 전송)하고 Leaflet `tileLayer`에 `referrerPolicy` 옵션을 이중 지정했으며, 타일 URL·attribution을 설정값으로 분리하고 CSP `img-src`를 설정된 타일 호스트로 자동 구성함. [tests/test_t21_osm_referrer_hotfix.py](tests/test_t21_osm_referrer_hotfix.py)가 헤더 값, 템플릿 정적 검사, CSP 구성을 고정함. 교훈: 보안 헤더를 바꿀 때는 외부 의존 자원(타일·CDN)의 이용 조건을 함께 점검해야 함.
 
+### 사례 15. `terraform console` 세션이 상태 잠금을 유지한다는 가정 — 실제로는 `.tflock`을 잡지 않음
+- **발생 단계**: `T23` Step 1 (`Task N1-b` NCP Object Storage 원격 상태 잠금 실환경 검증)
+- **AI 오류 내용**: `wiki/OPERATIONS.md` §6.3 초안이 "터미널 1에서 `terraform console`을 띄워 둔 채 터미널 2에서 `terraform plan`을 실행하면 `Error acquiring the state lock`으로 차단된다"는 절차를 제시했음. 버킷·자격 증명이 준비되기 전에 문서만으로 작성한 절차였고, `console`이 세션 동안 상태 잠금을 유지한다는 점을 실행으로 확인하지 않았음.
+- **발견 근거 및 원인**:
+  - 실제 버킷에서 검증을 진행하자 `console` 방식은 잠금을 잡지 않아 `.tflock` 생성도, 동시 `plan` 차단도 확인할 수 없었음. 읽기 위주의 세션 명령이 잠금을 오래 쥔다는 추측을 공식 동작으로 검증하지 않은 것이 원인이며, "충돌 차단 확인" 절차가 잘못된 대상(잠금을 잡지 않는 명령)에 의존한 셈이어서 이대로 두면 잠금 미동작을 "정상"으로 오인할 수 있었음.
+- **조치 및 재발 방지**:
+  - 잠금을 확실히 쥐는 `terraform apply`를 승인 프롬프트(`Enter a value:`)에서 대기시키는 방식으로 교체하고, 조건부 쓰기(412) → `.tflock` 생성 → 동시 `plan` 차단 → 해제 후 삭제·`plan` 복구까지 6개 항목을 [`scripts/infra/verify_state_lock.sh`](scripts/infra/verify_state_lock.sh)로 자동 판정·로그화함(2026-11-26, 6개 항목 PASS, [`evidence/infra/state_lock_20261126_235806.log`](evidence/infra/state_lock_20261126_235806.log)). OPERATIONS §6.3에는 `console`이 검증 수단이 아님을 경고로 명시함. 교훈: 실환경에서 돌려 보지 않은 "차단 확인" 절차는, 양성 결과(잠금 확인)와 음성 결과(차단 확인)를 모두 로그로 남기는 검증으로 대체해야 함.
+
+### 사례 16. `expect` 스크립트의 대괄호 문법 오류로 `apply`가 비정상 종료되어 `.tflock`이 남음 → `force-unlock` 복구 후 재검증
+- **발생 단계**: `T23` Step 1 (사례 15 이후 `verify_state_lock.sh` 첫 실행, `evidence/infra/state_lock_20261126_235543.log`)
+- **AI 오류 내용**: AI가 작성한 검증 스크립트의 `expect`(Tcl) 블록에서 `puts "\n== [2] LOCK_LIST_WHILE_HELD_BEGIN..."`처럼 구분용 라벨에 대괄호를 사용했음. Tcl은 큰따옴표 문자열 안의 `[2]`를 명령 치환으로 해석하므로 `invalid command name "2"` 오류로 스크립트가 중단되었고, `apply` 프롬프트에 `no`를 보내기 전에 `expect`가 종료되어 `terraform apply`가 정상 해제 없이 끝나며 `.tflock`이 버킷에 남음.
+- **발견 근거 및 원인**:
+  - 로그에 `Enter a value: invalid command name "2"`가 찍혔고, 해제 후 점검에서 `terraform.tfstate.tflock`(249 B)이 남아 있었으며 이어진 `terraform plan`이 `Error acquiring the state lock`(412, `OperationTypeApply`)과 함께 로그에 표시된 `Lock ID`를 출력함. 쉘 `echo`의 `[1]`·`[4]` 라벨은 대괄호가 그대로 출력되어 문제가 없었으나 Tcl에서는 명령 치환이 되는 차이가 있었고, 잠금을 쥔 채 실행되는 스크립트에 "어떤 오류에도 프롬프트에는 `no`로 응답"하는 경로가 없었음.
+- **조치 및 재발 방지**:
+  - 로그의 `Lock Info`(`ID`, `Who`, `Created`)가 직전 시험의 것임을 확인한 뒤 `terraform -chdir=terraform force-unlock <LOCK_ID>`로 고아 잠금을 해제하고 `.tflock` 삭제를 확인했음.
+  - 스크립트의 라벨을 `(2)`·`(3)` 형태로 바꾸고, 잠금 중 점검(`aws s3 ls`, `plan`)을 `catch`로 감싸 점검이 실패해도 항상 `no`를 응답하도록 수정한 뒤 재실행해 6개 항목 PASS를 확인함(`state_lock_20261126_235806.log`). 스크립트는 `.tflock`이 남으면 `force-unlock` 안내를 출력하며, 절차는 OPERATIONS §6.3 6단계·§6.3.1에 기록함. 교훈: 잠금이나 자원을 점유하는 자동화 스크립트는 해제 경로를 최우선으로 설계·시험하고, `force-unlock`은 잠금 출처를 확인한 뒤에만 사용해야 함.
+
 ---
 
 ## 2. Stage 4 ~ Stage 5 클라우드 실배포 중 추가 기록 (대기)
 
-> 실제 NCP 클라우드 배포(`terraform apply`), `k6` 부하 측정, 백업·복구 드릴 및 시나리오 S1/S4 수행 과정에서 추가 오류나 예상치 못한 동작이 발생하면 아래 형식으로 이어서 기록합니다.
-
-- **사례 14 (예정)**: `[Stage 4~5 NCP 실배포 중 확인된 이슈 및 AI 분석/해결 내역 기입]`
+> 실제 NCP 클라우드 배포(`terraform apply`), `k6` 부하 측정, 백업·복구 드릴 및 시나리오 S1/S4 수행 과정에서 추가 오류나 예상치 못한 동작이 발생하면 §1의 형식(발생 단계 / AI 오류 내용 / 발견 근거 및 원인 / 조치 및 재발 방지)으로 **사례 17부터** 이어서 §1에 추가하고 헤더의 건수를 갱신합니다. (현재 기록된 사례: 1~16)

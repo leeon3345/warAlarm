@@ -253,51 +253,91 @@ docker compose -f deploy/docker-compose.yml stop
 | **VM 루트 디스크**<br>(`vm-lb-mon` 30 GB,<br>`vm-web01` 20 GB,<br>`vm-web02-data` 40 GB `CB1`) | KVM `g3` + `CB1`<br>(NCP 플랫폼 암호화 미적용) | **대안 A (2026-11-15 채택 — 비암호화 위험 수용)**: 공개 스크랩 데이터 전제로 KVM `g3` + `CB1` 유지 및 비암호화 위험 공식 수용 (암호화된 구성으로 표현 금지)<br>**대안 B (재검토 시 우선 대안 — 하이퍼바이저/스펙 재선정)**: NCP 플랫폼 암호화(`is_encrypted_base_block_storage_volume = true` 등 RHV 기반) 지원 여부 우선 확인 후 아키텍처 재설계<br>**대안 C (부팅 잠금 해제·키 관리 마련 후 검토 — OS 계층 LUKS)**: 사전 LUKS 암호화 커스텀 서버 이미지 제작 + 부팅 시 initramfs/콘솔/원격 잠금 해제 및 키 관리 방안 마련 후 검토 | 퍼블릭 기본 이미지(`ubuntu-24.04-base`)에 cloud-init만으로 루트 파티션을 사후 LUKS 암호화하는 방식은 부팅 불능 위험이 높아 표준 지원하지 않음. 현 단계에서는 RHV 전환(대안 B) 및 OS 계층 LUKS(대안 C) 모두 진행하지 않음. |
 | **추가 블록 볼륨**<br>(`vm-lb-mon` 10 GB `CB1`,<br>`/var/backups/waralarm_jail/incoming`) | KVM `ncloud_block_storage`<br>(플랫폼 암호화 미적용,<br>`nodev,nosuid,noexec` 마운트) | **대안 A (2026-11-15 채택 — 비암호화 위험 수용)**: `nodev,nosuid,noexec` 마운트 + SFTP Chroot 권한 격리 + 보존/아카이브 타이머 정리로 위험 완화 (`*.enc` 아카이브 자체는 AES-256-GCM 암호화; VM 디스크 암호화 대체 불가)<br>**대안 B (재검토 시 별도 승인 후 호스트 dm-crypt/LUKS 적용)**: 비부팅 데이터 볼륨이므로 OS 부팅 차단 없이 호스트 부트스트랩 단계에서 LUKS 포맷·마운트 구성 가능 | 대안 B는 현 단계에서 미적용하며, 향후 암호화 요구 시 재부팅 잠금 해제 방식 및 키 관리 방안을 먼저 확정한 뒤 검토. |
 
-### 6.3 NCP Object Storage 원격 상태 잠금(`.tflock`) 사전 호환성 확인 절차
+### 6.3 NCP Object Storage 원격 상태 잠금(`.tflock`) 검증 절차 (`verify_state_lock.sh`)
 
 [`terraform/backend.hcl.example`](../terraform/backend.hcl.example)은 NCP 공식 `terraform-provider-ncloud` 가이드에 따라 S3 네이티브 조건부 쓰기(`If-None-Match`) 기반 `.tflock` 상태 잠금(`use_lockfile = true`)을 유지합니다. (CI [`infra-ci.yml`](../.github/workflows/infra-ci.yml)의 `concurrency` 제어는 보조 직렬화 수단이며 `use_lockfile = true`를 대체하지 않습니다.)
 
-로컬/CI 정적 검증(`terraform init -backend=false` + `validate`)만으로는 실제 버킷의 `.tflock` 생성·삭제를 확인할 수 없습니다. **NCP Object Storage 버킷과 자격 증명이 준비되기 전에는 원격 상태 잠금(`.tflock`) 실환경 검증을 진행하지 않으며, 해당 환경이 준비된 뒤 첫 `terraform apply` 전에 아래 비파괴 잠금 검증을 완료하십시오.**
+로컬/CI 정적 검증(`terraform init -backend=false` + `validate`)만으로는 실제 버킷의 `.tflock` 생성·삭제를 확인할 수 없으므로 실제 버킷과 자격 증명으로 비파괴 검증을 수행합니다.
+
+> [!NOTE]
+> **검증 완료 (2026-11-26, `Task N1-b`)**: [`scripts/infra/verify_state_lock.sh`](../scripts/infra/verify_state_lock.sh)로 6개 항목 모두 PASS를 확인했습니다 (로그: [`evidence/infra/state_lock_20261126_235806.log`](../evidence/infra/state_lock_20261126_235806.log)). NCP Object Storage가 조건부 쓰기(`If-None-Match`)를 지원하므로 `use_lockfile = true`를 유지합니다. 다른 버킷·계정·엔드포인트로 상태 백엔드를 옮기는 등 새 환경을 구성한 경우에는 해당 환경의 첫 `terraform apply` 전에 아래 절차를 다시 실행하십시오.
+
+> [!WARNING]
+> **`terraform console`은 잠금 검증 수단으로 쓰지 않습니다.** 이전 초안(`terraform console` + 별도 터미널 `plan`)은 실제로는 `.tflock`을 잡지 않아 "충돌 차단" 확인이 성립하지 않았습니다. 잠금은 `terraform apply`를 승인 프롬프트에서 대기시키는 방식으로만 안정적으로 유지·확인됩니다. 스크립트는 이 방식을 자동화합니다.
 
 1. **버킷 및 Sub Account 권한 준비**:
    - NCP 콘솔에서 상태 전용 프라이빗 Object Storage 버킷 생성(`Public Access OFF`).
    - **버킷 버전 관리(Object Versioning) 확인 및 비용 유의**: NCP Object Storage는 제품·리전별로 버저닝 제공 범위가 다를 수 있으므로 KR 리전 콘솔에서 실제 활성화 가능 여부를 확인하십시오. 버저닝이 가능하면 상태 파일의 실수 덮어쓰기·삭제 복구를 위해 `Object Versioning ON`을 권장하나, **이전 버전도 저장 용량 비용을 발생시키므로** 수명주기(Lifecycle) 정책 또는 보관 비용을 함께 점검합니다.
-   - **Sub Account 최소 권한 범위 제한**: Terraform 실행용 Sub Account에 부여하는 S3 권한(`ListBucket`, `GetObject`, `PutObject`, `DeleteObject` — `.tflock` 생성 및 해제에 필수)은 전체 Object Storage가 아니라 **실제 상태 버킷 및 상태/잠금 오브젝트(`ncp/prod/terraform.tfstate*`) 범위로 최소한으로 제한**합니다.
+   - **Sub Account 최소 권한 범위 제한**: Terraform 실행용 Sub Account에 부여하는 S3 권한(`ListBucket`, `GetObject`, `PutObject`, `DeleteObject` — `.tflock` 생성 및 해제에 필수)은 전체 Object Storage가 아니라 **실제 상태 버킷 및 상태/잠금 오브젝트(`ncp/prod/terraform.tfstate*`) 범위로 최소한으로 제한**합니다. 스크립트의 조건부 쓰기 시험은 같은 prefix(`ncp/prod/`)에 임시 오브젝트(`_lock_probe_<timestamp>.txt`)를 만들고 삭제하므로 이 prefix에 대한 `PutObject`/`DeleteObject`도 필요합니다.
 2. **로컬 `backend.hcl` 구성 (`use_lockfile = true` 유지)**:
    ```bash
    cp terraform/backend.hcl.example terraform/backend.hcl
    # bucket, key, region, endpoints.s3 값을 실제 생성한 버킷 환경에 맞게 검토하고 use_lockfile = true 유지
    ```
-3. **자격 증명 환경 변수 주입 (파일 커밋·기록 금지)**:
+   `terraform/terraform.tfvars`도 준비합니다(스크립트가 내부에서 `terraform apply`/`plan`을 실행). 두 파일 모두 git-ignore 대상이며 커밋하지 않습니다.
+3. **자격 증명·체크섬 환경 변수 파일 준비 (`~/.waralarm/ncp.env`, 저장소 밖 · 권한 `600` · 커밋/채팅 기록 금지)**:
    ```bash
-   export AWS_ACCESS_KEY_ID="<NCP_SUBACCOUNT_ACCESS_KEY>"
-   export AWS_SECRET_ACCESS_KEY="<NCP_SUBACCOUNT_SECRET_KEY>"
+   # ~/.waralarm/ncp.env
+   export NCP_ACCESS_KEY="<NCP_SUBACCOUNT_ACCESS_KEY>"
+   export NCP_SECRET_KEY="<NCP_SUBACCOUNT_SECRET_KEY>"
+   export TF_VAR_ncloud_access_key="$NCP_ACCESS_KEY"
+   export TF_VAR_ncloud_secret_key="$NCP_SECRET_KEY"
+   export AWS_ACCESS_KEY_ID="$NCP_ACCESS_KEY"
+   export AWS_SECRET_ACCESS_KEY="$NCP_SECRET_KEY"
+   export AWS_ENDPOINT_URL_S3="https://kr.object.ncloudstorage.com"
+   # 필수: 최신 AWS SDK/CLI의 기본 체크섬 동작을 끕니다 (없으면 PutObject 403, 아래 트러블슈팅 참조)
+   export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
+   export AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
    ```
+   - **실행 전에 마지막 두 줄(`AWS_REQUEST_CHECKSUM_CALCULATION`, `AWS_RESPONSE_CHECKSUM_VALIDATION`)이 반드시 있어야 합니다.** 스크립트는 위 9개 변수 중 하나라도 비어 있으면 누락 목록을 출력하고 즉시 종료합니다.
+   - 필요 명령: `aws`(CLI v2), `terraform`(`>= 1.11.0`), `expect`.
 4. **원격 백엔드 초기화**:
    ```bash
+   source ~/.waralarm/ncp.env
    terraform -chdir=terraform init -backend-config=backend.hcl
    ```
-5. **잠금 획득 확인 (터미널 1 — 비파괴 상태 잠금 유지)**:
+5. **잠금 검증 스크립트 실행** (같은 상태 키를 쓰는 다른 `terraform` 실행이 없을 때만):
    ```bash
-   terraform -chdir=terraform console -var-file=terraform.tfvars
+   source ~/.waralarm/ncp.env
+   scripts/infra/verify_state_lock.sh
    ```
-   - 프롬프트가 열린 상태에서 NCP Object Storage 콘솔 또는 S3 호환 CLI(`--endpoint-url=https://kr.object.ncloudstorage.com`)로 `ncp/prod/terraform.tfstate.tflock` 객체(현재 버전)가 생성되었는지 확인합니다.
-6. **동시 실행 차단 확인 (터미널 2)**:
+   스크립트는 다음을 순서대로 수행합니다(자원은 생성하지 않으며 `apply` 프롬프트에는 `no`만 응답).
+
+   | # | 점검 항목 | 방법 | 통과 조건 |
+   | :-: | :--- | :--- | :--- |
+   | 1 | 조건부 쓰기 강제 | 같은 키에 `put-object --if-none-match '*'` 2회 | 2회차가 `PreconditionFailed`(412) |
+   | 2 | 잠금 중 `.tflock` 생성 | `expect`로 `terraform apply`를 승인 프롬프트(`Enter a value:`)에서 대기시킨 채 `aws s3 ls` | `terraform.tfstate.tflock` 존재 |
+   | 3 | 잠금 중 동시 실행 차단 | 같은 상태에서 `terraform plan -lock-timeout=0s` | `Error acquiring the state lock` |
+   | 4 | 해제 후 `.tflock` 삭제 | 프롬프트에 `no` 응답 후 `aws s3 ls` | `.tflock` 없음 |
+   | 5 | 해제 후 `plan` 정상 | `terraform plan` | `Plan: …` 또는 `No changes` |
+   | 6 | `apply` 취소 확인 | 출력에서 `Apply cancelled` 검색 | 문자열 존재 (`CHECK_LOG`면 로그 확인) |
+
+   - 화면에 항목별 PASS/FAIL 요약 표가 출력되고, IP·`ncp_iam_` 키·`Who:` 줄·로컬 홈 경로가 마스킹된 상세 로그가 `evidence/infra/state_lock_<타임스탬프>.log`에 저장됩니다. 버킷 이름은 비밀이 아니므로 마스킹하지 않습니다. 마스킹 패턴 밖의 값이 섞였을 수 있으니 로그를 저장소에 커밋하기 전에 한 번 확인하십시오.
+6. **고아 잠금 복구**: 스크립트가 도중에 중단되면(Ctrl+C, `expect` 스크립트 오류, 네트워크 끊김 등) `apply` 프로세스가 비정상 종료되어 `.tflock`이 남을 수 있습니다. 스크립트는 4번 항목이 FAIL이면 "`.tflock`가 남아 있습니다"라고 알립니다. 이때는 로그(또는 `terraform plan`의 `Error acquiring the state lock` 메시지)의 `Lock Info`에서 **`ID`와 `Who`/`Created`가 직전 시험의 것인지 확인**한 뒤에만 해제합니다.
    ```bash
-   terraform -chdir=terraform plan -var-file=terraform.tfvars
+   terraform -chdir=terraform force-unlock <LOCK_ID>
+   aws s3 ls "s3://<BUCKET>/ncp/prod/"      # .tflock 사라짐 확인
+   scripts/infra/verify_state_lock.sh        # 6개 항목 재검증
    ```
-   - `Error acquiring the state lock` 오류와 함께 터미널 1의 Lock ID 정보가 출력되며 실행이 차단되면 조건부 쓰기(`If-None-Match`) 기반 잠금이 정상 동작하는 것입니다.
-7. **잠금 해제 확인 (터미널 1 종료)**:
-   - 터미널 1에서 `exit`(또는 `Ctrl+D`)로 `terraform console`을 종료한 뒤 `.tflock` 객체의 **현재 버전**이 자동 삭제(`DeleteObject`)되어 활성 객체 목록에서 사라졌는지 확인합니다. (버킷 버저닝이 켜져 있으므로 이전 버전은 버전 기록에 남을 수 있습니다.) 이어서 터미널 2에서 `terraform plan -var-file=terraform.tfvars`가 정상 수행되는지 검증합니다.
-   - 네트워크 끊김 등으로 고아 잠금이 남은 경우에만 오류 메시지의 `Lock ID`를 확인해 `terraform -chdir=terraform force-unlock <LOCK_ID>`로 수동 해제합니다.
-8. **실패 시 조치**: `InvalidArgument`, `AccessDenied` 등 S3 잠금 오류가 발생하면 `use_lockfile = true`를 임의 제거하지 말고, Sub Account의 권한(`ListBucket`, `GetObject`, `PutObject`, `DeleteObject`), `endpoints.s3`/`use_path_style = true`/`skip_s3_checksum = true` 등 백엔드 엔드포인트·요청 설정, 및 실제 버킷의 S3 API 응답(HTTP 상태·오류 코드·버킷 정책/ACL)을 우선 점검한 뒤 해결 전까지 `apply`를 보류하십시오.
+   다른 사람이나 CI의 실행이 잠금을 잡고 있을 수 있으므로, 출처를 확인하지 않은 잠금은 `force-unlock`하지 않습니다.
+7. **실패 시 조치**: 실패한 항목에 따라 아래 트러블슈팅을 확인하십시오. `use_lockfile = true`를 임의 제거하지 말고, 해결 전까지 `terraform apply`를 보류합니다.
+
+#### 6.3.1 트러블슈팅
+
+| 증상 | 원인 | 조치 |
+| :--- | :--- | :--- |
+| 스크립트 시작 시 `환경변수 없음: AWS_REQUEST_CHECKSUM_CALCULATION AWS_RESPONSE_CHECKSUM_VALIDATION …` | `~/.waralarm/ncp.env`에 체크섬 설정이 없거나 `source`하지 않음 | `ncp.env`에 위 두 줄을 추가하고 `source ~/.waralarm/ncp.env` 후 재실행 |
+| **`PutObject`가 `403`으로 실패** (예: 조건부 쓰기 시험 1회차). Sub Account 권한이 맞는데도 발생하며, 체크섬 환경 변수를 설정하지 않았을 때 나타남 | **확인된 사실**: 위 두 환경 변수를 추가하자 `PutObject`와 잠금 검증이 정상 동작함(2026-11-26, 6/6 PASS).<br>**추정(미확정)**: 최신 AWS SDK/CLI는 요청 체크섬 기본값이 `when_supported`라 `PutObject`에 체크섬을 자동 첨부하는데, NCP Object Storage가 이를 처리하지 못해 거부하는 것으로 보임. NCP FAQ의 [최신 AWS CLI/SDK(Terraform 포함) 업로드 시 Access Denied 항목](https://www.ncloud.com/support/faq/all/3406)과 같은 원인으로 추정함. 해당 FAQ 페이지에는 질문 제목만 있고 답변 본문은 확인되지 않아 원인은 공식 확인이 아님 | `AWS_REQUEST_CHECKSUM_CALCULATION=when_required`, `AWS_RESPONSE_CHECKSUM_VALIDATION=when_required`를 환경에 설정(`ncp.env`). 백엔드의 `skip_s3_checksum = true`만으로는 환경 변수 설정을 대체하지 않으므로 둘 다 유지 |
+| 4번 FAIL / 이후 `plan`이 `Error acquiring the state lock` (`StatusCode: 412`, `PreconditionFailed`) — 실행 중인 `terraform`이 없는데도 발생 | 직전 시험이 중단되어 `.tflock` 잔존(고아 잠금) | 6단계의 `Lock Info` 확인 → `terraform force-unlock <LOCK_ID>` → `.tflock` 삭제 확인 → 스크립트 재실행 |
+| 조건부 쓰기 시험의 2회차가 성공함 (`PreconditionFailed` 없음) | 버킷/엔드포인트가 `If-None-Match`를 강제하지 않음 | `use_lockfile = true`로는 잠금이 보장되지 않으므로 `apply`를 보류하고 NCP 지원 범위를 확인 |
+| `InvalidArgument`, `AccessDenied` 등 S3 오류 | Sub Account 권한(`ListBucket`, `GetObject`, `PutObject`, `DeleteObject`) 부족, 엔드포인트·요청 설정 오류 | 권한 범위, `endpoints.s3`/`use_path_style = true`/`skip_s3_checksum = true`, 실제 S3 API 응답(HTTP 상태·오류 코드·버킷 정책/ACL)을 점검 |
 
 ### 6.4 검증 완료 범위와 실환경 미검증 항목
 
 | 구분 | 검증 완료 (로컬 / CI 정적 검증 / 정책 결정) | 미검증 (실제 NCP 계정 · 대상 VM 필요) |
 | :--- | :--- | :--- |
 | **운영 정책 · 결정** | **Task N1-a 완료(2026-11-15)**: 공개 스크랩 데이터 전제로 KVM `g3` + `CB1` 비암호화 위험 공식 수용(대안 A, 암호화 구성 표현 금지, RHV/LUKS 현 단계 미진행; 비공개·민감·개인정보 추가 또는 암호화 요구 시 배포 보류 후 대안 B 우선 검토) | — |
-| **IaC · PaC** | `terraform fmt -check`, `terraform validate` (`-backend=false`), `tflint --recursive`, `checkov` (커스텀 정책 4종 포함) | **Task N1-b 보류(준비 후 첫 `apply` 전 완료)**: NCP Object Storage 버킷·자격 증명 준비 전 `.tflock` 실환경 검증 미진행; 준비 후 `backend.hcl` 초기화 및 `.tflock` 생성·충돌·해제 호환성, 실계정 자격 증명 기반 `terraform plan`/`apply` |
+| **IaC · PaC** | `terraform fmt -check`, `terraform validate` (`-backend=false`), `tflint --recursive`, `checkov` (커스텀 정책 4종 포함), **`Task N1-b` 완료(2026-11-26)**: `verify_state_lock.sh` 6개 항목 PASS(조건부 쓰기 412, `.tflock` 생성·동시 실행 차단·해제·`plan` 복구; `evidence/infra/state_lock_20261126_235806.log`) | 실계정 자격 증명 기반 `terraform plan`/`apply` (`Task N1-b` 원격 상태 잠금 검증은 2026-11-26 완료 — §6.3 참조) |
 | **호스트 · 앱** | 3대 호스트 `docker compose config -q`(예제 `.env` 기반 문법·보간), `bash -n`, `pytest` 단위·정책 테스트 | Docker 이미지 실빌드, 3대 VM 기동, PostgreSQL/Redis/Nginx/Tinyproxy/Prometheus/SFTP E2E 연동 |
 
 ### 6.5 Stage 4 부하·페일오버 시험의 3대 VM 순차 전환 및 혼합 상태 차단 절차

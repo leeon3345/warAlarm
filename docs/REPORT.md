@@ -51,9 +51,20 @@
 ### 3.1 Terraform 구성 및 Provider 고정
 - 루트 [`terraform/`](../terraform/main.tf): `required_version >= 1.11.0, < 2.0.0`, `NaverCloudPlatform/ncloud >= 4.0.7, < 5.0.0` (`.terraform.lock.hcl`에 `4.0.7` 잠금).
 - 원격 상태 백엔드: NCP Object Storage `backend "s3" {}` + [`terraform/backend.hcl.example`](../terraform/backend.hcl.example) (`encrypt = true`, `use_lockfile = true`, `use_path_style = true`, `skip_s3_checksum = true`).
-- 배포 전 필수 확인 절차([`wiki/OPERATIONS.md`](../wiki/OPERATIONS.md#L227-L300) §6):
+- 배포 전 필수 확인 절차([`wiki/OPERATIONS.md`](../wiki/OPERATIONS.md#L228-L341) §6):
   1. **저장 데이터(At-Rest) 암호화 정책 확정 (`Task N1-a`, 2026-11-15 완료)**: 현재 서비스의 주 저장 데이터는 공개된 출처에서 수집한 스크랩 정보이며 비공개 자료·민감·개인정보를 저장 대상으로 하지 않으므로, 현 단계에서는 기존 NCP KVM `g3` + `CB1` 구성을 유지하고 VM 블록 디스크의 플랫폼 At-Rest 암호화 미적용 위험을 수용함(암호화 구성으로 표현하지 않으며 RHV 전환·OS 계층 LUKS 미진행; 백업 아카이브(`*.enc`) 암호화·접근 통제는 완화 수단으로 유지하되 VM 디스크 암호화 대체 불가; 자격 증명·암호화 키는 저장 데이터와 별도 관리·커밋 금지; 비공개·민감·개인정보 추가 또는 계약·규정상 암호화 요구 시 인프라 배포 보류 후 NCP 플랫폼 암호화 지원 여부 우선 재검토, OS 계층 LUKS는 부팅 잠금 해제·키 관리 방안 마련 후 검토).
-  2. **원격 상태 잠금(`.tflock`) 실환경 검증 (`Task N1-b`, 버킷·자격 증명 준비 후 첫 `apply` 전 완료)**: NCP Object Storage 버킷과 자격 증명이 준비되기 전에는 실환경 검증을 진행하지 않으며, 해당 환경이 준비된 뒤 첫 `terraform apply` 전에 `.tflock` 획득·충돌 차단·현재 버전 삭제(`DeleteObject`) 검증을 완료함.
+  2. **원격 상태 잠금(`.tflock`) 실환경 검증 (`Task N1-b`, 2026-11-26 완료 — 6개 항목 모두 PASS)**: [`scripts/infra/verify_state_lock.sh`](../scripts/infra/verify_state_lock.sh)로 실제 NCP Object Storage 버킷에서 비파괴 검증을 수행했습니다(상세 로그: [`evidence/infra/state_lock_20261126_235806.log`](../evidence/infra/state_lock_20261126_235806.log), IP·키·`Who:`·로컬 경로 마스킹). 스크립트는 `expect`로 `terraform apply`를 승인 프롬프트에서 대기시켜 실제 상태 잠금을 잡은 채 조사하고 `no`로 응답해 종료하므로 자원은 생성되지 않았습니다.
+
+     | # | 점검 항목 | 결과 | 로그 근거 |
+     | :-: | :--- | :-: | :--- |
+     | 1 | 조건부 쓰기 강제: 기존 키에 `If-None-Match: *` 재기록 거부 | PASS | 2회차 `PutObject` → `PreconditionFailed` (HTTP 412) |
+     | 2 | 잠금 중 `.tflock` 객체 생성 | PASS | `aws s3 ls`에 `terraform.tfstate.tflock` (250 B) |
+     | 3 | 잠금 중 다른 `plan` 차단 | PASS | `Error acquiring the state lock` (`StatusCode: 412`, `Operation: OperationTypeApply`) |
+     | 4 | 해제 후 `.tflock` 삭제 | PASS | 해제 후 `aws s3 ls`에 `.tflock` 없음 |
+     | 5 | 해제 후 `plan` 정상 수행 | PASS | `Plan: 25 to add, 0 to change, 0 to destroy.` (아직 배포 전이므로 전체 신규 생성 계획) |
+     | 6 | `apply` 취소 확인 (자원 생성 없음) | PASS | `Apply cancelled.` |
+
+     NCP Object Storage가 조건부 쓰기를 지원함이 확인되어 `use_lockfile = true`를 유지합니다(DynamoDB 등 별도 잠금 저장소 불필요). 최초 실행(`state_lock_20261126_235543.log`)은 `expect` 스크립트의 문법 오류로 `apply`가 비정상 종료되어 `.tflock`이 남았고, `force-unlock`으로 복구한 뒤 재검증해 위 결과를 얻었습니다(경위: [`ai-log.md`](../ai-log.md) 사례 16). 실행 방법과 `403`(체크섬 환경 변수 누락) 등 트러블슈팅은 [`wiki/OPERATIONS.md`](../wiki/OPERATIONS.md) §6.3 · §6.3.1을 참조합니다.
 
 ### 3.2 배포 재현성 검증 (`apply` → `destroy` → 재`apply`)
 - `[실측 대기 — Stage 4 수행 후 Terraform 산출물, 실행 소요 시간, 공인 IP 재생성·재접속 캡처 및 evidence/ 경로 기입]`

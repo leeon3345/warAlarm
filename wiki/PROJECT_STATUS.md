@@ -1,7 +1,7 @@
 # WAR-ALARM 프로젝트 현재 상태 (PROJECT_STATUS)
 
-- 최종 갱신: 2026-11-15 (Task N1-a 대안 A 위험 수용 근거 확정 · Task N1-b 버킷/자격 증명 준비 전 `.tflock` 검증 보류 반영)
-- 기준 상태: T00~T13 + NCP 확장 애플리케이션/인프라 구성 + 로컬 실행/Docker 실측 완료 (`064d8ad`, GitHub Actions Run `#43659237482` 전 Job 통과) + **Task N1-a 완료 / Task N1-b 실환경 준비 후 첫 `apply` 전 검증 대기 (`terraform apply` 미실행)**
+- 최종 갱신: 2026-11-26 (Task N1-b `.tflock` 원격 상태 잠금 실환경 검증 완료 반영 · 이전 갱신 2026-11-15: Task N1-a 대안 A 위험 수용 근거 확정)
+- 기준 상태: T00~T13 + NCP 확장 애플리케이션/인프라 구성 + 로컬 실행/Docker 실측 완료 (`064d8ad`, GitHub Actions Run `#43659237482` 전 Job 통과) + **Task N1-a 완료 / Task N1-b 2026-11-26 검증 완료(6/6 PASS, 로그 `evidence/infra/state_lock_20261126_235806.log`, 절차 `wiki/OPERATIONS.md` §6.3) (`terraform apply` 미실행)**
 
 ---
 
@@ -25,7 +25,7 @@
 | NCP 확장 | Redis L2 캐시·Prometheus 지표·SFTP 복구·3-VM 구성 | DONE(로컬/Docker 검증) | `api/cache.py`, `api/metrics.py`, `backup/sftp.py`, `deploy/ncp/*`, `terraform/` (클라우드 VM·k6 실측 대기) |
 | 로컬 정비 | 오프라인 E2E 실행·SQLite 마이그레이션·Compose/헬스체크 보완 | DONE | `scripts/run_local_mock.py`, `InMemoryRedisClient`, `docker-compose.yml` |
 | Task N1-a | NCP KVM `g3`+`CB1` At-Rest 비암호화 수용 결정 | DONE | **대안 A 채택(2026-11-15)**: 공개 스크랩 데이터 전제(`OPERATIONS.md` §6.2), RHV/LUKS 현 단계 미진행; 비공개·민감·개인정보 추가 또는 암호화 요구 시 배포 보류·대안 B 우선 확인 |
-| Task N1-b | NCP Object Storage 원격 상태 잠금(`.tflock`) 검증 | DEFERRED (준비 후 첫 `apply` 전) | 버킷·자격 증명 준비 전 실환경 검증 미진행; 준비 후 `backend.hcl` 구성·`terraform` CLI(>=1.11.0)로 첫 `terraform apply` 전 완료 |
+| Task N1-b | NCP Object Storage 원격 상태 잠금(`.tflock`) 검증 | DONE (2026-11-26 검증 완료(6/6 PASS, 로그 `evidence/infra/state_lock_20261126_235806.log`, 절차 `wiki/OPERATIONS.md` §6.3)) | 조건부 쓰기 412, `.tflock` 생성·동시 `plan` 차단·해제 후 삭제·`plan` 복구 확인; `use_lockfile = true` 유지 |
 
 > [!NOTE]
 > - 오프라인 실행(`WAR_ALARM_TEST_DATABASE_URL` 미설정 시)에는 `@pytest.mark.postgres` 30건이 자동 skip되어 `439 passed, 30 skipped`가 됩니다.
@@ -120,7 +120,7 @@ db (service_healthy) → migrate (service_completed_successfully) → api (servi
 | Docker 풀 스택 기동·실연동 | `docker compose -p waralarm_verify --profile app up -d --build --wait` | `migrate` Exited 0, 5개 상시 서비스 정상 기동/Healthy (외부 피드 실수집 포함) | 로컬 Docker 통합 (외부 통신 포함) |
 | 독립 2-PG16 교차 백업·복구 드릴 | `postgres:16-alpine` (`15432`/`15433`, 별도 볼륨·클러스터 ID) + `pg_dump`/`pg_restore 16.16` | `pg_restore` 종료 코드 0(경고 0건) AES-256-GCM 교차 복원, 10개 테이블 행 일치, 임시 DB drop, 손상 아카이브/동일 클러스터 ID Fail-closed 거부 (`run_sftp=False`) | 로컬 Docker 통합 (외부 통신 불필요) |
 | Compose 구문·예산 | `docker-compose config -q` (루트/`deploy`/`deploy/ncp/*`) | 종료 코드 0 | 완전 오프라인 재현 가능 |
-| 클라우드(NCP) 인프라·실측 | `Task N1-a`(At-Rest 대안 A 수용 결정) 완료 / `Task N1-b`(실버킷 `.tflock` 잠금 검증) 및 `Task N2~N3`(`plan`/`apply`·3-VM 기동) | N1-a DONE / N1-b·apply 미실행 | 버킷·자격 증명 준비 전 `.tflock` 검증 미진행; 실환경 준비 후 첫 `terraform apply` 전에 N1-b 완료 필요 (`terraform apply` 미실행) |
+| 클라우드(NCP) 인프라·실측 | `Task N1-a`(At-Rest 대안 A 수용 결정) 완료 / `Task N1-b`(실버킷 `.tflock` 잠금 검증) 및 `Task N2~N3`(`plan`/`apply`·3-VM 기동) | N1-a DONE / N1-b DONE / apply 미실행 | N1-b: 2026-11-26 검증 완료(6/6 PASS, 로그 `evidence/infra/state_lock_20261126_235806.log`, 절차 `wiki/OPERATIONS.md` §6.3); `terraform apply`는 아직 미실행 (N2~N3 대기) |
 
 ## 5. 로컬 Docker 풀 스택 통합 측정 결과 (2026-11-14, 외부 피드 통신 포함)
 
@@ -154,7 +154,7 @@ db (service_healthy) → migrate (service_completed_successfully) → api (servi
 - **드릴 및 후속 검토에서 발견·수정 사항**:
   - Compose 단일 라벨 호스트명(`db`, `postgres` 등)에 `PGSSLMODE=require`가 강제되던 문제를 `resolve_pg_sslmode()`로 정리([dumper.py](../src/war_alarm/backup/dumper.py))하고, Python `Popen.communicate()` 직전 닫힌 `proc.stdin` 플러시 `ValueError` 수정([restorer.py](../src/war_alarm/backup/restorer.py)) 및 드릴 DB명(`war_alarm_drill_test`) 규칙 일치([docker-compose.yml](../docker-compose.yml), [deploy/.env.example](../deploy/.env.example)).
   - `restorer.py`가 `pg_restore` 0이 아닌 종료 코드를 경고로만 삼키던 동작을 `validate_pg_restore_exit()`로 Fail-closed 전환하고(엄격히 분류된 무해 경고 외 모든 오류·혼합 오류·종료 코드 ≥2·비밀번호 미마스킹 전 원시 stderr 파싱 후 마스킹 거부), [Dockerfile](../Dockerfile)에 `postgresql-client-16`을 고정해 `postgres:16-alpine`과 메이저 버전을 일치시킴.
-- **클라우드 이관 전 남은 확인 항목**: Task N1-a(대안 A 비암호화 위험 수용)는 공개 스크랩 데이터 전제로 2026-11-15 문서화 완료되었으며(비공개·민감·개인정보 추가 또는 암호화 요구 시 즉시 보류 후 플랫폼 암호화 우선 재검토), 실제 NCP Object Storage `.tflock` 상태 잠금 검증(Task N1-b)은 버킷과 자격 증명이 준비된 뒤 첫 `terraform apply` 전 필수 게이트로 유지합니다.
+- **클라우드 이관 전 남은 확인 항목**: Task N1-a(대안 A 비암호화 위험 수용)는 공개 스크랩 데이터 전제로 2026-11-15 문서화 완료되었으며(비공개·민감·개인정보 추가 또는 암호화 요구 시 즉시 보류 후 플랫폼 암호화 우선 재검토), 실제 NCP Object Storage `.tflock` 상태 잠금 검증(Task N1-b)은 2026-11-26 검증 완료(6/6 PASS, 로그 `evidence/infra/state_lock_20261126_235806.log`, 절차 `wiki/OPERATIONS.md` §6.3)했으며 첫 `terraform apply` 전 게이트를 통과했습니다.
 
 ## 7. 세션 2 인계 상태 요약 (`Task N1` → `Task N2~N3`)
 
@@ -162,14 +162,14 @@ db (service_healthy) → migrate (service_completed_successfully) → api (servi
   - 현재 서비스의 주 저장 데이터는 공개된 출처에서 수집한 스크랩 정보이며 비공개 자료·민감·개인정보를 저장 대상으로 하지 않으므로, 현 단계에서는 KVM `g3` + `CB1` 총 100 GB(루트 `30+20+40 GB` + 백업 볼륨 `10 GB`) 구성을 유지하고 VM 블록 디스크에 플랫폼 At-Rest 암호화가 적용되지 않는 위험을 **대안 A(비암호화 위험 수용)**로 확정해 [OPERATIONS.md](OPERATIONS.md#L241-L253) §6.2에 기록했습니다.
   - 이를 암호화된 구성으로 표현하지 않으며, RHV 전환이나 OS 계층 LUKS 도입은 현 단계에서 진행하지 않습니다. 백업 아카이브(`*.enc`) 암호화와 접근 통제는 위험 완화 수단으로 유지하되 VM 디스크 암호화를 대체한다고 간주하지 않습니다. 서비스 자격 증명과 암호화 키는 저장 데이터와 별도로 관리하고 저장소에 커밋하지 않습니다.
   - **재검토 및 배포 보류 조건**: 수집 범위에 비공개 자료, 민감정보 또는 개인정보가 추가되거나 계약·규정상 At-Rest 암호화가 요구되면 인프라 배포(`terraform apply`)를 보류하고 암호화 지원 구성을 다시 검토합니다(NCP 플랫폼 암호화 지원 여부 우선 확인, OS 계층 LUKS는 부팅 잠금 해제·키 관리 방안 마련 후 검토).
-- **보류 및 선행 원칙 (`Task N1-b`)**:
+- **선행 원칙 및 검증 결과 (`Task N1-b`, 2026-11-26 검증 완료)**:
   - [backend.hcl.example](../terraform/backend.hcl.example)에 KR 리전 콘솔 Object Versioning 확인·이전 버전 저장 용량 과금 유의 및 버킷/오브젝트(`ncp/prod/terraform.tfstate*`) 최소 권한 범위 제한 안내를 보강했습니다.
-  - **실환경 검증 보류 원칙**: NCP Object Storage 버킷과 자격 증명이 준비되기 전에는 `terraform/backend.hcl` 실파일 배치나 원격 상태 잠금(`.tflock`) 실환경 검증을 진행하지 않습니다. 해당 환경이 준비된 뒤, **첫 `terraform apply` 전에** 검증을 완료합니다. (`terraform.tfvars` 미생성, `terraform apply` 미실행)
+  - **검증 결과 (2026-11-26)**: 버킷·자격 증명 준비 후 `scripts/infra/verify_state_lock.sh`로 6개 항목 모두 PASS를 확인했습니다 (로그 `evidence/infra/state_lock_20261126_235806.log`). 실행 전 `~/.waralarm/ncp.env`에 체크섬 설정 2줄(`AWS_REQUEST_CHECKSUM_CALCULATION`, `AWS_RESPONSE_CHECKSUM_VALIDATION` = `when_required`)이 필요합니다. 절차·트러블슈팅은 `wiki/OPERATIONS.md` §6.3. (`terraform apply`는 미실행)
   - **로컬 실행 환경 참고**: 현재 호스트(`darwin_arm64`)에 `terraform` CLI(`>= 1.11.0`)가 설치되어 있지 않으며(`terraform/.terraform` 캐시는 `linux_arm64`), 환경 변수 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`는 미설정 상태입니다.
 - **세션 2 (`Task N2~N3`) 진입 전 선행 실행 항목**:
   1. NCP 콘솔에서 상태 전용 프라이빗 버킷(`Public Access OFF`, KR 리전 버저닝 지원 여부 확인 및 필요 시 `Versioning ON`)과 최소 권한(`ListBucket`, `GetObject`, `PutObject`, `DeleteObject` scoped to 상태 버킷/`ncp/prod/terraform.tfstate*`) Sub Account 키를 준비합니다.
   2. 준비 완료 시점에 `terraform/backend.hcl`(버킷명 등 실제 값 확인, `use_lockfile = true` 유지) 및 `terraform/terraform.tfvars`를 로컬에서 작성하고 `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`를 환경 변수로 주입합니다.
-  3. Terraform `>= 1.11.0`(예: `1.11.4` 로컬 설치 또는 Docker `hashicorp/terraform:1.11.4`)을 준비해 `terraform -chdir=terraform init -backend-config=backend.hcl` 실행 후 `terraform console` ↔ `terraform plan` 동시 실행으로 `.tflock` 생성·충돌 차단(`Error acquiring the state lock`)·해제(`DeleteObject`)를 검증 완료합니다.
-  4. `Task N1-b` 통과 확인 후에만 세션 2(`Task N2~N3`: `terraform plan/apply` 재현성 검증 및 3-VM 기동)로 진입합니다. (`backend.hcl`, `*.tfvars`, `.env`, 키 파일은 절대 커밋 금지)
+  3. (완료 2026-11-26) `terraform -chdir=terraform init -backend-config=backend.hcl` 후 `scripts/infra/verify_state_lock.sh`로 `.tflock` 생성·충돌 차단(`Error acquiring the state lock`)·해제를 검증 완료했습니다 (6/6 PASS).
+  4. `Task N1-b` 통과(2026-11-26 확인) 후 세션 2(`Task N2~N3`: `terraform plan/apply` 재현성 검증 및 3-VM 기동)로 진입합니다. (`backend.hcl`, `*.tfvars`, `.env`, 키 파일은 절대 커밋 금지)
 
 - 장애 주입 시나리오별 결과: [TEST_PLAN.md](TEST_PLAN.md)
