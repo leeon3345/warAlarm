@@ -32,6 +32,11 @@ from war_alarm.pipeline.classifier.base import CLASSIFIER_PROMPT_VERSION
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 
+def _map_tile_context(request: Request) -> dict[str, str]:
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    return {"url": settings.map_tile_url, "attribution": settings.map_tile_attribution}
+
+
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.filters["display_text"] = clean_display_text
 templates.env.filters["display_value"] = display_value
@@ -745,6 +750,7 @@ def render_dashboard(
             "dashboard_filters": dashboard_filters,
             "risk_domain_rules": RISK_DOMAIN_RULES,
             "corrected_incident_ids": corrected_incident_ids,
+            "map_tile": _map_tile_context(request),
         },
     )
 

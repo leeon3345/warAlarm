@@ -4,7 +4,7 @@
 
 ---
 
-## 1. AI 오류 및 교정 사례 (검증 완료 13건)
+## 1. AI 오류 및 교정 사례 (검증 완료 14건)
 
 ### 사례 1. KVM `g3` 인스턴스에 RHV 전용 블록 디스크 암호화 플래그 오적용
 - **발생 단계**: NCP 3-VM Terraform IaC 작성 (`terraform/main.tf`)
@@ -147,6 +147,14 @@
 - **조치 및 재발 방지**:
   - 잠복 런타임·타입 버그 4건을 즉시 교정하고 [scripts/verify_all.py](scripts/verify_all.py) 및 [.github/workflows/infra-ci.yml](.github/workflows/infra-ci.yml)에 `ruff` + `mypy` + `pytest`/`Hypothesis` + `secret-scan` 5단계 자동 게이트를 상시 통합함.
   - [coordinates.py](src/war_alarm/domain/coordinates.py)에 `GLOBAL_STRATEGIC_GAZETTEER`를 별도 분리하고, 결정론적 텍스트 추출([normalizer.py](src/war_alarm/pipeline/normalizer.py))은 모호성 없는 해상 초크포인트 6곳(Tier 2)만 매칭하며 12개 글로벌 수도·허브는 AI `event_location` 역검증 전용으로 제한하고 [engine/rules.py](src/war_alarm/engine/rules.py)에서 글로벌 지명이 한국 전구 필터를 우회하지 못하도록 차단함.
+
+### 사례 14. 보안 헤더 강화(`Referrer-Policy: no-referrer`)가 외부 지도 타일 정책 위반을 일으킨 사례
+- **발생 단계**: 보안 헤더 미들웨어 도입 후 `T21` 크로스 브라우저 점검 (측정 동결 태그 `measure-freeze-2026-11` 이후)
+- **AI 오류 내용**: [app.py](src/war_alarm/api/app.py) 보안 헤더 미들웨어가 모든 응답에 `Referrer-Policy: no-referrer`를 넣어 브라우저가 `tile.openstreetmap.org`에 Referer 없이 타일을 요청했고, OSM 타일 사용 정책(웹 앱은 Referer 필수) 위반으로 강력 새로고침 직후 모든 타일이 403 "Access blocked" 이미지로 바뀜. 같은 헤더가 들어 있는 동결 태그를 배포하면 시연 화면의 지도가 깨질 상태였음.
+- **발견 근거 및 원인**:
+  - 크롬 강력 새로고침(Cmd+Shift+R)에서만 재현되고 사파리는 오래된 타일 캐시 덕에 정상으로 보여 "브라우저별 CSS 차이"로 오진했음(캐시 버스터가 낡은 점도 겹쳐 "옛 CSS 캐시" 가설이 먼저 제기됨). 개인정보 최소화 헤더라는 일반 원칙이 외부 서비스의 이용 정책 요구와 충돌하는지 검토하지 않았음.
+- **조치 및 재발 방지**:
+  - `Referrer-Policy`를 `strict-origin-when-cross-origin`으로 조정(외부에는 origin만 전송)하고 Leaflet `tileLayer`에 `referrerPolicy` 옵션을 이중 지정했으며, 타일 URL·attribution을 설정값으로 분리하고 CSP `img-src`를 설정된 타일 호스트로 자동 구성함. [tests/test_t21_osm_referrer_hotfix.py](tests/test_t21_osm_referrer_hotfix.py)가 헤더 값, 템플릿 정적 검사, CSP 구성을 고정함. 교훈: 보안 헤더를 바꿀 때는 외부 의존 자원(타일·CDN)의 이용 조건을 함께 점검해야 함.
 
 ---
 

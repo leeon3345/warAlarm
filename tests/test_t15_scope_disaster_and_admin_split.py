@@ -1581,7 +1581,7 @@ async def test_per_channel_preferences_security_headers_and_svg_header(
         # Security headers verification
         assert admin_resp.headers.get("x-content-type-options") == "nosniff"
         assert admin_resp.headers.get("x-frame-options") == "DENY"
-        assert admin_resp.headers.get("referrer-policy") == "no-referrer"
+        assert admin_resp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
         assert "default-src 'self'" in (admin_resp.headers.get("content-security-policy") or "")
 
 

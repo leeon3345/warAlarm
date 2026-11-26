@@ -9,6 +9,7 @@ from pathlib import Path
 import time
 import traceback
 from typing import AsyncIterator
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -29,6 +30,19 @@ from war_alarm.notifier.base import sanitize_error_message
 from war_alarm.web.router import web_router
 
 logger = logging.getLogger(__name__)
+
+# OSM's tile usage policy requires a Referer on tile requests; `no-referrer` made every tile a 403.
+# Cross-origin requests carry only the origin (never path or query).
+REFERRER_POLICY = "strict-origin-when-cross-origin"
+
+
+def map_tile_csp_source(tile_url: str) -> str:
+    """Return the CSP `img-src` source (scheme + host, `{s}` -> `*`) for a Leaflet tile URL template."""
+    parsed = urlsplit(tile_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"WAR_ALARM_MAP_TILE_URL must be an absolute http(s) URL, got: {tile_url!r}")
+    host = ".".join("*" if "{s}" in label else label for label in parsed.netloc.split("."))
+    return f"{parsed.scheme}://{host}"
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "web" / "static"
 
@@ -124,6 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     app.state.settings = cfg
+    tile_img_src = map_tile_csp_source(cfg.map_tile_url)
     app.state.engine = None
     app.state.session_factory = None
     app.state.metrics = MetricsCollector()
@@ -134,7 +149,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Referrer-Policy", REFERRER_POLICY)
         response.headers.setdefault(
             "Permissions-Policy",
             "camera=(), microphone=(), geolocation=(), payment=()",
@@ -147,7 +162,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "default-src 'self'; "
                     "script-src 'self' 'unsafe-inline' https://unpkg.com; "
                     "style-src 'self' 'unsafe-inline' https://unpkg.com; "
-                    "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com; "
+                    f"img-src 'self' data: blob: {tile_img_src} https://unpkg.com; "
                     "connect-src 'self'; "
                     "object-src 'none'; "
                     "base-uri 'self'; "

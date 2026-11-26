@@ -2950,10 +2950,11 @@
         });
       }
 
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      L.tileLayer({{ map_tile.url|tojson }}, {
+        attribution: {{ map_tile.attribution|tojson }},
         subdomains: "abc",
         maxZoom: 19,
+        referrerPolicy: "strict-origin-when-cross-origin",
       }).addTo(map);
 
       const markerLayer = L.layerGroup().addTo(map);

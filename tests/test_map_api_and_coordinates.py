@@ -505,7 +505,7 @@ async def test_dashboard_renders_leaflet_dark_map_and_popup_template(client: Asy
     assert 'id="situation-map"' in html
     assert "leaflet@1.9.4/dist/leaflet.css" in html
     assert "leaflet@1.9.4/dist/leaflet.js" in html
-    assert ("tile.openstreetmap.org" in html or "cartocdn.com" in html)
+    assert "L.tileLayer(" in html
     assert "/api/v1/map/incidents" in html
     assert "pulse-red" in html
     assert "map-popup-card" in html

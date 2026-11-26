@@ -355,6 +355,17 @@ class Settings(BaseSettings):
         default=None,
         description="Redis connection URL for fail-open L2 cache-aside (WAR_ALARM_REDIS_URL).",
     )
+    map_tile_url: str = Field(
+        default="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        description=(
+            "Leaflet raster tile URL template used by the dashboard map; the tile host is added to the CSP img-src "
+            "automatically (WAR_ALARM_MAP_TILE_URL)."
+        ),
+    )
+    map_tile_attribution: str = Field(
+        default='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        description="Attribution HTML shown on the map for the configured tile provider (WAR_ALARM_MAP_TILE_ATTRIBUTION).",
+    )
     redis_cache_enabled: bool = Field(
         default=False,
         description="Enable Redis L2 cache-aside on GET /api/v1/map/incidents (WAR_ALARM_REDIS_CACHE_ENABLED).",

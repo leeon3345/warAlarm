@@ -67,6 +67,7 @@
 - **NACL / ACG / 호스트 방화벽 3중 통제**: Public HTTP/HTTPS(`80/443`) 및 관리자 고정 IP(`admin_ssh_cidr`) SSH(`22`) 외 모든 인바운드 차단, Private Subnet NACL 명시적 `197/198/199` DROP 규칙 및 40개 규칙 상한 준수.
 - **아웃바운드 프록시 및 IMDS 차단**: 사설 VM과 앱 컨테이너의 `HTTP_PROXY`/`HTTPS_PROXY`를 `10.30.1.10:8888`(`tinyproxy` 도메인 Allowlist + IP 리터럴 차단)으로 강제하고, `DOCKER-USER` iptables 체인에서 전 VM 공통으로 `169.254.0.0/16` DROP 적용.
 - **컨테이너 최소 권한**: 앱 이미지(`Dockerfile`) 비루트 UID/GID `10001`, 사설 API 컨테이너 `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`.
+- **Referrer-Policy 조정 (T21)**: Referrer-Policy를 `strict-origin-when-cross-origin`으로 조정(OSM 타일 정책 준수, 외부에는 origin만 전송). 지도 타일 URL·attribution은 `WAR_ALARM_MAP_TILE_URL`·`WAR_ALARM_MAP_TILE_ATTRIBUTION` 설정값이며 CSP `img-src`는 설정된 타일 호스트로 자동 구성된다.
 
 ### 4.2 CI 파이프라인 & Custom Policy-as-Code (`infra-ci.yml`)
 - **Checkov 커스텀 정책 4종** (`terraform/policies/`):
