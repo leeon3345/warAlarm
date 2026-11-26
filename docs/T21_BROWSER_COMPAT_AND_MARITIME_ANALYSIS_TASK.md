@@ -222,11 +222,11 @@
 
 ### 사용자에게 안내할 것
 - 크롬은 **강력 새로고침(Cmd+Shift+R)** 한 번이면 새 타일·정적 파일이 들어온다. 이제 정적 파일 URL이 내용 해시라 이후에는 자동으로 갱신된다.
-- **8020에서 돌고 있는 개발 서버는 재시작이 필요하다.** `claude/t20-ux-sensor`를 rebase하면서 그 서버가 읽는 워크트리(`t20-ux-design-e58088`)의 코드·템플릿이 바뀌어, 점검 시점에 `/`가 HTTP 500을 냈다(메모리에 올라간 옛 라우터가 새 템플릿의 `map_tile` 변수를 넘기지 않음). 재시작 전에 DB 마이그레이션(아래)을 먼저 적용해야 한다.
+- **8020에서 돌고 있는 개발 서버는 재시작이 필요하다.** `claude/t20-ux-sensor`를 rebase하면서 그 서버가 읽는 워크트리(`t20-ux-design-e58088`)의 코드·템플릿이 바뀌어, 점검 시점에 `/`가 HTTP 500을 냈다(메모리에 올라간 옛 라우터가 새 템플릿의 `map_tile` 변수를 넘기지 않음). (2026-11-26 마이그레이션 적용 후 이 브랜치 코드로 재시작해 `/`, `/about`, `/health/ready`, 해상 분석 API가 모두 200.)
 - 배포(NCP)로 가려면 새 이미지 + 마이그레이션 0013이 필요하다.
 
 ### 병합 시 주의사항
-- **새 마이그레이션 `0013_t21_correction_kind`**(`incidents.correction_kind` nullable 추가, 메타데이터만 변경, 왕복 확인됨). 배포 전에 `alembic upgrade head`가 필요하다. 로컬 Docker `war_alarm` DB는 아직 0012다(스크래치 복제본에서만 적용·검증).
+- **새 마이그레이션 `0013_t21_correction_kind`**(`incidents.correction_kind` nullable 추가, 메타데이터만 변경, 왕복 확인됨). 배포 전에 `alembic upgrade head`가 필요하다. 로컬 Docker `war_alarm` DB에는 2026-11-26에 사용자 요청으로 적용했다(`0013_t21_correction_kind (head)`, 컬럼 nullable 확인). 8020 개발 서버도 이 브랜치 코드로 재시작했다. `recheck-corrections --apply`는 아직 실행하지 않았다.
 - Playwright는 `pyproject.toml`의 **dev 의존성에만** 있고 `Dockerfile`·런타임 의존성에는 없다(테스트가 확인). 이번 세션에서는 프로젝트 venv 설치가 권한 거부되어 스크래치 디렉터리의 별도 venv에 설치하고 `WAR_ALARM_UI_CHECK_PYTHON`으로 지정했다. 프로젝트 venv에서 직접 쓰려면 `pip install -e '.[dev]' && python -m playwright install chromium webkit`.
 - `claude/t20-ux-sensor` 브랜치는 main 위로 rebase되어 커밋 해시가 바뀌었다(원격 `origin/claude/t20-ux-sensor`는 옛 해시 — push하면 force가 필요하다, 하지 않았다).
 - 이 브랜치는 `main`에 병합하지 않았다(문서 지시). 변경 파일은 약 84개이며 대부분 T20 커밋이다.
