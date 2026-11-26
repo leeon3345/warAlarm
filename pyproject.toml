@@ -34,6 +34,7 @@ dev = [
     "ruff>=0.8.0,<1.0.0",
     "mypy>=1.13.0,<2.0.0",
     "hypothesis>=6.115.0,<7.0.0",
+    "playwright>=1.49.0,<2.0.0",  # scripts/ui_crossbrowser_check.py only; never installed in the runtime image
 ]
 
 [project.scripts]

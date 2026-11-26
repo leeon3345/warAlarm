@@ -7,6 +7,9 @@ Runs all local quality, type, security, unit/property-based test, and runtime sm
   3. Secret scan (AIza Google API key patterns & unredacted credentials)
   4. Full offline pytest suite (unit + governance + Hypothesis invariants)
   5. End-to-end offline mock smoke (`scripts/run_local_mock.py --smoke`)
+  6. (optional, `WAR_ALARM_UI_CHECK=1`) Chromium + WebKit UI check against a running server
+     (`scripts/ui_crossbrowser_check.py`; URL from `WAR_ALARM_UI_CHECK_URL`, default http://127.0.0.1:8020;
+     interpreter from `WAR_ALARM_UI_CHECK_PYTHON` when Playwright lives in another venv)
 
 Writes structured evidence artifacts to `scripts/output/verification_report.json` and
 `scripts/output/verification_summary.md` so reviewers only need to inspect the summary.
@@ -150,6 +153,14 @@ def main() -> int:
             [python_bin, "scripts/run_local_mock.py", "--smoke"],
         ),
     ]
+
+    if os.environ.get("WAR_ALARM_UI_CHECK") == "1":
+        ui_cmd = [
+            os.environ.get("WAR_ALARM_UI_CHECK_PYTHON") or python_bin,
+            "scripts/ui_crossbrowser_check.py",
+            os.environ.get("WAR_ALARM_UI_CHECK_URL", "http://127.0.0.1:8020"),
+        ]
+        gates.append(_run_subprocess_gate("ui-crossbrowser-optional", ui_cmd))
 
     all_passed = all(g.passed for g in gates)
     generated_at = datetime.now(timezone.utc).isoformat()

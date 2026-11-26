@@ -30,6 +30,7 @@
 | `ruff` (dev) | `0.17.6` (`>=0.8.0,<1.0.0`) | MIT | https://github.com/astral-sh/ruff | 정적 린트 및 보안(`S`) 규칙 검사 |
 | `mypy` (dev) | `1.20.2` (`>=1.13.0,<2.0.0`) | MIT | https://github.com/python/mypy | 핵심 모듈 정적 타입 검증 |
 | `hypothesis` (dev) | `6.170.17` (`>=6.115.0,<7.0.0`) | MPL-2.0 | https://github.com/HypothesisWorks/hypothesis | 속성 기반 불변량 퍼징 테스트(개발 검증 전용) |
+| `playwright` (dev) | `1.65.2` (`>=1.49.0,<2.0.0`) | Apache-2.0 | https://github.com/microsoft/playwright-python | 크롬·사파리(WebKit) 교차 브라우저 점검 `scripts/ui_crossbrowser_check.py` (개발 검증 전용, 런타임 이미지 미포함) |
 
 ---
 

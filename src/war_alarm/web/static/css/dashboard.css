@@ -495,13 +495,13 @@ body .incident-group-fold > summary { color: var(--accent-text); font-weight: 60
 
 /* KPI strip: four big-number cards, <= 96px high; gradient on the featured card's thin top band only */
 .kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin: 0 0 0.6rem; }
-.kpi-card { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 0.15rem; height: 96px; padding: 0.55rem 1.1rem; background: var(--surface); border-radius: var(--radius-lg); text-decoration: none; color: var(--text); overflow: hidden; }
+.kpi-card { position: relative; display: grid; align-content: center; gap: 4px; min-height: 96px; padding: 0.55rem 1.1rem; background: var(--surface); border-radius: var(--radius-lg); text-decoration: none; color: var(--text); }
 .kpi-card:hover { background: var(--surface-2); }
 .kpi-card.is-featured::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--accent-grad); }
-.kpi-label { font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.2; }
-.kpi-value { font-size: var(--fs-kpi); font-weight: 800; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
+.kpi-label { font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.35; }
+.kpi-value { font-size: var(--fs-kpi); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
 .kpi-value.kpi-text { font-size: var(--fs-2xl); line-height: 1.15; }
-.kpi-sub { font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-sub { font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi-sev-critical { color: var(--sev-critical); }
 .kpi-sev-high { color: var(--sev-high); }
 .kpi-sev-caution { color: var(--sev-caution); }
