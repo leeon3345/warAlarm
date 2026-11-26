@@ -27,7 +27,7 @@ from war_alarm.config import Settings, get_settings
 from war_alarm.db.session import create_db_engine, create_session_factory
 from war_alarm.domain.keys import utc_now
 from war_alarm.notifier.base import sanitize_error_message
-from war_alarm.web.router import web_router
+from war_alarm.web.router import static_url, web_router
 
 logger = logging.getLogger(__name__)
 
@@ -139,6 +139,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.state.settings = cfg
     tile_img_src = map_tile_csp_source(cfg.map_tile_url)
+    static_url.configure(watch_mtime=cfg.environment == "development")
+    static_url.warm()
     app.state.engine = None
     app.state.session_factory = None
     app.state.metrics = MetricsCollector()
@@ -155,14 +157,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "camera=(), microphone=(), geolocation=(), payment=()",
         )
         response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        if request.url.path.startswith("/static/"):
+            # Always revalidate (ETag / Last-Modified -> 304): a rewritten file is never served stale, even where the
+            # `?v=` hash in the page is itself cached. Unchanged files still cost only a 304.
+            response.headers["Cache-Control"] = "no-cache"
         if request.url.path not in ("/docs", "/openapi.json"):
             response.headers.setdefault(
                 "Content-Security-Policy",
                 (
                     "default-src 'self'; "
-                    "script-src 'self' 'unsafe-inline' https://unpkg.com; "
-                    "style-src 'self' 'unsafe-inline' https://unpkg.com; "
-                    f"img-src 'self' data: blob: {tile_img_src} https://unpkg.com; "
+                    "script-src 'self' 'unsafe-inline'; "
+                    "style-src 'self' 'unsafe-inline'; "
+                    f"img-src 'self' data: blob: {tile_img_src}; "
                     "connect-src 'self'; "
                     "object-src 'none'; "
                     "base-uri 'self'; "

@@ -25,6 +25,7 @@ from war_alarm.web.display import (
     verification_label,
 )
 from war_alarm.config import get_settings
+from war_alarm.web.static_assets import StaticUrlResolver
 from war_alarm.db.models import Incident
 from war_alarm.domain.keys import utc_now as utc_now_local
 from war_alarm.db.repositories import (
@@ -58,7 +59,11 @@ def _map_tile_context(request: Request) -> dict[str, str]:
     return {"url": settings.map_tile_url, "attribution": settings.map_tile_attribution}
 
 
+STATIC_DIR = BASE_DIR / "static"
+static_url = StaticUrlResolver(STATIC_DIR)
+
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+templates.env.globals["static_url"] = static_url
 templates.env.filters["display_text"] = clean_display_text
 templates.env.filters["display_value"] = display_value
 templates.env.filters["kst_time"] = format_kst

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from pathlib import Path
+import re
 from types import SimpleNamespace
 from typing import Any
 
@@ -530,7 +531,7 @@ async def test_user_dashboard_filters_info_foreign_and_sorts_by_priority_while_a
             assert 'id="scope-global-btn"' in html
             assert 'id="severity-criteria-guide"' in html
             assert 'id="non-geo-domain-cards"' in html
-            assert "/static/js/dashboard.js?v=20261121b" in html
+            assert re.search(r"/static/js/dashboard\.js\?v=[0-9a-f]{10}", html)
             assert "경북 산불 대응 2단계" in html
             assert "호르무즈 한국 유조선 위협" in html
             assert "최근 동해 주의 경보" in html

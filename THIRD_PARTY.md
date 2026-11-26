@@ -37,8 +37,8 @@
 
 | 구성 요소 | 버전 / 규격 | 라이선스 | 출처 (Upstream) | 사용 목적 |
 | :--- | :--- | :--- | :--- | :--- |
-| `Leaflet` (JS/CSS) | `1.9.4` (`unpkg.com/leaflet@1.9.4`) | BSD-2-Clause | https://leafletjs.com | 상황판 다크 지도 마커/팝업 렌더링 |
-| `OpenStreetMap` 타일 데이터 | `tile.openstreetmap.org` | ODbL-1.0 | https://www.openstreetmap.org/copyright | 기본 지도 타일 및 저작권 표기 |
+| `Leaflet` (JS/CSS/마커 이미지) | `1.9.4` (자체 호스팅: `src/war_alarm/web/static/vendor/leaflet/1.9.4/`, npm `leaflet@1.9.4` 배포본과 바이트 동일, 라이선스 원문 `LICENSE` 동봉) | BSD-2-Clause | https://leafletjs.com | 상황판 다크 지도 마커/팝업 렌더링 (외부 CDN 미사용) |
+| `OpenStreetMap` 타일 데이터 | `tile.openstreetmap.org` (기본값, `WAR_ALARM_MAP_TILE_URL`로 교체 가능) | ODbL-1.0 | https://www.openstreetmap.org/copyright | 기본 지도 타일 및 저작권 표기 |
 
 ---
 

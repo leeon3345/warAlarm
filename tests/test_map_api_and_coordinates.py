@@ -503,8 +503,8 @@ async def test_dashboard_renders_leaflet_dark_map_and_popup_template(client: Asy
     html = resp.text
 
     assert 'id="situation-map"' in html
-    assert "leaflet@1.9.4/dist/leaflet.css" in html
-    assert "leaflet@1.9.4/dist/leaflet.js" in html
+    assert "/static/vendor/leaflet/1.9.4/leaflet.css?v=" in html
+    assert "/static/vendor/leaflet/1.9.4/leaflet.js?v=" in html
     assert "L.tileLayer(" in html
     assert "/api/v1/map/incidents" in html
     assert "pulse-red" in html

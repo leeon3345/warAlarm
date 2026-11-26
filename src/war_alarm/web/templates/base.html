@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}WAR-ALARM Situation Room{% endblock %}</title>
-  <link rel="stylesheet" href="/static/css/dashboard.css?v=20261125b">
-  <script src="/static/js/dashboard_filters.js?v=20261126a"></script>
+  <link rel="stylesheet" href="{{ static_url('css/dashboard.css') }}">
+  <script src="{{ static_url('js/dashboard_filters.js') }}"></script>
 </head>
 <body>
   <header class="header-bar">
@@ -37,6 +37,6 @@
     {% block content %}{% endblock %}
   </main>
 
-  <script src="/static/js/dashboard.js?v=20261121b"></script>
+  <script src="{{ static_url('js/dashboard.js') }}"></script>
 </body>
 </html>
