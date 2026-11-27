@@ -7,10 +7,24 @@ to PREVENT 재난문자 오발송 had been linked to it (shared region 경북) a
 
 from __future__ import annotations
 
-import pytest
+from datetime import datetime, timedelta, timezone
+from typing import Any
 
+import pytest
+from sqlalchemy import BigInteger, Integer, create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from war_alarm.db.base import Base
+from war_alarm.db.models import Incident
+from war_alarm.db.repositories import find_correction_target_incidents
 from war_alarm.domain.corrections import CORRECTION_KIND_ALERT_MISFIRE
+from war_alarm.domain.enums import IncidentStatus, SeverityLevel, VerificationStatus
 from war_alarm.pipeline.normalizer import classify_correction_kind, is_correction_report
+
+from test_t19_correction_reports import _candidate  # noqa: E402  (tests dir is on sys.path)
+
+T0 = datetime(2026, 11, 24, 8, 0, 0, tzinfo=timezone.utc)
 
 # --- real #4216 material (titles and lead text as stored in source_records 293858, 293712, 294543) -------------------
 ELECTION_TITLE = "선거법 공소시효 만료 D-7…경북 기초단체장 4명 송치·1명 수사(종합)"
@@ -84,3 +98,52 @@ def test_election_word_does_not_hide_a_real_alert_correction() -> None:
     """A strong alert word keeps the correction even when an election word shares the headline."""
     title = "선거 앞두고 울릉 경계경보 문자 오발송…주민 혼란"
     assert is_correction_report(title) is True
+
+
+# ---------------------------------------------------------------------------
+# Target matching: an alert-text correction may only refer to incidents that are about an alert
+# ---------------------------------------------------------------------------
+def _sqlite_session_factory() -> Any:
+    modified: list[tuple[Any, Any]] = []
+    for table in Base.metadata.tables.values():
+        for col in table.columns:
+            if isinstance(col.type, BigInteger) and "sqlite" not in getattr(col.type, "_variant_mapping", {}):
+                modified.append((col, col.type))
+                col.type = col.type.with_variant(Integer, "sqlite")
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+
+
+def _event(session: Session, title: str, region: str, at: datetime) -> int:
+    inc = Incident(
+        representative_title=title,
+        summary=title,
+        incident_type="air_raid",
+        region=region,
+        report_kind="event",
+        map_eligible=True,
+        severity=SeverityLevel.HIGH,
+        verification_status=VerificationStatus.UNVERIFIED,
+        status=IncidentStatus.ACTIVE,
+        first_observed_at=at,
+        last_observed_at=at,
+        event_time=at,
+    )
+    session.add(inc)
+    session.flush()
+    return inc.id
+
+
+def test_alert_text_correction_does_not_flag_unrelated_incidents_in_the_same_region() -> None:
+    factory = _sqlite_session_factory()
+    with factory() as session:
+        alert_id = _event(session, "경북 울진 경계경보 발령…주민 대피 사이렌", "경북", T0 - timedelta(hours=2))
+        accident_id = _event(session, "타이어 수리 작업하던 2명, 화물차·레커 사이에 끼여 사망", "경북", T0 - timedelta(hours=3))
+        travel_id = _event(session, "[여행소식] 코레일관광네트웍스, 만휴정에서 합시다 트립", "경북", T0 - timedelta(hours=4))
+        candidate = _candidate(
+            1, "src_press", "잘못 보낸 '북한 항공기' 경보 문자…\"전쟁 났나\" 당황", region="경북", observed_at=T0, report_kind="correction"
+        )
+        targets = {inc.id for inc in find_correction_target_incidents(session, candidate=candidate)}
+    assert alert_id in targets
+    assert accident_id not in targets and travel_id not in targets

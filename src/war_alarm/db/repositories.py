@@ -521,11 +521,24 @@ def find_correction_target_incidents(
     def _related(a: str, b: str) -> bool:
         return a == b or any(a in group and b in group for group in RELATED_TYPE_GROUPS)
 
-    return [
+    matches = [
         inc
         for inc in rows
         if resolve_canonical_root(inc.region) == root and _related(inc.incident_type, candidate.incident_type)
     ]
+    # T24: region + type alone is not a link. On 2026-11-26 two Ministry-of-Interior training stories (region 경북) were read
+    # as corrections and flagged nine unrelated 경북 incidents (a road accident, a travel column ...). A report that the
+    # alert TEXT was wrong can only refer to an incident that is itself about an alert, so such targets must talk about the
+    # alert channel in their headline or summary.
+    from war_alarm.pipeline.normalizer import classify_correction_kind, mentions_alert_channel
+
+    if classify_correction_kind(candidate.title, candidate.summary) == CORRECTION_KIND_ALERT_MISFIRE:
+        matches = [
+            inc
+            for inc in matches
+            if mentions_alert_channel(f"{inc.representative_title or ''}\n{inc.summary or ''}")
+        ]
+    return matches
 
 
 def mark_incidents_corrected(

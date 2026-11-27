@@ -1944,6 +1944,11 @@ _CORRECTION_NEGATION_RE = re.compile(
 )
 
 
+def mentions_alert_channel(text: str | None) -> bool:
+    """True when `text` names the alert channel itself (경보, 재난문자, 사이렌, 대피, 공습, 민방위 ...)."""
+    return bool(text) and _CORRECTION_STRONG_ALERT_RE.search(text or "") is not None
+
+
 def is_correction_report(title: str | None, body: str | None = None) -> bool:
     """True when the headline or lead reports that an earlier alert/notice was erroneous (false alarm / correction)."""
     clean_title = (title or "").strip()

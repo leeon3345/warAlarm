@@ -1,0 +1,15 @@
+# Real DB (read-only query, 2026-11-27 12:55 KST): incidents carrying a correction flag set on 2026-11-26 07:33 by the two MOIS training stories
+# id | correction_kind | region | title
+2404 | NULL | 포항 | 경북도 민선 9기 공약 검증한다…도민배심원단 운영
+2483 | NULL | 경주 | [현장영상] "AI 아니었네" 수족관 '와장창'…방어 '필사의 탈출' 대체 왜?
+2886 | NULL | 포항 | 포항 도로 터널 외벽서 화재…2시간 50분 만에 꺼져
+2986 | NULL | 경북 | 고속도로·철도 없는 영양군…"남북 9축 고속도로 건설 절실"
+3192 | NULL | 경주 | [게시판] 성평등부, 학교 밖 청소년 지원사업 보고대회 개최
+3314 | NULL | 경주 | [여행소식] 코레일관광네트웍스, 만휴정에서 "합시다 트립!"
+3524 | NULL | 경북 | 타이어 수리 작업하던 2명, 화물차·레커 사이에 끼여 사망
+3908 | NULL | 경북 | 경찰, 환동해 관상어 펫 플라자 조성사업 입찰비리 의혹 수사
+4216 | NULL | 울릉도 | 선거법 공소시효 만료 D-7…경북 기초단체장 4명 송치·1명 수사(종합)
+
+# Proposed cleanup (NOT executed; human decision). Legacy NULL kind counts as incident_denial = alerts suppressed, marker dimmed:
+# UPDATE incidents SET corrected_at=NULL, correction_kind=NULL, correction_note=NULL WHERE id IN (2404,2483,2886,2986,3192,3314,3524,3908,4216);
+# (also review incident_sources rows with link_reason='correction_of_incident' for these ids, and report_kind of the two MOIS holders)

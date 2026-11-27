@@ -1,7 +1,7 @@
 # 최종 UI 스크린샷 (T22 Step 1-B)
 
 - 촬영 시각: 2026-11-27 12:28~12:31 KST (Playwright Chromium, 1440×900 · 모바일 1장은 375×812 @2x)
-- 코드: 태그 `release-2026-12-rc1` = 커밋 `6dc8e1b` (이후 `fcc6cee`는 문서 커밋만 추가, 앱 코드 동일)
+- 코드: 태그 `release-2026-12-rc1`(촬영 시점). 이후 `release-2026-12-rc2`는 정정 감지 오탐 수정(T24)만 다르며 화면 구성은 같다 = 커밋 `6dc8e1b` (이후 `fcc6cee`는 문서 커밋만 추가, 앱 코드 동일)
 - 촬영 스크립트: [`scripts/capture_ui_final.py`](../../scripts/capture_ui_final.py) (재현 가능, 비밀번호는 환경변수로만 받고 출력하지 않음)
 - 데이터: **실제 로컬 데이터**(로컬 Docker PostgreSQL 16 `war_alarm`, 수집 워커가 계속 적재 중). 가짜·합성 데이터 없음.
 
