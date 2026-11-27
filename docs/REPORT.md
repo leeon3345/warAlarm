@@ -48,6 +48,8 @@
 
 ## 3. 구축 및 재현성 (IaC · 상태 잠금 · 부트스트랩)
 
+> **배포 대상 커밋**: 태그 `release-2026-12-rc1` (`6dc8e1b`, 전체 `6dc8e1b09f84a37b5b6dd932d8a5f13ca465b975`). 이 태그의 코드로 한 번만 배포·실측한다(태그 직후의 문서 커밋은 배포 코드에 영향이 없다). 이전 태그 `measure-freeze-2026-11-r2`는 사용하지 않는다.
+
 ### 3.1 Terraform 구성 및 Provider 고정
 - 루트 [`terraform/`](../terraform/main.tf): `required_version >= 1.11.0, < 2.0.0`, `NaverCloudPlatform/ncloud >= 4.0.7, < 5.0.0` (`.terraform.lock.hcl`에 `4.0.7` 잠금).
 - 원격 상태 백엔드: NCP Object Storage `backend "s3" {}` + [`terraform/backend.hcl.example`](../terraform/backend.hcl.example) (`encrypt = true`, `use_lockfile = true`, `use_path_style = true`, `skip_s3_checksum = true`).
