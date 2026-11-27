@@ -7,3 +7,11 @@ adf5b1efb9dd283a6f9108c08a4ff81cd076bcf5:tests/test_map_api_and_coordinates.py:g
 98297e171aac11ec6b0c28f5ef935dbb99bed48a:tests/test_map_api_and_coordinates.py:generic-api-key:423
 5e5c88eb4bb374d2b693c2e572dae66e48689a51:tests/test_backup_and_recovery.py:generic-api-key:1144
 9553c3fa04ff7ba721200fd1980b633bf5dcab15:tests/test_t14_4_global_feeds_and_coordinates.py:generic-api-key:407
+
+# Working-tree (--no-git) fingerprints used by scripts/package_submission.sh when it scans the UNZIPPED package.
+# Same four synthetic fixture strings as above (test dedupe_key IDs and a deterministic hex masking fixture), verified
+# 2026-11-27 against the current files; not credentials. Line numbers must be updated if these test lines move.
+tests/test_backup_and_recovery.py:generic-api-key:1144
+tests/test_map_api_and_coordinates.py:generic-api-key:228
+tests/test_map_api_and_coordinates.py:generic-api-key:427
+tests/test_t14_4_global_feeds_and_coordinates.py:generic-api-key:407

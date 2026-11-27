@@ -86,7 +86,8 @@ run_gitleaks() {  # run_gitleaks <dir> <extra args...>  -> prints output, return
     (cd "$dir" && gitleaks detect --source . --redact --no-banner "$@") 2>&1
   else
     command -v docker >/dev/null || { echo "neither gitleaks nor docker found"; return 127; }
-    docker run --rm -v "$dir":/repo "$GITLEAKS_IMAGE" detect --source /repo --redact --no-banner "$@" 2>&1
+    # -w /repo + --source . keeps file paths relative, so .gitleaksignore fingerprints (path:rule:line) match in --no-git mode
+    docker run --rm -v "$dir":/repo -w /repo "$GITLEAKS_IMAGE" detect --source . --redact --no-banner "$@" 2>&1
   fi
 }
 strip_ansi() { sed -E 's/\x1b\[[0-9;]*m//g'; }
