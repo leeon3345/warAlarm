@@ -48,7 +48,7 @@
 
 ## 3. 구축 및 재현성 (IaC · 상태 잠금 · 부트스트랩)
 
-> **배포 대상 커밋**: 태그 `release-2026-12-rc1` (`6dc8e1b`, 전체 `6dc8e1b09f84a37b5b6dd932d8a5f13ca465b975`). 이 태그의 코드로 한 번만 배포·실측한다(태그 직후의 문서 커밋은 배포 코드에 영향이 없다). 이전 태그 `measure-freeze-2026-11-r2`는 사용하지 않는다.
+> **배포 대상 커밋**: 태그 `release-2026-12-rc2` (`803dd7a`, 전체 `803dd7a0493535c1d9d9067c34fa187faca21b15`). 이 태그의 코드로 한 번만 배포·실측한다(태그 직후의 문서 커밋은 배포 코드에 영향이 없다). `rc2`는 `rc1`(`6dc8e1b`)에서 **정정 감지 오탐(#4216)만 수정**한 것이며(`ai-log.md` 사례 17), `rc1`과 `measure-freeze-2026-11-r2`는 사용하지 않는다.
 
 ### 3.1 Terraform 구성 및 Provider 고정
 - 루트 [`terraform/`](../terraform/main.tf): `required_version >= 1.11.0, < 2.0.0`, `NaverCloudPlatform/ncloud >= 4.0.7, < 5.0.0` (`.terraform.lock.hcl`에 `4.0.7` 잠금).

@@ -1,0 +1,78 @@
+== Q1 sources: total / enabled / enabled+official
+ total | enabled | enabled_official 
+-------+---------+------------------
+    30 |      27 |               11
+(1 row)
+
+== Q2 expected polls per day from the configured poll_interval_seconds (enabled sources)
+ enabled_sources | avg_interval_s | expected_polls_per_day 
+-----------------+----------------+------------------------
+              27 |            302 |                   8688
+(1 row)
+
+== Q3 actual new source_records per KST day
+  day_kst   | records 
+------------+---------
+ 2026-11-18 |     402
+ 2026-11-19 |     150
+ 2026-11-20 |     161
+ 2026-11-21 |     118
+ 2026-11-22 |      26
+ 2026-11-23 |    1043
+ 2026-11-24 |    1294
+ 2026-11-25 |    1064
+ 2026-11-26 |    1342
+ 2026-11-27 |     594
+(10 rows)
+
+== Q4 collection_runs per KST day (actual polls)
+  day_kst   | runs 
+------------+------
+ 2026-11-18 |  220
+ 2026-11-19 |  161
+ 2026-11-20 |  827
+ 2026-11-21 | 1432
+ 2026-11-22 |  878
+ 2026-11-23 |  764
+ 2026-11-24 | 3331
+ 2026-11-25 |  264
+ 2026-11-26 | 3502
+ 2026-11-27 | 1018
+(10 rows)
+
+== Q5 observation span
+         first_record          |          last_record          | span_days | records 
+-------------------------------+-------------------------------+-----------+---------
+ 2026-11-17 15:53:29.270156+00 | 2026-11-27 05:09:36.373786+00 |      9.55 |    6194
+(1 row)
+
+== Q6 table sizes (pg_total_relation_size)
+        table_name         |  bytes   | pretty  
+---------------------------+----------+---------
+ source_records            | 27328512 | 26 MB
+ event_assessments         |  4931584 | 4816 kB
+ incidents                 |  3022848 | 2952 kB
+ collection_runs           |  2760704 | 2696 kB
+ incident_sources          |  1908736 | 1864 kB
+ telemetry_snapshots       |   311296 | 304 kB
+ alert_outbox              |   180224 | 176 kB
+ source_state              |   106496 | 104 kB
+ sources                   |    49152 | 48 kB
+ alert_deliveries          |    49152 | 48 kB
+ pipeline_stage_heartbeats |    24576 | 24 kB
+ alembic_version           |    24576 | 24 kB
+ notification_preferences  |    16384 | 16 kB
+(13 rows)
+
+== Q7 database size
+  bytes   | pretty 
+----------+--------
+ 49503255 | 47 MB
+(1 row)
+
+== Q8 row counts of growing tables
+ source_records | incidents | event_assessments | collection_runs | telemetry_snapshots | alert_outbox 
+----------------+-----------+-------------------+-----------------+---------------------+--------------
+           6194 |      4906 |              6194 |           12397 |                 346 |           34
+(1 row)
+
