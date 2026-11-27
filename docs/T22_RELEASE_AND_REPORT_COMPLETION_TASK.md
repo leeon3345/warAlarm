@@ -186,7 +186,7 @@
 
 ## 완료 보고
 
-> **진행 범위 (2026-11-27 작성)**: Step 1(병합·태그)과 Step 1-B(스크린샷)만 수행했다. Step 2~4(리포트 보강, `scenarios/`, 패키징·PDF)는 아직 하지 않았다. push는 하지 않았다.
+> **진행 범위 (2026-11-27 갱신)**: Step 1, 1-B, 2, 3, 4를 수행했다. 단, **배포 대상 태그는 `release-2026-12-rc2`로 바뀌었다**(아래 "rc2 재태그"). Mermaid 도식의 SVG 렌더링은 실행하지 못했다(아래 Step 4). push는 하지 않았다.
 
 ### Step 1 — 병합과 태그
 
@@ -215,3 +215,42 @@
 ### Step 1-B — 스크린샷
 
 저장 위치 `evidence/ui_final/` (13장 + 텍스트 2개 + README). **건너뛴 항목 없음**(05 AI 이견은 글로벌 범위 7일에서 실제 사건 #4159 확인). 편차(compose 대신 태그 코드 uvicorn, 04번은 recheck apply한 DB 복제본 사용, 04b·05b 추가)는 `evidence/ui_final/README.md`에 적었다. 관리자 콘솔은 촬영 전 비밀 패턴 검사 0건. 촬영 스크립트 `scripts/capture_ui_final.py`.
+
+### rc2 재태그 (T24, 2026-11-27)
+`#4216`(선거법 기사)에 "경보 문자 정정 있음"이 붙던 오탐을 고쳐 `release-2026-12-rc2`(`803dd7a`)를 달았다. `rc1`(`6dc8e1b`)과의 차이는 정정 감지·연결 코드와 그 테스트뿐이다. **원인은 정규식의 `문자 발송`이 아니었다**(선거 기사 제목은 정정 판정에서 처음부터 `False`): 행안부 "재난문자 오발송 방지 교육" 기사 2건이 정정으로 분류됐고, 정정 대상 선택이 "같은 지역+유형"뿐이라 경북의 무관한 사건 9건에 정정 표시가 붙었다. 수정 내용·전후 dry-run 비교·남은 일은 `ai-log.md` 사례 17과 `evidence/t24/`에 있다. 게이트: PG pytest 835 passed / 0 skipped, `verify_all` + UI 점검 PASS, gitleaks(일반 clone, 85 commits) 이상 없음.
+
+### Step 2 — 리포트 보강 (`docs/REPORT.md`, 176줄 → 약 680줄)
+- **추가한 절**: §1.2 문제·사용자·요구 연결 · §1.3 SLI/SLO 표(9행) · §1.4 규모 가정과 산정 · §2.1~2.6(호스트 표, 구성도, 워크플로우 4종, 접근 경로 분리, SPOF 표 9행, 대안 비교 표 4개) · §4.3 정적 분석 결과(+Checkov 스킵 7건 사유) · §4.4 접근 제어(T19·T21) · §4.5 시크릿·라이선스 · §7 시나리오 링크·요약 · §8.1 월 비용 추정 · §11 창의·상용화(차별점 6개, 한계, 병목, 법적 위험) · §12 AI 활용(지시서 구조, 확인 방법, 오류 사례 3건) · §13 회고 뼈대 · §14 문서 일관성 점검(14행).
+- **도식**: Mermaid **5개**(아키텍처 1, 워크플로우 4: 요청 처리·배포·시나리오 대응·수집 파이프라인). 실제 compose·terraform에 있는 구성요소만 그렸다.
+- **규모 산정에 쓴 실제 수치와 출처**(로컬 PostgreSQL 16 읽기 전용, 쿼리·출력은 `evidence/sizing/`): 활성 출처 27/30(공식 11), 평균 폴링 302초 → 설정상 8,688회/일, 실측 `collection_runs` 220~3,502회/일, 안정 4일 평균 신규 레코드 1,186건/일, DB 47 MB(9.55일), 레코드당 약 5.4 KB → **약 8.8 MB/일, 30일 265 MB, 1년 3.2 GB**(위기 3배 가정 9.7 GB). 컨테이너 메모리 한도 합: web02 5,168 MB/8 GB, web01 1,968 MB/4 GB, lb 1,536 MB/4 GB. 요청량(50명/500명, 폴링 0.3 req/s → 15/150 req/s)은 **가정과 산식**으로 표시했고 코드의 폴링 주기(15초 3회 + 30초 3회)를 근거로 했다.
+- **비용(§8.1)**: 공식 요금표 `ncloud.com/charge/region` 등이 404/도메인 오류로 **열람되지 않아 단가를 채우지 못했다.** 검색 결과 발췌 1건(`s2-g3` 115원/시, 월 82,240원)만 출처를 밝혀 적었고 나머지는 `[요금표 확인 필요]`다. 요금표 URL·확인 날짜는 사람이 직접 열람해 기입해야 한다.
+- **일관성 점검 요약**(전체 표는 REPORT §14): 불일치 5건 — 출처 수(REPORT 14개 ↔ 코드·DB 30개/활성 27, 주석으로 정정), OPERATIONS 시딩 "10종"(미수정), web02 `collector` 컨테이너(REPORT 표에서 삭제), README Alembic `0001~0009`와 테스트 수 `454 passed`(README 수정), 배포 경로(`/home/ubuntu/warAlarm` → `/opt/waralarm`, T23에서 수정). `PROJECT_STATUS.md`의 `469 passed`는 날짜가 박힌 이력이라 미수정. RPO/RTO(≤6h/≤30min), T14 수치, CB1 100 GB는 일치.
+- 제목의 "(초안/뼈대)"는 그대로 두었다.
+
+### Step 3 — `scenarios/`
+`scenarios/README.md`, [`S1_web01_down_under_load.md`](../scenarios/S1_web01_down_under_load.md)(워커 silent stall 확장 §8 포함), [`S4_dummy_secret_leak_and_egress.md`](../scenarios/S4_dummy_secret_leak_and_egress.md)(안전 규칙 맨 위, 더미 키는 실행 시 생성·리터럴 없음). REPORT §7에 링크와 요약표. 모든 결과 칸은 `[실측 대기]`.
+
+### Step 4 — PDF와 패키징
+- **`scripts/build_report_pdf.sh`**: Mermaid(→SVG) + pandoc + Playwright `page.pdf`(A4, 여백 20 mm, 11 pt, Apple SD Gothic Neo). **Mermaid 렌더링은 실행하지 못했다.** `npx`로 `@mermaid-js/mermaid-cli`를 내려받는 단계가 자동 모드 권한 검사에서 거부되어(npm 패키지 다운로드) `--no-mermaid`로만 검증했다. 그 결과 현재 `docs/REPORT.pdf`(18쪽, 1.0 MB, 한글 렌더링 확인)에는 도식 5개가 **코드 블록으로** 들어 있다. 사람이 `scripts/build_report_pdf.sh`를 직접 실행하면 `docs/img/diagram_NN.svg`가 만들어지고 PDF에 그림으로 들어간다(실패 시 경고 후 코드 블록 유지). 본문 쪽수: 18쪽(부록 구분 없음) → 10~30쪽 범위 안.
+- **`scripts/package_submission.sh <학번> <이름>`**: 포함·제외 목록 구현(문서의 목록 + `docs/` 전체, `.github/`, `.gitignore`, `.gitleaksignore` 추가 — 리포트가 링크하는 파일이라 넣었다). 압축 후 zip 내부를 검사해 금지 패턴이 있으면 zip을 지우고 실패. **gitleaks는 일반 `git clone` 사본에서 git 모드로**, 그리고 풀어 낸 패키지를 `--no-git`으로 돌린다. "0 commits scanned", `failed to scan`, `ERR` 줄은 **실패**로 취급한다(허위 통과 차단). evidence 이미지 목록과 "IP·키·계정이 보이는지 사람이 확인" 문구를 출력한다.
+  - 시험(가짜 학번·이름): zip 23 MB, 478개 항목, 금지 패턴 0, clone 스캔 88 commits no leaks. **음성 시험**: 작업 트리에 가짜 `.env`와 임의 `AIza…` 더미 키 파일을 넣고 실행 → `.env`는 제외되고 더미 키는 `--no-git` 스캔이 탐지해 zip이 삭제됨(시험 파일은 즉시 삭제, 커밋 없음).
+  - `--no-git` 스캔이 처음에는 테스트 픽스처 문자열 4건(`dedupe_key="dedupe-…"` 등)을 탐지했다. 기존 선례대로 정확한 fingerprint 4개만 `.gitleaksignore`에 추가했다(줄 번호가 바뀌면 갱신 필요).
+- **README**: 맨 위 "주요 수치" 표(전부 `[실측 대기]`), "공개 저장소: `[공개 전환 후 기입]`"과 공개 전 gitleaks 재실행 안내, Python 3.12 기준 명시, Alembic `0013`, 새 스크립트 안내.
+- **정리**: `git worktree prune -v` 출력 없음(정리할 항목 없음). main에 **병합된 브랜치**(삭제는 사람이 결정): `claude/b-prime-stage-handoff-3e7a43`, `claude/t19-audit-followup-957bf0`, `claude/t20-ux-design-e58088`, `claude/t21-browser-maritime-analysis-3e56f2`, `claude/t22-release-report-completion-e79ad9`, `claude/t23-deploy-pipeline`, `claude/t23-state-lock-verification-c5f501`, `claude/t24-correction-fix-rc2`. Step 2~4 작업은 브랜치 `claude/t22-report-scenarios-package`에 있고 **main에 병합하지 않았다.**
+
+### 실측 당일 체크리스트 — 사람이 채울 `[실측 대기]` 위치
+| 파일 | 줄 번호 | 채울 내용 |
+| :--- | :--- | :--- |
+| `docs/REPORT.md` | 5(안내), 64~72(SLO 결과 열), 88, 100, 123 | SLO 결과, 클라우드 신선도·성능 지표, 규모 검증 |
+| 〃 | 372 (§3.2) | `apply`→`destroy`→재`apply` 소요 시간·캡처 |
+| 〃 | 394, 423 (§4.2/4.3) | Green CI 런 캡처, 경과 |
+| 〃 | 445~451 (§5 표) | k6 baseline vs cache_on 지표 7행 |
+| 〃 | 464~467 (§6.1), 472~473 (§6.2) | 페일오버 실측 4항목, 백업·복구 RPO/RTO·디스크 |
+| 〃 | 483~485, 499~506, 517, 520 (§7, §8) | 시나리오 결과, **요금표 단가·확인 날짜·URL**, 실제 청구액, `terraform destroy` 캡처 |
+| 〃 | 584, 654~658 (§11.2, §13 회고) | 비용 포인터 확인, 회고(사람이 작성) |
+| `README.md` | 5(공개 저장소), 13~19(주요 수치 표) | 공개 URL, 7개 지표 |
+| `scenarios/S1_web01_down_under_load.md` | 3, 4, 13~17, 41~47, 52~54, 58, 66~69, 77~80, 84~85 | 측정자·일시, 목표 결과, 타임라인, 전·후 비교, 설계 변경, 워커 정지 확인, 포스트모템 |
+| `scenarios/S4_dummy_secret_leak_and_egress.md` | 9, 10, 19~22, 68~72, 77~79, 83, 86, 87, 91, 92 | 측정자·일시, 목표 결과, 타임라인, 전·후, 설계 변경, 포스트모템 |
+| `evidence/` | — | `evidence/scenarios/S1`, `S4`, 배포 당일 스모크·벤치마크 산출물 (경로는 시나리오 문서 §4) |
+줄 번호는 이 커밋 기준이며 문서를 고치면 달라진다(`grep -n '실측 대기\|요금표 확인 필요' <파일>`로 다시 찾는다).
+
