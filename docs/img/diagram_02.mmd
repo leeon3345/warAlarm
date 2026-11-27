@@ -1,0 +1,24 @@
+sequenceDiagram
+  autonumber
+  participant B as 브라우저
+  participant N as nginx (L1 5s)
+  participant A as api #1/#2
+  participant R as Redis (L2 30s)
+  participant D as PostgreSQL
+  B->>N: GET /api/v1/map/incidents
+  alt L1 HIT 또는 UPDATING(stale)
+    N-->>B: 200 (X-Cache-Status: HIT)
+  else L1 MISS
+    N->>A: least_conn 업스트림 선택
+    A->>R: GET 지도 캐시 키 (타임아웃 0.5s)
+    alt L2 HIT
+      R-->>A: 캐시 응답
+    else L2 MISS 또는 Redis 오류(fail-open)
+      A->>D: SELECT (partial index)
+      D-->>A: 행
+      A->>R: SET (TTL 30s, 실패 무시)
+    end
+    A-->>N: 200 (X-Redis-Cache)
+    N-->>B: 200 (X-Cache-Status: MISS)
+  end
+  Note over N,A: 업스트림 오류·타임아웃·502/503/504면 다른 api로 1회 재시도 (proxy_next_upstream_tries 2)<br/>/api/v1/incidents 와 /health/ready 는 캐시하지 않는다

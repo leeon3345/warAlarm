@@ -1,0 +1,6 @@
+flowchart LR
+  d["탐지<br/>Prometheus 알람 · /health · k6 프로브 · gitleaks"] --> j["판단<br/>영향 범위·SLO 위반 여부<br/>(§1.3 표 기준)"]
+  j --> a["조치<br/>자동: next_upstream 전환<br/>수동: 컨테이너 복구 · 키 폐기·로테이션"]
+  a --> v["검증<br/>smoke_ncp · failover 요약 JSON<br/>재스캔 no leaks"]
+  v --> p["포스트모템<br/>근본 원인 · 재발 방지 · 액션 아이템<br/>(scenarios/ 양식)"]
+  p -. "설계 변경" .-> d

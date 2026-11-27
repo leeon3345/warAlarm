@@ -1,0 +1,17 @@
+flowchart LR
+  push["git push<br/>(사람이 실행)"] --> ci
+  subgraph ci["CI: infra-ci.yml"]
+    direction TB
+    c1["terraform fmt/validate · tflint"] --> c2["Checkov + 커스텀 PaC 4종"]
+    c2 --> c3["gitleaks (fetch-depth 0)"] --> c4["pytest · bash -n"]
+  end
+  ci --> plan["terraform plan -out<br/>사람이 검토"]
+  plan --> apply["terraform apply<br/>VM 3대 + 공인 IP 1개"]
+  apply --> ssh["get_root_password → harden_ssh<br/>키 전용 SSH"]
+  ssh --> sync["sync_config · push_env · make_certs"]
+  sync --> egress["bring_up egress<br/>lb: Docker · bootstrap · tinyproxy"]
+  egress --> docker["bring_up docker<br/>web VM: Docker via tinyproxy"]
+  docker --> ship["ship_image<br/>amd64 빌드 → docker load"]
+  ship --> data["bring_up data<br/>postgres → migrate exit 0 → api·worker·orch"]
+  data --> app["bring_up app<br/>redis · api #1"] --> edge["bring_up edge<br/>nginx · 모니터링"]
+  edge --> smoke["smoke_ncp · post_deploy"]

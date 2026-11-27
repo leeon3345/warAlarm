@@ -1,0 +1,14 @@
+flowchart LR
+  src["27개 활성 출처<br/>RSS/Atom · 공식 피드"] -->|"폴링 주기 평균 302s<br/>SKIP LOCKED 스케줄러"| col["수집<br/>중복 키 · 10분 오버랩"]
+  col --> rec[("source_records")]
+  rec --> norm["정규화<br/>본문 정제 · 위치·유형·정정 감지"]
+  norm --> rule["룰 엔진<br/>결정론적 안전망"]
+  norm --> ai["AI 분류 (Gemini 무료)<br/>3-Pass 비차단 · 7일 캐시"]
+  rule --> dual{"룰 + AI<br/>이중 검증"}
+  ai --> dual
+  dual -->|"AI 이견: CRITICAL 아니면 발송 보류"| link
+  dual --> link["링커<br/>사건 병합 · 정정 연결"]
+  link --> inc[("incidents · event_assessments")]
+  inc --> box[("alert_outbox")]
+  box --> send["orchestrator 발송<br/>Discord/Telegram/Slack (tinyproxy 경유)"]
+  inc --> ui["상황판 지도·피드<br/>(캐시 L1/L2)"]
