@@ -141,7 +141,7 @@
 | :--- | :--- | :--- |
 | 2 SSH 방식 조사·스크립트 | 완료(조사 일부 미확인) | `get_root_password.sh`, `ssh_config.sh`, `harden_ssh.sh`(+`remote/create_operator.sh`, `remote/harden_sshd.sh`) |
 | 3 배포 스크립트 | 완료 | `ship_image.sh`, `sync_config.sh`, `push_env.sh`, `make_certs.sh`, `bring_up.sh`(+`remote/install_docker.sh`, `remote/run_lb_bootstrap.sh`), `smoke_ncp.sh`, `post_deploy.sh`, 공통 `lib.sh`, 전체 흐름 `dryrun_all.sh` |
-| 4 런북 | 완료 | `docs/DEPLOY_RUNBOOK.md`(경로 표준, SSH 조사표, 준비물, 10단계, 장애 대응 표 17행, 예상 소요), `wiki/OPERATIONS.md`의 `/home/ubuntu/warAlarm` 7곳 → `/opt/waralarm`, 런북 링크 |
+| 4 런북 | 완료 | `docs/DEPLOY_RUNBOOK.md`(경로 표준, SSH 조사표, 준비물, 10단계, 장애 대응 표 19행, 예상 소요), `wiki/OPERATIONS.md`의 `/home/ubuntu/warAlarm` 7곳 → `/opt/waralarm`, 런북 링크 |
 | 5 로컬 검증 | 완료(아래) | |
 
 ### 스크립트와 사용법 (모두 `--dry-run` 지원, 실행 로그는 `evidence/infra/deploy_<날짜>/`에 마스킹 저장)
