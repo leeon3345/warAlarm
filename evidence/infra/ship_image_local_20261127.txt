@@ -1,0 +1,10 @@
+# ship_image.sh local verification (buildx linux/amd64) - 2026-11-27 12:43 KST
+# command: scripts/deploy/ship_image.sh local-test --no-git-check --build-only   (host: Apple Silicon Mac, so this is a cross-build)
+[12:41:50] WARNING: --no-git-check (local test only; never use it for the real deployment image)
+[12:43:04] local image platform: linux/amd64
+[12:43:09] saved dist/war-alarm_local-test_amd64.tar.gz (144M), sha256 c2f334f102353a38cb110325f05cad9fabba5e25be1ab5aad10801d760ae644d
+[12:43:09] --build-only: not shipping
+image inspect: linux/amd64, 137464609 bytes, id sha256:e1fd971b3b31bf422d3d7b68471c24d37b724a4d0384cd96e0eff94d55569aa5
+tarball sha256 file: c2f334f102353a38cb110325f05cad9fabba5e25be1ab5aad10801d760ae644d  war-alarm_local-test_amd64.tar.gz
+tarball integrity: war-alarm_local-test_amd64.tar.gz: OK
+dist/ is gitignored: yes

@@ -63,6 +63,8 @@
 
 메인 VM이 화재, 하드웨어 파손, 클라우드 리전 장애 등으로 완전히 파괴되었을 때, 신규 VM에서 서비스를 원점 복구하는 표준 절차입니다.
 
+> **경로 표준**: 모든 운영 경로는 `/opt/waralarm`입니다(`scripts/loadtest/run_ncp_benchmark.sh`의 `REMOTE_REPO_DIR`, `scripts/deploy/*.sh`와 동일). NCP 3-VM의 **최초 배포 순서**(SSH 접속, 이미지 반입, 환경 파일, 인증서, 기동, 스모크)는 [`docs/DEPLOY_RUNBOOK.md`](../docs/DEPLOY_RUNBOOK.md)를 따릅니다. 아래 9단계는 단일 VM/`deploy/docker-compose.yml` 기준 재해 복구 절차이며, 3-VM 구성에서 막히는 지점은 같은 런북의 §5 장애 대응 표를 먼저 봅니다.
+
 ### [단계 1] 새 VM 프로비저닝 및 네트워크/방화벽 격리
 1. Oracle Cloud / Ubuntu 클라우드 콘솔에서 Ubuntu 22.04 LTS (1 OCPU / 6 GB RAM 이상) 인스턴스를 생성합니다.
 2. 보안 그룹(Security List / Security Group) 인바운드 규칙을 구성합니다:
@@ -85,8 +87,9 @@ sudo usermod -aG docker $USER
 ### [단계 3] 저장소 코드 및 배포 환경설정 확보
 1. 애플리케이션 코드를 클론합니다:
    ```bash
-   git clone <repository_url> /home/ubuntu/warAlarm
-   cd /home/ubuntu/warAlarm
+   sudo mkdir -p /opt/waralarm && sudo chown "$USER": /opt/waralarm
+   git clone <repository_url> /opt/waralarm
+   cd /opt/waralarm
    ```
 2. 승인된 안전한 채널(비밀번호 관리자 등)을 통해 `deploy/.env` 파일을 배포 디렉터리에 생성합니다:
    ```bash
@@ -98,20 +101,20 @@ sudo usermod -aG docker $USER
 ### [단계 4] 외부 오프사이트 저장소에서 최신 암호화 백업 다운로드
 외부 SFTP/S3 백업 저장소에서 가장 최근의 암호화 백업 아티팩트와 매니페스트를 다운로드합니다:
 ```bash
-mkdir -p /home/ubuntu/warAlarm/backups
-chmod 700 /home/ubuntu/warAlarm/backups
+mkdir -p /opt/waralarm/backups
+chmod 700 /opt/waralarm/backups
 
 # SFTP 다운로드 예시
 sftp -i /path/to/backup_key <sftp_user>@<sftp_host> <<EOF
 cd /var/backups/war_alarm
-get backup_latest.json /home/ubuntu/warAlarm/backups/backup_latest.json
+get backup_latest.json /opt/waralarm/backups/backup_latest.json
 EOF
 
 # 최신 백업 파일 식별 및 본체 다운로드
-LATEST_BACKUP=$(cat /home/ubuntu/warAlarm/backups/backup_latest.json | grep -o '"archive_filename": *"[^"]*"' | cut -d'"' -f4)
+LATEST_BACKUP=$(cat /opt/waralarm/backups/backup_latest.json | grep -o '"archive_filename": *"[^"]*"' | cut -d'"' -f4)
 sftp -i /path/to/backup_key <sftp_user>@<sftp_host> <<EOF
 cd /var/backups/war_alarm
-get ${LATEST_BACKUP} /home/ubuntu/warAlarm/backups/${LATEST_BACKUP}
+get ${LATEST_BACKUP} /opt/waralarm/backups/${LATEST_BACKUP}
 EOF
 ```
 

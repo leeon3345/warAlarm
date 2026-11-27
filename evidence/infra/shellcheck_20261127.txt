@@ -1,0 +1,28 @@
+# shellcheck version: 0.11.0 - 2026-11-27 12:43
+$ shellcheck -x -P SCRIPTDIR scripts/deploy/*.sh scripts/deploy/remote/*.sh
+(no findings) exit 0
+
+$ bash -n on the same files
+ok scripts/deploy/bring_up.sh
+ok scripts/deploy/dryrun_all.sh
+ok scripts/deploy/get_root_password.sh
+ok scripts/deploy/harden_ssh.sh
+ok scripts/deploy/lib.sh
+ok scripts/deploy/make_certs.sh
+ok scripts/deploy/post_deploy.sh
+ok scripts/deploy/push_env.sh
+ok scripts/deploy/ship_image.sh
+ok scripts/deploy/smoke_ncp.sh
+ok scripts/deploy/ssh_config.sh
+ok scripts/deploy/sync_config.sh
+ok scripts/deploy/remote/create_operator.sh
+ok scripts/deploy/remote/harden_sshd.sh
+ok scripts/deploy/remote/install_docker.sh
+ok scripts/deploy/remote/run_lb_bootstrap.sh
+
+$ shellcheck deploy/ncp/*/scripts/*.sh   (pre-existing scripts, not changed by T23)
+In deploy/ncp/lb-mon/scripts/waralarm-archive.sh line 39:
+                             ^-------^ SC2034 (warning): avail_kib appears unused. Verify use (or export if used externally).
+In deploy/ncp/lb-mon/scripts/waralarm-stage-restore.sh line 38:
+                             ^-------^ SC2034 (warning): avail_kib appears unused. Verify use (or export if used externally).
+  https://www.shellcheck.net/wiki/SC2034 -- avail_kib appears unused. Verify ...

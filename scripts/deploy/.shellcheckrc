@@ -1,0 +1,3 @@
+# Remote commands are built on the client on purpose (host aliases, paths, tags).
+disable=SC2029
+external-sources=true
