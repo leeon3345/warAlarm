@@ -2,6 +2,24 @@
 
 OSINT 위기정보 수집·정규화·사건 병합·규칙 기반 판정·중복 방지 알림(Outbox)·관제 API/대시보드 시스템입니다.
 
+- **공개 저장소**: `[공개 전환 후 기입]` — **공개로 바꾸기 전에 반드시 gitleaks를 다시 실행**하세요. 워크트리가 아니라 **일반 `git clone` 사본**에서 `gitleaks detect`를 돌려야 합니다(워크트리에서는 스캔이 실패해도 "no leaks found"가 출력됩니다). `scripts/package_submission.sh`가 같은 방식으로 검사합니다.
+- **리포트**: [`docs/REPORT.md`](docs/REPORT.md) · PDF [`docs/REPORT.pdf`](docs/REPORT.pdf) (`scripts/build_report_pdf.sh`) · 배포 당일 런북 [`docs/DEPLOY_RUNBOOK.md`](docs/DEPLOY_RUNBOOK.md) · 시나리오 [`scenarios/`](scenarios/)
+- **배포 대상 태그**: `release-2026-12-rc2` (이 태그의 코드로 한 번만 배포·실측)
+
+### 주요 수치 (실측 당일에 채움)
+
+| 지표 | 목표(SLO) | 결과 |
+| :--- | :--- | :--- |
+| 피크 RPS (`k6`, `cache_on`) | 위기 가정 150 req/s 이상 처리 | `[실측 대기]` |
+| `/api/v1/incidents` p95 | ≤ 300 ms | `[실측 대기]` |
+| `/api/v1/map/incidents` p95 | ≤ 150 ms | `[실측 대기]` |
+| 오류율 | < 1 % | `[실측 대기]` |
+| 페일오버(`vm-web01` 정지) 안정화 시간 | ≤ 30 s, 장애 구간 실패 0건 | `[실측 대기]` |
+| RPO / RTO | ≤ 6시간 / ≤ 30분 | `[실측 대기]` |
+| 월 비용 | 공식 요금표로 추정(리포트 §8.1) | `[실측 대기]` |
+
+로컬에서 이미 확인한 값: PostgreSQL 포함 pytest **835 passed, 0 skipped**, `scripts/verify_all.py` 전 게이트 PASS, Chromium·WebKit 교차 브라우저 점검 16/16 PASS(2026-11-27, `release-2026-12-rc2`).
+
 ---
 
 ## 주요 구성요소
@@ -34,7 +52,7 @@ warAlarm/
 │   ├── cli.py                   # `war-alarm` 운영 CLI (지도 재계산, 데드레터 재인큐, 가제티어 감사, SFTP 복구)
 │   ├── worker.py                # 4단계(수집→정규화→평가→알림) 통합 파이프라인 워커 데몬
 │   └── repositories.py          # 지도/대시보드 조회용 DB 리포지토리 함수 재노출 래퍼
-├── migrations/                  # Alembic 스키마 마이그레이션 (`0001` ~ `0009`)
+├── migrations/                  # Alembic 스키마 마이그레이션 (`0001` ~ `0013`)
 ├── deploy/                      # 단일 VM Docker Compose, OCI 1-VM Terraform, NCP 3-VM 노드별 스택 구성
 │   ├── docker-compose.yml       # 단일 VM 운영형 Compose 명세 (`db` → `migrate` → `api`/`worker`/`orchestrator`)
 │   ├── terraform/               # Oracle Cloud(OCI) 단일 VM 기본 Terraform IaC (T12)
@@ -89,6 +107,7 @@ warAlarm/
   - `0005_t06_alert_outbox_fencing_and_delivery_telemetry.py`: 알림 Outbox `claim_generation` 펜싱·전송 텔레메트리
   - `0006_t08_pipeline_stage_heartbeats.py`: 단계별 하트비트 테이블(`pipeline_stage_heartbeats`)
   - `0007_t13_map_eligibility_fields.py` ~ `0009_t13_incident_event_time.py`: 지도 적격성(`map_eligible`), `report_kind`, 사건 기준 `event_time`
+  - `0010_t16_alert_prefs.py` ~ `0013_t21_correction_kind.py`: 알림 수신 설정, 텔레메트리 스냅샷, 정정 보도(`correction_note`/`corrected_at`), 정정 종류(`correction_kind`)
 
 #### 3) 배포 및 인프라 구성 (`deploy/`, `terraform/`)
 - **`deploy/docker-compose.yml`**: 단일 Ubuntu VM용 Compose (`db` → `migrate` → `api`, `worker`, `orchestrator`, 루프백 포트 바인딩 및 메모리 상한 4096 MB)
@@ -100,6 +119,8 @@ warAlarm/
 - **`terraform/`**: NCP 3-VM 프로덕션 인프라 Terraform 코드 (`main.tf`, `variables.tf`, `outputs.tf`, `versions.tf`, `backend.hcl.example`, `terraform.tfvars.example`) 및 정적 컴플라이언스 정책(`terraform/policies/`)
 
 #### 4) 실행·검증·벤치마크 스크립트 (`scripts/`)
+- [`scripts/deploy/`](scripts/deploy/): NCP 배포 파이프라인(SSH 부트스트랩, 이미지 반입, 설정·환경 파일·인증서 배포, 단계별 기동, 스모크) — 사용법은 [`docs/DEPLOY_RUNBOOK.md`](docs/DEPLOY_RUNBOOK.md)
+- [`scripts/build_report_pdf.sh`](scripts/build_report_pdf.sh), [`scripts/package_submission.sh`](scripts/package_submission.sh): 리포트 PDF 생성, 제출 zip 패키징(제외 패턴 검사 + 일반 clone 기반 gitleaks)
 - [`scripts/run_local_mock.py`](scripts/run_local_mock.py): SQLite + `httpx.MockTransport` + `memory://` 캐시 기반 완전 오프라인 스모크(`--smoke`) 및 로컬 대시보드 서버(`--serve`)
 - [`scripts/verify_gazetteer_wikidata.py`](scripts/verify_gazetteer_wikidata.py): `KOREA_THEATER_GAZETTEER` 좌표와 Wikidata Q-ID/P625 좌표 검증 도구
 - [`scripts/analyze_cluster_alert_suppression.py`](scripts/analyze_cluster_alert_suppression.py), [`scripts/analyze_linker_vs_cluster.py`](scripts/analyze_linker_vs_cluster.py), [`scripts/measure_multisource_corroboration.py`](scripts/measure_multisource_corroboration.py), [`scripts/verify_b_prime_stage.py`](scripts/verify_b_prime_stage.py): 클러스터링·복수 출처 교차검증·Stage B' 정량 분석 스크립트
@@ -118,7 +139,8 @@ warAlarm/
 
 #### 6) 문서 및 작업 기록 (`wiki/`, `docs/`, `tasks/`)
 - [`wiki/`](wiki/): 시스템 아키텍처 위키 인덱스(`HOME.md`), 현황(`PROJECT_STATUS.md`), 태스크(`TASKS.md`), 운영·DR 런북(`OPERATIONS.md`), 장애 테스트 계획(`TEST_PLAN.md`), ADR(`DECISIONS.md`), 설계 기준(`PROJECT_GUIDELINE.md`), 세션 인계(`SESSION_HANDOFF.md`)
-- [`docs/REPORT.md`](docs/REPORT.md): NCP 3-VM 아키텍처 전환 및 고가용성 검증 리포트 초안
+- [`docs/REPORT.md`](docs/REPORT.md) / [`docs/REPORT.pdf`](docs/REPORT.pdf): NCP 3-VM 아키텍처 전환 및 고가용성 검증 리포트(초안, 실측 후 완성) · [`docs/DEPLOY_RUNBOOK.md`](docs/DEPLOY_RUNBOOK.md): 배포 당일 런북
+- [`scenarios/`](scenarios/): 운영 시나리오 S1(`vm-web01` 정지), S4(더미 시크릿·비인가 아웃바운드)
 - [`tasks/`](tasks/): `T04_TASK.md` ~ `T13_TASK.md` 단계별 작업 요약 및 완료 보고서
 
 ---
@@ -127,7 +149,7 @@ warAlarm/
 
 ### 1) 오프라인 목(Mock) 환경에서 즉시 실행·검증 (DB/Redis/인터넷 불필요)
 
-임시 SQLite(Alembic `0001`~`0009` 전체 마이그레이션) + `httpx.MockTransport` 오프라인 RSS 피드 + `memory://` L2 캐시 + `mock` 알림 어댑터를 연결해 Stage 1~4 파이프라인과 FastAPI/SSR 엔드포인트를 한 번에 검증합니다. (루트 `demo.db`는 수정하지 않으며 인자로 전달해도 차단됩니다.)
+임시 SQLite(Alembic `0001`~`0013` 전체 마이그레이션) + `httpx.MockTransport` 오프라인 RSS 피드 + `memory://` L2 캐시 + `mock` 알림 어댑터를 연결해 Stage 1~4 파이프라인과 FastAPI/SSR 엔드포인트를 한 번에 검증합니다. (루트 `demo.db`는 수정하지 않으며 인자로 전달해도 차단됩니다.)
 
 ```bash
 # 1. 엔드투엔드 오프라인 스모크 검증 (임시 SQLite 사용 후 자동 정리)
@@ -152,7 +174,9 @@ docker compose --profile app up -d
 
 - 단일 VM 운영형 Compose 명세는 `deploy/docker-compose.yml` (`db` → `migrate` → `api` → `worker`, `orchestrator`, 상시 메모리 예산 4096 MB)입니다.
 
-### 3) Python 가상환경 직접 실행 (`Python >= 3.12`)
+### 3) Python 가상환경 직접 실행 (**기준 Python 3.12**)
+
+> 컨테이너 이미지(`Dockerfile`)와 CI(`infra-ci.yml`)는 **Python 3.12**를 씁니다. 로컬에서는 3.14에서도 동작하지만 제출·배포 기준은 3.12입니다.
 
 ```bash
 python3 -m venv .venv
@@ -173,11 +197,11 @@ PYTHONPATH=src .venv/bin/war-alarm --help
 ## 로컬 검증 범위와 클라우드 검증 필요 범위
 
 - **완전 오프라인·재현 가능 검증 (외부 네트워크 불필요)**:
-  - 오프라인 단위·통합 회귀 테스트: `.venv/bin/pytest -q` (`454 passed, 30 skipped`, 경고 0건; `@pytest.mark.postgres` 30건은 `WAR_ALARM_TEST_DATABASE_URL` 연동 시 실행되며 2026-11-15 Docker PostgreSQL 16 기준 당시 전체 469건 전수 통과 확인)
+  - 오프라인 단위·통합 회귀 테스트: `.venv/bin/pytest -q` (오프라인 `768 passed, 54 skipped`, 2026-11-27 `rc2` 기준, 경고 0건; `@pytest.mark.postgres` 30건은 `WAR_ALARM_TEST_DATABASE_URL` 연동 시 실행되며 2026-11-15 Docker PostgreSQL 16 기준 당시 전체 469건 전수 통과 확인)
   - 오프라인 E2E 스모크: `.venv/bin/python scripts/run_local_mock.py --smoke` (`httpx.MockTransport` 오프라인 RSS 피드 + SQLite + `memory://` 캐시 + `mock` 알림)
   - Alembic 스키마 검증: SQLite `upgrade head` / `downgrade base` 왕복, `0001`~`0005`의 SQLite 전용 방언 분기를 통한 PostgreSQL `upgrade`/`downgrade` DDL `HEAD` 대비 바이트 동일성, Compose 문법 검증(`docker-compose config -q`)
 - **로컬 Docker 통제 통합 확인 (외부 OSINT 피드 통신 및 2-PG16 교차 복구 포함)**:
-  - `docker compose --profile app up -d --build --wait`: `postgres:16-alpine` · `redis:7.4-alpine` · `migrate` (`0001`→`0009`, `Exited 0`) · `api` · `worker` · `orchestrator` 실연동, `worker`의 실제 외부 피드 수집(`sources=10`, `source_records=272`, `incidents=270` 관측), Redis L2 캐시 히트/미스(`79.03 ms` → `1.98~4.09 ms`) 및 Redis 중단 시 Fail-open(`HTTP 200`, `x-redis-cache: error` → 재기동 후 `hit`), Prometheus `/metrics` 실노출 확인
+  - `docker compose --profile app up -d --build --wait`: `postgres:16-alpine` · `redis:7.4-alpine` · `migrate` (`0001`→`0013`, `Exited 0`) · `api` · `worker` · `orchestrator` 실연동, `worker`의 실제 외부 피드 수집(`sources=10`, `source_records=272`, `incidents=270` 관측), Redis L2 캐시 히트/미스(`79.03 ms` → `1.98~4.09 ms`) 및 Redis 중단 시 Fail-open(`HTTP 200`, `x-redis-cache: error` → 재기동 후 `hit`), Prometheus `/metrics` 실노출 확인
   - 독립 2-PostgreSQL 16 교차 백업·암호화·복구 드릴(`postgres:16-alpine` 별도 포트 `15432`/`15433`·별도 볼륨·상이한 `system_identifier` + 컨테이너 내 `pg_dump`/`pg_restore 16.16`): `BackupService.create_backup(run_sftp=False)` AES-256-GCM/HKDF 스트리밍 백업 → 격리 드릴 인스턴스 교차 복원(`pg_restore exit code 0`, 경고 0건, `alembic_version=0009_t13_incident_event_time`), 10개 테이블 행 수 완전 일치, 임시 드릴 DB 생성/삭제, 손상 아카이브 및 동일 클러스터 ID Fail-closed 거부 확인 (SFTP 오프사이트 전송 제외 로컬 구간 실검증)
 - **NCP 클라우드/외부 연동에서 나중에 확인 필요 (`terraform apply` 전 게이트 포함)**:
   - `apply` 전 필수 확인 게이트: NCP 블록/Object Storage At-Rest 암호화 범위 수용 결정(`N1-a` 완료) 및 실제 NCP Object Storage `.tflock` 상태 잠금 검증(`N1-b` 환경 준비 후 진행), Terraform `init/plan/apply`
