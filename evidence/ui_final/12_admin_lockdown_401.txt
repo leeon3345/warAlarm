@@ -1,0 +1,13 @@
+Target: http://127.0.0.1:8010
+| Request                                              | Expected                             | Status |
+|------------------------------------------------------|--------------------------------------|--------|
+| GET /admin (anonymous)                               | 401 app / 403 nginx / 503 prod-unset | 401    |
+| GET /docs (anonymous)                                | 404 prod / 200 dev                   | 404    |
+| GET /openapi.json (anonymous)                        | 404 prod / 200 dev                   | 404    |
+| PUT /api/v1/alerts/preferences (anonymous)           | 401 app / 403 nginx / 503 prod-unset | 401    |
+| GET /api/v1/status/signals?refresh=true (anon)       | 200 (cached, no refresh)             | 200    |
+| GET /api/v1/map/incidents (public contract)          | 200                                  | 200    |
+| GET /health/ready (public contract)                  | 200                                  | 200    |
+| PUT preferences (operator, invalid body)             | 422 (auth ok, no write)              | 422    |
+| GET /admin (operator)                                | 200 (403 off-CIDR)                   | 200    |
+| PUT preferences (operator, wrong password)           | 401                                  | 401    |

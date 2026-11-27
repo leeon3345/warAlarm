@@ -1,0 +1,23 @@
+# WAR_ALARM_UI_CHECK cross-browser result (scripts/ui_crossbrowser_check.py)
+# commit: fcc6cee (tag release-2026-12-rc1 = 6dc8e1b); server: local checkout, real local PostgreSQL data
+# run at: 2026-11-27 12:30:26 KST
+engine   page             viewport  map         clipped console external  result
+--------------------------------------------------------------------------------
+chromium dashboard        1440x900  540px/15t         0       0        0  PASS
+chromium dashboard        375x812   540px/6t          0       0        0  PASS
+chromium dashboard-global 1440x900  540px/15t         0       0        0  PASS
+chromium dashboard-global 375x812   540px/9t          0       0        0  PASS
+chromium incident         1440x900  -                 0       0        0  PASS
+chromium incident         375x812   -                 0       0        0  PASS
+chromium about            1440x900  -                 0       0        0  PASS
+chromium about            375x812   -                 0       0        0  PASS
+webkit   dashboard        1440x900  540px/15t         0       0        0  PASS
+webkit   dashboard        375x812   540px/6t          0       0        0  PASS
+webkit   dashboard-global 1440x900  540px/15t         0       0        0  PASS
+webkit   dashboard-global 375x812   540px/9t          0       0        0  PASS
+webkit   incident         1440x900  -                 0       0        0  PASS
+webkit   incident         375x812   -                 0       0        0  PASS
+webkit   about            1440x900  -                 0       0        0  PASS
+webkit   about            375x812   -                 0       0        0  PASS
+
+16/16 combinations passed; screenshots in <scratch dir, not committed>

@@ -181,3 +181,37 @@
 - Step 3: 시나리오 문서 경로
 - Step 4: PDF 쪽수, zip 크기와 제외 검사 결과, gitleaks 결과
 - **실측 당일 체크리스트**: 사람이 채워야 할 `[실측 대기]` 위치를 파일·줄 번호로 전부 나열
+
+---
+
+## 완료 보고
+
+> **진행 범위 (2026-11-27 작성)**: Step 1(병합·태그)과 Step 1-B(스크린샷)만 수행했다. Step 2~4(리포트 보강, `scenarios/`, 패키징·PDF)는 아직 하지 않았다. push는 하지 않았다.
+
+### Step 1 — 병합과 태그
+
+| 항목 | 결과 |
+| :--- | :--- |
+| 작업 전 정리 | 메인 체크아웃의 추적되지 않은 `docs/T20_…`, `docs/T21_…` 사본은 브랜치 사본의 **정확한 앞부분**(브랜치 쪽에 완료 보고만 덧붙음)이어서 스크래치로 옮겼다. T22·T23 문서는 브랜치에 없어 그대로 두었다가 문서 커밋에 포함했다. |
+| rebase | `claude/t21-browser-maritime-analysis-3e56f2`(17커밋)를 main `f2274cb` 위로 rebase. **충돌 없음**. 단, `git rebase`가 "로컬 변경 덮어쓰기" 오류로 두 번 중단돼 `--abort` 후 재시도·`--continue` 반복으로 완료했다(작업 트리는 매번 깨끗했고, 완료 후 이전 팁 `4264662`와의 diff는 main 쪽 변경분(9개 파일)뿐임을 확인). |
+| 플래키 테스트 | `test_get_map_incidents_api_schema_and_latency`를 스키마 테스트(`..._schema`, 시간 단언 없음)와 지연 테스트(`..._latency_p95`)로 분리. 지연은 워밍업 1회 제외 20회 p95를 측정하고 `WAR_ALARM_LATENCY_ASSERT=1`일 때만 `< 50ms`를 단언한다(의도는 docstring에 기록). 커밋 `6dc8e1b`. |
+| 병합 | main에 fast-forward(`3ab5df8…6dc8e1b`), 이후 문서 커밋 `fcc6cee`. |
+| 태그 | `release-2026-12-rc1` (주석 태그) → 코드 커밋 **`6dc8e1b`**. push 안 함. `measure-freeze-2026-11-r2`는 지우지 않고 사용하지 않는다. |
+| REPORT §3 | "배포 대상 커밋" 문구 추가(`fcc6cee`). 태그가 가리키는 코드 커밋은 문서 커밋 이전이다. |
+
+**게이트 결과** (태그 코드, 2026-11-27)
+
+| 게이트 | 결과 |
+| :--- | :--- |
+| PostgreSQL 포함 pytest (`WAR_ALARM_TEST_DATABASE_URL`, 로컬 Docker PG16) | **802 passed, skipped 0** (37.0s) |
+| `scripts/verify_all.py` (`WAR_ALARM_UI_CHECK=1`) | **6/6 PASS** — ruff, mypy, secret-scan, offline pytest(748 passed·54 skipped = PG 전용 테스트가 PG 없이 건너뜀, 의도된 동작), runtime-e2e-smoke, ui-crossbrowser |
+| 교차 브라우저 점검 | Chromium·WebKit × 4페이지 × 2뷰포트 **16/16 PASS**(표: `evidence/ui_final/13_crossbrowser_table.txt`) |
+| alembic 왕복 (스크래치 DB `upgrade head → downgrade -1 → upgrade head`) | PASS: `0013_t21_correction_kind (head)` → `0012_t19_incident_correction` → 다시 `0013… (head)` |
+| gitleaks v8.21.2 (git 모드) | `79 commits scanned, no leaks found`. **주의**: 워크트리에서 직접 돌리면 `.git`이 파일이라 git 스캔이 실패하고도 "no leaks found"가 나온다(허위 통과). 브랜치를 일반 `git clone`한 사본에서 다시 돌려 확인했다. |
+| `git worktree` 관련 | 워크트리 정리·브랜치 삭제는 하지 않았다(사람이 결정). |
+
+관찰(조치 안 함): 스크래치 복제본에서 `recheck-corrections --apply`를 돌리자 #4216(선거법 공소시효 기사)이 `alert_misfire`로 재라벨되는 대상에 포함됐다. 이 사건에 정정 보도가 연결된 이유는 확인하지 못했다. 실DB에는 apply하지 않았으므로 apply 전에 #4216의 `correction_note`를 사람이 확인하는 편이 안전하다.
+
+### Step 1-B — 스크린샷
+
+저장 위치 `evidence/ui_final/` (13장 + 텍스트 2개 + README). **건너뛴 항목 없음**(05 AI 이견은 글로벌 범위 7일에서 실제 사건 #4159 확인). 편차(compose 대신 태그 코드 uvicorn, 04번은 recheck apply한 DB 복제본 사용, 04b·05b 추가)는 `evidence/ui_final/README.md`에 적었다. 관리자 콘솔은 촬영 전 비밀 패턴 검사 0건. 촬영 스크립트 `scripts/capture_ui_final.py`.
