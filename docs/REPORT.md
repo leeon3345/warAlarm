@@ -34,15 +34,315 @@
 | **개방형 직접 아웃바운드 vs 사설망 `tinyproxy` Allowlist** | `vm-web02-data`에 공인 IP·IGW·NAT를 두지 않고 `vm-lb-mon:8888` (`FilterDefaultDeny Yes` + IMDS `169.254.0.0/16` DROP)을 경유시켜 SSRF·키 유출 아웃바운드 표면을 차단함. | 신규 피드나 외부 API(`generativelanguage.googleapis.com` 등) 추가 시 `tinyproxy/allowlist.txt`를 1:1 동기화해야 하는 운영 절차가 추가되며, `tests/test_t14_4_global_feeds_and_coordinates.py`로 불일치를 자동 차단함. |
 | **네트워크·비용 제약 vs 다중 리전·클러스터 DB** | 단일 리전 3-VM(`100 GB` `CB1` 상한) 내 웹/API 이중화 + 암호화 SFTP 오프사이트 백업으로 학내·예산 범위 내에서 가용성을 극대화함. | PostgreSQL 자체는 `vm-web02-data` 단일 인스턴스이므로 DB 노드 완전 소실 시 무중단이 아닌 SFTP 백업 복원(RPO/RTO)에 의존함(`§6.2` 격리 복구 드릴로 완화). |
 
+### 1.2 문제와 사용자 · 요구사항 연결 (① 기획·요구사항)
+
+**문제 정의**: 국경·해상·사이버·보건 위기 신호는 여러 언론·공식 피드에 흩어져 있고, 같은 사건이 시간차를 두고 여러 번 보도되며, 재난문자·경보 자체가 오발송되기도 한다(2026-11-24 울릉도 경계경보 사례). 당직자는 "지금 확인해야 할 사건이 무엇이고, 이미 정정된 것은 무엇인지"를 빠르게 판별해야 한다. 기존 뉴스 앱은 기사 단위이고 재난문자는 발령 단위라서 **사건 단위로 묶고, 출처를 공개하며, 정정 여부까지 보여 주는 화면**이 비어 있다.
+
+| 구분 | 사용자 | 상황 | 핵심 요구 |
+| :--- | :--- | :--- | :--- |
+| **1차 고객** | 지자체·기관 상황실 당직자, 안보·재난 담당 운영자 | 야간·돌발 상황에서 수 분 안에 사건의 진위와 규모를 파악 | R1 중단 없는 상황판, R2 최신성(수집 지연 가시화), R3 출처·신뢰도·정정 표시, R4 오탐 알림 억제, R5 운영자 전용 설정(알림 채널·관리 화면) |
+| **2차 고객** | 일반 관심 사용자, 금융·물류 실무자 | 평시 동향 확인, 위기 시 접속 폭증 | R6 모바일 포함 즉시 로딩, R7 쉬운 한국어 용어, R8 정보 제공 전용(투자 권유 없음) |
+
+**요구사항 → 기능·인프라·보안 연결**
+
+| 요구 | 기능 요구사항 | 인프라 요구사항 | 보안 요구사항 | 관련 절 |
+| :--- | :--- | :--- | :--- | :--- |
+| R1 중단 없음 | 사건 피드·지도는 DB·캐시가 있으면 계속 응답, AI 장애 시 규칙 엔진 Fail-Open | API 2대 + nginx `least_conn`/`next_upstream`, Redis fail-open, 6시간 백업 | 단일 실패점 공개(§2.5) | §2, §6 |
+| R2 최신성 | 출처별 마지막 성공 시각, 관리자 신선도 표 | 워커·오케스트레이터 + Prometheus | 관리 표면 인증(R5) | §1.3, §2.4 |
+| R3 출처·정정 | 사건 묶음, 센서 맥락, 정정 2분류(경보 문자 정정/정정 보도) | PostgreSQL 단일 노드 + 마이그레이션 | 입력 정제(HTML 제거), CSP | §11 |
+| R4 오탐 억제 | 룰 + AI 이중 검증, AI 이견 시 발송 보류 | 외부 LLM은 `tinyproxy` 경유 | API 키 `SecretStr`, 로그 마스킹 | §9, §12 |
+| R5 운영자 전용 | `/admin`, 알림 설정 PUT | nginx 관리자 CIDR allowlist, 레이트 리밋 | HTTP Basic fail-closed(503), `/docs` 비활성 | §4.1 |
+| R6~R7 접근성 | 모바일 레이아웃, 한국어 용어 | CDN 없이 자체 호스팅 정적 파일 | Leaflet 자체 호스팅(공급망 축소) | §11 |
+| R8 정보 제공 전용 | 투자·종목 추천 없음 고지 | — | 개인정보 미수집 | §11.3 |
+
+### 1.3 SLI / SLO — 우선순위의 수치 목표 (① 우선순위와 수치 목표)
+
+1순위 가용성과 2순위 성능을 §1.1에서 골랐으므로, 두 축을 **측정 가능한 목표**로 바꾼다. 목표값은 설계 목표이고(과제 요구가 아니라 우리가 정한 값), 결과 칸은 실측 당일에 채운다. RPO/RTO는 [`wiki/OPERATIONS.md`](../wiki/OPERATIONS.md) §3과 같은 값이다.
+
+| # | SLI | SLO(목표) | 측정 방법 | 우선순위 축 | 결과 |
+| :-: | :--- | :--- | :--- | :--- | :--- |
+| 1 | API 가용성(월): `/health/ready` 200 비율 | **≥ 99.5 %**(월 약 3.6시간 이내 중단) | Prometheus `up{job="waralarm-api"}` 평균(양 인스턴스 모두 down일 때만 중단) + 외부 스모크 | 1 가용성 | `[실측 대기]` |
+| 2 | `/api/v1/incidents` p95 지연 | **≤ 300 ms**(`cache_on`, 평시 부하) | k6 `http_req_duration{p(95)}` | 2 성능 | `[실측 대기]` |
+| 3 | `/api/v1/map/incidents` p95 지연 | **≤ 150 ms**(L1/L2 캐시 적중 포함) | k6, Prometheus | 2 성능 | `[실측 대기]` |
+| 4 | 오류율(5xx, 429 제외) | **< 1 %** | k6 `http_req_failed`, Prometheus `war_alarm_http_requests_total` | 1·2 | `[실측 대기]` |
+| 5 | 수집 신선도: 출처별 마지막 성공 경과 | **≥ 90 % 출처가 ≤ 2 × `poll_interval`**(FRESH), 어떤 출처도 > 5 × 로 DOWN이 30분 넘게 지속되지 않음 | `source_state`, 관리자 신선도 표(OPERATIONS 지표 1) | 1 가용성 | 로컬: 27/27 FRESH(2026-11-27 관리자 콘솔 캡처), 클라우드 `[실측 대기]` |
+| 6 | 경보 발송 지연(**관측 지표, SLO 아님**) | 정상 범위 < 5 s(OPERATIONS 지표 7) | `alert_deliveries` | — | `[실측 대기]` |
+| 7 | 장애 시 무중단 전환(`vm-web01` 정지) | 장애 구간 실패 요청 **0건**, 안정화 **≤ 30 s** | `run_ncp_benchmark.sh failover` | 1 가용성 | `[실측 대기]` |
+| 8 | **RPO** | **≤ 6시간**(백업 주기 6시간) | `.meta.json` 시각, 복원 드릴 | 1 가용성 | `[실측 대기]` |
+| 9 | **RTO** | **≤ 30분**(VM 손실 후 복구) | 복구 드릴 소요 시간 | 1 가용성 | `[실측 대기]` |
+
+**목표와 트레이드오프의 연결**: ①②의 가용성·지연 목표는 §1.1 표의 "L1/L2 캐시로 최종 일관성 5~30초를 양보" 선택으로 달성하고, ⑤는 "무료 LLM 한도 초과 시 규칙 엔진으로 폴백"을 양보한 대가로 수집 지연이 AI 때문에 늘지 않게 한다. ⑧⑨는 "DB를 다중 리전·클러스터로 두지 않는 대신 오프사이트 백업에 의존"한 선택의 상한이다.
+
+### 1.4 규모 가정과 산정 근거 (① 규모 가정)
+
+산출에 쓴 SQL과 출력은 [`evidence/sizing/sizing_queries.sql`](../evidence/sizing/sizing_queries.sql), [`evidence/sizing/sizing_output_20261127.txt`](../evidence/sizing/sizing_output_20261127.txt)에 있다(로컬 PostgreSQL 16, 2026-11-27 12:55 KST, 읽기 전용).
+
+**(1) 요청량 — 가정 + 산식**
+
+| 항목 | 값 | 근거 |
+| :--- | :--- | :--- |
+| 평시 동시 사용자 N | **50명(가정)** | 소규모 상황실·관심 사용자 수십 명이 탭을 열어 둔다고 가정 |
+| 위기 시 | **500명(10배, 가정)** | 경보 직후 언론·SNS 유입으로 한 자릿수 배 ~ 10배를 상한으로 설정 |
+| 열린 대시보드 1개의 폴링 | **0.3 req/s** | `dashboard.js`: 15초마다 3회(`/api/v1/status`, `/sources`, `/alerts/status`) = 0.2 req/s, 대시보드 템플릿: 30초마다 3회(신호, 신호 이력, 지도 마커) = 0.1 req/s (코드: `src/war_alarm/web/static/js/dashboard.js` 4·193행, `templates/dashboard.html` 5466~5472행) |
+| 평시 / 위기 초당 요청 | 50 × 0.3 = **15 req/s** / 500 × 0.3 = **150 req/s** | 산식: 사용자 수 × 폴링 req/s. 최초 로딩(SSR + 정적 파일)은 브라우저 캐시·`/static` 재검증(ETag) 때문에 합계에서 제외 |
+| 캐시 적중 후 DB 도달 | 지도 마커는 L1 5초 캐시로 대부분 DB에 닿지 않음 → 위기 시 DB 도달은 150 req/s의 절반 이하로 **가정**(실측 대기) | k6 `cache_on` vs `baseline` 비교로 검증 |
+
+**(2) 수집량 — 설정값 vs 로컬 실측**
+
+| 항목 | 값 | 출처 |
+| :--- | :--- | :--- |
+| 활성 출처 / 전체 | **27 / 30**(공식 11) | `sources` (Q1) |
+| 평균 폴링 주기 | **302초** | `sources.poll_interval_seconds` (Q2) |
+| 설정상 일일 수집 시도 | Σ 86,400 ÷ 주기 = **8,688회/일** | Q2 |
+| 로컬 실측 일일 `collection_runs` | 220 ~ 3,502회/일 (최대 3,502 = 설정값의 40 %) | Q4 |
+| 로컬 실측 일일 신규 `source_records` | 안정 4일(11-23~26) 평균 **1,186건/일**, 최대 1,342 | Q3 |
+
+해석: 로컬 수치가 설정값보다 낮은 것은 **개발용 노트북에서 워커가 상시 가동되지 않았기 때문**이다(11-18~22는 26~402건). 클라우드 상시 가동 시 `collection_runs`는 설정값(8,688회/일)에 가까워지지만, 신규 레코드는 **출처가 새 기사를 내는 속도**가 결정하므로 1,200건/일 부근이라고 본다(`[실측 대기]`로 재확인).
+
+**(3) 저장량 — 실제 크기에서 외삽**
+
+| 항목 | 값 | 산식 |
+| :--- | :--- | :--- |
+| DB 총 크기 | 49,503,255 B (47 MB), 관측 9.55일 | Q5, Q7 |
+| 레코드당 크기 | `source_records` 27.3 MB ÷ 6,194건 ≈ 4.4 KB, 평가·연결 포함 ≈ **5.4 KB/건** | Q6, Q8 |
+| 사건당 / 수집 실행당 | 사건 616 B(`incidents`), 실행 223 B(`collection_runs`) | Q6, Q8 |
+| 일일 증가량(정상 상태) | 1,186건 × 5.4 KB + 사건 514건 × 0.62 KB + 8,688회 × 0.22 KB + 텔레메트리 ≈ **8.8 MB/일** | 위 값의 합 |
+| 30일 / 1년 예측 | **≈ 265 MB / ≈ 3.2 GB** | 8.8 MB × 30, × 365 |
+| 위기 3배 가정(레코드 수 3배) | 1년 ≈ 9.7 GB | 보수적 상한 |
+
+참고: DB 데이터를 지우는 정책은 없다(백업만 14일/최소 5개 보관). 1년 3.2 GB는 `vm-web02-data` 루트 40 GB의 **약 8 %**, 위기 가정 상한 9.7 GB도 **약 24 %**다.
+
+**(4) VM 스펙 적정성 결론**
+
+| VM | 컨테이너 메모리 한도 합 | VM 메모리 | 판단 |
+| :--- | :--- | :--- | :--- |
+| `vm-web02-data` (2 vCPU / **8 GB**) | PostgreSQL 2,048 + api 1,200 + worker 768 + orchestrator 1,024 + node_exporter 128 = **5,168 MB**(+ `migrate` 512 MB 일시) | 8,192 MB | 약 63 % — OS·페이지 캐시 여유 확보, **적정** |
+| `vm-web01` (2 vCPU / **4 GB**) | Redis 640 + api 1,200 + node_exporter 128 = **1,968 MB** | 4,096 MB | 약 48 %, **적정**(Redis `maxmemory 512mb`) |
+| `vm-lb-mon` (2 vCPU / **4 GB**) | nginx 256 + tinyproxy 128 + node_exporter 128 + Prometheus 512 + Alertmanager 128 + Grafana 384 = **1,536 MB** | 4,096 MB | 약 38 %, **적정** |
+
+CPU는 위기 150 req/s에서 API 4 워커(인스턴스당 `--workers 2`)가 나눠 받는다. 워커당 처리량은 **측정 전 가정**이므로 k6 실측으로 확정한다(`[실측 대기]`). 디스크는 CB1 합계 100 GB 상한(루트 30+20+40, 백업 볼륨 10) 안에서 DB 1년 증가량이 문제가 되지 않는다. 결론: **현 스펙(2 vCPU/4 GB × 2, 2 vCPU/8 GB × 1, 디스크 100 GB 상한)은 평시·위기 가정 모두에서 메모리·디스크는 충분**하고, 병목 후보는 CPU와 PostgreSQL 단일 노드이다(§11.4).
+
+
 ---
 
 ## 2. 3-VM 네트워크 · 호스트 · 스토리지 아키텍처
+
+### 2.1 호스트 · 스토리지 표
 
 | 호스트 | 고정 사설 IP | 서브넷 / 공인 IP | VM 스펙 (`KVM`) | 스토리지 (`CB1` 총 100 GB) | 주요 역할 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `vm-lb-mon` | `10.30.1.10` | Public (`10.30.1.0/24`), 공인 IP 1개 | `c2-g3` (`2 vCPU / 4 GB`) | 루트 `/` `30 GB` + 추가 볼륨 `10 GB` (`/var/backups/waralarm_jail/incoming`) | Nginx(TLS 종단/L7 LB/L1 캐시), Tinyproxy(`:8888`), Prometheus/Alertmanager/Grafana(`127.0.0.1`), `node_exporter`, SFTP Chroot/아카이브 |
 | `vm-web01` | `10.30.2.11` | Private (`10.30.2.0/24`), 없음 | `c2-g3` (`2 vCPU / 4 GB`) | 루트 `/` `20 GB` | FastAPI `api #1`(`:8000`), Redis 7.4(`:6379`), `node_exporter`(`:9100`) |
-| `vm-web02-data` | `10.30.2.12` | Private (`10.30.2.0/24`), 없음 | `s2-g3` (`2 vCPU / 8 GB`) | 루트 `/` `40 GB` | 1회성 `migrate`, PostgreSQL 16(`:5432`), FastAPI `api #2`(`:8000`), `collector`, `worker`, `orchestrator`, `node_exporter`(`:9100`) |
+| `vm-web02-data` | `10.30.2.12` | Private (`10.30.2.0/24`), 없음 | `s2-g3` (`2 vCPU / 8 GB`) | 루트 `/` `40 GB` | 1회성 `migrate`, PostgreSQL 16(`:5432`), FastAPI `api #2`(`:8000`), `worker`(수집·정규화·분류 모듈 포함), `orchestrator`, `node_exporter`(`:9100`) |
+
+### 2.2 아키텍처 구성도
+
+> 도식에는 **`deploy/ncp/*/docker-compose.yml`과 `terraform/main.tf`에 실제로 있는 구성요소만** 그렸다. 없는 것(관리형 DB, Kubernetes, 별도 collector 컨테이너 등)은 그리지 않았다.
+
+```mermaid
+flowchart TB
+  user["사용자 브라우저"]
+  admin["운영자 PC / k6 PC<br/>admin_ssh_cidr /32"]
+  ext["외부 출처<br/>RSS·공식 피드, Gemini, AISStream, GFW, ADS-B 등"]
+  osm["OSM 지도 타일<br/>(브라우저가 직접 요청)"]
+  subgraph vpc["NCP VPC 10.30.0.0/16 · 단일 리전"]
+    subgraph pub["Public Subnet 10.30.1.0/24 · NACL/ACG · 공인 IP 1개"]
+      subgraph lb["vm-lb-mon 10.30.1.10 · c2-g3 2vCPU/4GB"]
+        nginx["nginx 1.27<br/>TLS 종단 · L7 LB least_conn · L1 proxy_cache 5s<br/>limit_req 10r/s · 관리자 allowlist"]
+        tiny["tinyproxy :8888<br/>도메인 Allowlist · FilterDefaultDeny"]
+        mon["Prometheus · Alertmanager · Grafana<br/>127.0.0.1 바인딩"]
+        sftp["SFTP Chroot (incoming 10GB CB1)<br/>waralarm-archive 타이머"]
+      end
+    end
+    subgraph prv["Private Subnet 10.30.2.0/24 · IGW/NAT 없음"]
+      subgraph w1["vm-web01 10.30.2.11 · c2-g3 2vCPU/4GB"]
+        api1["FastAPI api #1 :8000"]
+        redis["Redis 7.4 :6379<br/>L2 캐시 30s · fail-open 0.5s"]
+      end
+      subgraph w2["vm-web02-data 10.30.2.12 · s2-g3 2vCPU/8GB"]
+        api2["FastAPI api #2 :8000"]
+        pg[("PostgreSQL 16 :5432")]
+        mig["migrate (일회성)"]
+        wk["worker<br/>수집·정규화·분류·링커"]
+        orch["orchestrator<br/>백업·드릴·알림 발송"]
+      end
+    end
+  end
+  user -- "443/80" --> nginx
+  admin -- "SSH 22 (bastion)" --> lb
+  admin -. "HTTPS /admin 허용" .-> nginx
+  user -. "타일 요청" .-> osm
+  nginx -- ":8000" --> api1
+  nginx -- ":8000" --> api2
+  api1 --> redis
+  api2 --> redis
+  api1 -- ":5432" --> pg
+  api2 --> pg
+  mig --> pg
+  wk --> pg
+  orch --> pg
+  wk -- "HTTP(S)_PROXY" --> tiny
+  orch -- "알림 웹훅" --> tiny
+  api1 -. "HTTP(S)_PROXY" .-> tiny
+  tiny -- "허용 도메인만" --> ext
+  orch -- "SFTP 22 암호화 백업" --> sftp
+  mon -- "scrape :8000 /metrics, :9100" --> api1
+  mon --> api2
+  mon -- "알람" --> tiny
+```
+
+### 2.3 워크플로우 4종
+
+**(1) 요청 처리 흐름 — 브라우저 → nginx(L1) → api → Redis(L2) → PostgreSQL**
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as 브라우저
+  participant N as nginx (L1 5s)
+  participant A as api #1/#2
+  participant R as Redis (L2 30s)
+  participant D as PostgreSQL
+  B->>N: GET /api/v1/map/incidents
+  alt L1 HIT 또는 UPDATING(stale)
+    N-->>B: 200 (X-Cache-Status: HIT)
+  else L1 MISS
+    N->>A: least_conn 업스트림 선택
+    A->>R: GET 지도 캐시 키 (타임아웃 0.5s)
+    alt L2 HIT
+      R-->>A: 캐시 응답
+    else L2 MISS 또는 Redis 오류(fail-open)
+      A->>D: SELECT (partial index)
+      D-->>A: 행
+      A->>R: SET (TTL 30s, 실패 무시)
+    end
+    A-->>N: 200 (X-Redis-Cache)
+    N-->>B: 200 (X-Cache-Status: MISS)
+  end
+  Note over N,A: 업스트림 오류·타임아웃·502/503/504면 다른 api로 1회 재시도 (proxy_next_upstream_tries 2)<br/>/api/v1/incidents 와 /health/ready 는 캐시하지 않는다
+```
+
+**(2) 배포 흐름 — push → CI → plan 검토 → apply → bootstrap → compose up → migrate**
+
+```mermaid
+flowchart LR
+  push["git push<br/>(사람이 실행)"] --> ci
+  subgraph ci["CI: infra-ci.yml"]
+    direction TB
+    c1["terraform fmt/validate · tflint"] --> c2["Checkov + 커스텀 PaC 4종"]
+    c2 --> c3["gitleaks (fetch-depth 0)"] --> c4["pytest · bash -n"]
+  end
+  ci --> plan["terraform plan -out<br/>사람이 검토"]
+  plan --> apply["terraform apply<br/>VM 3대 + 공인 IP 1개"]
+  apply --> ssh["get_root_password → harden_ssh<br/>키 전용 SSH"]
+  ssh --> sync["sync_config · push_env · make_certs"]
+  sync --> egress["bring_up egress<br/>lb: Docker · bootstrap · tinyproxy"]
+  egress --> docker["bring_up docker<br/>web VM: Docker via tinyproxy"]
+  docker --> ship["ship_image<br/>amd64 빌드 → docker load"]
+  ship --> data["bring_up data<br/>postgres → migrate exit 0 → api·worker·orch"]
+  data --> app["bring_up app<br/>redis · api #1"] --> edge["bring_up edge<br/>nginx · 모니터링"]
+  edge --> smoke["smoke_ncp · post_deploy"]
+```
+
+**(3) 시나리오 대응 흐름 — 탐지 → 판단 → 조치 → 검증 → 포스트모템**
+
+```mermaid
+flowchart LR
+  d["탐지<br/>Prometheus 알람 · /health · k6 프로브 · gitleaks"] --> j["판단<br/>영향 범위·SLO 위반 여부<br/>(§1.3 표 기준)"]
+  j --> a["조치<br/>자동: next_upstream 전환<br/>수동: 컨테이너 복구 · 키 폐기·로테이션"]
+  a --> v["검증<br/>smoke_ncp · failover 요약 JSON<br/>재스캔 no leaks"]
+  v --> p["포스트모템<br/>근본 원인 · 재발 방지 · 액션 아이템<br/>(scenarios/ 양식)"]
+  p -. "설계 변경" .-> d
+```
+
+**(4) 수집 파이프라인 흐름 — 수집 → 정규화 → 룰 + AI 이중 검증 → 링커 → 아웃박스 → 발송**
+
+```mermaid
+flowchart LR
+  src["27개 활성 출처<br/>RSS/Atom · 공식 피드"] -->|"폴링 주기 평균 302s<br/>SKIP LOCKED 스케줄러"| col["수집<br/>중복 키 · 10분 오버랩"]
+  col --> rec[("source_records")]
+  rec --> norm["정규화<br/>본문 정제 · 위치·유형·정정 감지"]
+  norm --> rule["룰 엔진<br/>결정론적 안전망"]
+  norm --> ai["AI 분류 (Gemini 무료)<br/>3-Pass 비차단 · 7일 캐시"]
+  rule --> dual{"룰 + AI<br/>이중 검증"}
+  ai --> dual
+  dual -->|"AI 이견: CRITICAL 아니면 발송 보류"| link
+  dual --> link["링커<br/>사건 병합 · 정정 연결"]
+  link --> inc[("incidents · event_assessments")]
+  inc --> box[("alert_outbox")]
+  box --> send["orchestrator 발송<br/>Discord/Telegram/Slack (tinyproxy 경유)"]
+  inc --> ui["상황판 지도·피드<br/>(캐시 L1/L2)"]
+```
+
+### 2.4 네트워크와 접근 경로 분리
+
+| 경로 | 출발 → 도착 | 포트·프로토콜 | 통제 | 증빙 |
+| :--- | :--- | :--- | :--- | :--- |
+| **사용자 경로** | 인터넷 → `vm-lb-mon` nginx | 443(TLS), 80(301 리다이렉트) | ACG/UFW가 80/443만 허용, nginx `limit_req` 10 r/s·burst 30(초과 429) | `evidence/ui_final/12_admin_lockdown_401.txt` |
+| **관리자 SSH(bastion)** | 운영자 PC → `vm-lb-mon` → web VM(ProxyJump) | 22 | `admin_ssh_cidr` /32만, 키 전용(비밀번호·root 차단), web VM은 `10.30.1.10`에서만 22 | `scripts/deploy/harden_ssh.sh`, Checkov `CKV_NCP_WARALARM_1` |
+| **관리 표면** | 운영자 → nginx `/admin`, `/docs`, 변경 메서드 | 443 | nginx `admin_allow.conf`(관리자 CIDR) + 앱 HTTP Basic, production에서 `/docs` 비활성 | T19 증빙 스크립트 `scripts/evidence_admin_lockdown.sh` |
+| **내부 경로** | nginx → api(8000), api → PostgreSQL(5432), api → Redis(6379), Prometheus → api(8000)·exporter(9100) | VPC 내부 | UFW 출처 IP 제한 + `DOCKER-USER` 체인(`web01`만 5432, `lb`만 8000/9100) | `deploy/ncp/*/scripts/bootstrap-*.sh` |
+| **egress 경로** | 사설 VM·컨테이너 → `tinyproxy`(10.30.1.10:8888) → 허용 도메인 | 8888 → 80/443 | `HTTP(S)_PROXY` 강제, allowlist 외 거부, IP 리터럴·IMDS(`169.254.0.0/16`) 차단, 사설 VM에 IGW/NAT 없음 | `tinyproxy/allowlist.txt`, 시나리오 S4 |
+| **백업 경로** | `orchestrator`(web02) → lb SFTP chroot | 22, 사용자 `waralarm-backup`(`10.30.2.12`에서만) | 키 인증 + chroot + `internal-sftp -u 0077`, 암호화 `.enc`(HKDF/AES-256-GCM) | `sshd/99-waralarm-sftp.conf` |
+
+### 2.5 SPOF 표
+
+| 구성요소 | 이중화 | 장애 시 영향 | 완화책 | 수용 이유 |
+| :--- | :--- | :--- | :--- | :--- |
+| `vm-lb-mon` nginx(공인 IP 1개) | 없음 | **모든 외부 접근 중단**(백엔드는 정상). 모니터링·SFTP·tinyproxy도 같은 VM이라 수집의 외부 호출도 멈춤 | nginx는 무상태 → Terraform 재생성(`destroy`→`apply` 소요 시간을 §3.2에서 측정), 인증서·설정 스크립트화(`make_certs`, `bring_up edge`) | 과제 조건상 공인 IP 1개(`CKV_NCP_WARALARM_3`이 강제). 공인 IP 2개·DNS 페일오버는 비용·범위 초과 |
+| PostgreSQL 단일(`vm-web02-data`) | 없음(복제 없음) | 조회·쓰기 중단: `/health/ready` 503, 수집·알림 정지. 캐시된 지도(L1 5s·L2 30s)만 잠시 응답 | 6시간 주기 암호화 백업 → SFTP 오프사이트, 격리 복구 드릴, **RPO ≤ 6h · RTO ≤ 30min** | 관리형 DB·복제 노드는 비용 증가(표 §2.6-2). 위기 정보는 재수집 가능(10분 오버랩)해 RPO 6시간을 수용 |
+| Redis 단일(`vm-web01`) | 없음 | **가용성 영향 없음**: 0.5s 타임아웃 후 fail-open으로 DB 직접 조회 → 지연 증가 | `WarAlarmRedisCacheErrors` 알람, L1 캐시가 1차 방어 | 캐시이므로 소실해도 데이터 손실 없음 |
+| `worker` 단일(`vm-web02-data`) | 없음 | 수집·정규화·분류 정지 → 데이터가 낡아짐. **API는 계속 200**이라 가용성 지표로는 안 잡힘 | 관리자 신선도 표(STALE/DOWN), (제안) 하트비트·`WarAlarmWorkerStalled` 알람(`scenarios/S1` §8) | `SKIP LOCKED` 스케줄러(`collector/scheduler.py`)라 **2대 운영이 가능**하다. 이번에 2대로 하지 않은 이유: 메모리(web02 약 63 % 사용, 워커 추가 768 MB), 무료 LLM 일일 한도 공유, VM 추가 비용 |
+| `orchestrator` 단일 | 없음 | 백업·드릴·알림 발송 정지(아웃박스에 쌓임) | 아웃박스 `pending`/`dead_letter` 지표(OPERATIONS 지표 6), 백업 신선도(지표 9) | 상태가 DB 아웃박스에 있어 재기동 후 재개 |
+| `tinyproxy`(lb 단일) | 없음 | 모든 외부 호출 실패(수집·AI·알림 웹훅). 이미 수집한 데이터 조회는 영향 없음 | 컨테이너 `restart: unless-stopped`, `bring_up egress`에서 프록시 동작 점검 | 사설망 egress 단일 통로가 보안 설계의 핵심 |
+| 외부 의존: OSM 타일 | 설정 가능(`WAR_ALARM_MAP_TILE_URL`) | 지도 배경 사라짐, 마커 JSON은 정상 | 타일 URL 설정화 | 대량 사용 정책 위반 우려는 §11.4 |
+| 외부 의존: Gemini | 규칙 엔진 폴백 | AI 판정만 빠지고 룰 판정으로 계속 | Fail-Open, 7일 캐시, 일일 예산 | 무료 티어 |
+| 외부 의존: RSS·공식 피드, AISStream, GFW | 출처별 독립 | 해당 출처 데이터만 지연, 서킷 브레이커·백오프 | `source_state` 연속 실패 지표 | 출처 다수(27개)라 분산 |
+
+### 2.6 대안 비교와 트레이드오프
+
+**표 1. 실행 환경: Docker Compose on VM vs Kubernetes**
+
+| 기준 | Docker Compose on VM (선택) | Kubernetes(관리형 또는 자체) |
+| :--- | :--- | :--- |
+| 구성 복잡도 | 파일 3개(VM별 compose), 스크립트로 재현 | 컨트롤 플레인·네트워크 플러그인·Ingress 등 구성요소 다수 |
+| 자원 | 컨테이너 합계가 VM 메모리의 38~63 % | 노드당 시스템 오버헤드가 크고 4 GB VM에는 부담 |
+| 자동 복구·롤링 업데이트 | `restart: unless-stopped`, 수동 롤링 | 기본 제공 |
+| 보안 경계 | VM 단위 NACL/ACG + `DOCKER-USER` | 추가로 NetworkPolicy 등 학습·설정 필요 |
+| **선택 이유** | 3-VM·소규모 과제 범위에서 재현 가능하고 검증(Checkov, 스모크)이 단순 | — |
+| **포기한 것** | 노드 장애 시 자동 재스케줄링, 선언적 롤링 배포 | — |
+
+**표 2. 데이터베이스: 자체 PostgreSQL vs 관리형 DB**
+
+| 기준 | 자체 PostgreSQL 16 컨테이너(선택) | 관리형 DB |
+| :--- | :--- | :--- |
+| 비용 | VM 자원만 사용 | 별도 인스턴스 비용(요금 확인 필요) |
+| 가용성 | 단일 노드(SPOF), 6시간 백업 | 다중 AZ·자동 백업·자동 장애 조치 |
+| 통제·감사 | 설정·백업 암호화 직접 통제, 실험 재현 용이 | 공급자 의존 |
+| **선택 이유** | 예산·학내 범위, 백업·복구 드릴 자체가 평가 항목 | — |
+| **포기한 것** | 무중단 DB 장애 조치(RPO 0), 운영 부담 감소 | — |
+
+**표 3. 토폴로지: 3-VM vs 단일 VM vs 4-VM(DB 분리)**
+
+| 기준 | 단일 VM | **3-VM (선택)** | 4-VM(DB 전용 VM) |
+| :--- | :--- | :--- | :--- |
+| 네트워크 격리 | 공인 노출면 = 전체 | 공인 IP는 lb만, 앱·DB는 사설 | 동일 + DB 격리 |
+| API 이중화 | 불가 | api 2대 + nginx | 가능 |
+| DB 자원 경합 | api·worker와 경합 | web02에서 worker와 공존(메모리 한도로 제한) | 완전 분리 |
+| 비용 | 최저 | 중간(과제 상한 100 GB) | 최고 |
+| **선택 이유** | — | 가용성(1순위)을 위한 API 이중화와 격리를 최소 VM으로 달성 | — |
+| **포기한 것** | — | DB·worker 자원 분리, DB 이중화 | — |
+
+**표 4. 판정: 외부 LLM 사용 vs 룰 단독**
+
+| 기준 | 룰 단독 | **룰 + 무료 LLM 하이브리드 (선택)** |
+| :--- | :--- | :--- |
+| 오탐률(§9.3 측정) | 지도 오노출 0/6, 전체 오경보 2/6 | 지도 오노출 0/6, 전체 오경보 **0/6** |
+| 비용 | 0 | 0(무료 티어, 한도 초과 시 룰로 폴백) |
+| 의존성·위험 | 없음 | 외부 API 쿼터·지연(실측 7.7 s), 외부 전송(프롬프트에 기사 요약) |
+| **선택 이유** | — | 오탐 알림이 신뢰를 깨므로 이중 검증이 가치가 큼. 장애 시 Fail-Open으로 가용성 유지 |
+| **포기한 것** | — | 외부 호출 없는 단순성, 완전한 결정론(AI 이견은 사람이 검토) |
+
 
 ---
 
@@ -93,6 +393,44 @@
   - GitHub Actions Run `43413048729` 조치: 초기 Push 후 발견된 `checkov-action` `external_checks_dirs` 입력 오타 및 과거 테스트 픽스처 5건의 Gitleaks 오탐(`.gitleaksignore`)을 수정함.
   - 후속 Green CI 확인: 커밋 `064d8ad` 기준 **GitHub Actions Run `#43659237482` 전 Job 통과(Green)** 확인 (`[최종 리포트용 Green CI 런 캡처 첨부 예정]`).
 
+### 4.3 정적 분석 결과 표 (⑤ 보안)
+
+| 도구 | 통과 / 실패 / 스킵 | 조치한 항목 | 조치하지 않은 항목과 사유 | 증빙 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Checkov** (`terraform/`, 커스텀 PaC 4종 포함) | **42 / 0 / 7** | `checkov-action` 입력 키 오타로 커스텀 정책이 무음 스킵되던 문제 수정(ai-log 사례 3) | 스킵 7건은 아래 표 | `infra-ci.yml`, §4.2 |
+| `terraform fmt -check` · `validate`(`-backend=false`) · `tflint --recursive` | 모두 통과 | — | — | `infra-ci.yml` |
+| **gitleaks** v8.21.2 | 로컬: 일반 clone 기준 `85 commits scanned, no leaks found`(2026-11-27, 브랜치 `rc2` 후보) / CI: `fetch-depth: 0` 전 이력 | 과거 테스트 픽스처 5건 오탐은 정확한 fingerprint만 `.gitleaksignore`에 등록 | **워크트리에서 직접 실행하면 `.git`이 파일이라 git 스캔이 실패하고도 "no leaks found"가 나온다** → 패키징·릴리스 점검은 반드시 일반 `git clone` 사본에서 실행(`scripts/package_submission.sh`가 그렇게 한다) | ai-log 사례 3, `scripts/package_submission.sh` |
+| **ruff**(보안 `S` 규칙 포함) · **mypy** | 통과 / 0 / 0 | 사례 13: 도입 중 잠재 런타임 오류 수정 | — | `scripts/verify_all.py` |
+| **pytest** (PostgreSQL 포함) | **835 passed, 0 skipped**(rc2, 2026-11-27) | — | 오프라인(PG 없음)에서는 PG 전용 54건이 skip(의도) | `scripts/output/verification_summary.md` |
+| **시크릿 리터럴 스캔** (`verify_all.py`) | 통과(`AIza` 리터럴 0건) | — | — | `scripts/verify_all.py` |
+| **교차 브라우저 점검** (Chromium + WebKit) | **16 / 16 PASS**(잘린 요소·콘솔 오류·외부 요청 0) | KPI 고정 높이 클리핑 수정(T21) | — | `evidence/ui_final/13_crossbrowser_table.txt` |
+
+**Checkov 스킵 7건의 사유** (소스의 `#checkov:skip` 주석 그대로):
+
+| 규칙 | 건수 | 사유 | 수용 근거 |
+| :--- | :-: | :--- | :--- |
+| `CKV_NCP_22` | 1 | 사설 라우트 테이블 연결 오탐: `ncloud_route_table.private`이 IGW/NAT 경로를 의도적으로 두지 않아 직접 인터넷 아웃바운드를 막는다 | 보안 설계의 일부(오탐) |
+| `CKV_NCP_23` | 1 | 공인 IP 1개는 `vm-lb-mon`(엣지 리버스 프록시)에만 의도적으로 할당. web01/web02는 공인 IP 없음 | 커스텀 정책 `CKV_NCP_WARALARM_3`이 단일 바인딩을 강제 |
+| `CKV_NCP_25` | 1 | 엣지 ACG의 80/443 인바운드는 TLS 리다이렉트·HTTPS 수신용이며 SSH 22는 `admin_ssh_cidr`로 제한 | 공개 서비스에 필수 |
+| `CKV_NCP_3` | 1 | lb의 아웃바운드 80/443 `0.0.0.0/0`은 tinyproxy allowlist 컨테이너가 동적 CDN IP로 나가기 위해 필요. 내부 네트워크와 호스트 apt는 tinyproxy를 우회할 수 없음 | allowlist가 실제 통제 |
+| `CKV_NCP_6` | 3 | NCP `createServerInstances`는 `is_encrypted_base_block_storage_volume`을 RHV 이미지에서만 지원. KVM(g3/CB1)에서 설정하면 생성 실패 | **위험 수용**(N1-a: 공개 출처 수집 데이터만 저장, 백업 `.enc`는 별도 암호화), OPERATIONS §6.2 |
+
+### 4.4 접근 제어 요약 (T19 · T21)
+
+| 통제 | 내용 | 증빙 |
+| :--- | :--- | :--- |
+| **T19 관리 표면 차단** | `/admin`, 알림 설정 `PUT`, `signals?refresh=true`는 HTTP Basic. production에서 `WAR_ALARM_ADMIN_PASSWORD` 미설정이면 **503 fail-closed**, `/docs`·`/openapi.json` 비활성 | `evidence/ui_final/12_admin_lockdown_401.txt`(production 모드 로컬, 10개 항목 모두 기대값: 401/404/200/422), `scripts/evidence_admin_lockdown.sh`, `tests/` T19 테스트 |
+| **T19 nginx 통제** | `/admin`·`/docs`·변경 메서드는 관리자 CIDR만, `limit_req` 10 r/s(burst 30, 초과 429), `admin_allow.conf`가 없으면 `nginx -t` 실패(fail-closed) | `deploy/ncp/lb-mon/nginx/nginx.conf`, `scripts/evidence_rate_limit.sh`(클라우드 실측 대기) |
+| **T21 Referrer 조정** | `Referrer-Policy: strict-origin-when-cross-origin`(OSM 타일 정책 준수 + 외부에는 origin만). 사고 경위: ai-log 사례 14 | `tests/test_t21_osm_referrer_hotfix.py`, `scripts/deploy/smoke_ncp.sh`의 헤더 점검 |
+| **T21 공급망 축소** | Leaflet 1.9.4 자체 호스팅(npm 배포본과 SRI 해시 바이트 일치 확인), 외부 CDN 제거, CSP `script-src 'self'`, 외부 출처는 타일 호스트뿐 | `tests/test_t21_static_assets.py`, `THIRD_PARTY.md`, 교차 브라우저 점검의 "OSM 타일 외 외부 요청 0" |
+| **키 전용 SSH (T23)** | root·비밀번호 로그인 차단, 운영자 키만, 점프 호스트 경유 | `scripts/deploy/harden_ssh.sh`, 런북 §2 |
+
+### 4.5 시크릿 관리와 라이선스
+
+- **시크릿**: 설정은 `pydantic SecretStr`, 오류 메시지는 `sanitize_error_message`, 키·URL은 로그에서 마스킹(`wa_mask`). `.env`·`*.tfvars`·`*.tfstate*`는 `.gitignore`, 예시는 `.env.example`만 커밋. 레포 밖 `~/.waralarm/`에 실제 값을 두고 `push_env.sh`는 **키 이름만** 출력하며 자리표시자를 거부한다. CI `gitleaks`(전 이력)와 `verify_all.py`의 `AIza` 스캔, 패키징 스크립트의 일반 clone 사본 스캔이 이중으로 막는다.
+- **라이선스**: 프로젝트 MIT. 사용하는 Python 패키지·정적 자산(Leaflet BSD-2-Clause 등)·외부 피드 약관은 [`THIRD_PARTY.md`](../THIRD_PARTY.md)에 등재했다. 런타임 신규 패키지 0개 원칙, `psycopg`(LGPL-3.0)·`paramiko`(LGPL-2.1)는 동적 링크(pip 설치)로 사용.
+
+
 ---
 
 ## 5. 정량 성능 검증 (`k6` 부하 테스트 · 캐시 전/후 비교)
@@ -138,15 +476,48 @@
 
 ## 7. 운영 장애·보안 시나리오 재현 및 포스트모템 (`scenarios/`)
 
-- **시나리오 S1 (트래픽 스파이크 + `vm-web01` 다운 장애 대응)**: `[Stage 5 재현 타임라인·로그·포스트모템 기입 예정]`
-- **시나리오 S4 (비인가 도메인 아웃바운드 차단 + 더미 시크릿 `gitleaks` 탐지·폐기·로테이션 훈련)**: `[Stage 5 재현 로그·포스트모템 기입 예정]`
+안내서 규칙(시나리오 2개 이상, 그중 하나는 S1 또는 S4)에 따라 **두 시나리오를 모두** 준비했다. 양식과 재현 절차는 완료되어 있고, 실행은 배포 당일이다. 안전 규칙(더미 시크릿만, 전용 브랜치는 폐기)은 각 문서 맨 위에 있다.
+
+| ID | 문서 | 상황 | 목표 | 결과 |
+| :-: | :--- | :--- | :--- | :--- |
+| S1 | [`scenarios/S1_web01_down_under_load.md`](../scenarios/S1_web01_down_under_load.md) | 트래픽 중 `vm-web01` 정지 | 장애 구간 오류율 < 1 %, 무중단 전환(실패 0건), 안정화 ≤ 30 s | `[실측 대기]` |
+| S1 확장 | 같은 문서 §8 | 워커 조용한 정지(silent stall): 현재 하트비트 기본 off, 워커 정지 알람 없음 → "대응 전" 기록, 개선안(하트비트 on + 알람 규칙)은 초안 | 대응 전 상태 기록 | `[실측 대기]` |
+| S4 | [`scenarios/S4_dummy_secret_leak_and_egress.md`](../scenarios/S4_dummy_secret_leak_and_egress.md) | 더미 API 키 커밋 탐지 + 컨테이너의 비인가 도메인 아웃바운드 | gitleaks 탐지, 비인가 도메인 통과 0건, 폐기·로테이션 ≤ 10분 | `[실측 대기]` |
+
+공통 규칙·도구·증거 저장 위치는 [`scenarios/README.md`](../scenarios/README.md)에 있다(`evidence/scenarios/S1`, `S4`).
 
 ---
 
 ## 8. 비용 분석 및 자원 정리
 
-- **예상 vs 실측 과금 비교** (`KR` 리전 `c2-g3` × 2, `s2-g3` × 1, `CB1` 100 GB, 공인 IP × 1, Object Storage): `[Stage 4 실측 후 NCP 과금 콘솔 대조표 기입 예정]`
-- **실습 종료 자원 정리 (`terraform destroy`)**: `[공인 IP 반납 및 버킷/상태 정리 캡처 기입 예정]`
+### 8.1 월 비용 추정 (⑦ 비용 구조)
+
+산식: **월 비용 = 단가(원/시) × 730시간**(NCP는 월 요금제가 따로 있어 실제 청구액은 월 정액 기준일 수 있음 — 아래 참고). 리전 `KR`, VAT 별도.
+
+| 항목 | 수량 | 단가 | 월 환산 | 단가 출처 |
+| :--- | :-: | :--- | :--- | :--- |
+| 서버 `c2-g3`(2 vCPU/4 GB) — `vm-lb-mon`, `vm-web01` | 2 | `[요금표 확인 필요]` | `[요금표 확인 필요]` | 공식 요금표 미확인 |
+| 서버 `s2-g3`(2 vCPU/8 GB) — `vm-web02-data` | 1 | 115원/시 · 월 82,240원 | 82,240원 | 검색 결과 발췌(Standard-g3 2vCPU/8GB, "Korea region" 페이지), **공식 페이지 직접 열람은 실패** |
+| 블록 스토리지 `CB1` 합계 100 GB | 100 GB | `[요금표 확인 필요]` | `[요금표 확인 필요]` | 공식 요금표 미확인 |
+| 공인 IP | 1 | `[요금표 확인 필요]` | `[요금표 확인 필요]` | 공식 요금표 미확인 |
+| Object Storage(Terraform 상태 + 백업 보관) | ≈ 수 MB~GB | `[요금표 확인 필요]` | `[요금표 확인 필요]` | 공식 요금표 미확인 |
+| 아웃바운드 트래픽 | 평시 15 req/s × 응답 크기 `[실측 대기]` | `[요금표 확인 필요]` | `[실측 대기]` | 공식 요금표 미확인 |
+| **합계** | | | **`[요금표 확인 필요 + 실측 대기]`** | |
+| **실제 청구액** | | | **`[실측 대기]`** | 배포 당일 콘솔 이용 요금 캡처 |
+
+> **요금표 확인 상태 (2026-11-27)**: 공식 요금표 `https://ncloud.com/charge/region`(KR 리전 요금)과 가이드 요금 개요 페이지를 열람하려 했으나 모두 404/도메인 오류로 **직접 확인하지 못했다.** 따라서 위 표에서 단가를 임의로 채우지 않았다. 유일한 숫자(`s2-g3` 115원/시, 월 82,240원)는 검색 결과 발췌이며 "시간 단가 × 730 = 83,950원"과 달라 월 요금이 따로 정해져 있음을 시사한다. **확인 날짜와 요금표 URL은 배포 당일 요금 계산기에서 직접 열람해 기입한다**(`[요금표 URL, 확인 날짜]`).
+
+**사용자당 비용** = 월 비용 ÷ 가정 사용자 수:
+
+| 시나리오 | 사용자 수(§1.4 가정) | 사용자당 월 비용 |
+| :--- | :-: | :--- |
+| 평시 | 50명 | `월 합계 ÷ 50` = `[요금 확인 후 계산]` |
+| 위기(10배) | 500명 | `월 합계 ÷ 500` = `[요금 확인 후 계산]` (인프라는 같은 3-VM이므로 월 비용은 동일, 사용자당 비용만 1/10) |
+
+**무료 외부 API 쿼터를 넘을 때**: Gemini 무료 티어는 일일 한도(`llm_daily_max_requests`, 호스트 단위 예산 캡)를 넘으면 **비용이 아니라 규칙 엔진 폴백**으로 바뀐다(오탐률 0/6 → 2/6, §9.3 `t14_deterministic` 행). 유료 전환 시에는 호출 수 × 토큰 단가가 월 비용에 더해진다(단가 `[요금표 확인 필요]`). GFW·AISStream은 무료 키의 한도를 넘으면 해상 분석 카드가 "표본 부족"이 되고 수집 공백을 0으로 읽지 않는 커버리지 필터가 해당 구간을 제외한다(비용 증가 없음, 정보량 감소).
+
+### 8.2 자원 정리
+- **실습 종료 자원 정리 (`terraform destroy`)**: `[공인 IP 반납 및 버킷/상태 정리 캡처 기입 예정]` — 절차는 [`docs/DEPLOY_RUNBOOK.md`](DEPLOY_RUNBOOK.md) §4의 10)번.
 
 ---
 
@@ -162,7 +533,7 @@
 ### 9.2 4대 위험 분야 통합 · 글로벌 무료 공식 피드 및 좌표 확장 (`T14-3` ~ `T14-4`)
 - **평가·API·UI 통합 (`T14-3`)**: `RuleEvaluator`에 `AI_NON_RISK_EXCLUDED` / `NON_RISK_EXCLUDED` 가드를 추가하고, `cyber_security`·`finance_macro`·`disease_health` 활성 AI 사건을 최대 `HIGH` 상한까지 하이브리드 승격함. `IncidentListItemResponse`·`IncidentDetailResponse` 모두 `risk_domain`, `theater`, `location_role`, `ai_classification` 4개 필드를 노출하며, 대시보드 상황판(`dashboard.html`)과 상세 감사 카드(`#incident-ai-audit-card`)에서 **"정보 제공 전용 · 투자/종목 추천 아님"** 고지와 AI 판정 사유(`reason_ko`), 영향 분야(`affected_sectors`)를 투명하게 제공함.
 - **글로벌 4대 분야 공식 무료 피드 4종 추가 & `tinyproxy` Allowlist 동기화 (`T14-4`)**:
-  - `intl-who-news-rss` (`www.who.int`, 질병·보건), `us-cisa-advisories-rss` (`www.cisa.gov`, 사이버 보안), `us-fed-press-rss` (`www.federalreserve.gov`, 금융·거시), `intl-un-peace-security-rss` (`news.un.org`, 글로벌 분쟁·안보) 총 4개 무인증 공식 피드를 추가해 `DEFAULT_OSINT_SOURCES`를 14개(활성 12개 + 폐기 2개)로 확장하고, `deploy/ncp/lb-mon/tinyproxy/allowlist.txt`에 4개 정규식을 1:1 반영함.
+  - `intl-who-news-rss` (`www.who.int`, 질병·보건), `us-cisa-advisories-rss` (`www.cisa.gov`, 사이버 보안), `us-fed-press-rss` (`www.federalreserve.gov`, 금융·거시), `intl-un-peace-security-rss` (`news.un.org`, 글로벌 분쟁·안보) 총 4개 무인증 공식 피드를 추가해 `DEFAULT_OSINT_SOURCES`를 14개(활성 12개 + 폐기 2개)로 확장하고 (T14-4 시점 값이며 **현재 코드·로컬 DB는 30개(활성 27, 공식 11)**, §14 참조), `deploy/ncp/lb-mon/tinyproxy/allowlist.txt`에 4개 정규식을 1:1 반영함.
 - **2계층 글로벌 전략 좌표 가제티어 & 지도 뷰포트 전환**: 기존 `KOREA_THEATER_GAZETTEER`(한반도 WGS84 경계·Wikidata 감사 보존)와 분리된 `GLOBAL_STRATEGIC_GAZETTEER`(해상 초크포인트 6곳 + 글로벌 분쟁·정책 거점 12곳, 총 18곳)를 신설하고, `is_theater_filter_applicable()`에서 글로벌 초크포인트 단독 언급으로 한국 관련 필터가 우회되지 않도록 보호함. 대시보드 `Leaflet` 지도는 `minZoom: 2` 및 **한반도 / 글로벌** 원클릭 전환 버튼을 제공함.
 
 ### 9.3 오탐률 개선 실측 (`measure_t14_false_positive_reduction.py`) 및 자동 검증 스택 (`T14-5`)
@@ -187,3 +558,124 @@
 
 - **하루에 걸쳐 보도된 단일 사건의 분할**: 인제스트 링커 시간 창이 2시간이고 병합 기준(동일 제목·엔티티 서명·제목 유사도 ≥ 0.55)이 보수적이라, 하루에 걸쳐 보도된 하나의 사건(예: 울릉도 러시아 군용기 접근)이 여러 사건으로 남을 수 있다(로컬 데이터 dry-run에서 해당 사건군은 병합되지 않음). 사건 삭제를 동반하는 기준 완화는 회귀 위험이 커서 보류했다. 향후 개선: 삭제 없는 '관련 사건 묶음' 표시.
 - **AI 이견 트레이드오프**: 공식 출처의 룰 오탐은 LLM이 단독으로 삭제하지 못하게 했다(미탐 방지). 대신 CRITICAL이 아니면 발송을 보류(`dispatch_held=ai_dissent`, 검토 필요)해 오탐 알림을 막는다. CRITICAL만 "AI 이견" 표시와 함께 발송된다.
+- **링커의 지역 편중과 무관 기사 병합 (T24 발견)**: 사건 링커 점수는 지역(0.7)·시간·유형이 크고 제목 유사도 비중이 작아, 같은 지역(예: 경북)의 무관한 기사가 한 사건에 병합될 수 있다(사건 #4216: 선거법 기사에 행안부 재난문자 교육 기사 2건이 제목 유사도 0.02~0.08로 병합). 정정 연결(대상 선택)과 정정 판정은 T24에서 고쳤지만 **병합 기준 자체는 바꾸지 않았다**(사건 삭제를 동반하는 변경은 회귀 위험이 커서 보류). 실DB에는 이전 오탐으로 붙은 정정 표시 9건이 남아 있고 정리 여부는 사람이 결정한다(`evidence/t24/stale_flags_real_db.txt`).
+
+---
+
+## 11. 창의·상용화 (⑦)
+
+### 11.1 문제 선택과 차별점
+
+일반 뉴스 앱은 **기사 단위**, 재난문자는 **발령 단위**다. WarAlarm은 **사건 단위**로 묶고, 출처 수·검증 상태·정정 여부·센서 맥락을 한 화면에 보여 준다. 아래 기능은 모두 로컬 실제 데이터로 촬영한 최종 화면(`evidence/ui_final/`, 코드 `release-2026-12-rc1`, 이후 `rc2`와 화면 구성 동일)과 함께 설명한다.
+
+| 차별점 | 무엇이 다른가 | 화면 | 구현 위치 |
+| :--- | :--- | :--- | :--- |
+| **GPS 교란 지수** | 공개 ADS-B 신호의 위치 정확도 저하 비율(최근 6시간 표본)을 평시 7일 중앙값과 비교해 "×0.8" 같은 배율로 보여 줌. 교란 의심이어도 자동 알림은 보내지 않음 | KPI 줄 `01_dashboard_first_screen.png`, 분석 탭 `08_analysis_maritime.png`, 센서 탭 `07_sensor_tab_gps_jamming.png` | `web/sensor_insight.py`, `web/router.py`, `telemetry_snapshots` |
+| **사건 전후 센서 맥락 카드** | 사건 상세에서 발생 전후의 센서(군용기·GPS 저정밀 등) 변화를 표로 제시 → "그때 주변에서 무슨 신호가 있었나" | `06_incident_detail_sensor_context.png` | `incident_detail.html` `#incident-sensor-context` |
+| **해상 동향 분석(커버리지 필터)** | 서해 중국어선 조업시간·다크 선박 비율·유조선 통항·연안 AIS를 4카드로. **수집이 없던 구간을 0으로 읽지 않고** 커버리지(예: 7일 수집률 90 %)로 걸러 "표본 부족"으로 표시 | `08_analysis_maritime.png` | `GET /api/v1/analysis/maritime`, `maritime_panel.js` |
+| **정정 보도 2분류** | `경보 문자 정정`(문자가 잘못, 사건은 실제 → 알림 유지)과 `정정 보도`(사건 부인 → 알림 억제·마커 흐림)를 구분. 정정 보도가 새 사건으로 오인돼 알림이 나가는 것을 막고, 반대로 실제 사건의 알림을 억제하지 않음 | `04_correction_badges.png`(경보 문자 정정), `04b_correction_badge_real_db.png`(정정 보도) | `pipeline/normalizer.py`, `db/repositories.py`(T24 오탐 수정 포함) |
+| **AI 이견 정책** | 룰은 위험인데 AI는 비위험일 때, 공식 출처의 룰 판정은 AI가 단독 삭제하지 못하게 하고(미탐 방지) CRITICAL이 아니면 발송을 보류해 사람이 검토. CRITICAL만 "AI 이견" 표시와 함께 발송 | `05_ai_dissent_review.png`, `05b_operator_review.png` | `engine/`, `dispatch_held=ai_dissent` |
+| **사건 묶음("관련 보도 N건")** | 같은 사건의 재보도를 삭제 없이 접어서 표시 | `03_incident_group_expanded.png` | `web/display.py`(`group_incident_items`) |
+
+**한계(숨기지 않는다)**: ① **공개 신호만 집계**한다 — 러시아·중국·북한 군용기는 ADS-B를 켜지 않아 GPS 지수·군용기 수에 포함되지 않으며, 지수가 낮다고 교란이 없다는 뜻이 아니다(화면 하단에도 같은 문구). ② 해상 데이터는 AIS/GFW 보고 지연이 있고 표본이 작으면 배수·z 값을 숨긴다. ③ 사건 링커가 지역 점수 중심이라 무관한 기사가 한 사건에 섞일 수 있다(§10, ai-log 사례 17). ④ 룰/AI 모두 오분류 가능하므로 알림은 "검토 필요"와 출처 링크를 함께 제공한다.
+
+### 11.2 비용 구조
+
+NCP 3-VM + 블록 스토리지 + 공인 IP 1개 + Object Storage + 트래픽의 월 비용 추정과 사용자당 비용, 무료 API 쿼터 초과 시 영향은 **§8.1**에 있다(공식 요금표는 2026-11-27 열람 실패로 단가 `[요금표 확인 필요]`, 실제 청구액 `[실측 대기]`).
+
+### 11.3 정보 제공 전용 · 개인정보
+
+종목·투자 추천을 일절 하지 않고 사실·출처·영향 분야만 제공한다("정보 제공 전용 · 투자/종목 추천 아님" 고지, §9.2). 사용자 계정·위치·행동 정보를 수집하지 않는다(대시보드 필터는 브라우저 `localStorage`에만 저장). 알림 채널 주소(웹훅)는 운영자 설정이며 화면에 노출하지 않는다(`11_admin_console.png`은 촬영 전 비밀 패턴 검사 0건).
+
+### 11.4 규모가 커질 때 바뀌는 점과 위험
+
+**병목 순서(10배 성장 시)**
+
+| 순서 | 병목 | 증상 | 대응 |
+| :-: | :--- | :--- | :--- |
+| 1 | **PostgreSQL 단일 노드** | 조회·수집 쓰기 경합, 연결 한도 | 읽기 복제본, 지도·피드 집계의 사전 계산, 커넥션 풀 조정, 관리형 DB 검토 |
+| 2 | **워커 단일** | 수집 지연(SKIP LOCKED 덕에 수평 확장은 쉬움) | 워커 2대 이상(메모리·LLM 쿼터 한도 확인 후) |
+| 3 | **외부 API 쿼터** | Gemini·AISStream·GFW 무료 한도 소진 → 규칙 폴백·표본 부족 | 유료 플랜, 호출 배치·캐시 강화 |
+| 4 | **OSM 타일 정책** | 공용 타일 서버는 대량 사용 금지 정책 → 차단·403 | **자체 타일 서버 또는 유료 타일 제공자**(`WAR_ALARM_MAP_TILE_URL`로 교체 가능하게 설정화 완료) |
+
+**법적 위험과 완화**
+
+| 위험 | 내용 | 완화 |
+| :--- | :--- | :--- |
+| 뉴스 저작권 | 기사 본문 재게시 | 화면에는 **제목·요약·원문 링크**만 표시. 본문 전문은 AI 분류용 디스크 캐시(SHA-256 키, 만료 TTL)이며 화면에 노출하지 않는다 |
+| 오탐 알림 책임 | 잘못된 경보 전파 | 룰 + AI 이중 검증, AI 이견 시 발송 보류, 정정 감지, "정보 제공 전용" 고지, 출처 링크 |
+| 개인정보 | 수집·저장 | 계정·위치 미수집 원칙(§11.3), 공개 출처 데이터만 저장(OPERATIONS §6.2 위험 수용 근거) |
+| 외부 API 약관 | 무료 키·재배포 | `THIRD_PARTY.md`에 약관 출처 등재, 키는 서버 측 `SecretStr` |
+
+---
+
+## 12. AI 활용 (⑥)
+
+### 12.1 사전 설계·지침: 스펙 → 작업 규칙 → 통과 게이트
+
+AI는 자유롭게 코드를 생성한 것이 아니라 **지시서(작업 문서)가 정한 틀 안에서** 일했다. 지시서는 `tasks/T04~T13`(구현 단계)과 `docs/T18~T23`(감사·UX·릴리스·배포)이며, 모든 지시서가 같은 구조를 따른다.
+
+| 지시서 구성 | 역할 | 예시(`docs/T23_DEPLOY_PIPELINE_AND_RUNBOOK_TASK.md`) |
+| :--- | :--- | :--- |
+| 목적·시작 조건 | 범위와 선행 단계 | "T22 Step 1 태그 이후", "배포 스크립트와 당일 런북" |
+| **현재 빈틈(점검 결과)** | 사실 기반 출발점 | 이미지 반입 경로 없음, 경로 불일치(`/opt/waralarm` vs `/home/ubuntu`), 맥 arm64 vs VM x86_64 |
+| **절대 하지 말 것** | 작업 규칙 | 실제 NCP 접속·`apply/destroy` 금지, 실제 키·IP를 파일에 쓰지 않기, main 병합은 사람이 승인 |
+| Step별 To-Do + 체크박스 | 스펙 | 스크립트별 입력·출력·`--dry-run`·마스킹 요구 |
+| **통과 게이트** | 완료 기준 | `bash -n`/shellcheck, dry-run, 키 누락 검사 테스트, amd64 빌드, 회귀 테스트 |
+| 완료 보고 양식 | 증거 제출 | 커밋 해시, 스크립트 목록, 검증 결과, 사람이 준비할 것 |
+
+즉 "스펙(Step) → 작업 규칙(절대 하지 말 것) → 통과 게이트(검증)"가 문서로 고정되어 있고, 사람이 게이트 결과와 diff를 확인한 뒤에 병합했다.
+
+### 12.2 결과 확인 방법
+
+| 방법 | 무엇을 확인하나 | 증거 |
+| :--- | :--- | :--- |
+| `verify_all.py` | ruff·mypy·시크릿 스캔·pytest·E2E 스모크(+선택 UI 점검)를 한 명령으로 | `scripts/output/verification_summary.md` |
+| PostgreSQL 포함 pytest | SQLite로는 안 보이는 PG 동작(skipped 0 강제) | 835 passed, 0 skipped |
+| 교차 브라우저 점검 | Chromium·WebKit에서 잘림·콘솔 오류·외부 요청 | `evidence/ui_final/13_crossbrowser_table.txt` |
+| **사람의 브라우저 확인** | 실제 화면·타일·모바일 확인(스크린샷 직접 확인) | `evidence/ui_final/` |
+| 탐침 스크립트 | 동작 가설을 직접 검증: `verify_state_lock.sh`(원격 상태 잠금), `evidence_admin_lockdown.sh`, `ui_crossbrowser_check.py`(수정 전 코드에서 8/12로 실패해 점검 자체가 버그를 잡음을 확인) | `evidence/infra/`, `evidence/ui_t21/` |
+| 이중 검증 | 같은 결과를 두 방법으로: 일반 clone 사본에서 gitleaks 재실행, dry-run 전후 비교(`evidence/t24/`) | ai-log 사례 3·17 |
+
+### 12.3 AI가 틀린 사례 (대표 3건, 전체 17건은 [`ai-log.md`](../ai-log.md))
+
+| 사례 | AI가 틀린 것 | 어떻게 발견했나 | 조치·재발 방지 |
+| :--- | :--- | :--- | :--- |
+| [사례 3](../ai-log.md) | CI의 Checkov 입력 키 오타(`external_checks_dirs`)로 **커스텀 보안 정책 4종이 무음 스킵**, gitleaks를 이력 전체에 사전 실행하지 않아 push 후 CI 실패 | 첫 push 후 GitHub Actions 실패(Run `43413048729`)와 정책 실행 수 확인 | 입력 키 수정, 이력 전체 사전 스캔 절차화, 오탐 5건만 fingerprint 등록 |
+| [사례 14](../ai-log.md) | 보안 헤더 `Referrer-Policy: no-referrer`가 **OSM 타일 정책 위반**(403)을 일으킴. 처음엔 "브라우저별 CSS 차이"로 **오진단**했다가 철회 | 크롬 강력 새로고침에서만 재현, 사파리는 캐시 덕에 정상 | `strict-origin-when-cross-origin`으로 조정, 타일 URL 설정화, 교차 브라우저 점검 도입 |
+| [사례 17](../ai-log.md) | 정정 연결이 "같은 지역 + 유형"만 보고 무관한 사건 9건에 정정 배지를 붙임. **원인도 처음엔 정규식 탓으로 오진**(실제 원인은 대상 선택·후속 보도 오분류) | `recheck-corrections` dry-run 전후 비교와 `incident_sources` 연결 로그 | 정규식·대상 연결 모두 수정, 회귀 테스트 13건, 실DB 잔여 표시는 사람이 결정 |
+
+---
+
+## 13. 회고 (뼈대 — 내용은 사람이 채운다)
+
+| 구분 | 질문 | 작성 |
+| :--- | :--- | :--- |
+| **잘한 점** | 목표 대비 가장 잘 된 설계 결정은? 어떤 검증 습관이 사고를 막았나? | `[사람이 작성]` |
+| **아쉬운 점** | 일정·범위·품질에서 아쉬운 것은? 실측 전에 발견했어야 할 문제는? | `[사람이 작성]` |
+| **AI와 일하며** | AI의 오류를 어떻게 발견했고, 지시서·게이트가 도움이 된 지점과 부족한 지점은? | `[사람이 작성]` |
+| **다음에 바꿀 점** | 같은 과제를 다시 한다면 무엇을 먼저 바꾸겠는가? (예: DB 이중화, 워커 알람, 링커 기준) | `[사람이 작성]` |
+| **실측 후 놀란 점** | 배포·부하·장애 실측에서 예상과 달랐던 것은? | `[실측 후 작성]` |
+
+---
+
+## 14. 문서 일관성 점검 (2026-11-27)
+
+REPORT·README·`wiki/OPERATIONS.md` 등 문서 간 숫자·정책을 대조했다.
+
+| 항목 | 문서 A | 문서 B | 일치? | 조치 |
+| :--- | :--- | :--- | :-: | :--- |
+| RPO / RTO | REPORT §1.3: ≤ 6h / ≤ 30min | OPERATIONS §3: ≤ 6h / ≤ 30min | 일치 | — (OPERATIONS의 RTO 단계표는 단일 VM 기준 → 3-VM은 런북 §4·§5 참조, OPERATIONS에 안내 추가) |
+| 503 fail-closed(관리 표면) | REPORT §4.1, `evidence_admin_lockdown.sh` | README·OPERATIONS 본문에 서술 없음 | 부분 | README 보강(패키징 단계) |
+| 설계 우선순위 | REPORT §1.1: 1순위 가용성, 2순위 성능 | OPERATIONS 지표표 | 일치 | — |
+| T14 오탐률 수치 | REPORT §9.3 표 | `evidence/t14_benchmark_after_t19.txt`, `scripts/output/t14_false_positive_benchmark.json` | 일치 | — |
+| 출처 수 | REPORT §9.2: "`DEFAULT_OSINT_SOURCES` 14개(활성 12 + 폐기 2)" | 코드 `seed.py`·로컬 DB: **30개(활성 27, 공식 11)** | **불일치** | REPORT §9.2에 "T14-4 시점 값, 현재 30/27" 주석 추가. OPERATIONS 시딩 설명("10종")도 오래됨 → 아래 |
+| 시딩 대상 | OPERATIONS §5 cheat sheet: "대상 10종" | 코드 30종 | **불일치** | 미수정(역사적 문장, 사람이 판단) — 실제 수는 `sources` 테이블 기준 |
+| web02 서비스 구성 | REPORT §2 표: `collector` 컨테이너 | `deploy/ncp/web02-data/docker-compose.yml`에 `collector` 서비스 없음(수집은 `worker` 내부 모듈) | **불일치** | REPORT §2 표에서 `collector` 삭제(수정함) |
+| Alembic 범위 | README: `0001`~`0009` | 실제 `0001`~`0013` | **불일치** | README 수정(패키징 단계) |
+| 테스트 통과 수 | README: `454 passed, 30 skipped`; PROJECT_STATUS: `469 passed, 0 skipped` | 현재 PG 포함 `835 passed, 0 skipped` | **불일치**(시점 차이) | README 수정, PROJECT_STATUS는 날짜가 박힌 이력 문서라 미수정 |
+| 배포 경로 | OPERATIONS §4(수정 전): `/home/ubuntu/warAlarm` | `run_ncp_benchmark.sh`: `/opt/waralarm` | 수정 전 불일치 | T23에서 `/opt/waralarm`으로 통일 완료 |
+| 이미지 배포 대상 | REPORT §3: `release-2026-12-rc2` | 런북·`ship_image.sh`·`dryrun_all.sh` | 일치 | rc1 → rc2 변경 반영 |
+| CB1 총 용량 | REPORT §2 표: 30+10+20+40 = 100 GB | `terraform/outputs.tf` `total_cb1_storage_gb` | 일치 | — |
+| 정정 분류 설명 | REPORT §11.1 | `normalizer.py`(T24 이후) | 일치 | — |
+| Python 버전 | README: 로컬 3.14도 동작 | 이미지·CI 3.12 | 정리 필요 | README에 3.12 기준 명시(패키징 단계) |
