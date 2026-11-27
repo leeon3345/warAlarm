@@ -1916,8 +1916,28 @@ _CORRECTION_CUE_RE = re.compile(
     r"|(?:재난\s*)?문자\s*(?:오류|혼선|오발송)|경보\s*(?:오류|오작동|혼선)|사이렌\s*(?:오류|오작동)|시스템\s*오류"
     r"|['‘\"]오류['’\"])"
 )
+# Alert-channel context (T24): wording that points at the alert channel itself. The generic "문자 발송" (any text message sent)
+# was removed: election/advertising/notice texts are "문자 발송" too and must not read as an alert context.
 _CORRECTION_ALERT_CONTEXT_RE = re.compile(
-    r"(?:경보|재난\s*문자|긴급\s*문자|위급\s*문자|사이렌|대피|공습|안전\s*안내\s*문자|문자\s*발송|문자\s*(?:오류|혼선|오발송))"
+    r"(?:경보|재난\s*문자|긴급\s*재난|긴급\s*문자|위급\s*문자|사이렌|대피|공습|민방위|안전\s*안내\s*문자"
+    r"|문자\s*(?:오류|혼선|오발송))"
+)
+# Context words that name the alert channel unambiguously. "문자 오류/혼선/오발송" alone is NOT in this set: it is
+# generic and also describes election, advertising or bank texts.
+_CORRECTION_STRONG_ALERT_RE = re.compile(
+    r"(?:경보|재난\s*문자|긴급\s*재난|긴급\s*문자|위급\s*문자|사이렌|대피|공습|민방위|안전\s*안내\s*문자)"
+)
+# Non-alert text messages (election, advertising, spam, party business). With no strong alert word they are never an
+# alert correction, whatever "오류/오발송" says.
+_CORRECTION_NON_ALERT_RE = re.compile(
+    r"(?:선거|후보|공소시효|공천|당선|투표|정당|경선|광고|스팸|홍보|마케팅|프로모션|이벤트\s*문자|청첩|택배|결제\s*문자|은행)"
+)
+# A headline about PREVENTING misfires / training staff is a policy follow-up, not a statement that an alert was wrong
+# ("민방위 재난문자 오발송 막는다", "…오발송에 담당자 특별교육").
+_CORRECTION_PREVENTION_RE = re.compile(
+    r"(?:(?:오발송|오발령|오작동|문자\s*오류)[^\n.]{0,15}(?:방지|막는다|막겠|막기|막으|예방)"
+    r"|(?:방지|예방)[^\n.]{0,15}(?:오발송|오발령|오작동)"
+    r"|(?:특별|담당자|직원|관계자)\s*교육|교육\s*[·ㆍ・]\s*훈련\s*강화)"
 )
 _CORRECTION_NEGATION_RE = re.compile(
     r"(?:오류가\s*아(?:니|닌)|오발령이\s*아(?:니|닌)|오보가\s*아(?:니|닌)|오발령은\s*아(?:니|닌)|실제\s*상황|사실로\s*확인|정정\s*(?:요구|요청|보도\s*요청)\s*(?:을\s*)?거부)"
@@ -1932,6 +1952,11 @@ def is_correction_report(title: str | None, body: str | None = None) -> bool:
     if not probe:
         return False
     if _CORRECTION_NEGATION_RE.search(probe) is not None:
+        return False
+    # T24: prevention/training headlines and non-alert (election, advertising ...) texts are not alert corrections.
+    if _CORRECTION_PREVENTION_RE.search(clean_title) is not None:
+        return False
+    if _CORRECTION_NON_ALERT_RE.search(probe) is not None and _CORRECTION_STRONG_ALERT_RE.search(probe) is None:
         return False
     # The cue must be in the headline, or in the lead when the headline itself already names an alert channel.
     cue_in_title = _CORRECTION_CUE_RE.search(clean_title) is not None
