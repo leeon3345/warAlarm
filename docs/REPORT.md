@@ -391,7 +391,9 @@ flowchart LR
 - **CI 검증 현황**:
   - 로컬 정적 검증: `terraform validate`, `tflint`, Checkov `Passed checks: 42, Failed checks: 0, Skipped checks: 7` (예외 사유 주석 포함), `zricethezav/gitleaks:v8.21.2` `23 commits scanned, no leaks found`, `pytest` 단위·거버넌스·인프라 테스트 통과.
   - GitHub Actions Run `43413048729` 조치: 초기 Push 후 발견된 `checkov-action` `external_checks_dirs` 입력 오타 및 과거 테스트 픽스처 5건의 Gitleaks 오탐(`.gitleaksignore`)을 수정함.
-  - 후속 Green CI 확인: 커밋 `064d8ad` 기준 **GitHub Actions Run `#43659237482` 전 Job 통과(Green)** 확인 (`[최종 리포트용 Green CI 런 캡처 첨부 예정]`).
+  - 후속 Green CI 확인: 커밋 `064d8ad` 기준 **GitHub Actions Run `#43659237482` 전 Job 통과(Green)** 확인.
+  - 실패 → 조치 → 통과: Run `45645648307`(커밋 `170e8b5`) pytest 614건 중 1건 실패(`test_get_map_incidents_api_schema_and_latency`, 공유 러너에서 응답 168.33 ms로 `<50 ms` 단언 초과) → 커밋 `6dc8e1b`에서 스키마 검증과 지연 검증을 분리하고 지연은 `WAR_ALARM_LATENCY_ASSERT=1`일 때만 p95로 단언(원인이 AI가 작성한 벽시계 단언이어서 [`ai-log.md`](../ai-log.md) 사례 18에 기록) → Run `46554948018`에서 통과.
+  - **최종 Green CI(제출 기준)**: GitHub Actions Run `46554948018`, 커밋 `abeba30`(`main`), 전 Job 통과. 캡처: [`evidence/ci/green_run.png`](../evidence/ci/green_run.png).
 
 ### 4.3 정적 분석 결과 표 (⑤ 보안)
 
@@ -637,7 +639,7 @@ AI는 자유롭게 코드를 생성한 것이 아니라 **지시서(작업 문�
 | 탐침 스크립트 | 동작 가설을 직접 검증: `verify_state_lock.sh`(원격 상태 잠금), `evidence_admin_lockdown.sh`, `ui_crossbrowser_check.py`(수정 전 코드에서 8/12로 실패해 점검 자체가 버그를 잡음을 확인) | `evidence/infra/`, `evidence/ui_t21/` |
 | 이중 검증 | 같은 결과를 두 방법으로: 일반 clone 사본에서 gitleaks 재실행, dry-run 전후 비교(`evidence/t24/`) | ai-log 사례 3·17 |
 
-### 12.3 AI가 틀린 사례 (대표 3건, 전체 17건은 [`ai-log.md`](../ai-log.md))
+### 12.3 AI가 틀린 사례 (대표 3건, 전체 18건은 [`ai-log.md`](../ai-log.md))
 
 | 사례 | AI가 틀린 것 | 어떻게 발견했나 | 조치·재발 방지 |
 | :--- | :--- | :--- | :--- |

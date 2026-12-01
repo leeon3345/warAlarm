@@ -17,9 +17,9 @@
 
 ## Phase A. push 직후 CI 확인 (사람이 push한 뒤 바로, 1h)
 
-- [ ] `gh run list --limit 5`와 `gh run view <id> --log-failed`로 최신 실행 결과를 확인한다(`gh`가 인증돼 있지 않으면 사람에게 요청).
-- [ ] 실패한 Job이 있으면 원인을 고쳐 브랜치 `claude/t25-ci-fix`로 커밋한다. 이 수정이 `src/`를 바꾸면 rc3 태그가 필요한지 판단해서 보고한다(코드 변경이 없으면 rc2를 유지).
-- [ ] 전 Job이 통과한 Run 번호와 URL을 `docs/REPORT.md` §4.2의 "Green CI 캡처 첨부 예정" 자리에 적는다. 캡처 이미지는 사람이 저장한다(`evidence/ci/green_run.png`).
+- [x] `gh run list --limit 5`와 `gh run view <id> --log-failed`로 최신 실행 결과를 확인한다(`gh`가 인증돼 있지 않으면 사람에게 요청).
+- [x] 실패한 Job이 있으면 원인을 고쳐 브랜치 `claude/t25-ci-fix`로 커밋한다. 이 수정이 `src/`를 바꾸면 rc3 태그가 필요한지 판단해서 보고한다(코드 변경이 없으면 rc2를 유지).
+- [x] 전 Job이 통과한 Run 번호와 URL을 `docs/REPORT.md` §4.2의 "Green CI 캡처 첨부 예정" 자리에 적는다. 캡처 이미지는 사람이 저장한다(`evidence/ci/green_run.png`). → Run `46554948018`(`abeba30`)을 §4.2에 기록함. 캡처 파일은 사람이 저장하며 아직 커밋되지 않았다. 실패 Run `45645648307`(`170e8b5`)은 지연 단언 플래키 테스트가 원인이었고 `6dc8e1b`에서 이미 수정돼 있어 `claude/t25-ci-fix` 브랜치와 rc3는 필요 없다(`src/` 변경 없음).
 
 ## Phase B. 배포 당일 보조 (사람이 `docs/DEPLOY_RUNBOOK.md`를 실행하는 동안)
 
