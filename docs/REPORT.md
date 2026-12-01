@@ -348,7 +348,7 @@ flowchart LR
 
 ## 3. 구축 및 재현성 (IaC · 상태 잠금 · 부트스트랩)
 
-> **배포 대상 커밋**: 태그 `release-2026-12-rc2` (`803dd7a`, 전체 `803dd7a0493535c1d9d9067c34fa187faca21b15`). 이 태그의 코드로 한 번만 배포·실측한다(태그 직후의 문서 커밋은 배포 코드에 영향이 없다). `rc2`는 `rc1`(`6dc8e1b`)에서 **정정 감지 오탐(#4216)만 수정**한 것이며(`ai-log.md` 사례 17), `rc1`과 `measure-freeze-2026-11-r2`는 사용하지 않는다.
+> **배포 대상 커밋**: 태그 `release-2026-12-rc3` (`82f2bc9`, 전체 `82f2bc9fc49777e7a5ad96f13f334e2811e7f8a4`). 이 태그의 코드로 한 번만 배포·실측한다(태그 직후의 문서 커밋은 배포 코드에 영향이 없다). `rc2`는 `rc1`(`6dc8e1b`)에서 **정정 감지 오탐(#4216)만 수정**한 것이며(`ai-log.md` 사례 17), `rc1`과 `measure-freeze-2026-11-r2`는 사용하지 않는다.
 
 ### 3.1 Terraform 구성 및 Provider 고정
 - 루트 [`terraform/`](../terraform/main.tf): `required_version >= 1.11.0, < 2.0.0`, `NaverCloudPlatform/ncloud >= 4.0.7, < 5.0.0` (`.terraform.lock.hcl`에 `4.0.7` 잠금).
@@ -677,7 +677,7 @@ REPORT·README·`wiki/OPERATIONS.md` 등 문서 간 숫자·정책을 대조했�
 | Alembic 범위 | README: `0001`~`0009` | 실제 `0001`~`0013` | **불일치** | README 수정(패키징 단계) |
 | 테스트 통과 수 | README: `454 passed, 30 skipped`; PROJECT_STATUS: `469 passed, 0 skipped` | 현재 PG 포함 `835 passed, 0 skipped` | **불일치**(시점 차이) | README 수정, PROJECT_STATUS는 날짜가 박힌 이력 문서라 미수정 |
 | 배포 경로 | OPERATIONS §4(수정 전): `/home/ubuntu/warAlarm` | `run_ncp_benchmark.sh`: `/opt/waralarm` | 수정 전 불일치 | T23에서 `/opt/waralarm`으로 통일 완료 |
-| 이미지 배포 대상 | REPORT §3: `release-2026-12-rc2` | 런북·`ship_image.sh`·`dryrun_all.sh` | 일치 | rc1 → rc2 변경 반영 |
+| 이미지 배포 대상 | REPORT §3: `release-2026-12-rc3` | 런북·`ship_image.sh`·`dryrun_all.sh` | 일치 | rc2 → rc3 변경 반영 |
 | CB1 총 용량 | REPORT §2 표: 30+10+20+40 = 100 GB | `terraform/outputs.tf` `total_cb1_storage_gb` | 일치 | — |
 | 정정 분류 설명 | REPORT §11.1 | `normalizer.py`(T24 이후) | 일치 | — |
 | Python 버전 | README: 로컬 3.14도 동작 | 이미지·CI 3.12 | 정리 필요 | README에 3.12 기준 명시(패키징 단계) |
