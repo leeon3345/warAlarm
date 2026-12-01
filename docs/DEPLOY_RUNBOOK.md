@@ -64,7 +64,7 @@
 - [ ] NCP 콘솔: 크레딧·예산 알림 설정, 서브 계정 키 유효
 - [ ] `source ~/.waralarm/ncp.env` 후 `env | grep -c '^NCP_\|^AWS_'`(개수만 확인, 값은 보지 않는다)
 - [ ] `~/.waralarm/env/` 3개 파일 + `scripts/deploy/push_env.sh <host> --check-only` 3회 통과(web02는 UID 때문에 나중에 다시)
-- [ ] 코드: `git checkout release-2026-12-rc2 && git status`(깨끗해야 함). 태그 해시가 `docs/REPORT.md` §3의 값과 같은지 확인
+- [ ] 코드: `git checkout release-2026-12-rc3 && git status`(깨끗해야 함). 태그 해시가 `docs/REPORT.md` §3의 값과 같은지 확인
 - [ ] `admin_ssh_cidr` = k6 PC 공인 IP: `curl -s https://api.ipify.org`(화면에 남기지 말 것)
 
 ### 2) 인프라 생성 (캡처)
@@ -115,8 +115,8 @@ ssh wa-lb id -u waralarm-backup                                         # → we
 scripts/deploy/push_env.sh web01 && scripts/deploy/push_env.sh web02
 scripts/deploy/setup_backup_sftp.sh                                     # 백업 SFTP 키 배치 + /incoming 쓰기·삭제 시험 (lb 부트스트랩 이후, web02 앱 기동 전)
 scripts/deploy/bring_up.sh docker                                       # web02, web01: Docker(프록시 경유)
-scripts/deploy/ship_image.sh release-2026-12-rc2                        # amd64 빌드 → scp → sha256 → docker load
-#   안내된 WAR_ALARM_IMAGE=war-alarm:release-2026-12-rc2 를 web01.env/web02.env에 반영했다면 push_env.sh를 다시 실행
+scripts/deploy/ship_image.sh release-2026-12-rc3                        # amd64 빌드 → scp → sha256 → docker load
+#   안내된 WAR_ALARM_IMAGE=war-alarm:release-2026-12-rc3 를 web01.env/web02.env에 반영했다면 push_env.sh를 다시 실행
 scripts/deploy/bring_up.sh data app edge                                # web02 → web01 → lb(nginx+모니터링)
 ```
 - 기대(단계별): lb `tinyproxy forwards allowlisted HTTPS` → `setup_backup_sftp.sh` 5단계 끝 `[OK] backup SFTP ready`(로그에 `put`/`ls -ln`/`rm`과 lb `waralarm-backup`의 UID) → `docker --version` 3대 → `sha256sum: OK`, `architecture amd64` → web02 `db healthy`, `migrate exited 0`, `healthy: .../health/ready` → web01 `healthy` → lb `nginx -t` OK, `healthy: https://127.0.0.1/health/live`

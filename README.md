@@ -4,7 +4,7 @@ OSINT 위기정보 수집·정규화·사건 병합·규칙 기반 판정·중�
 
 - **공개 저장소**: `[공개 전환 후 기입]` — **공개로 바꾸기 전에 반드시 gitleaks를 다시 실행**하세요. 워크트리가 아니라 **일반 `git clone` 사본**에서 `gitleaks detect`를 돌려야 합니다(워크트리에서는 스캔이 실패해도 "no leaks found"가 출력됩니다). `scripts/package_submission.sh`가 같은 방식으로 검사합니다.
 - **리포트**: [`docs/REPORT.md`](docs/REPORT.md) · PDF [`docs/REPORT.pdf`](docs/REPORT.pdf) (`scripts/build_report_pdf.sh`) · 배포 당일 런북 [`docs/DEPLOY_RUNBOOK.md`](docs/DEPLOY_RUNBOOK.md) · 시나리오 [`scenarios/`](scenarios/)
-- **배포 대상 태그**: `release-2026-12-rc2` (이 태그의 코드로 한 번만 배포·실측)
+- **배포 대상 태그**: `release-2026-12-rc3` (이 태그의 코드로 한 번만 배포·실측)
 
 ### 주요 수치 (실측 당일에 채움)
 
