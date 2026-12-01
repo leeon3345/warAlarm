@@ -22,6 +22,35 @@ services:
       - no-new-privileges:true
     mem_limit: 2048m
 
+  # Restore-drill PostgreSQL (T26). Only starts with `--profile drill` (scripts/deploy/measure.sh drill) and is stopped and
+  # wiped afterwards. Isolation rules enforced by the app (src/war_alarm/backup/restorer.py): different server than `db`,
+  # no database named war_alarm/war_alarm_prod on this cluster (so POSTGRES_DB stays `postgres`), a different cluster
+  # system_identifier, and the role used by the catalog audit is literally `war_alarm` (so the drill user must be war_alarm).
+  # Reached by the orchestrator over the compose network as db-drill:5432; the host binding is loopback-only (debugging).
+  db-drill:
+    profiles: ["drill"]
+    image: postgres:16-alpine
+    container_name: waralarm_web02_db_drill
+    restart: "no"
+    environment:
+      POSTGRES_USER: war_alarm
+      POSTGRES_PASSWORD: ${DRILL_POSTGRES_PASSWORD:?Set DRILL_POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pg_drill_data:/var/lib/postgresql/data
+    networks:
+      - web02_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U war_alarm -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+
   migrate:
     image: ${WAR_ALARM_IMAGE:-war-alarm:latest}
     build:
@@ -205,5 +234,6 @@ networks:
 
 volumes:
   pg_data:
+  pg_drill_data:
   backup_data:
   fulltext_cache:

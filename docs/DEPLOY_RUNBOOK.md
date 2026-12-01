@@ -43,11 +43,12 @@
 | :--- | :--- |
 | `lb.env` | `NGINX_CERTS_DIR`, `GF_SECURITY_ADMIN_USER`, `GF_SECURITY_ADMIN_PASSWORD`, `ADMIN_SSH_CIDR`(k6 PC의 /32), `BACKUP_VOLUME_DEVICE` (선택: `LOADTEST_CIDR`, `NGINX_CONF_PATH`) |
 | `web01.env` | `WAR_ALARM_ENVIRONMENT`, `WAR_ALARM_ADMIN_USERNAME`, **`WAR_ALARM_ADMIN_PASSWORD`**(예시에는 주석이지만 운영에서 필수), `WAR_ALARM_IMAGE`, `REDIS_PASSWORD`, `WAR_ALARM_DATABASE_URL`, `WAR_ALARM_TEST_DATABASE_URL`, `WAR_ALARM_REDIS_*`(캐시·URL·타임아웃), `WAR_ALARM_MAP_CACHE_TTL_SEC`, `HTTP(S)_PROXY`/`http(s)_proxy`, `NO_PROXY`/`no_proxy`, `WAR_ALARM_KODIS_DOMAIN`, `WAR_ALARM_KODIS_OBS_CODE`, `WAR_ALARM_AISSTREAM_SAMPLE_SECONDS` (선택: `WAR_ALARM_AISSTREAM_API_KEY` — web01 전용) |
-| `web02.env` | web01의 항목 + `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, **`WAR_ALARM_BACKUP_MASTER_KEY`**(64자리 hex, 운영 필수), `WAR_ALARM_BACKUP_SFTP_*`(`ENABLED`, `HOST`, `PORT`, `USERNAME`, `KEY_PATH`, `KNOWN_HOSTS_PATH`, `REMOTE_ROOT`, **`EXPECTED_UID`**, 디스크 한도 3종), `WAR_ALARM_BACKUP_DIR`, `WAR_ALARM_LLM_ENABLED`, `WAR_ALARM_GEMINI_MODEL`, `WAR_ALARM_LLM_CACHE_DIR`, `WAR_ALARM_ALERT_CHANNELS`(`["discord"]`) (선택: `WAR_ALARM_GEMINI_API_KEY`, `WAR_ALARM_GFW_API_TOKEN`, `WAR_ALARM_DISCORD_WEBHOOK_URL` 등 디스코드 웹훅 — 아래 참조. AISStream 키는 넣지 않는다) |
+| `web02.env` | web01의 항목 + `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, **`WAR_ALARM_BACKUP_MASTER_KEY`**(64자리 hex, 운영 필수), `WAR_ALARM_BACKUP_SFTP_*`(`ENABLED`, `HOST`, `PORT`, `USERNAME`, `KEY_PATH`, `KNOWN_HOSTS_PATH`, `REMOTE_ROOT`, **`EXPECTED_UID`**, 디스크 한도 3종), `WAR_ALARM_BACKUP_DIR`, **`DRILL_POSTGRES_PASSWORD`**, **`WAR_ALARM_RESTORE_DRILL_DATABASE_URL`**, **`WAR_ALARM_RESTORE_DRILL_ADMIN_URL`**(복구 드릴 DB, T26), `WAR_ALARM_LLM_ENABLED`, `WAR_ALARM_GEMINI_MODEL`, `WAR_ALARM_LLM_CACHE_DIR`, `WAR_ALARM_ALERT_CHANNELS`(`["discord"]`) (선택: `WAR_ALARM_GEMINI_API_KEY`, `WAR_ALARM_GFW_API_TOKEN`, `WAR_ALARM_DISCORD_WEBHOOK_URL` 등 디스코드 웹훅 — 아래 참조. AISStream 키는 넣지 않는다) |
 
 - `WAR_ALARM_BACKUP_SFTP_EXPECTED_UID`는 **lb 부트스트랩 뒤에** 알 수 있다(`ssh wa-lb id -u waralarm-backup`). 그래서 §4 순서에서 web02용 env는 `bring_up.sh egress` 이후에 확정한다.
 - **디스코드 알림 (`web02.env`)**: 예시 파일에는 `WAR_ALARM_ALERT_CHANNELS=["discord"]`가 활성이고, `WAR_ALARM_DISCORD_WEBHOOK_URL`은 주석(자리표시자)이다. 주석 키는 `push_env.sh`가 요구하지 않으므로 사람이 `web02.env`에 실제 값을 직접 넣어야 한다. 주제별 웹훅(`..._KOREA_SECURITY_`, `..._DISASTER_`, `..._HYBRID_`, `..._GLOBAL_WEBHOOK_URL`)을 쓰더라도 **기본 웹훅(`WAR_ALARM_DISCORD_WEBHOOK_URL`)을 비워 두면 안 된다.** 알림 라우팅은 주제 조건에 맞는 웹훅이 있을 때만 그쪽으로 보내고, 어느 조건에도 맞지 않으면 기본 `discord` 채널로 보낸다(`src/war_alarm/engine/service.py`의 채널 선택, `src/war_alarm/notifier/worker.py`의 어댑터 생성). 기본 웹훅이 없으면 이 어댑터 자체가 만들어지지 않아 **분야에 맞지 않는 알림이 발송에 실패**한다. 따라서 기본 웹훅에는 **안보(`KOREA_SECURITY`) 웹훅 URL을 재사용**한다. 웹훅 URL은 비밀 값이므로 문서·로그·증거에 남기지 않는다.
 - **AISStream 키는 web01에만 넣는다**: `WAR_ALARM_AISSTREAM_API_KEY`는 `web01.env`에만 두고 `web02.env`에는 넣지 않는다. 실시간 AIS WebSocket은 API 컨테이너가 보유하고, 키가 없는 워커는 스냅샷 간격을 늘려 대신 기록하도록 코드가 짜여 있다(`src/war_alarm/worker.py`의 텔레메트리 스냅샷). 두 호스트에 같은 키를 넣으면 키 하나로 연결이 둘 생기는데, AISStream이 키당 동시 연결을 제한하는지는 확인하지 않았으므로 web01 한 곳으로 제한한다. 이미 증거 로그(`evidence/infra/deploy_20261201/push_env_web01.log`)에서도 이 키는 web01에만 있다.
+- **복구 드릴 DB (`web02.env`, T26)**: `DRILL_POSTGRES_PASSWORD`와 두 URL(`..._DATABASE_URL`, `..._ADMIN_URL`)이 새 필수 키다. 값 형식은 `postgresql+psycopg://war_alarm:<드릴 비밀번호>@db-drill:5432/war_alarm_drill_test`(`ADMIN_URL`은 끝이 `/postgres`)이며 호스트 `db-drill`은 compose 서비스(프로파일 `drill`)다. **드릴 비밀번호는 운영 DB(`POSTGRES_PASSWORD`)와 다른 값**으로 하고 세 곳(`DRILL_POSTGRES_PASSWORD`, 두 URL)에 같은 값을 넣는다. 사용자 이름 `war_alarm`은 바꾸지 않는다(앱의 카탈로그 감사 SQL이 이 롤 이름을 고정으로 확인하고, 드릴 클러스터에 `war_alarm` 데이터베이스가 있으면 운영 클러스터로 오인돼 거부된다). 운영 DB 사용자(`POSTGRES_USER`)도 `war_alarm`으로 맞추기를 권장한다(다른 이름은 시험하지 못했다). 두 클러스터의 `system_identifier`는 `measure.sh drill`이 실행할 때 각 DB에서 읽어 넘기므로 `.env`에 넣지 않는다.
 - `WAR_ALARM_IMAGE`는 `ship_image.sh`가 안내하는 값(`war-alarm:<태그>`)으로 맞춘다.
 - 로컬 사전 점검(원격 접속 없이): `scripts/deploy/push_env.sh <host> --check-only`
 
@@ -74,6 +75,7 @@ terraform plan -var-file=terraform.tfvars -out=waralarm.tfplan     # 사람이 �
 terraform apply waralarm.tfplan                                    # 시작/종료 시각 기록
 ```
 - 기대: `Apply complete! Resources: 25 added`. 증거: 터미널 캡처(공인 IP 가림), 소요 시간
+- 🎥 [2/8] **인프라** — 화면: NCP 콘솔의 서버 3대·VPC 목록과 `terraform apply` 결과(`Resources: 25 added`)를 나란히 / 가릴 것: 공인 IP, 액세스·시크릿 키, 서브 계정 ID, `terraform.tfvars`·`backend.hcl` 내용
 
 ### 3) 재현성 증빙 (앱 배포 전에 하면 짧게 끝난다)
 ```bash
@@ -111,14 +113,15 @@ scripts/deploy/make_certs.sh                                            # 도메
 scripts/deploy/bring_up.sh egress                                       # lb: Docker, bootstrap, tinyproxy + 프록시 동작 확인
 ssh wa-lb id -u waralarm-backup                                         # → web02.env의 WAR_ALARM_BACKUP_SFTP_EXPECTED_UID
 scripts/deploy/push_env.sh web01 && scripts/deploy/push_env.sh web02
+scripts/deploy/setup_backup_sftp.sh                                     # 백업 SFTP 키 배치 + /incoming 쓰기·삭제 시험 (lb 부트스트랩 이후, web02 앱 기동 전)
 scripts/deploy/bring_up.sh docker                                       # web02, web01: Docker(프록시 경유)
 scripts/deploy/ship_image.sh release-2026-12-rc2                        # amd64 빌드 → scp → sha256 → docker load
 #   안내된 WAR_ALARM_IMAGE=war-alarm:release-2026-12-rc2 를 web01.env/web02.env에 반영했다면 push_env.sh를 다시 실행
 scripts/deploy/bring_up.sh data app edge                                # web02 → web01 → lb(nginx+모니터링)
 ```
-- 기대(단계별): lb `tinyproxy forwards allowlisted HTTPS` → `docker --version` 3대 → `sha256sum: OK`, `architecture amd64` → web02 `db healthy`, `migrate exited 0`, `healthy: .../health/ready` → web01 `healthy` → lb `nginx -t` OK, `healthy: https://127.0.0.1/health/live`
-- 증거: `evidence/infra/deploy_<날짜>/bring_up_*.log`, `compose_ps_<host>_<phase>.txt`; 실패 시 `fail_<host>_<서비스>.log`(마지막 100줄, 마스킹)
-- **이미 알고 있는 한계**: 백업 SFTP 키 배치(`/etc/waralarm/sftp/id_ed25519_backup`, `known_hosts`, lb `waralarm-backup`의 `authorized_keys`)는 스크립트가 없다. 백업·복구 드릴(7번) 전에 수동으로 한다.
+- 기대(단계별): lb `tinyproxy forwards allowlisted HTTPS` → `setup_backup_sftp.sh` 5단계 끝 `[OK] backup SFTP ready`(로그에 `put`/`ls -ln`/`rm`과 lb `waralarm-backup`의 UID) → `docker --version` 3대 → `sha256sum: OK`, `architecture amd64` → web02 `db healthy`, `migrate exited 0`, `healthy: .../health/ready` → web01 `healthy` → lb `nginx -t` OK, `healthy: https://127.0.0.1/health/live`
+- 증거: `evidence/infra/deploy_<날짜>/bring_up_*.log`, `setup_backup_sftp.log`(키 **지문**만 기록), `compose_ps_<host>_<phase>.txt`; 실패 시 `fail_<host>_<서비스>.log`(마지막 100줄, 마스킹)
+- **백업 SFTP 키 배치(T26)**: `setup_backup_sftp.sh`가 lb의 `/etc/ssh/waralarm_authorized_keys/waralarm-backup`(`from="10.30.2.12",restrict`)과 web02의 `/etc/waralarm/sftp/id_ed25519_backup`·`known_hosts`(소유자 UID 10001, 600)를 만든다. lb의 호스트 키는 trust-on-first-use 스캔이 아니라 lb에서 직접 읽는다. `waralarm-backup` 계정은 홈이 `/nonexistent`라 기본 `~/.ssh/authorized_keys`로는 로그인할 수 없었으므로(실제 sshd로 확인) lb의 sshd 드롭인에 `AuthorizedKeysFile`을 추가했다. `sync_config.sh lb` 뒤 `bring_up.sh egress`로 이 드롭인이 반영돼 있어야 하며, 오래된 버전이면 스크립트가 중단한다. 키 쌍은 레포 밖 `~/.waralarm/sftp/`에 만든다.
 
 ### 6) 스모크와 화면 확인
 ```bash
@@ -127,20 +130,37 @@ scripts/deploy/post_deploy.sh                                            # reche
 ```
 - 기대: 표의 모든 행 PASS(`/health/*`, `/api/v1/incidents`, `/api/v1/map/incidents`, `/about` = 200, `Referrer-Policy: strict-origin-when-cross-origin`), 잠금 증빙에서 비운영자 출처 403
 - 증거: `evidence/infra/smoke_<날짜>.txt`, `evidence/infra/deploy_<날짜>/recheck_corrections_dryrun_168h.txt`
+- 🎥 [1/8] **서비스 소개** — 화면: 브라우저에서 상황판(지도·KPI)과 `/about`을 차례로 보이고 옆에 `smoke_ncp.sh` 표 / 가릴 것: 주소창의 공인 IP(도메인이 없으면 주소창을 잘라 촬영), 북마크·확장 프로그램, 자체서명 경고 화면의 상세 정보
+- 🎥 [3/8] **보안** — 화면: `smoke_ncp.sh`의 잠금 증빙(비운영자 401/403)과 `ssh wa-lb 'sudo ufw status numbered'`, 이어서 `measure.sh ratelimit`의 429 표 / 가릴 것: 공인 IP, `admin_allow.conf`의 관리자 IP, 인증서 개인키
 - [ ] 브라우저로 상황판 확인: 지도 타일(403 안내 이미지가 아닌 실제 지도), KPI, `/about`. **캡처에서 공인 IP 가림.** (자체서명 경고는 예상된 동작)
 
-### 7) 실측
-- [ ] `scripts/loadtest/run_ncp_benchmark.sh baseline` → `cache_on` → `failover` (환경변수는 스크립트 `--help` 참고: `BASE_URL`, `LB_MON_SSH`, `REMOTE_REPO_DIR=/opt/waralarm`; `SSH_USER=ubuntu`는 기본값 그대로 맞다. 점프 호스트는 `PROXY_JUMP=ubuntu@<lb>`)
-- [ ] 백업·복구 드릴 (`wiki/OPERATIONS.md` §4, §6의 절차. SFTP 키 배치 후)
-- [ ] `scripts/evidence_rate_limit.sh`: **예외 해제 → 측정 → 반드시 원복**(스크립트 머리말의 3단계). k6 전에 원복하지 않으면 k6가 429를 받는다
+### 7) 실측 (`scripts/deploy/measure.sh`: 환경변수를 손으로 조합하지 않는다)
+```bash
+scripts/deploy/measure.sh bench       # k6 baseline → cache_on → failover (run_ncp_benchmark.sh all)
+scripts/deploy/measure.sh backup      # web02 백업 잡 + lb에 세트가 도착했는지 확인
+scripts/deploy/measure.sh drill       # 드릴 DB 기동 → restore_drill(RTO) → 행 수 대조 → 드릴 DB 삭제
+scripts/deploy/measure.sh ratelimit   # 예외 줄 해제 → 200/429 분포 → 원복(체크섬 확인)
+```
+- 각 명령은 `--dry-run`을 지원한다. 순서는 `backup` → `drill`(드릴은 최신 백업을 쓴다)이고, `bench`는 시작 전에 이 PC가 lb의 `rate_limit_exempt.conf`에 있는지 확인해 없으면 중단한다(429 오염 방지). `ratelimit`은 그 줄을 잠시 껐다가 되돌리므로 `bench` 뒤에 하는 것을 권장한다. 먼저 했다면 `RESTORE=OK`가 찍혔는지 확인한다.
+- `bench`: `BASE_URL`은 `terraform output`에서 읽고(화면에 IP를 찍지 않는다) SSH는 `wa-lb`/`wa-web01`/`wa-web02` 별칭과 `PROXY_JUMP=none`, `REMOTE_REPO_DIR=/opt/waralarm`, 인증서가 자체서명이면 `INSECURE_SKIP_TLS_VERIFY=true`(자동 판별)로 넘긴다. 별칭을 쓰는 이유는 `ssh ubuntu@<IP>`가 `known_hosts.waralarm` 설정을 타지 않아 BatchMode에서 호스트 키 확인으로 멈추기 때문이다. 이 PC의 공인 IP는 `https://checkip.amazonaws.com`에서 조회한다(이 PC의 주소만 조회. 건너뛰려면 `K6_PC_IP=<ip>`).
+- 기대 출력: `bench` — `this PC is rate-limit exempt on the lb: OK` → 모드별 k6 요약 → `[OK] benchmark finished` / `backup` — `BACKUP_JOB_EXIT=0`, `BACKUP_ID=...`, `LB_COPY: ... .enc`·`.meta.json`(lb `incoming/` 또는 15분 주기 아카이브), `[OK] backup ... is on the lb` / `drill` — `DRILL_JOB_EXIT=0`, `ROWCOUNT_RESULT=PASS`, `CLEANUP=OK`, 요약의 `RTO_SECONDS`·`RPO_DATA_SECONDS`·`RPO_BOUND_SECONDS`, `[OK] drill passed` / `ratelimit` — 상태 코드 표, `RESULT: rate limit engaged (429 observed).`, `RESTORE=OK`
+- 증거(IP는 `x.x.x.x`로 마스킹): `evidence/measure/{bench,backup,drill,ratelimit}_<날짜>.txt`(같은 날 재실행하면 `_HHMMSS`가 붙는다), 콘솔 로그 `evidence/infra/deploy_<날짜>/measure_<항목>.log`. bench의 세부 파일은 `run_ncp_benchmark.sh`가 `evidence/`에 만든다.
+- **RPO·RTO 산정 방식**(`drill_*.txt` 머리말에도 적힌다): **RTO** = `orchestrator --job restore_drill`의 소요 시간(임시 드릴 DB 생성 → 복호화·`pg_restore` → SHA-256·카탈로그·권한 감사 → 드릴 DB 삭제). 드릴 PostgreSQL 기동 시간은 따로 적는다. VM 전손 복구는 여기에 VM·스택 재구성 시간이 더해진다(`wiki/OPERATIONS.md` §4). **RPO(데이터)** = 드릴 시작 − 최신 백업의 `created_at_utc`. **RPO(상한)** = max(백업 주기 21600초, RPO 데이터): 백업 직전에 장애가 나면 한 주기만큼의 행을 잃으므로 상한은 주기 이상이다. 보고서에는 둘을 구분해서 쓴다.
+- **드릴이 하는 일과 하지 않는 일**: 최신 백업을 web02 로컬 볼륨(`backup_data`)에서 별도 클러스터(`db-drill`)로 복원해 검증한다. lb에서 내려받아 복원하는 경로(`python -m war_alarm.cli backup fetch-sftp`, lb에서 `waralarm-stage-restore.sh` 선행)는 자동화하지 않았다. lb 쪽 보관은 `measure.sh backup`의 `LB_COPY`로 확인한다. 행 수 대조는 "복원본 ≤ 운영 DB 현재 행 수"를 판정하고(운영 DB는 백업 뒤에도 쌓이므로 차이는 백업 이후 행 수) 표로 남긴다. 복원본이 더 크거나 테이블이 없으면 FAIL이다.
+- 드릴이 실패해도 `measure-drill.sh`의 EXIT trap이 드릴 DB 컨테이너와 볼륨을 지운다. 앱의 안전장치(별도 서버, `system_identifier` 불일치, 운영 DB 이름 부재, `war_alarm_drill_` 접두사)가 거부하면 `FATAL:` 메시지가 그대로 출력된다(§5 표).
+- 🎥 [4/8] **성능** — 화면: 왼쪽에 `measure.sh bench` 진행, 오른쪽에 Grafana(부하 구간의 RPS·p95) / 가릴 것: 공인 IP, Grafana 관리자 비밀번호, 주소창의 IP
+- 🎥 [7/8] **백업·복구** — 화면: 왼쪽 터미널에서 `measure.sh backup`과 `drill`, 오른쪽에 `drill_*.txt` 요약(RTO·RPO·행 수 표) / 가릴 것: 공인 IP, `~/.waralarm/` 파일 내용, 비밀번호·키·`DATABASE_URL`
 
 ### 8) 시나리오
 - [ ] `scenarios/S1_*.md`, `scenarios/S4_*.md` 양식대로 실행하고 증거를 `evidence/scenarios/`에 저장 (T22 Step 3에서 만든 양식)
+- 🎥 [5/8] **S1** — 화면: 왼쪽 시나리오 문서의 단계 체크리스트, 오른쪽 상황판과 Grafana(전후 지표) / 가릴 것: 공인 IP, 관리자 계정·비밀번호 입력 장면, 웹훅 URL
+- 🎥 [6/8] **S4** — 화면: 같은 배치에 장애 주입 터미널 추가, 복구 시각이 보이게 / 가릴 것: 공인 IP, `docker exec`로 출력되는 환경변수, 웹훅 URL
 
 ### 9) 비용 확인
 - [ ] NCP 콘솔 이용 요금 화면 캡처 → `docs/REPORT.md` §8의 `[실측 대기]`
 
 ### 10) 종료
+- 🎥 [8/8] **정리** — 화면: `terraform destroy` 완료 메시지와 콘솔의 서버·공인 IP·블록 스토리지 목록이 비어 있는 화면 / 가릴 것: 공인 IP(삭제 전 화면), 계정 이메일·서브 계정 키 화면
 - [ ] `evidence/` 정리, 이미지에서 IP·키·계정이 보이는지 사람이 확인
 - [ ] `terraform destroy -var-file=terraform.tfvars` 후 콘솔에서 서버·공인 IP·블록 스토리지 잔존 확인(과금 중단)
 - [ ] 서브 계정 키 사용 중지 또는 삭제 계획 수립, `~/.waralarm/root_pw/*` 삭제(`rm -P`/`shred`), `~/.ssh/known_hosts.waralarm` 초기화
@@ -168,6 +188,12 @@ scripts/deploy/post_deploy.sh                                            # reche
 | 지도 타일 403(OSM 정책 안내 이미지) | `Referrer-Policy` 헤더가 너무 엄격하거나 누락 | `curl -skI https://<lb>/about \| grep -i referrer`(`smoke_ncp.sh`가 확인) | 값은 `strict-origin-when-cross-origin`이어야 한다(T21). nginx에서 덮어쓰고 있지 않은지 확인 |
 | k6가 429를 받음 | k6 PC가 `rate_limit_exempt.conf`에 없음 / 레이트리밋 증빙 후 원복 안 함 | `ssh wa-lb 'cat /etc/waralarm/certs/rate_limit_exempt.conf'` | `lb.env`의 `LOADTEST_CIDR`을 넣고 `bootstrap-lb-mon.sh` 재실행(또는 해당 줄 복구) 후 nginx reload |
 | `smoke_ncp.sh`의 잠금 증빙이 401/403이 아님 | 관리자 PC IP가 `admin_allow.conf`에 포함되어 있음(정상일 수 있음) | 스크립트 표의 "Expected" 열 | 비운영자 네트워크에서 다시 실행 |
+| `setup_backup_sftp.sh`가 `lb sshd drop-in has no AuthorizedKeysFile` | lb에 오래된 sshd 드롭인이 있음(`sync_config.sh lb` 전) | `ssh wa-lb 'cat /etc/ssh/sshd_config.d/99-waralarm-sftp.conf'` | `sync_config.sh lb` → `bring_up.sh egress` 후 재실행 |
+| `setup_backup_sftp.sh`의 `UID mismatch` 또는 `.env has no ..._EXPECTED_UID` | web02.env의 `WAR_ALARM_BACKUP_SFTP_EXPECTED_UID`가 lb의 `waralarm-backup` UID와 다름(업로더는 다른 UID 소유 파일을 거부) | 스크립트가 출력하는 두 UID | 출력된 값으로 `~/.waralarm/env/web02.env` 수정 → `push_env.sh web02` → 재실행 |
+| 5단계 sftp가 `Permission denied (publickey)` | `AuthorizedKeysFile` 경로·권한(파일은 root:root 644, 디렉터리 755), `from=` 조건(출발지가 10.30.2.12가 아님), UFW 22 | `ssh wa-lb 'sudo journalctl -u ssh -n 30 --no-pager'`, 2단계에 출력된 권한 | 권한을 위 값으로, 출발지가 web02인지 확인 |
+| `measure.sh drill`이 `FATAL: ... system identifier ... not configured` / `matches the operational cluster` / `hosts operational/protected database(s)` | 드릴 DB가 운영 클러스터와 같거나(포트 5432를 가리킴) 드릴 클러스터에 `war_alarm` 데이터베이스가 있음 | `ssh wa-web02 'cd /opt/waralarm/deploy/ncp/web02-data && sudo docker compose --profile drill ps'`, `.env`의 두 URL 호스트가 `db-drill`인지 | URL을 `db-drill:5432`로, `POSTGRES_DB`를 건드리지 않은 compose 그대로 사용 |
+| `measure.sh drill`이 `Catalog privilege audit failed` | 복원본에 필수 테이블·시퀀스가 없거나 롤 `war_alarm` 권한 불일치 | 출력의 `tables_ok/seqs_ok/schema_ok` | 최신 백업이 마이그레이션 `head` 이후인지(`alembic_version`), 드릴 사용자가 `war_alarm`인지 확인 |
+| `measure.sh ratelimit` 끝에 `RESTORE FAILED` 큰 경고 | 원복 중 SSH·nginx 오류 | 경고 상자의 명령 | 경고에 적힌 `sed`와 `nginx -s reload`를 lb에서 실행. **k6 전에 반드시 해결** |
 
 ## 6. 예상 소요 시간 (첫 실행, 현재 추정치)
 
@@ -178,8 +204,11 @@ scripts/deploy/post_deploy.sh                                            # reche
 | 3) destroy + 재apply (재현성) | 15~25분 |
 | 4) SSH 설정(3대) | 15분 |
 | 5) 배포(동기화, env, 인증서, Docker 설치 3대, 이미지 144 MB 전송 2대, 기동) | 40~60분 |
+| 5-a) 백업 SFTP 키 배치(`setup_backup_sftp.sh`) | 5~10분 |
 | 6) 스모크와 화면 확인 | 15분 |
-| 합계(7~10 제외) | 약 2~2.5시간 |
-| 7) 실측(k6 baseline/cache_on/failover, 백업·복구 드릴, 레이트리밋) | 2~3시간(스크립트 기본값 기준) |
+| 합계(7~10 제외) | 약 2~2.7시간 |
+| 7-a) `measure.sh bench`(k6 baseline/cache_on/failover) | 2~3시간(스크립트 기본값 기준) |
+| 7-b) `measure.sh backup` + `drill` | 10~20분(추정: 백업 1~3분, lb 도착 확인 최대 2분, 드릴 DB 기동·복원 2회·삭제 5~10분) |
+| 7-c) `measure.sh ratelimit` | 5분 |
 
 위 값은 **측정이 아니라 추정**이다. 첫 실행 후 실제 소요 시간으로 이 표를 갱신한다.

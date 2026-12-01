@@ -51,6 +51,7 @@ chown root:waralarm-backup "$RESTORE_DIR"
 chmod 0550 "$RESTORE_DIR"
 
 # 3. Install OpenSSH chroot config and atomic archive scripts/timers
+install -d -m 0755 -o root -g root /etc/ssh/waralarm_authorized_keys
 install -m 0644 "$SCRIPT_DIR/sshd/99-waralarm-sftp.conf" /etc/ssh/sshd_config.d/99-waralarm-sftp.conf
 sshd -t
 systemctl reload ssh || systemctl reload sshd

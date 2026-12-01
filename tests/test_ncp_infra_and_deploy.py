@@ -830,7 +830,7 @@ def test_private_hosts_compose_apt_no_proxy_and_shell_syntax() -> None:
 
     # Validate bash -n on all NCP shell scripts
     scripts = sorted(NCP_DEPLOY_DIR.glob("*/scripts/*.sh"))
-    assert len(scripts) == 5
+    assert len(scripts) == 7  # lb: bootstrap/archive/stage-restore, web01: bootstrap, web02: bootstrap/measure-backup/measure-drill
     for script in scripts:
         proc = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True, check=False)
         assert proc.returncode == 0, f"bash -n failed for {script}: {proc.stderr}"

@@ -67,8 +67,11 @@ step "bring_up.sh docker"
 "$HERE/bring_up.sh" docker --dry-run
 step "ship_image.sh $TAG"
 "$HERE/ship_image.sh" "$TAG" --dry-run
+step "setup_backup_sftp.sh (lb authorized key, web02 key + known_hosts, write/delete test)"
+"$HERE/setup_backup_sftp.sh" --dry-run
 step "bring_up.sh data app edge"
 "$HERE/bring_up.sh" data app edge --dry-run
+for m in backup drill bench ratelimit; do step "measure.sh $m"; "$HERE/measure.sh" "$m" --dry-run; done
 step "smoke_ncp.sh"
 "$HERE/smoke_ncp.sh" https://fake-lb.example --insecure --dry-run
 step "post_deploy.sh"
