@@ -639,7 +639,7 @@ AI는 자유롭게 코드를 생성한 것이 아니라 **지시서(작업 문�
 | 탐침 스크립트 | 동작 가설을 직접 검증: `verify_state_lock.sh`(원격 상태 잠금), `evidence_admin_lockdown.sh`, `ui_crossbrowser_check.py`(수정 전 코드에서 8/12로 실패해 점검 자체가 버그를 잡음을 확인) | `evidence/infra/`, `evidence/ui_t21/` |
 | 이중 검증 | 같은 결과를 두 방법으로: 일반 clone 사본에서 gitleaks 재실행, dry-run 전후 비교(`evidence/t24/`) | ai-log 사례 3·17 |
 
-### 12.3 AI가 틀린 사례 (대표 3건, 전체 18건은 [`ai-log.md`](../ai-log.md))
+### 12.3 AI가 틀린 사례 (대표 3건, 전체 20건은 [`ai-log.md`](../ai-log.md))
 
 | 사례 | AI가 틀린 것 | 어떻게 발견했나 | 조치·재발 방지 |
 | :--- | :--- | :--- | :--- |
