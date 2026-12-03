@@ -8,7 +8,7 @@ flowchart TB
       subgraph lb["vm-lb-mon 10.30.1.10 · c2-g3 2vCPU/4GB"]
         nginx["nginx 1.27<br/>TLS 종단 · L7 LB least_conn · L1 proxy_cache 5s<br/>limit_req 10r/s · 관리자 allowlist"]
         tiny["tinyproxy :8888<br/>도메인 Allowlist · FilterDefaultDeny"]
-        mon["Prometheus · Alertmanager · Grafana<br/>127.0.0.1 바인딩 · waralarm-ops 프로비저닝"]
+        mon["Prometheus · Alertmanager · Grafana<br/>127.0.0.1 바인딩 · waralarm-ops 프로비저닝<br/>Alertmanager 수신자는 placeholder (외부 전달 없음)"]
         sftp["SFTP Chroot (incoming 10GB CB1)<br/>waralarm-archive 타이머"]
       end
     end
@@ -44,6 +44,5 @@ flowchart TB
   api1 -. "HTTP(S)_PROXY" .-> tiny
   tiny -- "허용 도메인만" --> ext
   orch -- "SFTP 22" --> sftp
-  mon -- ":8000/:9100 scrape" --> api1
+  mon -- ":8000/:9100 scrape (15s)" --> api1
   mon --> api2
-  mon -- "알람" --> tiny

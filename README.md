@@ -22,7 +22,7 @@
 | RPO / RTO | ≤ 6시간 / ≤ 30분 | `[실측 대기]` |
 | 월 추정 비용 (`KR`, VAT 별도) | NCP 공시 요금 추정 약 230,300원/월(리포트 §8.1), 실제 청구액 확인 | `[실측 대기]` |
 
-로컬에서 이미 확인한 값: PostgreSQL 포함 pytest **835 passed, 0 skipped**, `scripts/verify_all.py` 전 게이트 PASS, Chromium·WebKit 교차 브라우저 점검 16/16 PASS(2026-11-27, `release-2026-12-rc2`), NCP Object Storage `.tflock` 상태 잠금 6/6 PASS(`evidence/infra/state_lock_20261126_235806.log`).
+로컬에서 이미 확인한 값: PostgreSQL 포함 pytest **917 passed, 0 skipped**, `scripts/verify_all.py` 전 게이트 PASS, Chromium·WebKit 교차 브라우저 점검 16/16 PASS(2026-11-27, `release-2026-12-rc2`), NCP Object Storage `.tflock` 상태 잠금 6/6 PASS(`evidence/infra/state_lock_20261126_235806.log`).
 
 ---
 
@@ -154,7 +154,7 @@ scripts/deploy/go.sh down        # terraform destroy 및 자원 반납 확인
 ## 검증 현황 (로컬 확인 완료 vs 클라우드 실측 대기)
 
 - **오프라인 및 PostgreSQL 통합 검증 완료 (2026-11-27, `release-2026-12-rc2` 기준)**:
-  - PostgreSQL 포함 pytest **835 passed, 0 skipped** (`WAR_ALARM_TEST_DATABASE_URL`, Alembic `0001`~`0013` 왕복 포함)
+  - PostgreSQL 포함 pytest **917 passed, 0 skipped** (`WAR_ALARM_TEST_DATABASE_URL`, Alembic `0001`~`0013` 왕복 포함)
   - `scripts/verify_all.py`: `ruff` · `mypy` · `AIza` 시크릿 스캔 · 비-PG pytest · 오프라인 E2E 스모크 · 교차 브라우저 점검(`16/16 PASS`) 전 게이트 통과
   - `infra-ci.yml`: GitHub Actions Run `46554948018` 전 Job 통과 (`evidence/ci/green_run.png`)
   - NCP Object Storage `.tflock` 원격 상태 잠금: `scripts/infra/verify_state_lock.sh` 6/6 PASS (`evidence/infra/state_lock_20261126_235806.log`)

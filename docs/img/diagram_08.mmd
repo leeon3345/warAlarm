@@ -1,0 +1,23 @@
+%% caption: [그림 8] 관측·알림 흐름 — api /metrics → Prometheus → Grafana · Alertmanager(placeholder 수신), 앱 알림은 별개 경로
+flowchart TB
+  subgraph srcs["수집 대상"]
+    direction LR
+    m["api #1 · api #2<br/>/metrics :8000"]
+    ne["node_exporter :9100<br/>× 3 VM"]
+    wk["worker · orchestrator<br/>/metrics 없음 (미수집)"]
+  end
+  prom["Prometheus :9090 · scrape · evaluation 15s"]
+  subgraph alr["알람 경로"]
+    direction LR
+    rules["alerts.yml 5규칙<br/>Filesystem 2 · ApiDown<br/>Api5xx · RedisErrors"]
+    am["Alertmanager :9093<br/>wait 30s · repeat 4h"]
+    ph["수신자 placeholder<br/>127.0.0.1:5001<br/>수신 서비스 없음"]
+    rules --> am --> ph
+  end
+  gf["Grafana :3000 · waralarm-ops · 차트 14 + 텍스트 2 (LLM 패널 '미수집' 안내)"]
+  appn["별개 경로 · 앱의 사건 알림: alert_outbox → orchestrator → tinyproxy :8888 → Discord · Telegram · Slack"]
+  m --> prom
+  ne --> prom
+  prom --> alr
+  prom --> gf
+  gf ~~~ appn

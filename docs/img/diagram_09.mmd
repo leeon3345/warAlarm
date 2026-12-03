@@ -1,0 +1,23 @@
+%% caption: [그림 9] S1 — 부하 중 vm-web01 정지 페일오버 시퀀스 (T1~T7 = 시각 기록 지점)
+sequenceDiagram
+  autonumber
+  participant K as k6
+  participant N as nginx
+  participant A1 as api web01
+  participant A2 as api web02
+  participant P as Prometheus
+  K->>N: 부하 시작<br/>워밍업 20 s
+  N->>A1: least_conn
+  N->>A2: least_conn
+  K->>A1: [T1] docker stop
+  A1--xN: 연결 거부 · 2 s 타임아웃
+  N->>A2: 다음 업스트림 재시도
+  A2-->>N: 200
+  Note over N: max_fails 2 · fail_timeout 10 s<br/>web01 제외 → 0 : 100
+  Note over K: [T2] 정지 완료 · [T3] 첫 성공<br/>[T4] 연속 5회 성공
+  P->>A1: 스크레이프 실패<br/>[T5] up = 0
+  P->>P: [T6] WarAlarmApiDown<br/>pending → firing (1 m)
+  Note over K,A1: 정지 유지 75 s
+  K->>A1: docker start
+  P->>A1: [T7] up = 1 · 알람 해제
+  K->>K: failover_drill_summary.json

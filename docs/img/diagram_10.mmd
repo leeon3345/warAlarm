@@ -1,0 +1,23 @@
+%% caption: [그림 10] 백업·오프사이트·복구 드릴 흐름 — M1~M4 = RPO·RTO 측정 지점
+flowchart TB
+  subgraph bk["① 백업 → 오프사이트 (web02 orchestrator → lb)"]
+    direction LR
+    b1["backup 잡 6h [M1]<br/>pg_dump → AES-256-GCM<br/>.enc + .meta.json"]
+    b2["SFTP :22<br/>chroot 업로드"]
+    inc["lb incoming/<br/>[M2]"]
+    arc["archive.timer 15분<br/>SHA-256 · 원자 이동"]
+    ar[("archive/<br/>14일 · 최소 5")]
+    b1 --> b2 --> inc --> arc --> ar
+  end
+  subgraph dr["② 격리 복구 드릴 (web02) — 입력은 로컬 최신 백업의 created_at"]
+    direction LR
+    d1["restore_drill [M3 RPO]<br/>30일 · 수동 가능"]
+    dd[("db-drill<br/>127.0.0.1:5433")]
+    d2["SHA-256 → 복호화 → pg_restore<br/>→ 감사 → 행 수 대조 → 삭제 [M4 RTO]"]
+    d1 --> dd --> d2
+  end
+  subgraph rc["③ VM 손실 시 수동 복구 (드릴 미검증 구간)"]
+    direction LR
+    r1["archive/"] --> r2["stage-restore.sh<br/>jail/restore"] --> r3["backup fetch-sftp<br/>(검증)"] --> r4["pg_restore"]
+  end
+  bk ~~~ dr ~~~ rc
