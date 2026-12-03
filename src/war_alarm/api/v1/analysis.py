@@ -8,12 +8,14 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
+from war_alarm.analysis.country_risk import compute_live_country_risk
 from war_alarm.analysis.maritime_report import build_maritime_analysis
 from war_alarm.analysis.tension_index import METHOD_VERSION
 from war_alarm.analysis.tension_inputs import compute_live_tension, iter_tension_history
 from war_alarm.api.cache import read_map_cache_json, write_map_cache_json
 from war_alarm.api.deps import get_readonly_db_session
 from war_alarm.api.schemas.analysis import (
+    CountryRiskResponse,
     MaritimeAnalysisResponse,
     TensionHistoryResponse,
     TensionResponse,
@@ -168,5 +170,39 @@ def get_tension_history(
     )
     if client is not None:
         write_map_cache_json(client, cache_key, result.model_dump_json(), ttl_sec=TENSION_HISTORY_CACHE_TTL_SEC)
+    response.headers["X-Redis-Cache"] = outcome if client is not None else "disabled"
+    return result
+
+
+COUNTRY_RISK_CACHE_TTL_SEC = 60
+
+
+@router.get(
+    "/analysis/country-risk",
+    response_model=CountryRiskResponse,
+    summary="보도 기반 국가별 위험 순위 (global scope, 상위 10개국, read-only, cached 60s; not a probability)",
+)
+def get_country_risk(
+    request: Request,
+    response: Response,
+    hours: int = Query(168, ge=1, le=720, description="Selected period in hours (same as the dashboard filter)"),
+    session: Session = Depends(get_readonly_db_session),
+) -> CountryRiskResponse:
+    """Top countries by alert-grade (심각·경계) incident score, with the count of incidents that have no country."""
+    cfg = getattr(request.app.state, "settings", None) or get_settings()
+    client = getattr(request.app.state, "redis_client", None) if cfg.redis_cache_enabled else None
+    cache_key = f"analysis:country-risk:v1:{hours}"
+    cached_json, outcome = read_map_cache_json(client, cache_key)
+    if cached_json is not None:
+        try:
+            cached = CountryRiskResponse.model_validate_json(cached_json)
+            response.headers["X-Redis-Cache"] = "hit"
+            return cached
+        except Exception:
+            logger.warning("Invalid cached country-risk payload for %s; recomputing.", cache_key)
+            outcome = "error"
+    result = CountryRiskResponse.model_validate(compute_live_country_risk(session, hours=hours))
+    if client is not None:
+        write_map_cache_json(client, cache_key, result.model_dump_json(), ttl_sec=COUNTRY_RISK_CACHE_TTL_SEC)
     response.headers["X-Redis-Cache"] = outcome if client is not None else "disabled"
     return result

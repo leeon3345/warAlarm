@@ -158,3 +158,47 @@ class TensionHistoryResponse(BaseModel):
     max_level: int = Field(ge=0, le=4)
     note: str
     method_version: str
+
+
+class CountryRiskTopIncident(BaseModel):
+    incident_id: int | None = None
+    title: str
+    severity: str
+    severity_label: str
+    region: str | None = None
+
+
+class CountryRiskRow(BaseModel):
+    rank: int
+    country: str
+    score: float
+    count: int
+    critical: int
+    high: int
+    top_severity: str
+    top_severity_label: str
+    top_incident: CountryRiskTopIncident | None = None
+    incident_ids: list[int] = Field(default_factory=list)
+    baseline_score: float | None = None
+    delta: float | None = None
+
+
+class CountryRiskUnattributed(BaseModel):
+    unknown_count: int
+    chokepoint_count: int
+    unknown_incident_ids: list[int] = Field(default_factory=list)
+    chokepoint_incident_ids: list[int] = Field(default_factory=list)
+
+
+class CountryRiskResponse(BaseModel):
+    """보도 기반 국가별 위험 순위 (global scope). Public: incident counts and titles only, no diagnostics."""
+
+    method_note: str
+    score_note: str
+    limit_note: str
+    window_hours: int
+    rows: list[CountryRiskRow]
+    total_countries: int
+    unattributed: CountryRiskUnattributed
+    baseline_ready: bool
+    baseline_note: str

@@ -1288,13 +1288,34 @@ def build_incident_ai_meta(detail: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+@web_router.get("/admin/incidents/{id}", response_class=HTMLResponse)
+def render_admin_incident_assessments(
+    id: int,
+    request: Request,
+    _operator: str = Depends(require_admin),  # first: authenticate before opening a DB session
+    session: Session = Depends(get_readonly_db_session),
+) -> HTMLResponse:
+    """Operator-only view of the 3-axis assessment history (moved out of the public detail page)."""
+    detail = get_incident_detail_with_provenance(session, id)
+    if detail is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Incident #{id} was not found",
+        )
+    return templates.TemplateResponse(
+        request=request,
+        name="admin_incident.html",
+        context={"system_status": get_system_status_telemetry(session), "incident": detail},
+    )
+
+
 @web_router.get("/incidents/{id}", response_class=HTMLResponse)
 def render_incident_detail(
     id: int,
     request: Request,
     session: Session = Depends(get_readonly_db_session),
 ) -> HTMLResponse:
-    """Render incident detail with provenance timeline and 3-axis assessments."""
+    """Render the public incident detail with provenance timeline (3-axis history lives under /admin)."""
     detail = get_incident_detail_with_provenance(session, id)
     if detail is None:
         raise HTTPException(
@@ -1302,6 +1323,7 @@ def render_incident_detail(
             detail=f"Incident #{id} was not found",
         )
 
+    detail.pop("assessments", None)  # T28B: 3-axis history is operator-only
     inc_row = session.get(Incident, id)
     geo_meta = build_incident_geo_meta(detail, inc_row)
     ai_meta = build_incident_ai_meta(detail)

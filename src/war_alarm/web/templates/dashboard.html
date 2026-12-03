@@ -1630,6 +1630,24 @@
   </a>
 </section>
 {% endif %}
+{% set _card_scope = (dashboard_filters | default({})).get('scope', 'korea_impact') %}
+{% if _card_scope == 'global' %}
+<!-- T28-B: global scope shows a news-based country ranking instead of the Korea-centred tension index. -->
+<section id="country-risk-card" class="tension-card country-risk-card" aria-label="보도 기반 국가별 위험 순위">
+  <div class="tension-head">
+    <span class="tension-title">{{ ic('radar', 14) }} 보도 기반 국가별 위험 순위</span>
+    <span id="country-risk-window" class="tension-level-num"></span>
+  </div>
+  <div class="cr-table-wrap">
+    <table class="cr-table" id="country-risk-table">
+      <thead><tr><th scope="col">순위</th><th scope="col">국가</th><th scope="col">점수</th><th scope="col">경보 건수</th><th scope="col">최고 등급</th><th scope="col">대표 사건</th><th scope="col">7일 평균 대비</th></tr></thead>
+      <tbody id="country-risk-body"><tr><td colspan="7" class="cr-empty">계산 중…</td></tr></tbody>
+    </table>
+  </div>
+  <div id="country-risk-unattributed" class="tension-gaps"></div>
+  <div class="tension-disclaimer"><span id="country-risk-score-note"></span> · 국가를 누르면 지도가 그 나라로 이동합니다 <button type="button" id="country-risk-reset" class="cr-reset" hidden>전체 보기</button><br><span id="country-risk-limit-note"></span> · <a href="/about#country-risk">방법 보기</a></div>
+</section>
+{% else %}
 <!-- T28: 한반도 긴장도 지수 v1. Rule-based cross-check of unusual signals; NOT a probability or a prediction. -->
 <section id="tension-card" class="tension-card" data-level="" aria-label="한반도 긴장도 지수">
   <div class="tension-head">
@@ -1639,11 +1657,11 @@
   </div>
   <ul id="tension-reasons" class="tension-reasons"></ul>
   <div id="tension-chips" class="tension-chips" aria-label="하위 지표 상태"></div>
-  <div id="tension-evidence"></div>
   <div id="tension-gaps" class="tension-gaps"></div>
   <svg id="tension-spark" class="tension-spark" width="240" height="48" viewBox="0 0 240 48" role="img" aria-label="최근 7일 긴장도 단계 추이" hidden></svg>
   <div class="tension-disclaimer">평소 대비 이상 신호의 교차 확인이며 예측·확률이 아닙니다 · <a href="/about#tension">방법 보기</a></div>
 </section>
+{% endif %}
 <!-- Compact Collapsible Severity Criteria & Ops Framing Strip -->
 <section id="severity-criteria-guide" class="severity-guide-banner" style="padding:0.3rem 0.75rem;margin-bottom:0.5rem;" aria-label="위험 등급 및 기간 기준 안내">
   <details>
@@ -1866,6 +1884,9 @@
   <button type="button" id="tab-feed" class="dash-tab is-active" role="tab" aria-selected="true" aria-controls="tabpanel-feed" data-tab="feed">사건 피드</button>
   <button type="button" id="tab-sensors" class="dash-tab" role="tab" aria-selected="false" aria-controls="tabpanel-sensors" data-tab="sensors" tabindex="-1">센서·시장</button>
   <button type="button" id="tab-analysis" class="dash-tab" role="tab" aria-selected="false" aria-controls="tabpanel-analysis" data-tab="analysis" tabindex="-1">분석</button>
+  {% set _hybrid_total = (non_geo_domain_cards | default([]) | sum(attribute='count')) %}
+  <button type="button" id="tab-unlocated" class="dash-tab" role="tab" aria-selected="false" aria-controls="tabpanel-unlocated" data-tab="unlocated" tabindex="-1">위치 미상 <span id="tab-unlocated-count" class="dash-tab-count" aria-label="위치 미상 사건 수">…</span></button>
+  <button type="button" id="tab-hybrid" class="dash-tab" role="tab" aria-selected="false" aria-controls="tabpanel-hybrid" data-tab="hybrid" tabindex="-1">하이브리드 요약 <span id="tab-hybrid-count" class="dash-tab-count" aria-label="하이브리드 위협 건수">{{ _hybrid_total }}</span></button>
 </nav>
 
 <div id="tabpanel-feed" class="dash-tabpanel" role="tabpanel" aria-labelledby="tab-feed">
@@ -1959,77 +1980,8 @@
 </div>
 
 
-  <div id="unlocated-events-panel" class="unlocated-events-panel" aria-label="위치 미상 주요 안보 사건">
-    <div class="unlocated-events-header">
-      <span class="unlocated-events-title">위치 미상 주요 안보 사건</span>
-      <div class="unlocated-events-header-actions">
-        <span id="unlocated-events-counter" style="font-size:var(--fs-xs);color:var(--text-muted);">위치 미상 사건 로딩 중...</span>
-        <button
-          type="button"
-          id="unlocated-events-toggle-btn"
-          class="unlocated-toggle-btn"
-          aria-expanded="false"
-        >펼치기 ▼</button>
-      </div>
-    </div>
-    <div id="unlocated-events-list" class="unlocated-events-empty" hidden>위치 미상 안보 사건을 불러오는 중입니다.</div>
-    <div id="unlocated-events-footer" class="unlocated-events-footer" hidden>
-      <button type="button" id="unlocated-events-expand-all-btn" class="unlocated-toggle-btn">전체 보기 ▼</button>
-    </div>
-  </div>
 
 <!-- Non-Geographic Risk Summary Cards (Cyber / Disease / Finance) -->
-<section id="non-geo-domain-cards" class="card" aria-label="2차 하이브리드 위협 요약 (사이버·보건·경제안보)">
-  <details class="non-geo-collapse">
-  <summary class="card-header" style="cursor:pointer;list-style:none;margin-bottom:0;">
-    <h2 class="card-title">2차 하이브리드 위협 요약 (사이버·보건·경제안보)</h2>
-    <span style="font-size:var(--fs-xs);color:var(--text-muted);">군사·재난 외 국가 안보·공급망 파급 리스크는 지도 핀 대신 핵심 요약 카드로 관제합니다</span>
-  </summary>
-  <div class="non-geo-cards-grid">
-    {% for card in non_geo_domain_cards|default([]) %}
-      <article class="non-geo-domain-card" data-domain-key="{{ card.key }}">
-        <div class="non-geo-card-header">
-          <div>
-            <div class="non-geo-card-title">{{ ic(card.icon, 16) }} {{ card.label }}</div>
-            <div class="non-geo-card-desc">{{ card.description }}</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:0.35rem;">
-            {% if card.highest_severity == 'CRITICAL' %}
-              <span class="badge badge-crit" style="font-size:var(--fs-xs);">CRITICAL</span>
-            {% elif card.highest_severity == 'HIGH' %}
-              <span class="badge badge-high" style="font-size:var(--fs-xs);">HIGH</span>
-            {% elif card.highest_severity == 'CAUTION' %}
-              <span class="badge badge-caut" style="font-size:var(--fs-xs);">CAUTION</span>
-            {% endif %}
-            <span class="non-geo-count-pill">{{ card.count }}건</span>
-          </div>
-        </div>
-        {% if card['items'] %}
-          <ul class="non-geo-item-list">
-            {% for item in card['items'] %}
-              <li class="non-geo-item">
-                <div class="non-geo-item-top">
-                  <a href="/incidents/{{ item.id }}" class="non-geo-item-title">[{{ item.id }}] {{ item.title }}</a>
-                  <span class="badge {% if item.severity == 'CRITICAL' %}badge-crit{% elif item.severity == 'HIGH' %}badge-high{% elif item.severity == 'CAUTION' %}badge-caut{% else %}badge-info{% endif %}" style="font-size:var(--fs-xs);padding:0.08rem 0.35rem;">{{ item.severity }}</span>
-                </div>
-                {% if item.reason_ko %}
-                  <div class="non-geo-item-reason">{{ item.reason_ko }}</div>
-                {% endif %}
-                <div class="non-geo-item-meta">
-                  <span>{{ item.region|display_value }}</span>
-                  <span>발생: {{ item.event_time|kst_time }}</span>
-                </div>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="non-geo-empty">현재 {{ _filters.window_label|default('최근 24시간') }} · {{ _filters.scope_label|default('한반도') }} 범위 내 {{ card.label }} 경보가 없습니다.</p>
-        {% endif %}
-      </article>
-    {% endfor %}
-  </div>
-  </details>
-</section>
 
 
 </div>
@@ -2307,10 +2259,87 @@
 
 </div>
 
+<!-- T28B: panels formerly stacked at the bottom of the feed tab now live in their own tabs. -->
+<div id="tabpanel-unlocated" class="dash-tabpanel" role="tabpanel" aria-labelledby="tab-unlocated" hidden>
+  <div id="unlocated-events-panel" class="unlocated-events-panel" aria-label="위치 미상 주요 안보 사건">
+    <div class="unlocated-events-header">
+      <span class="unlocated-events-title">위치 미상 주요 안보 사건</span>
+      <div class="unlocated-events-header-actions">
+        <span id="unlocated-events-counter" style="font-size:var(--fs-xs);color:var(--text-muted);">위치 미상 사건 로딩 중...</span>
+        <button
+          type="button"
+          id="unlocated-events-toggle-btn"
+          class="unlocated-toggle-btn"
+          aria-expanded="false"
+        >펼치기 ▼</button>
+      </div>
+    </div>
+    <div id="unlocated-events-list" class="unlocated-events-empty" hidden>위치 미상 안보 사건을 불러오는 중입니다.</div>
+    <div id="unlocated-events-footer" class="unlocated-events-footer" hidden>
+      <button type="button" id="unlocated-events-expand-all-btn" class="unlocated-toggle-btn">전체 보기 ▼</button>
+    </div>
+  </div>
+</div>
+
+<div id="tabpanel-hybrid" class="dash-tabpanel" role="tabpanel" aria-labelledby="tab-hybrid" hidden>
+<section id="non-geo-domain-cards" class="card" aria-label="2차 하이브리드 위협 요약 (사이버·보건·경제안보)">
+  <details class="non-geo-collapse" open>
+  <summary class="card-header" style="cursor:pointer;list-style:none;margin-bottom:0;">
+    <h2 class="card-title">2차 하이브리드 위협 요약 (사이버·보건·경제안보)</h2>
+    <span style="font-size:var(--fs-xs);color:var(--text-muted);">군사·재난 외 국가 안보·공급망 파급 리스크는 지도 핀 대신 핵심 요약 카드로 관제합니다</span>
+  </summary>
+  <div class="non-geo-cards-grid">
+    {% for card in non_geo_domain_cards|default([]) %}
+      <article class="non-geo-domain-card" data-domain-key="{{ card.key }}">
+        <div class="non-geo-card-header">
+          <div>
+            <div class="non-geo-card-title">{{ ic(card.icon, 16) }} {{ card.label }}</div>
+            <div class="non-geo-card-desc">{{ card.description }}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.35rem;">
+            {% if card.highest_severity == 'CRITICAL' %}
+              <span class="badge badge-crit" style="font-size:var(--fs-xs);">CRITICAL</span>
+            {% elif card.highest_severity == 'HIGH' %}
+              <span class="badge badge-high" style="font-size:var(--fs-xs);">HIGH</span>
+            {% elif card.highest_severity == 'CAUTION' %}
+              <span class="badge badge-caut" style="font-size:var(--fs-xs);">CAUTION</span>
+            {% endif %}
+            <span class="non-geo-count-pill">{{ card.count }}건</span>
+          </div>
+        </div>
+        {% if card['items'] %}
+          <ul class="non-geo-item-list">
+            {% for item in card['items'] %}
+              <li class="non-geo-item">
+                <div class="non-geo-item-top">
+                  <a href="/incidents/{{ item.id }}" class="non-geo-item-title">[{{ item.id }}] {{ item.title }}</a>
+                  <span class="badge {% if item.severity == 'CRITICAL' %}badge-crit{% elif item.severity == 'HIGH' %}badge-high{% elif item.severity == 'CAUTION' %}badge-caut{% else %}badge-info{% endif %}" style="font-size:var(--fs-xs);padding:0.08rem 0.35rem;">{{ item.severity }}</span>
+                </div>
+                {% if item.reason_ko %}
+                  <div class="non-geo-item-reason">{{ item.reason_ko }}</div>
+                {% endif %}
+                <div class="non-geo-item-meta">
+                  <span>{{ item.region|display_value }}</span>
+                  <span>발생: {{ item.event_time|kst_time }}</span>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="non-geo-empty">현재 {{ _filters.window_label|default('최근 24시간') }} · {{ _filters.scope_label|default('한반도') }} 범위 내 {{ card.label }} 경보가 없습니다.</p>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+  </details>
+</section>
+</div>
+
 <script>
   (function initDashboardTabs() {
     const tabs = Array.from(document.querySelectorAll("#dashboard-tabs .dash-tab"));
     if (!tabs.length) return;
+    const TAB_STORAGE_KEY = "waralarm.dashboard.tab.v1";
     function activate(name, opts) {
       const target = tabs.find((t) => t.dataset.tab === name) || tabs[0];
       tabs.forEach((t) => {
@@ -2324,6 +2353,8 @@
       try {
         if (!(opts && opts.silent)) history.replaceState(null, "", "#tab-" + target.dataset.tab);
       } catch (_) {}
+      // T28B: remember the selected tab (same try/catch-everything rule as dashboard_filters.js).
+      try { window.localStorage.setItem(TAB_STORAGE_KEY, target.dataset.tab); } catch (_) {}
       // Canvas charts measure their container width: redraw once their panel is visible.
       window.dispatchEvent(new Event("resize"));
       if (opts && opts.focus) target.focus();
@@ -2343,7 +2374,13 @@
       });
     });
     const fromHash = (location.hash || "").replace(/^#tab-/, "");
-    if (fromHash && tabs.some((t) => t.dataset.tab === fromHash)) activate(fromHash, { silent: true });
+    if (fromHash && tabs.some((t) => t.dataset.tab === fromHash)) {
+      activate(fromHash, { silent: true });
+    } else {
+      let saved = null;
+      try { saved = window.localStorage.getItem(TAB_STORAGE_KEY); } catch (_) {}
+      if (saved && saved !== "feed" && tabs.some((t) => t.dataset.tab === saved)) activate(saved, { silent: true });
+    }
   })();
 
   (function initMapLayerPanel() {
@@ -2366,6 +2403,7 @@
 </script>
 
 <script src="{{ static_url('vendor/leaflet/1.9.4/leaflet.js') }}"></script>
+<script src="{{ static_url('js/evidence_modal.js') }}"></script>
 <script src="{{ static_url('js/loading_states.js') }}"></script>
 <script src="{{ static_url('js/display_format.js') }}"></script>
 <script>
@@ -2621,6 +2659,8 @@
       if (counterEl) {
         counterEl.textContent = "위치 미상 " + items.length + "건 (경보 전체 대비 " + pct + "%)";
       }
+      const tabCountEl = document.getElementById("tab-unlocated-count");
+      if (tabCountEl) tabCountEl.textContent = String(items.length);
       if (!listEl) return;
 
       if (items.length === 0) {
@@ -4257,7 +4297,6 @@
       }
 
       // ---- T28: "근거 보기" (evidence drill-down) shared by sensor/market cards and the tension card ----
-      const openEvidenceKeys = new Set();
       function safeEvidenceUrl(raw) {
         if (typeof raw !== "string") return null;
         const t = raw.trim();
@@ -4290,31 +4329,146 @@
           (ev.observed_at ? ' · 관측 ' + escapeHtml(formatKst(ev.observed_at)) : '') + '</div>';
         return '<div class="ev-body">' + head + facts + recs + '</div>';
       }
-      function evidenceDetailsHtml(evKey, ev) {
-        if (!ev) return "";
-        return '<details class="ev-box" data-ev-key="' + escapeHtml(evKey) + '"' + (openEvidenceKeys.has(evKey) ? " open" : "") + '>' +
-          '<summary>근거 보기</summary>' + evidenceBodyHtml(ev) + '</details>';
+      // T28B: the drill-down opens in one shared dialog (static/js/evidence_modal.js). Cards only render a button;
+      // the evidence itself is kept here by key so the periodic re-render never loses an open dialog.
+      const evidenceStore = new Map();  // key -> {title, ev, lead}
+      function evidenceDialogHtml(entry) {
+        const lead = entry.lead ? '<div class="ev-body"><div class="ev-fact">' + entry.lead + '</div></div>' : "";
+        return lead + evidenceBodyHtml(entry.ev);
       }
-      // `toggle` does not bubble: capture it once so an open drill-down survives the periodic re-render.
-      document.addEventListener("toggle", (e) => {
-        const t = e.target;
-        if (!(t instanceof HTMLElement) || !t.classList.contains("ev-box")) return;
-        const k = t.getAttribute("data-ev-key");
-        if (!k) return;
-        if (t.open) openEvidenceKeys.add(k); else openEvidenceKeys.delete(k);
-      }, true);
+      function registerEvidence(evKey, title, ev, lead) {
+        const entry = { title: title || "근거", ev: ev, lead: lead || "" };
+        evidenceStore.set(evKey, entry);
+        if (window.WarAlarmEvidenceModal) window.WarAlarmEvidenceModal.update(evKey, entry.title, evidenceDialogHtml(entry));
+      }
+      function openEvidence(evKey, trigger) {
+        const entry = evidenceStore.get(evKey);
+        if (!entry || !window.WarAlarmEvidenceModal) return;
+        window.WarAlarmEvidenceModal.open({ key: evKey, title: entry.title, html: evidenceDialogHtml(entry), trigger: trigger });
+      }
+      function evidenceDetailsHtml(evKey, ev, title) {
+        if (!ev) return "";
+        registerEvidence(evKey, title || "근거 보기", ev, "");
+        return '<button type="button" class="ev-open-btn" data-ev-open="' + escapeHtml(evKey) + '" aria-haspopup="dialog">근거 보기</button>';
+      }
+      document.addEventListener("click", (e) => {
+        const t = e.target instanceof Element ? e.target.closest("[data-ev-open]") : null;
+        if (!t) return;
+        e.preventDefault();
+        openEvidence(t.getAttribute("data-ev-open"), t);
+      });
 
       // ---- T28: 한반도 긴장도 지수 card ----
       let latestTension = null;
-      let tensionEvidenceKey = null;
-      function renderTensionEvidence() {
-        const box = document.getElementById("tension-evidence");
-        if (!box) return;
-        const sub = latestTension && (latestTension.subindicators || []).find((s) => s.key === tensionEvidenceKey);
-        box.innerHTML = sub
-          ? '<div class="ev-body"><div class="ev-fact"><b>' + escapeHtml(sub.label) + ' · ' + escapeHtml(sub.state_label) + '</b> ' + escapeHtml(sub.reason) + '</div></div>' + evidenceBodyHtml(sub.evidence)
-          : "";
+      function registerTensionEvidence() {
+        // Dialog content for each sub-indicator chip; refreshes an open dialog on every poll.
+        ((latestTension && latestTension.subindicators) || []).forEach((sub) => {
+          registerEvidence(
+            "tension:" + sub.key,
+            sub.label + " · " + sub.state_label,
+            sub.evidence,
+            '<b>' + escapeHtml(sub.label) + ' · ' + escapeHtml(sub.state_label) + '</b> ' + escapeHtml(sub.reason)
+          );
+        });
       }
+      // ---- T28-B: 보도 기반 국가별 위험 순위 (global scope) ----
+      let countrySelection = null;  // {label, ids:Set<string>} while one country (or a bucket) is highlighted
+      function applyCountryHighlight() {
+        const resetBtn = document.getElementById("country-risk-reset");
+        if (resetBtn) resetBtn.hidden = !countrySelection;
+        document.querySelectorAll("#country-risk-body tr[data-cr-ids]").forEach((tr) => {
+          tr.classList.toggle("cr-selected", !!countrySelection && tr.getAttribute("data-cr-label") === countrySelection.label);
+        });
+        markersByIncidentId.forEach((marker, id) => {
+          if (typeof marker.setOpacity !== "function") return;
+          if (!countrySelection) { marker.setOpacity(CORRECTED_INCIDENT_IDS.has(Number(id)) ? 0.35 : 1); return; }
+          marker.setOpacity(countrySelection.ids.has(String(id)) ? 1 : 0.18);
+        });
+      }
+      function selectCountry(label, idList) {
+        const ids = new Set((idList || []).map((x) => String(x)));
+        if (countrySelection && countrySelection.label === label) { countrySelection = null; applyCountryHighlight(); return; }
+        countrySelection = { label: label, ids: ids };
+        applyCountryHighlight();
+        const pts = [];
+        ids.forEach((id) => { const m = markersByIncidentId.get(id); if (m && typeof m.getLatLng === "function") pts.push(m.getLatLng()); });
+        if (pts.length && activeMap && typeof activeMap.fitBounds === "function") {
+          if (mapEl && typeof mapEl.scrollIntoView === "function") mapEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          activeMap.fitBounds(L.latLngBounds(pts), { maxZoom: 6, padding: [40, 40], animate: true });
+        }
+      }
+      function renderCountryRisk(d) {
+        const body = document.getElementById("country-risk-body");
+        if (!body) return;
+        const rows = Array.isArray(d.rows) ? d.rows : [];
+        const win = document.getElementById("country-risk-window");
+        if (win) win.textContent = (DASHBOARD_FILTERS.window_label || ("최근 " + d.window_hours + "시간")) + " · 상위 " + rows.length + "개국 / 전체 " + d.total_countries + "개국";
+        const fmtDelta = (r) => {
+          if (r.delta === null || r.delta === undefined) return '<span class="cr-muted">기준선 축적 중</span>';
+          const v = Number(r.delta);
+          const cls = v > 0 ? "cr-up" : (v < 0 ? "cr-down" : "cr-muted");
+          return '<span class="' + cls + '">' + (v > 0 ? "+" : "") + v.toFixed(1) + '점</span> <span class="cr-muted">(평소 ' + Number(r.baseline_score).toFixed(1) + ')</span>';
+        };
+        body.innerHTML = rows.length
+          ? rows.map((r) => {
+              const ti = r.top_incident;
+              const top = ti ? ((ti.incident_id ? '<a href="/incidents/' + Number(ti.incident_id) + '">' : "") + escapeHtml(ti.title) + (ti.incident_id ? "</a>" : "")) : "-";
+              return '<tr data-cr-ids="' + escapeHtml((r.incident_ids || []).join(",")) + '" data-cr-label="' + escapeHtml(r.country) + '">' +
+                '<td>' + Number(r.rank) + '</td>' +
+                '<td><button type="button" class="cr-country" aria-pressed="false" data-cr-label="' + escapeHtml(r.country) + '">' + escapeHtml(r.country) + '</button></td>' +
+                '<td>' + Number(r.score).toFixed(1) + '</td>' +
+                '<td>' + Number(r.count) + ' <span class="cr-muted">(심각 ' + Number(r.critical) + ' · 경계 ' + Number(r.high) + ')</span></td>' +
+                '<td><span class="cr-sev cr-sev-' + escapeHtml(r.top_severity) + '">' + escapeHtml(r.top_severity_label) + '</span></td>' +
+                '<td class="cr-top">' + top + '</td>' +
+                '<td>' + fmtDelta(r) + '</td></tr>';
+            }).join("")
+          : '<tr><td colspan="7" class="cr-empty">선택한 기간에 국가를 특정할 수 있는 경보급 사건이 없습니다</td></tr>';
+        body.querySelectorAll("button.cr-country").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const tr = btn.closest("tr");
+            const ids = (tr.getAttribute("data-cr-ids") || "").split(",").filter(Boolean);
+            selectCountry(btn.getAttribute("data-cr-label"), ids);
+          });
+        });
+        const un = d.unattributed || {};
+        const unEl = document.getElementById("country-risk-unattributed");
+        if (unEl) {
+          const parts = [];
+          if (un.unknown_count) parts.push('<button type="button" class="cr-bucket" data-cr-bucket="unknown">국가 미상 ' + Number(un.unknown_count) + '건</button>');
+          if (un.chokepoint_count) parts.push('<button type="button" class="cr-bucket" data-cr-bucket="chokepoint">해상 요충지 ' + Number(un.chokepoint_count) + '건 (국가 아님)</button>');
+          unEl.innerHTML = parts.join(" · ");
+          unEl.querySelectorAll("button.cr-bucket").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const kind = btn.getAttribute("data-cr-bucket");
+              selectCountry(kind, kind === "unknown" ? un.unknown_incident_ids : un.chokepoint_incident_ids);
+            });
+          });
+        }
+        const sn = document.getElementById("country-risk-score-note");
+        if (sn) sn.textContent = d.score_note + " · " + d.baseline_note;
+        const ln = document.getElementById("country-risk-limit-note");
+        if (ln) ln.textContent = d.limit_note;
+        applyCountryHighlight();
+      }
+      async function refreshCountryRisk() {
+        if (!document.getElementById("country-risk-card")) return;
+        try {
+          const resp = await fetch("/api/v1/analysis/country-risk?hours=" + encodeURIComponent(String(DASHBOARD_FILTERS.window_hours || 168)));
+          if (!resp.ok) return;
+          renderCountryRisk(await resp.json());
+        } catch (err) {
+          console.warn("Failed to load country risk ranking:", err);
+        }
+      }
+      (function bindCountryReset() {
+        const btn = document.getElementById("country-risk-reset");
+        if (btn) btn.addEventListener("click", () => {
+          countrySelection = null;
+          applyCountryHighlight();
+          if (activeMap && typeof activeMap.setView === "function") { try { activeMap.setView([25.0, 50.0], 2, { animate: true }); } catch (_e) { /* optional */ } }
+        });
+      })();
+
       async function refreshTensionSpark() {
         const svg = document.getElementById("tension-spark");
         if (!svg) return;
@@ -4359,14 +4513,11 @@
             const gaps = Array.isArray(d.data_gaps) ? d.data_gaps : [];
             gapsEl.textContent = gaps.length ? ("단계 계산에서 제외된 지표(기준선 축적 중): " + gaps.map((g) => g.label).join(", ")) : "";
           }
+          registerTensionEvidence();
           card.querySelectorAll("[data-tension-ev]").forEach((el) => {
-            el.addEventListener("click", () => {
-              const k = el.getAttribute("data-tension-ev");
-              tensionEvidenceKey = tensionEvidenceKey === k ? null : k;
-              renderTensionEvidence();
-            });
+            el.setAttribute("aria-haspopup", "dialog");
+            el.addEventListener("click", () => openEvidence("tension:" + el.getAttribute("data-tension-ev"), el));
           });
-          renderTensionEvidence();
         } catch (err) {
           console.warn("Failed to load tension index:", err);
         }
@@ -4455,6 +4606,7 @@
             }
           }
           renderUnlocatedEvents(unlocated, items.length + unlocated.length, retentionDays);
+          if (typeof applyCountryHighlight === "function") applyCountryHighlight();
         } catch (err) {
           console.warn("Failed to load crisis map incidents:", err);
           if (counterEl) counterEl.textContent = MAP_FETCH_FAILED_TEXT;
@@ -4506,7 +4658,7 @@
                 '<div>' +
                   '<div style="font-size:var(--fs-xs);color:' + stColor + ';margin-top:0.15rem;">' + escapeHtml(sig.delta_text || "") + '</div>' +
                   '<div style="font-size:var(--fs-xs);color:var(--text-muted);margin-top:0.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + escapeHtml(sig.detail || "") + '">' + escapeHtml(sig.detail || "") + '</div>' +
-                  evidenceDetailsHtml("sig:" + (sig.key || ""), sig.evidence) +
+                  evidenceDetailsHtml("sig:" + (sig.key || ""), sig.evidence, (sig.label || "") + " — 근거") +
                 '</div>' +
               '</div>'
             );
@@ -5621,6 +5773,8 @@
       refreshTensionSpark();
       setInterval(refreshTension, 120000);
       setInterval(refreshTensionSpark, 600000);
+      refreshCountryRisk();
+      setInterval(refreshCountryRisk, 120000);
       refreshTelemetrySignals(false);
       refreshTelemetryHistory();
       setInterval(() => {

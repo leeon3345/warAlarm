@@ -246,7 +246,7 @@ def test_evidence_renderer_escapes_raw_strings_and_drops_unsafe_links(tmp_path: 
     block = re.search(r'// ---- T28: "근거 보기".*?// ---- T28: 한반도 긴장도 지수 card ----', html, re.S)
     assert esc and block
     harness = (
-        "global.document={addEventListener(){}};global.HTMLElement=class{};\n"
+        "global.document={addEventListener(){}};global.HTMLElement=class{};global.Element=class{};global.window={};\n"
         + esc.group(0)
         + block.group(0)
         + """
@@ -269,7 +269,9 @@ console.log(JSON.stringify({body: evidenceBodyHtml(ev), details: evidenceDetails
     assert 'href="javascript' not in body and 'href="http://insecure' not in body and 'href="//evil' not in body
     assert 'href="https://nasstatus.faa.gov/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer"' in body
     assert 'href="/incidents/7"' in body
-    assert out["details"].startswith('<details class="ev-box" data-ev-key="sig:x">') and "근거 보기" in out["details"]
+    # T28B: the card holds only an opener button; the evidence opens in the shared dialog.
+    assert out["details"].startswith('<button type="button" class="ev-open-btn" data-ev-open="sig:x"')
+    assert 'aria-haspopup="dialog"' in out["details"] and "근거 보기" in out["details"] and "<details" not in out["details"]
 
 
 # ================================================================================ SQLite-backed API + about + inputs

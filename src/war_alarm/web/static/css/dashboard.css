@@ -624,13 +624,49 @@ body .incident-group-fold > summary { color: var(--accent-text); font-weight: 60
 .tension-gaps { font-size: var(--fs-xs); color: var(--text-muted); margin: 0.2rem 0; }
 .tension-disclaimer { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 0.35rem; }
 .tension-spark { display: block; margin-top: 0.3rem; }
-.ev-box { margin-top: 0.3rem; font-size: var(--fs-xs); color: var(--text-muted); }
-.ev-box > summary { cursor: pointer; color: #93c5fd; list-style: none; }
-.ev-box > summary::-webkit-details-marker { display: none; }
-.ev-box > summary::before { content: "▸ "; }
-.ev-box[open] > summary::before { content: "▾ "; }
+.ev-open-btn { margin-top: 0.3rem; padding: 0.15rem 0.5rem; font-size: var(--fs-xs); color: #93c5fd; background: transparent; border: 1px solid rgba(147,197,253,0.4); border-radius: 999px; cursor: pointer; }
+.ev-open-btn:hover { background: rgba(147,197,253,0.12); }
+.ev-open-btn:focus-visible, .ev-modal-close:focus-visible { outline: 2px solid #8b5cf6; outline-offset: 2px; }
+/* T28B: shared "근거 보기" dialog (desktop: centered window, narrow screens: bottom sheet) */
+.ev-modal { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0,0,0,0.6); }
+.ev-modal[hidden] { display: none; }
+.ev-modal-panel { width: min(560px, 100%); max-height: min(80vh, 640px); display: flex; flex-direction: column; background: var(--surface-dark); color: var(--text); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+.ev-modal-panel:focus { outline: none; }
+.ev-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); }
+.ev-modal-title { margin: 0; font-size: var(--fs-md, 1rem); font-weight: 700; }
+.ev-modal-close { flex: none; padding: 0.3rem 0.7rem; font-size: var(--fs-xs); color: var(--text); background: rgba(255,255,255,0.08); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; }
+.ev-modal-body { padding: 0.75rem 1rem 1rem; overflow-y: auto; font-size: var(--fs-sm, 0.875rem); color: var(--text-muted); }
+@media (max-width: 640px) {
+  .ev-modal { align-items: flex-end; padding: 0; }
+  .ev-modal-panel { width: 100%; max-height: 80vh; border-radius: 14px 14px 0 0; border-bottom: none; }
+}
 .ev-body { margin-top: 0.25rem; padding: 0.35rem 0.5rem; border-radius: 6px; background: rgba(255,255,255,0.04); display: grid; gap: 0.2rem; white-space: normal; word-break: break-word; }
 .ev-body a { color: #93c5fd; }
 .ev-fact b { color: var(--text); font-weight: 600; }
 .ev-rec { padding-top: 0.15rem; border-top: 1px dashed rgba(255,255,255,0.12); }
 .faa-routine { color: #94a3b8; }
+
+/* T28-B: 보도 기반 국가별 위험 순위 */
+.country-risk-card { border-left-color: #93c5fd; }
+.cr-table-wrap { overflow-x: auto; margin-top: 0.45rem; }
+.cr-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.cr-table th { text-align: left; font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; padding: 0.2rem 0.5rem; border-bottom: 1px solid var(--border-color); white-space: nowrap; }
+.cr-table td { padding: 0.28rem 0.5rem; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: top; }
+.cr-table tr.cr-selected td { background: rgba(147,197,253,0.10); }
+.cr-top { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cr-country, .cr-bucket, .cr-reset { background: transparent; border: 1px solid var(--border-color); color: var(--text); border-radius: 999px; padding: 0.08rem 0.6rem; font-size: var(--fs-sm); cursor: pointer; }
+.cr-bucket, .cr-reset { font-size: var(--fs-xs); color: var(--text-muted); }
+.cr-country:hover, .cr-bucket:hover { border-color: #93c5fd; }
+.cr-sev { font-size: var(--fs-xs); padding: 0.05rem 0.45rem; border-radius: 4px; border: 1px solid currentColor; }
+.cr-sev-critical { color: var(--sev-critical); }
+.cr-sev-high { color: var(--sev-high); }
+.cr-up { color: var(--sev-high); font-weight: 700; }
+.cr-down { color: #6ee7b7; }
+.cr-muted, .cr-empty { color: var(--text-muted); font-size: var(--fs-xs); }
+
+/* T28B: count badge inside dashboard tabs (위치 미상 n / 하이브리드 n). */
+.dash-tab-count {
+  display: inline-block; min-width: 1.35em; padding: 0 0.4em; margin-left: 0.25rem;
+  border-radius: 999px; background: rgba(139, 92, 246, 0.22); color: #ddd6fe;
+  font-size: 0.72em; line-height: 1.5; text-align: center; font-variant-numeric: tabular-nums;
+}
