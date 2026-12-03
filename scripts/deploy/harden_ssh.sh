@@ -26,15 +26,15 @@ PW_FILE="$WA_HOME/root_pw/$HOST"
 
 wa_init_log "harden_ssh_${HOST}"
 if [[ "$WA_DRY_RUN" == "1" ]]; then
-  log "[dry-run] 1/4 ssh -o User=root (password from ${PW_FILE/#$HOME/~} via SSH_ASKPASS) $ALIAS 'PUBKEY=<${OPS_KEY/#$HOME/~}.pub> bash -s' < remote/create_operator.sh"
+  log "[dry-run] 1/4 ssh -o User=root (password from $(wa_tilde "$PW_FILE") via SSH_ASKPASS) $ALIAS 'PUBKEY=<$(wa_tilde "$OPS_KEY").pub> bash -s' < remote/create_operator.sh"
   log "[dry-run] 2/4 ssh $ALIAS true   (abort here if the key does not work)"
   wa_ssh_script "$HOST" "$WA_LIB_DIR/remote/harden_sshd.sh"
   log "[dry-run] 4/4 ssh -o User=root -o PreferredAuthentications=password $ALIAS true   (must be refused)"
   exit 0
 fi
 
-[[ -f "${OPS_KEY}.pub" ]] || die "operator public key missing: ${OPS_KEY/#$HOME/~}.pub (create: ssh-keygen -t ed25519 -f ${OPS_KEY/#$HOME/~})"
-[[ -f "$PW_FILE" ]] || die "root password file missing: ${PW_FILE/#$HOME/~} (run get_root_password.sh first)"
+[[ -f "${OPS_KEY}.pub" ]] || die "operator public key missing: $(wa_tilde "$OPS_KEY").pub (create: ssh-keygen -t ed25519 -f $(wa_tilde "$OPS_KEY"))"
+[[ -f "$PW_FILE" ]] || die "root password file missing: $(wa_tilde "$PW_FILE") (run get_root_password.sh first)"
 PUBKEY="$(cat "${OPS_KEY}.pub")"
 
 ASKPASS_DIR="$(mktemp -d)"

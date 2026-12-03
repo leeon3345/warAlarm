@@ -62,9 +62,9 @@ CFG
 
 if [[ "$WA_DRY_RUN" == "1" ]]; then
   log "[dry-run] would read lb_mon_public_ip from terraform output (not printed)"
-  log "[dry-run] would write ${CFG_FILE/#$HOME/~} (600) with this content:"
+  log "[dry-run] would write $(wa_tilde "$CFG_FILE") (600) with this content:"
   render "<lb public ip>" | sed 's/^/    | /'
-  log "[dry-run] would reset ${KNOWN/#$HOME/~}"
+  log "[dry-run] would reset $(wa_tilde "$KNOWN")"
   exit 0
 fi
 
@@ -77,7 +77,7 @@ mkdir -p "$CFG_DIR"
 render "$LB_IP" > "$CFG_FILE"
 chmod 600 "$CFG_FILE"
 : > "$KNOWN"
-log "wrote ${CFG_FILE/#$HOME/~} and reset ${KNOWN/#$HOME/~}"
+log "wrote $(wa_tilde "$CFG_FILE") and reset $(wa_tilde "$KNOWN")"
 
 # shellcheck disable=SC2016 # the literal \$HOME alternative in the pattern is intentional
 if ! grep -qsE '^[[:space:]]*Include[[:space:]]+(~|\$HOME|'"$HOME"')/\.ssh/config\.d/' "$HOME/.ssh/config"; then
@@ -91,5 +91,5 @@ if ! grep -qsE '^[[:space:]]*Include[[:space:]]+(~|\$HOME|'"$HOME"')/\.ssh/confi
     log "NOTE: ~/.ssh/config has no 'Include ~/.ssh/config.d/*' line. Re-run with --add-include, or add it at the TOP of the file."
   fi
 fi
-[[ -f "$OPS_KEY" ]] || log "NOTE: operator key ${OPS_KEY/#$HOME/~} does not exist yet: ssh-keygen -t ed25519 -f ${OPS_KEY/#$HOME/~}"
+[[ -f "$OPS_KEY" ]] || log "NOTE: operator key $(wa_tilde "$OPS_KEY") does not exist yet: ssh-keygen -t ed25519 -f $(wa_tilde "$OPS_KEY")"
 log "verify (prints the host name only): ssh wa-lb hostname   # after scripts/deploy/harden_ssh.sh lb"

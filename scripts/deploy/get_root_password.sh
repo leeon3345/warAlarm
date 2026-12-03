@@ -88,4 +88,4 @@ with os.fdopen(fd, "w") as fh:
 print("root password stored (not displayed)")
 PY
 chmod 600 "$OUT_FILE"
-log "saved: ${OUT_FILE/#$HOME/~} (600). Next: scripts/deploy/harden_ssh.sh ${LABEL}"
+log "saved: $(wa_tilde "$OUT_FILE") (600). Next: scripts/deploy/harden_ssh.sh ${LABEL}"

@@ -46,7 +46,7 @@ fi
 wa_init_log make_certs
 if [[ "$WA_DRY_RUN" == "1" ]]; then
   log "[dry-run] would read lb_mon_public_ip from terraform output (not printed)"
-  log "[dry-run] openssl req -x509 -newkey rsa:2048 -nodes -days 30 (SAN IP:<lb ip>, DNS:waralarm.local) -> ${CERT_DIR/#$HOME/~}"
+  log "[dry-run] openssl req -x509 -newkey rsa:2048 -nodes -days 30 (SAN IP:<lb ip>, DNS:waralarm.local) -> $(wa_tilde "$CERT_DIR")"
 else
   command -v openssl >/dev/null || die "openssl is required"
   wa_source_ncp_env
@@ -75,14 +75,14 @@ CFG
     openssl req -x509 -newkey rsa:2048 -nodes -days 30 -keyout "$CERT_DIR/privkey.pem" -out "$CERT_DIR/fullchain.pem" -config "$cfg" 2>/dev/null
     chmod 600 "$CERT_DIR/privkey.pem"
     chmod 644 "$CERT_DIR/fullchain.pem"
-    log "generated self-signed certificate (30 days) in ${CERT_DIR/#$HOME/~}"
+    log "generated self-signed certificate (30 days) in $(wa_tilde "$CERT_DIR")"
   fi
 fi
 
 wa_ssh lb "sudo install -d -m 0755 $REMOTE_CERT_DIR"
 if [[ "$WA_DRY_RUN" == "1" ]]; then
-  printf '[dry-run] ssh %s "sudo tee %s/fullchain.pem >/dev/null && sudo chmod 644 ..."  < %s/fullchain.pem\n' "$WA_SSH_LB" "$REMOTE_CERT_DIR" "${CERT_DIR/#$HOME/~}"
-  printf '[dry-run] ssh %s "sudo tee %s/privkey.pem >/dev/null && sudo chown root:root ... && sudo chmod 600 ..."  < %s/privkey.pem\n' "$WA_SSH_LB" "$REMOTE_CERT_DIR" "${CERT_DIR/#$HOME/~}"
+  printf '[dry-run] ssh %s "sudo tee %s/fullchain.pem >/dev/null && sudo chmod 644 ..."  < %s/fullchain.pem\n' "$WA_SSH_LB" "$REMOTE_CERT_DIR" "$(wa_tilde "$CERT_DIR")"
+  printf '[dry-run] ssh %s "sudo tee %s/privkey.pem >/dev/null && sudo chown root:root ... && sudo chmod 600 ..."  < %s/privkey.pem\n' "$WA_SSH_LB" "$REMOTE_CERT_DIR" "$(wa_tilde "$CERT_DIR")"
   exit 0
 fi
 # shellcheck disable=SC2086

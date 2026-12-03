@@ -193,7 +193,7 @@ do_bench() {
   if [[ "$WA_DRY_RUN" == "1" ]]; then
     log "[dry-run] curl https://$ip/health/live (without -k; falls back to -k and sets INSECURE_SKIP_TLS_VERIFY=true for a self-signed cert)"
     log "[dry-run] ssh $WA_SSH_LB 'sudo cat $EXEMPT_CONF'  -> abort unless this PC's public IP is covered by an active line (else k6 gets 429)"
-    log "[dry-run] BASE_URL=https://$ip LB_MON_SSH=$WA_SSH_LB WEB01_SSH=$WA_SSH_WEB01 WEB02_DATA_SSH=$WA_SSH_WEB02 PROXY_JUMP=none REMOTE_REPO_DIR=$WA_REMOTE_ROOT SSH_KEY=${OPS_KEY/#$HOME/~} INSECURE_SKIP_TLS_VERIFY=<auto> scripts/loadtest/run_ncp_benchmark.sh all"
+    log "[dry-run] BASE_URL=https://$ip LB_MON_SSH=$WA_SSH_LB WEB01_SSH=$WA_SSH_WEB01 WEB02_DATA_SSH=$WA_SSH_WEB02 PROXY_JUMP=none REMOTE_REPO_DIR=$WA_REMOTE_ROOT SSH_KEY=$(wa_tilde "$OPS_KEY") INSECURE_SKIP_TLS_VERIFY=<auto> scripts/loadtest/run_ncp_benchmark.sh all"
     return 0
   fi
   if ! curl -fsS --max-time 10 -o /dev/null "https://$ip/health/live" 2>/dev/null; then

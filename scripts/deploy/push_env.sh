@@ -38,14 +38,14 @@ wa_init_log "push_env_${HOST}"
 if [[ ! -f "$SRC" ]]; then
   if [[ "$WA_DRY_RUN" == "1" ]]; then
     log "[dry-run] $SRC does not exist - key/placeholder checks skipped"
-    wa_ssh "$HOST" "umask 077; cat > $DEST.tmp && chmod 600 $DEST.tmp && mv $DEST.tmp $DEST   # <- ${SRC/#$HOME/~}"
+    wa_ssh "$HOST" "umask 077; cat > $DEST.tmp && chmod 600 $DEST.tmp && mv $DEST.tmp $DEST   # <- $(wa_tilde "$SRC")"
     exit 0
   fi
-  die "source env file not found: ${SRC/#$HOME/~}"
+  die "source env file not found: $(wa_tilde "$SRC")"
 fi
 
 perm="$(stat -f '%Lp' "$SRC" 2>/dev/null || stat -c '%a' "$SRC")"
-case "$perm" in 600 | 400) ;; *) log "WARNING: ${SRC/#$HOME/~} has mode $perm (recommend chmod 600)" ;; esac
+case "$perm" in 600 | 400) ;; *) log "WARNING: $(wa_tilde "$SRC") has mode $perm (recommend chmod 600)" ;; esac
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -78,7 +78,7 @@ awk -F= '
 
 fail=0
 if [[ -s "$tmp/missing" ]]; then
-  log "MISSING keys in ${SRC/#$HOME/~} (compared with deploy/ncp/$DIR/.env.example):"
+  log "MISSING keys in $(wa_tilde "$SRC") (compared with deploy/ncp/$DIR/.env.example):"
   sed 's/^/    - /' "$tmp/missing"
   fail=1
 fi
