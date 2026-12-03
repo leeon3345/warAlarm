@@ -63,6 +63,9 @@ TENSION_CONSTANTS: dict[str, Any] = {
     "news_spike_min_points": 50.0,  # critical 2건 또는 critical 1 + high 4
     "news_points_critical": 25.0,
     "news_points_high": 8.0,
+    # 보도 범위: 기존 위험 영역 분류(classify_risk_domain)의 '군사·안보' 사건만 센다. 사이버 침해·재난·보건 사건은 안전 점수에는 들어가지만
+    # 한반도 긴장도에는 넣지 않는다(로컬 7일 재생에서 우체국 해킹·방콕 정유공장 화재가 보도 급등을 만들었음).
+    "news_domain_key": "war_military",
     # 군용 항공: 최근 6h `military_count` 평균 vs 7일 중앙값.
     "mil_recent_hours": 6,
     "mil_baseline_days": 7,
@@ -78,6 +81,10 @@ TENSION_CONSTANTS: dict[str, Any] = {
     # 해상: 시간 단위 평균 시계열에 `_compute_metric_summary` 규칙을 적용. 표본 24개 미만이면 해당 지표 제외.
     "maritime_min_samples": 24,
     "maritime_min_current": 2.0,
+    # 소표본 정수 지표(군함 1→3척 등)가 z≈1.3에서도 급등으로 찍히던 것을 막는 2차 확인: z와 증감률을 모두 만족해야 한다.
+    "maritime_elevated_z": 1.8,
+    "maritime_spike_z": 2.5,
+    "maritime_min_delta_pct": 50.0,
     # 시장: 일간 변동률 / 직전 30일 일간 변동률 표준편차. 원화 약세(원/달러↑)·코스피 하락 방향만 본다.
     "market_min_returns": 15,
     "market_elevated_z": 2.0,
@@ -303,8 +310,8 @@ def _eval_news(inp: NewsInput | None, now: datetime) -> Subindicator:
     count_txt = f"심각 {wc.get('critical', 0)}·경계 {wc.get('high', 0)}"
     base_txt = f"7일 하루 평균 {base:.1f}점"
     ratio_txt = f"{ratio:.1f}배" if ratio is not None else "기준선 0"
-    headline = f"보도: 최근 24h 경보급 사건 점수 {pts:.0f}점 (평소 하루 {base:.1f}점의 {ratio_txt})" if ratio is not None else f"보도: 최근 24h 경보급 사건 점수 {pts:.0f}점 (7일 평균 0점)"
-    reason = f"최근 24시간 경보급 사건 {count_txt} → {pts:.0f}점 · {base_txt} ({ratio_txt})"
+    headline = f"보도: 최근 24h 군사·안보 경보급 점수 {pts:.0f}점 (평소 하루 {base:.1f}점의 {ratio_txt})" if ratio is not None else f"보도: 최근 24h 군사·안보 경보급 점수 {pts:.0f}점 (7일 평균 0점)"
+    reason = f"최근 24시간 군사·안보 경보급 사건 {count_txt} → {pts:.0f}점 · {base_txt} ({ratio_txt})"
     evidence = _evidence(
         source_name="WAR ALARM 수집 사건(RSS·공공 API)",
         source_url=None,
@@ -313,6 +320,7 @@ def _eval_news(inp: NewsInput | None, now: datetime) -> Subindicator:
             ("24h 점수", f"{pts:.1f}점 (심각×{c('news_points_critical'):.0f} + 경계×{c('news_points_high'):.0f})"),
             ("7일 하루 평균", f"{base:.2f}점"),
             ("24h 사건 수", count_txt),
+            ("범위", "군사·안보 영역 경보급 사건(사이버·재난·보건 제외)"),
             ("수집 기간", f"{inp.coverage_days:.1f}일"),
         ],
         records=[
@@ -455,7 +463,15 @@ def _eval_maritime(inp: MaritimeInput | None, now: datetime) -> Subindicator:
             continue
         usable += 1
         level = str(summ.get("anomaly_level") or "normal")
-        if cur is None or float(cur) < c("maritime_min_current"):
+        z_val = summ.get("z_score")
+        d_pct = summ.get("delta_pct")
+        if cur is None or float(cur) < c("maritime_min_current") or z_val is None or d_pct is None:
+            level = "normal"
+        elif float(d_pct) < c("maritime_min_delta_pct"):
+            level = "normal"
+        elif level == "spike" and float(z_val) < c("maritime_spike_z"):
+            level = "elevated" if float(z_val) >= c("maritime_elevated_z") else "normal"
+        elif level == "elevated" and float(z_val) < c("maritime_elevated_z"):
             level = "normal"
         facts.append((label, f"현재 {cur}{unit} · 7일 평균 {base}{unit} · z={summ.get('z_score')} · 증감 {summ.get('delta_pct')}%"))
         if _STATE_RANK.get(level, 0) > _STATE_RANK[worst_state]:

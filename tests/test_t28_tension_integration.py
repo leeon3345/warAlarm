@@ -654,3 +654,18 @@ async def test_tension_history_api_fixed_scale_sparkline_and_no_storage(sqlite_f
     assert "예측이 아닙니다" in data["note"]
     with factory() as s:
         assert s.query(TelemetrySnapshot).count() == before  # nothing persisted
+
+
+def test_news_input_counts_only_military_security_domain_incidents() -> None:
+    import war_alarm.api  # noqa: F401  (import order: avoids the web<->api circular import)
+    from war_alarm.analysis.tension_inputs import security_items_only
+
+    items = [
+        {"incident_type": "missile", "title": "북한 탄도미사일 발사", "summary": None},
+        {"incident_type": "cyber_attack", "title": "인터넷우체국 해킹 73만건 유출", "summary": None},
+        {"incident_type": "major_fire", "title": "방콕 정유공장 폭발", "summary": None},
+        {"incident_type": "disease_outbreak", "title": "에볼라 확진 증가", "summary": None},
+        {"incident_type": "border_clash", "title": "호르무즈 선박 공격", "summary": None},
+    ]
+    kept = [it["incident_type"] for it in security_items_only(items)]
+    assert kept == ["missile", "border_clash"]

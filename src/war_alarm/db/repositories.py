@@ -2464,6 +2464,7 @@ def list_scoped_incident_severity_events(
             {
                 "id": inc.id,
                 "title": inc.representative_title,
+                "summary": inc.summary,
                 "severity": sev_key,
                 "incident_type": inc.incident_type,
                 "event_at": ensure_utc(inc.event_time or inc.last_observed_at),

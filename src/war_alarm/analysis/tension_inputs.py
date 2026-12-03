@@ -75,8 +75,11 @@ def news_input_from_items(
             window_counts[sev] += 1
             window_items.append(it)
     window_points = sum(window_counts[k] * pts[k] for k in pts)
-    base_daily = sum(baseline_counts[k] * pts[k] for k in pts) / float(c("news_baseline_days"))
     coverage_days = max(0.0, (now - earliest).total_seconds() / 86400.0) if earliest is not None else 0.0
+    # "7일 하루 평균": divide by the days actually collected (>=3, <=7). Dividing a 4-day collection by 7 would halve the
+    # baseline and make every ordinary day look like a surge.
+    base_days = min(float(c("news_baseline_days")), max(coverage_days, float(c("news_min_coverage_days"))))
+    base_daily = sum(baseline_counts[k] * pts[k] for k in pts) / base_days
     window_items.sort(key=lambda i: (0 if i["severity"] == "critical" else 1, -(i["event_at"].timestamp() if i["event_at"] else 0)))
     top = [
         {"title": i["title"], "detail": f"{'심각' if i['severity'] == 'critical' else '경계'} · {i['incident_type']}", "url": f"/incidents/{i['id']}"}
@@ -92,6 +95,14 @@ def news_input_from_items(
     )
 
 
+def security_items_only(items: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Keep incidents the dashboard already classifies in the 군사·안보 risk domain (``news_domain_key``)."""
+    from war_alarm.web.router import classify_risk_domain  # lazy: the web package imports the API layer
+
+    key = c("news_domain_key")
+    return [it for it in items if classify_risk_domain(it.get("incident_type"), it.get("title"), it.get("summary")).get("key") == key]
+
+
 def _earliest_observed(session: Session) -> datetime | None:
     earliest = session.scalar(select(func.min(Incident.first_observed_at)))
     return _utc(earliest) if earliest is not None else None
@@ -99,7 +110,9 @@ def _earliest_observed(session: Session) -> datetime | None:
 
 def build_news_input(session: Session, *, scope: str, now: datetime, bounded: bool = False) -> NewsInput:
     since = now - timedelta(days=c("news_baseline_days"))
-    items = list_scoped_incident_severity_events(session, scope=scope, since=since, until=now if bounded else None)
+    items = security_items_only(
+        list_scoped_incident_severity_events(session, scope=scope, since=since, until=now if bounded else None)
+    )
     return news_input_from_items(items, now=now, earliest=_earliest_observed(session), bounded=bounded)
 
 
@@ -367,7 +380,9 @@ def iter_tension_history(
     eff_scope = "global" if telemetry_scope_for(scope) == "global" else "korea_impact"
     rows = _load_snapshot_rows(session, scope=eff_scope, now=ref, since=start - lookback)
     stamps = [_utc(r[0]) for r in rows]
-    items = list_scoped_incident_severity_events(session, scope=eff_scope, since=start - timedelta(days=c("news_baseline_days")))
+    items = security_items_only(
+        list_scoped_incident_severity_events(session, scope=eff_scope, since=start - timedelta(days=c("news_baseline_days")))
+    )
     earliest = _earliest_observed(session)
     out: list[tuple[datetime, TensionResult]] = []
     t = start

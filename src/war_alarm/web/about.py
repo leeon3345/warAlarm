@@ -92,9 +92,9 @@ def build_tension_doc() -> dict[str, Any]:
         "indicators": [
             {
                 "name": "보도",
-                "source": "WAR ALARM이 수집한 사건(RSS·공공 API)",
+                "source": "WAR ALARM이 수집한 사건(RSS·공공 API) 중 군사·안보 영역(사이버·재난·보건 제외)",
                 "rule": (
-                    f"최근 {K['news_window_hours']}시간 경보급 점수(심각×{K['news_points_critical']:.0f} + 경계×{K['news_points_high']:.0f})가 "
+                    f"최근 {K['news_window_hours']}시간 군사·안보 경보급 점수(심각×{K['news_points_critical']:.0f} + 경계×{K['news_points_high']:.0f})가 "
                     f"{K['news_baseline_days']}일 하루 평균의 {K['news_elevated_ratio']:.0f}배 이상이고 {K['news_elevated_min_points']:.0f}점 이상이면 상승, "
                     f"{K['news_spike_ratio']:.0f}배·{K['news_spike_min_points']:.0f}점 이상이면 급등. 수집 {K['news_min_coverage_days']:.0f}일 미만이면 제외"
                 ),
