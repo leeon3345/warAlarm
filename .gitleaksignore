@@ -15,3 +15,11 @@ tests/test_backup_and_recovery.py:generic-api-key:1144
 tests/test_map_api_and_coordinates.py:generic-api-key:228
 tests/test_map_api_and_coordinates.py:generic-api-key:427
 tests/test_t14_4_global_feeds_and_coordinates.py:generic-api-key:407
+
+# T28B: false positive in scripts/deploy/get_root_password.sh:69 (commit 6d95570, T23). The flagged text is a Python
+# dict literal that maps the NCP header name "x-ncp-iam-access-key" to the local variable `access`, and
+# "x-ncp-apigw-signature-v2" to `sig` (an HMAC computed at runtime). Both values come from the operator's environment
+# at run time; no credential is stored in the file. Verified 2026-12-03.
+6d95570984862efc39cfd86e816a131a9710b497:scripts/deploy/get_root_password.sh:generic-api-key:69
+# Same line, working-tree fingerprint (scripts/package_submission.sh scans the unzipped package with --no-git).
+scripts/deploy/get_root_password.sh:generic-api-key:69

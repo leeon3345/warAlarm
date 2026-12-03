@@ -48,6 +48,7 @@ SUB_LABELS = {
 }
 # Physical sensors. A lone spike here can never push the overall level above 주의(2).
 SENSOR_KEYS = ("military", "gps", "maritime")
+CORE_KEYS = ("news", "military", "gps", "seismic")  # 주의 이상을 만들 수 있는 지표(시장·해상 제외)
 # Order in which reasons are listed when several indicators are at the same state.
 _REASON_PRIORITY = ("seismic", "news", "gps", "military", "maritime", "market")
 
@@ -701,10 +702,12 @@ def _decide_level(subs: Mapping[str, Subindicator]) -> tuple[int, str]:
         return 3, "지진 플래그(보도 미확인)"
     if news_spike and sensor_spike:
         return 3, "보도 급등 + 센서 급등"
-    if len(spikes) >= 1 or len(spikes) + len(elevated) >= 2:
+    # T28B: '주의'는 보도·군용·GPS·지진 중 하나 이상이 상승 이상일 때만. 시장·해상만 오른 경우는 '관심'까지.
+    core_hit = any(k in CORE_KEYS for k in (*spikes, *elevated))
+    if core_hit and (len(spikes) >= 1 or len(spikes) + len(elevated) >= 2):
         return 2, f"급등 {len(spikes)}개 · 상승 {len(elevated)}개"
-    if len(elevated) == 1:
-        return 1, "상승 1개"
+    if spikes or elevated:
+        return 1, f"상승 {len(spikes) + len(elevated)}개" + ("" if core_hit else " (시장·해상만: 관심까지)")
     return 0, "평소 범위"
 
 

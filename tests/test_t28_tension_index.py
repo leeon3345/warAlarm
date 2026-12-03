@@ -344,6 +344,21 @@ def test_t28b_maritime_and_market_alone_never_exceed_elevated_and_cannot_make_ca
     assert level(maritime=SPIKE) == 1 and level(market=SPIKE) == 1 and level(market=ELEVATED) == 1
     # a market stress plus a lone ordinary sensor still needs the usual two-indicator rule
     assert level(market=SPIKE, military=ELEVATED) == 2
-    # market + maritime together are two elevated indicators (documented rule), but never a spike
-    assert level(market=SPIKE, maritime=SPIKE) == 2
+    # market + maritime together can only reach 관심: 주의 needs news/military/gps/seismic at 상승 or above
+    assert level(market=SPIKE, maritime=SPIKE) == 1
     assert level(military=SPIKE, gps=SPIKE, maritime=SPIKE) == 2
+
+
+def test_t28b_caution_requires_a_core_indicator() -> None:
+    """주의(2)는 보도·군용·GPS·지진 중 하나 이상이 상승 이상일 때만."""
+    assert level(market=ELEVATED, maritime=ELEVATED) == 1
+    assert level(market=SPIKE, maritime=SPIKE) == 1
+    for core in ("news", "military", "gps"):
+        assert level(**{core: ELEVATED, "market": ELEVATED}) == 2, core
+        assert level(**{core: ELEVATED, "maritime": ELEVATED}) == 2, core
+    assert level(military=ELEVATED, gps=ELEVATED) == 2
+    assert level(news=SPIKE) == 2 and level(gps=SPIKE) == 2
+    assert level(military=ELEVATED) == 1 and level(market=ELEVATED) == 1
+    assert level(seismic=SPIKE) == 3  # 지진 플래그는 그대로 경계
+    res = compute_tension(build(market=ELEVATED, maritime=ELEVATED), now=NOW)
+    assert res.level == 1 and "관심까지" in res.rule
