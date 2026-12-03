@@ -773,107 +773,33 @@
     },
     {
       "id": 15,
-      "type": "timeseries",
-      "title": "LLM classifier requests",
-      "description": "Only appears when the scraped API processes record LLM calls; the worker on web02 is not scraped directly.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
+      "type": "text",
+      "title": "LLM classifier requests — 미수집",
       "gridPos": {
         "x": 0,
         "y": 36,
         "w": 12,
         "h": 8
       },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "lineWidth": 1,
-            "fillOpacity": 8,
-            "showPoints": "never"
-          }
-        },
-        "overrides": []
-      },
       "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (provider, outcome) (rate(war_alarm_llm_requests_total{job=\"waralarm-api\"}[5m]))",
-          "legendFormat": "{{provider}} {{outcome}}"
-        }
-      ]
+        "mode": "markdown",
+        "content": "**web02 워커 메트릭 미수집**\n\nLLM 분류기의 요청·폴백 카운터(`war_alarm_llm_requests_total`, `war_alarm_llm_fallback_total`)는 web02의 워커 프로세스에서 기록됩니다. 워커는 `/metrics` HTTP 엔드포인트가 없고 Prometheus 스크레이프 대상도 아니므로(`waralarm-api` 잡은 API 컨테이너 2개만 수집) 이 패널은 의도적으로 비어 있습니다. 수집하려면 워커에 메트릭 서버를 추가하고 web02:포트를 lb의 Prometheus가 스크레이프하도록 ACG·UFW와 스크레이프 설정을 바꿔야 합니다(이번 배포 범위 밖)."
+      }
     },
     {
       "id": 16,
-      "type": "timeseries",
-      "title": "LLM deterministic fallbacks",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
+      "type": "text",
+      "title": "LLM deterministic fallbacks — 미수집",
       "gridPos": {
         "x": 12,
         "y": 36,
         "w": 12,
         "h": 8
       },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "lineWidth": 1,
-            "fillOpacity": 8,
-            "showPoints": "never"
-          }
-        },
-        "overrides": []
-      },
       "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (reason) (rate(war_alarm_llm_fallback_total{job=\"waralarm-api\"}[5m]))",
-          "legendFormat": "{{reason}}"
-        }
-      ]
+        "mode": "markdown",
+        "content": "**web02 워커 메트릭 미수집**\n\nLLM 분류기의 요청·폴백 카운터(`war_alarm_llm_requests_total`, `war_alarm_llm_fallback_total`)는 web02의 워커 프로세스에서 기록됩니다. 워커는 `/metrics` HTTP 엔드포인트가 없고 Prometheus 스크레이프 대상도 아니므로(`waralarm-api` 잡은 API 컨테이너 2개만 수집) 이 패널은 의도적으로 비어 있습니다. 수집하려면 워커에 메트릭 서버를 추가하고 web02:포트를 lb의 Prometheus가 스크레이프하도록 ACG·UFW와 스크레이프 설정을 바꿔야 합니다(이번 배포 범위 밖)."
+      }
     }
   ],
   "templating": {
@@ -882,5 +808,5 @@
   "annotations": {
     "list": []
   },
-  "description": "RPS, 5xx, p95, fail-over (up), map cache and LLM metrics of the WarAlarm API (job waralarm-api)."
+  "description": "RPS, 5xx, p95, fail-over (up), map cache; LLM panels are notes (worker metrics are not scraped) of the WarAlarm API (job waralarm-api)."
 }

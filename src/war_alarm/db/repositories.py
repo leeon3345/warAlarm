@@ -3542,6 +3542,22 @@ def _incident_to_cluster_member(incident: Incident) -> Any:
     )
 
 
+def _hub_standin_needs_review(region: str | None, source_links: Sequence[IncidentSource]) -> bool:
+    """T27 Step 9: a global-hub marker is a country-level stand-in when every AI-reported event location is more
+    specific than the hub and not grounded in the gazetteer; the marker is then shown as unverified."""
+    from war_alarm.pipeline.normalizer import overseas_hub_standin_conflict
+
+    locations: list[str] = []
+    for link in source_links:
+        rec = getattr(link, "source_record", None)
+        payload = getattr(rec, "normalized_payload", None)
+        ai_cls = payload.get("ai_classification") if isinstance(payload, dict) else None
+        loc = ai_cls.get("event_location") if isinstance(ai_cls, dict) else None
+        if isinstance(loc, str) and loc.strip():
+            locations.append(loc)
+    return bool(locations) and all(overseas_hub_standin_conflict(region, loc) for loc in locations)
+
+
 def query_clustered_map_incidents_and_unlocated(
     session: Session,
     since_utc: datetime | None = None,
@@ -3623,6 +3639,7 @@ def query_clustered_map_incidents_and_unlocated(
 
     resolved_sev_set = set(resolved_severities)
     members = []
+    standin_review_ids: set[int] = set()
     for inc in incidents:
         _, stored_theater, _, _ = _extract_incident_ai_fields(inc.source_links)
         source_ids = [
@@ -3639,6 +3656,8 @@ def query_clustered_map_incidents_and_unlocated(
         )
         if scope_mode is not None and not _matches_scope(eff_theater, inc.region, scope_mode):
             continue
+        if _hub_standin_needs_review(inc.region, inc.source_links):
+            standin_review_ids.add(int(inc.id))
 
         inc_sev = (
             inc.severity
@@ -3762,6 +3781,8 @@ def query_clustered_map_incidents_and_unlocated(
                     )
                     if jittered is not None:
                         lat, lon, precision, needs_review, coord_source = jittered
+                if cl.cluster_id in standin_review_ids:
+                    needs_review = True  # T27: hub is only a country-level stand-in for the AI-named place
                 seen_coords.add((lat, lon))
 
                 located_results.append(

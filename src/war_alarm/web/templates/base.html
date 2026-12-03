@@ -19,9 +19,10 @@
       {% set _is_admin_page = _current_path.startswith('/admin') %}
       {% set _is_about_page = _current_path.startswith('/about') %}
       <nav class="header-nav" aria-label="주 메뉴">
-        <a href="/" data-dashboard-link id="nav-dashboard-link" class="nav-pill {% if not _is_admin_page and not _is_about_page %}is-active{% endif %}">상황판</a>
-        <a href="/about" id="nav-about-link" class="nav-pill {% if _is_about_page %}is-active{% endif %}">소개</a>
-        <a href="/admin" id="nav-admin-link" class="nav-pill nav-pill-cta {% if _is_admin_page %}is-active{% endif %}">관리자 콘솔</a>
+        {% set _is_dashboard_page = not _is_admin_page and not _is_about_page %}
+        <a href="/" data-dashboard-link id="nav-dashboard-link" class="nav-pill {% if _is_dashboard_page %}is-active{% endif %}"{% if _is_dashboard_page %} aria-current="page"{% endif %}>상황판</a>
+        <a href="/about" id="nav-about-link" class="nav-pill {% if _is_about_page %}is-active{% endif %}"{% if _is_about_page %} aria-current="page"{% endif %}>소개</a>
+        <a href="/admin" id="nav-admin-link" class="nav-pill {% if _is_admin_page %}is-active{% endif %}"{% if _is_admin_page %} aria-current="page"{% endif %}><svg class="nav-lock-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>관리자 콘솔</a>
       </nav>
     </div>
     <div class="header-gauges">

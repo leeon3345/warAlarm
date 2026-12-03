@@ -1,0 +1,509 @@
+# 7-day map audit [after] (local DB, read-only; window=7d)
+# generated 2026-12-03 08:20 UTC · alert-grade active incidents: 364
+
+## 0. Incident table (K=korea_impact, G=global)
+id | scope | sev | type | theater | region | role | lat,lon | precision | review | status(K/G) | title
+#4505 | K | caution | force_protection | korea_peninsula | 캠프 험프리스 | occurred_at | 36.9602,127.0306 | exact | N | K:LOCATED | 주한미군 아파치 부대 ‘운영 중단’…“연합방위태세 영향 없어”
+#4545 | G | high | major_fire | global | - | occurred_at | - | - | - | G:UNLOCATED | Huge explosion at Bangkok oil depot sends black smoke over T
+#4550 | K | high | cyber_attack | korea_peninsula | 서울 | mentioned,occurred_at | 37.5624,126.9744 | representative | N | K:LOCATED | [D리포트] 성형외과 가짜 후기 8천 건 적발…중국 해킹조직에서 사들인 계정 활용
+#4555 | K | high | cyber_attack | korea_peninsula | 전남 | targeted | 34.8151,126.4623 | representative | N | K:LOCATED | [단독] 한전 유출 개인정보 텔레그램서 거래…"건당 500원"
+#4567 | G | caution | force_protection | global | 런던 | occurred_at | 51.5103,-0.1290 | representative | N | G:LOCATED | 영국, 예비군 10만명에 "소집 대비하라"…냉전 후 처음
+#4569 | G | high | major_fire | global | - | occurred_at | - | - | - | G:UNLOCATED | 태국 방콕 정유공장 폭발·화재…7명 부상·주민 대피
+#4581 | G | high | major_fire | global | - | occurred_at | - | - | - | G:UNLOCATED | Seven injured, four critically, after Bangkok oil refinery e
+#4587 | G | high | major_fire | global | - | occurred_at | - | - | - | G:UNLOCATED | Flames and thick smoke billow from Bangkok oil facility afte
+#4588 | K | high | nuclear_cbrn | korea_peninsula | - | none | - | - | - | K:UNLOCATED | Images show Kim Jong Un inspecting North Korean nuclear faci
+#4597 | K | caution | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 강남성형외과 홍보 전쟁…中 해킹 계정까지 동원 - 채널A
+#4616 | K | high | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | CJ올리브영 업무 시스템 해킹…임직원·고객 등 790명 개인정보 유출 - 채널A
+#4620 | K | caution | disease_outbreak | korea_peninsula | 전남 | occurred_at | 34.8148,126.4668 | representative | N | K:LOCATED | 나주 육용 오리 농장서 AI 항원 확인…일시이동중지 명령
+#4632 | G | high | disease_outbreak | global | - | occurred_at | - | - | - | G:UNLOCATED | 민주콩고 에볼라 확진 1만2천명 넘어…보름 만에 1천명 또 증가
+#4635 | K | caution | natural_disaster | korea_peninsula | 인천 | occurred_at | 36.5043,125.4988 | representative | N | K:LOCATED | 인천 서해에 27일 0시 풍랑주의보 해제…서해에 풍랑주의보 유지
+#4645 | G | caution | military_talks | global | - | mentioned | - | - | - | G:DROPPED:non_security_type | 우크라 정보당국 “北, 러 군사지원 일시 중단” - 채널A
+#4648 | G | caution | cyber_attack | global | 제네바 | occurred_at | 46.2044,6.1432 | representative | N | G:LOCATED | FIFA도 해킹 피해…'월드컵 민영화' 자료는 멀쩡
+#4652 | G | high | border_clash | global | 호르무즈 해협 | occurred_at | 26.5684,56.2519 | representative | N | G:LOCATED | "10월 호르무즈 인근 선박 공격 30건 넘어…전쟁 발발 후 최다"
+#4655 | G | high | air_raid | global | - | none | - | - | - | G:UNLOCATED | "쿠웨이트서 이란 드론 공격에 이탈리아인 2명 사망"
+#4734 | K | critical | missile | korea_peninsula | 모스크바 | targeted | 55.7558,37.6173 | representative | N | K:LOCATED | Ukrainian intelligence says North Korea paused missile deliv
+#4736 | G | caution | major_fire | global | - | occurred_at | - | - | - | G:UNLOCATED | Bangkok oil refinery explosion injures at least 9, Thailand 
+#4742 | K | high | nuclear_cbrn | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 수소탄-전술핵 줄줄이 과시한 北… 김정은 “南, 가장 위해한 적국”
+#4743 | K | high | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 北 김정은 “핵보유국 지위 부정은 선전포고”
+#4745 | K | caution | general_alert | korea_peninsula | 충북 | mentioned | - | - | - | K:DROPPED:non_security_type | 국대선수촌 품은 진천, ‘스포츠 산업도시’ 꿈꾼다
+#4748 | K | caution | general_alert | korea_peninsula | 서울 | mentioned | - | - | - | K:DROPPED:non_security_type | 종부세 대상 35% 늘어… 한강벨트선 작년보다 3배 내는 곳도
+#4765 | K | caution | general_alert | korea_peninsula | 원주 | mentioned | - | - | - | K:DROPPED:non_security_type | 원주 신입 공무원의 첫 출근기… 30만 뷰 터졌다
+#4803 | K | caution | border_clash | korea_peninsula | 군사분계선 | occurred_at | 38.0500,127.0000 | area | Y | K:LOCATED | 지뢰 사건 후에도…“북한 10~11월에 MDL 40여회 침범” - 채널A
+#4806 | K | high | nuclear_cbrn | korea_peninsula | 평양 | occurred_at | 39.0194,125.7381 | representative | N | K:LOCATED | Kim Jong Un makes rare show of nuclear warheads after snubbi
+#4809 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | ‘누적 수강생 450만’ 이지영 강사, 미래 의료인 양성에 3억 기부
+#4813 | K | high | cyber_attack | korea_peninsula | 전남 | affected | 34.8112,126.4650 | representative | N | K:LOCATED | 靑 ‘해킹 2차 피해’ 차단 총력…“정보 판매 사이트 차단·수사 강화”
+#4821 | K | caution | disease_outbreak | korea_peninsula | - | none | - | - | - | K:UNLOCATED | “아이들만 걸린다고?”…어르신들 위협하는 ‘RSV’
+#4829 | K | caution | general_alert | korea_peninsula | 경남 | mentioned | - | - | - | K:DROPPED:non_security_type | '딥페이크 의혹' 불송치 박완수 지사 "경남 대도약 반드시 실현"
+#4835 | K | caution | major_fire | korea_peninsula | 서울 | occurred_at | 37.5654,126.9774 | representative | N | K:LOCATED | 서울 중구 4층짜리 건물 2층에서 화재…80대 남성 사망
+#4847 | K | high | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 북러, 기밀정보 보호협정 체결…최고등급 국가기밀도 포함
+#4864 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 러 장관, 김정은에 '동지'…"북러 관계 긍정적 방향 진전"
+#4866 | G | high | natural_disaster | global | 워싱턴 D.C. | occurred_at | 38.9059,-77.0338 | representative | Y | G:LOCATED | 트럼프, 폭우 피해 플로리다에 재난 선포…1억달러 긴급 지원
+#4883 | K | caution | major_fire | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 경기도, 용인경전철서 배터리 화재 대비 합동훈련
+#4884 | K | caution | general_alert | korea_peninsula | 울산 | mentioned | - | - | - | K:DROPPED:non_security_type | 한국석유공사, 울주푸드뱅크 후원…생필품·응급구호키트 지원
+#4892 | K | caution | natural_disaster | korea_peninsula | 강원 | occurred_at | 37.7507,128.8731 | representative | N | K:LOCATED | 태백 등 강원 11곳 강풍주의보…강릉평지 등 12곳 건조주의보
+#4895 | K | caution | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 과기공제회, 사이버 침해사고로 주민번호 등 개인정보 유출
+#4896 | K | caution | disease_outbreak | korea_peninsula | 제주 | occurred_at | 33.4967,126.5276 | representative | N | K:LOCATED | 질병청, 제주서 조류인플엔자 인체감염증 국내유입 대비 점검
+#4951 | G | caution | cyber_attack | global | - | none | - | - | - | G:DROPPED:location_unknown | Synology 제품 보안 업데이트 권고
+#4955 | K | caution | military_talks | korea_peninsula | 평양 | occurred_at | - | - | - | K:DROPPED:non_security_type | 러시아 방북 대표단 환대한 김정은…북러 밀착 가속화(종합)
+#4962 | K | caution | general_alert | korea_peninsula | 서울 | mentioned | - | - | - | K:DROPPED:non_security_type | [르포] 서울대 수시면접 삼엄…발끝까지 가운에 머리핀도 검사(종합)
+#4983 | K | caution | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 20만 과학기술인 개인정보 유출…공제회 전 회원 피해 추정(종합)
+#4992 | K | caution | disease_outbreak | korea_peninsula | 충남 | occurred_at | 36.6575,126.6772 | representative | N | K:LOCATED | 부여에서 올해 C형간염 환자 6명…"예방수칙 준수·검사 중요"
+#5003 | G | high | cyber_attack | global | - | none,targeted | - | - | - | G:UNLOCATED | 바이낸스 8.8조 해킹한 北, 1.3조 세탁 마치고 현금화 코앞
+#5009 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | “AI 안경 쓰고 컨닝해 보니”…AI 안경 컨닝 vs 방어 해커톤 열기 후끈[김현지의 with AI]
+#5012 | K | critical | military_talks | korea_peninsula | - | mentioned | - | - | - | K:DROPPED:non_security_type | 우크라 “北, 러에 군사지원 중단…‘남북관계 개선’ 발언에 반발”
+#5036 | K | caution | cyber_attack | korea_peninsula | 서울 | affected | 37.5714,126.9797 | representative | N | K:LOCATED | 개인정보 유출신고 벌써 작년 2배 넘어…개보위, 긴급대응 돌입
+#5042 | K | caution | border_clash | korea_peninsula | 철원 | occurred_at | 38.1431,127.3175 | representative | N | K:LOCATED | 철원 민통선 이북서 GOP 철책 쪽으로 북상하던 30대 탈북민 적발
+#5068 | K | caution | border_clash | korea_peninsula | 울릉도 | occurred_at | 37.4847,130.9056 | exact | N | K:LOCATED | 울릉도 인근 표류 北어민 6명 송환…1명은 귀순
+#5078 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 추자도에 해일주의보
+#5093 | K | caution | natural_disaster | korea_peninsula | 충남 | occurred_at | 36.6588,126.6728 | representative | N | K:LOCATED | '해광호' 수색 열흘째…풍랑주의보 해제 속 해군 ROV 투입
+#5145 | K | caution | general_alert | korea_peninsula | 서울 | mentioned | - | - | - | K:DROPPED:non_security_type | “경제적 어려움에 배움 멈추지 않도록”…기아대책∙GS리테일, 아동∙청소년 285명 지원
+#5149 | K | caution | border_clash | korea_peninsula | 철원 | occurred_at | - | - | - | K:MERGED->#5219 | 30대 탈북女, 술-과자 들고 민통선 넘어 철책 200m 앞까지 갔다
+#5150 | K | caution | major_fire | korea_peninsula | 대구 | occurred_at | 35.8678,128.6037 | representative | N | K:LOCATED | 대구 수성구 20층짜리 아파트 14층서 불…"큰불 잡아"(종합)
+#5153 | K | high | general_alert | korea_peninsula | 청주 | mentioned | - | - | - | K:DROPPED:non_security_type | 초등생 딸의 교사 폭행 보도에 교장 진정한 학부모…경찰 “교권 침해 제보한 것”
+#5162 | G | caution | cyber_attack | global | 도쿄 | affected | 35.6716,139.6490 | representative | N | G:LOCATED | 日정부, 사이버공격 대응팀 신설…피해 우려 기업 선제 지원
+#5209 | G | caution | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | Palo Alto Networks 제품 보안 업데이트 권고
+#5213 | K | high | nuclear_cbrn | korea_peninsula | 영변 | mentioned | - | - | - | K:DROPPED:non_event_report | "北영변 증축시설서 연간 핵무기 4~5개 분량 핵물질 생산 가능"
+#5219 | K | caution | border_clash | korea_peninsula | 철원 | occurred_at | 38.1468,127.3134 | representative | N | K:LOCATED | 민통선 넘어 초소 접근한 30대 탈북女…가방에 술·과자 소지
+#5224 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 서정진 셀트리온 회장, 아주대 방문…바이오 인재들과 미래 산업 논의
+#5251 | K | caution | general_alert | korea_peninsula | 울산 | mentioned | - | - | - | K:DROPPED:non_security_type | 울산해경 P-33정, 남해해경청 해상종합훈련서 최우수 함정 선정
+#5253 | K | caution | general_alert | korea_peninsula | 인천 | mentioned | - | - | - | K:DROPPED:non_security_type | 인천 도심 지키는 '방범초소' 설치 쉬워진다…조례 개정 추진
+#5283 | K | caution | evacuation | korea_peninsula | 부산 | occurred_at | 35.1834,129.0763 | representative | N | K:LOCATED | 부산 아파트서 리콜 대상 김치냉장고에 불…2명 대피
+#5289 | K | caution | evacuation | korea_peninsula | 전주 | occurred_at | 35.8242,127.1480 | representative | N | K:LOCATED | 전주시 보건소 공조설비서 불…120명 대피
+#5308 | K | caution | general_alert | korea_peninsula | 서울 | mentioned | - | - | - | K:DROPPED:non_security_type | 서울대 수시면접 가보니…일회용 가운 동원 - 채널A
+#5354 | G | high | cyber_attack | global | 프랑크푸르트 | affected | 50.1157,8.6811 | representative | N | G:LOCATED | AI에 뚫렸나…유럽 1위 SW업체 SAP 보안사고
+#5370 | K | caution | general_alert | korea_peninsula | 인천 | mentioned | - | - | - | K:DROPPED:non_security_type | 인천 서부 초미세먼지주의보…영종·영흥·강화 주의보 유지
+#5372 | K | caution | general_alert | korea_peninsula | 경기 | mentioned | - | - | - | K:DROPPED:non_security_type | “내 말 따라해라”…경기도의원 갑질 논란 - 채널A
+#5381 | K | caution | natural_disaster | korea_peninsula | 속초 | affected | 38.2070,128.5918 | representative | N | K:LOCATED | 양양평지 등 강원 3곳 강풍주의보
+#5400 | G | high | border_clash | global | 테헤란 | occurred_at | 35.6921,51.3916 | representative | Y | G:LOCATED | Iran denies responsibility for Kuwait drone strike that kill
+#5404 | K | caution | military_talks | korea_peninsula | 평양 | occurred_at | - | - | - | K:DROPPED:non_security_type | Kim Jong Un watches Russian performers in Pyongyang
+#5412 | K | high | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 인터넷우체국도 털렸다…하루치만 11.3만명 개인정보 유출
+#5415 | G | high | missile | global | 워싱턴 D.C. | occurred_at | 38.9085,-77.0396 | representative | N | G:LOCATED | 美, 극초음속 미사일 ‘다크 이글’ 첫 실전 배치
+#5435 | K | caution | general_alert | korea_peninsula | 화성시 | mentioned | - | - | - | K:DROPPED:non_security_type | 경기 남부 초미세먼지주의보…중부·동부·북부 주의보 유지
+#5442 | G | caution | cyber_attack | global | 워싱턴 D.C. | occurred_at | 38.9089,-77.0334 | representative | N | G:LOCATED | 美보험사 올스테이트 닷새째 전산 장애…연휴 고객 불편 가중
+#5455 | G | high | cyber_attack | global | 워싱턴 D.C. | occurred_at | - | - | - | G:MERGED->#5442 | '방공레이더 지휘통제' 美공군 핵심 시스템까지 해킹에 뚫렸다
+#5464 | K | caution | general_alert | korea_peninsula | 충북 | mentioned | - | - | - | K:DROPPED:non_security_type | 충북 북부 3개 시·군 초미세먼지주의보 발령
+#5465 | K | caution | general_alert | korea_peninsula | 강원 | mentioned | - | - | - | K:DROPPED:non_security_type | 강원 영서북부 6개 시·군 초미세먼지주의보 발령
+#5466 | K | caution | major_fire | korea_peninsula | 세종 | occurred_at | 36.4800,127.2890 | representative | N | K:LOCATED | 세종 전동면 노장리서 산불…"인명피해 없이 진화 중"(종합)
+#5467 | K | caution | natural_disaster | korea_peninsula | 세종 | occurred_at | 36.4784,127.2878 | representative | N | K:LOCATED | 세종 전동면서 산불 발생…세종시, 인근 주민에 대피 안내
+#5468 | K | caution | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 인터넷우체국 해킹으로 개인정보 유출…하루치만 11만3천여명
+#5469 | K | caution | general_alert | korea_peninsula | 충남 | mentioned | - | - | - | K:DROPPED:non_security_type | 충남 북부 3개 시 초미세먼지주의보 발령
+#5470 | K | caution | general_alert | korea_peninsula | 인천 | mentioned | - | - | - | K:DROPPED:non_security_type | 인천 동남부 초미세먼지주의보…서부·영종 등 주의보 유지
+#5475 | G | high | force_protection | global | 테헤란 | occurred_at | 35.6941,51.3878 | representative | Y | G:LOCATED | U.S. Forces Disable Commercial Vessel During Blockade Enforc
+#5525 | K | high | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | North Korea halts Russia military aid over Seoul row, Kyiv s
+#5533 | G | high | force_protection | global | 호르무즈 해협 | occurred_at | 26.5654,56.2473 | representative | Y | G:LOCATED | US military disables tanker ship attempting to slip through 
+#5566 | G | high | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | CISA Adds Three Known Exploited Vulnerabilities to Catalog
+#5567 | KG | caution | cyber_attack | both | - | none | - | - | - | K:UNLOCATED/G:UNLOCATED | 美 CISA 발표 주요 Exploit 정보공유(Update. 2026-11-27)
+#5571 | K | caution | general_alert | korea_peninsula | 서울 | mentioned | - | - | - | K:DROPPED:non_security_type | “헌책 6000권 사겠다”… ‘AI 학습용 의심’ 구매 문의에 출판계 촉각
+#5572 | G | caution | general_alert | global | - | none | - | - | - | G:DROPPED:non_security_type | "엔비디아 AI 칩 중국 반입 확인…앨리스 황 연계 시설"
+#5595 | K | caution | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 75만명 개인정보 유출 '동행복권'…법원 "5억원 과징금 적법"
+#5606 | G | caution | missile | global | - | none | 39.9334,32.8597 | representative | N | G:LOCATED | From turkey shortages to helicopter deliveries: The extraord
+#5611 | K | caution | military_talks | korea_peninsula | 평양 | occurred_at | - | - | - | K:DROPPED:non_security_type | 북러 경제공동위 개최…"쌍방 경제분야 협조사업 활성화"
+#5612 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 北, '트럼프 손짓' 속 연말 전원회의 예고…대미 메시지 주목
+#5625 | K | caution | natural_disaster | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 남해 먼바다에 풍랑주의보
+#5626 | K | caution | natural_disaster | korea_peninsula | 제주 | affected | 33.4990,126.5303 | representative | N | K:LOCATED | 제주도산지에 대설주의보…제주도산지 등 9곳 강풍주의보 유지
+#5688 | K | caution | major_fire | korea_peninsula | 경북 | occurred_at | 36.5731,128.5051 | representative | N | K:LOCATED | 경북 성주 야산 산불 2시간여만에 진화…0.5㏊ 피해
+#5700 | K | caution | natural_disaster | korea_peninsula | 서해 | affected | 36.5035,125.5033 | representative | N | K:LOCATED | 전남 서해안 등 3곳 풍랑주의보
+#5702 | G | caution | disease_outbreak | global | - | occurred_at | - | - | - | G:MERGED->#5728 | 우간다서 mRNA 에볼라 백신 임상 착수…아프리카 최초
+#5715 | K | caution | major_fire | korea_peninsula | 강릉 | occurred_at | 37.7512,128.8774 | representative | N | K:LOCATED | 강릉시 성산면 산불 발생…산림당국 진화 중
+#5728 | G | caution | disease_outbreak | global | 워싱턴 D.C. | occurred_at | 38.9093,-77.0402 | representative | Y | G:LOCATED | 5700명 사망 에볼라…아프리카 최초 우간다서 백신 임상 착수
+#5730 | K | caution | natural_disaster | korea_peninsula | 강원 | affected,occurred_at | 37.7480,128.8749 | representative | N | K:LOCATED | 강릉시 성산면 산불…"주불은 진화 완료"
+#5731 | K | caution | natural_disaster | korea_peninsula | 성남 | affected | 37.4213,127.1242 | representative | N | K:LOCATED | 성남 등 경기 5곳 한파주의보
+#5732 | K | caution | natural_disaster | korea_peninsula | 인천 | affected | 37.6653,125.6968 | exact | N | K:LOCATED | 강화 등 인천 3곳 강풍주의보…인천 앞바다에 풍랑주의보
+#5733 | K | caution | natural_disaster | korea_peninsula | 충북 | affected | 36.6357,127.4912 | representative | N | K:LOCATED | 충북 괴산·단양에 한파주의보
+#5746 | K | caution | military_talks | korea_peninsula | - | mentioned | - | - | - | K:DROPPED:non_security_type | '김정은 추가 방중설'에…국정원 "여러 동향 주시 중"
+#5756 | K | caution | cyber_attack | korea_peninsula | 서울 | mentioned | - | - | - | K:DROPPED:mentioned_only | 李, 성형 후기 조작에 “국민 기만해 돈 벌어…엄정 대응”
+#5766 | K | high | natural_disaster | korea_peninsula | 제주 | affected | 33.2553,126.5585 | representative | N | K:LOCATED | 제주 서귀포시남부에 강풍주의보…제주남부 앞바다에 풍랑주의보
+#5781 | K | caution | natural_disaster | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 동해남부먼바다 등 3곳 풍랑주의보
+#5782 | K | caution | natural_disaster | korea_peninsula | 전남 | affected | 34.8208,126.4665 | representative | N | K:LOCATED | 나무 쓰러지고 간판 흔들리고…강풍 몰아친 전남광주 피해 속출
+#5793 | K | caution | natural_disaster | korea_peninsula | 전북 | affected,occurred_at | 35.8186,127.1114 | representative | N | K:LOCATED | 전북 무주에 대설주의보…설천봉에 16.4㎝
+#5804 | G | caution | force_protection | global | 런던 | targeted | 51.5096,-0.1295 | representative | Y | G:LOCATED | "英기지에 美전투기 노린 드론 출몰…이란 연루 의심"
+#5809 | K | caution | natural_disaster | korea_peninsula | 서귀포 | occurred_at | 33.2541,126.5601 | representative | N | K:LOCATED | 제주시북부에 강풍경보…제주도산지에 대설주의보 유지
+#5829 | K | caution | general_alert | korea_peninsula | 부산 | mentioned | - | - | - | K:DROPPED:non_security_type | 'AI 커닝' 삼엄한 보안 속 부산대 논술…전자기기 2건 적발(종합)
+#5831 | G | caution | natural_disaster | global | 모스크바 | occurred_at | 55.7549,37.6137 | representative | Y | G:LOCATED | 러시아 극동 캄차카반도서 규모 6.7 지진
+#5841 | K | caution | military_exercise | korea_peninsula | 북창 | occurred_at | 39.5047,126.0669 | representative | Y | K:LOCATED | 北북창 공군기지 노후 전투기 포착…3년만에 운영재개 정황
+#5852 | K | caution | natural_disaster | korea_peninsula | 전남 | occurred_at | 34.8161,126.4629 | representative | N | K:LOCATED | 전남광주 초속 34ｍ 바람에 강풍경보까지…시설물 피해 잇따라(종합)
+#5879 | G | caution | cyber_attack | global | 워싱턴 D.C. | affected | - | - | - | G:DROPPED:non_event_report | US military denied any issues with computing platform after 
+#5908 | K | caution | major_fire | korea_peninsula | 인천 | occurred_at | 37.4583,126.7089 | representative | N | K:LOCATED | 인천 영흥도 야산 화재 큰 불길 잡아…인명피해 없어(종합)
+#5914 | G | high | cyber_attack | global | 런던 | targeted | 51.5063,-0.1311 | representative | N | G:LOCATED | UK pensions department confirms cyberattack
+#5926 | G | high | natural_disaster | global | 로스앤젤레스 | occurred_at | 34.0559,-118.2418 | representative | N | G:LOCATED | 美 LA 인근 해상 규모 5.0 지진…착륙하던 비행기 재이륙 소동(종합)
+#5937 | G | caution | natural_disaster | global | 로스앤젤레스 | occurred_at | 34.0498,-118.2450 | representative | N | G:LOCATED | 美 LA 인근 해상에 규모 5.0 지진…"쓰나미 위험은 없어"
+#5958 | K | caution | natural_disaster | korea_peninsula | 경주 | occurred_at | 35.8572,129.2286 | representative | N | K:LOCATED | 경주 산불 ’대응 1단계’… 산세 험해 진화 난항 - 채널A
+#5959 | G | caution | missile | global | 사우디아라비아 | occurred_at | 24.7159,46.6715 | representative | N | G:LOCATED | 사우디 연합군 “사우디 남부 향하던 탄도미사일 요격” - 채널A
+#5982 | K | caution | natural_disaster | korea_peninsula | 서해 | occurred_at | 36.5000,125.5000 | representative | N | K:LOCATED | 전남광주 서해안에 풍랑주의보 발효
+#5985 | K | caution | disease_outbreak | korea_peninsula | 경북 | occurred_at | 36.5725,128.5043 | representative | N | K:LOCATED | 경북 철새 도래지 6곳 출입 통제…"조류인플루엔자 확산 방지"
+#6009 | K | caution | major_fire | korea_peninsula | 경주 | occurred_at | - | - | - | K:MERGED->#6063 | 경주서 산불 발생해 대응 1단계 발령…헬기 10대 투입(종합)
+#6012 | K | caution | cyber_attack | korea_peninsula | 전북 | targeted | 35.8204,127.1088 | representative | N | K:LOCATED | 순창군립도서관 해킹으로 개인정보 유출…관리시스템 일시 중단
+#6032 | K | caution | natural_disaster | korea_peninsula | 제주 | occurred_at | 33.4996,126.5312 | representative | N | K:LOCATED | 제주 남쪽 먼바다 등 4곳 풍랑주의보
+#6055 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 中, 민간 선박 이어 해상 부교 만들었다…“섬 신속 점령 연습” [자막뉴스] - 채널A
+#6062 | K | caution | military_talks | korea_peninsula | - | mentioned,none | - | - | - | K:DROPPED:non_security_type | "12월 초 북중정상회담 가능성"…단둥 압록강변 호텔 예약 중단(종합2보)
+#6063 | K | caution | major_fire | korea_peninsula | 경주 | occurred_at | 35.8575,129.2242 | representative | N | K:LOCATED | 강풍 속 경주 산불…7시간여 만에 주불 진화(종합2보)
+#6114 | K | caution | cyber_attack | korea_peninsula | 서울 | occurred_at | 37.5650,126.9799 | representative | N | K:LOCATED | 李대통령도 “기가 막혀”…성형 가짜 후기, 대체 어땠길래
+#6118 | K | caution | military_talks | korea_peninsula | - | mentioned | - | - | - | K:DROPPED:non_security_type | 김정은 방중 임박 신호 곳곳서 포착…내달 초 가능성에 촉각(종합)
+#6159 | G | caution | natural_disaster | global | 로스앤젤레스 | occurred_at | - | - | - | G:MERGED->#5926 | Watch: Flight aborts landing at LAX due to earthquake
+#6160 | K | caution | natural_disaster | korea_peninsula | 경주 | occurred_at | 35.8540,129.2209 | representative | N | K:LOCATED | 경주 산불 7시간여 만에 주불 잡았다…인명 피해는 없어
+#6161 | G | caution | natural_disaster | global | 로스앤젤레스 | occurred_at | 34.0486,-118.2450 | representative | N | G:LOCATED | [영상] "착륙 중단, 고도 올려!"…LA 앞바다 5.0 지진에 비행기 재이륙
+#6163 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 내일 전국 법관 대표들 모인다…판사들 '집단 성명' 낼까
+#6189 | K | caution | military_talks | korea_peninsula | - | mentioned | - | - | - | K:DROPPED:non_security_type | 우크라 정보당국 “北, 러 군사지원 일시 중단” - 채널A
+#6207 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 김정은 방중 임박했나…단둥 호텔 “12월 4일까지 예약 안 받아”
+#6239 | K | caution | natural_disaster | korea_peninsula | 포항 | occurred_at | 36.0190,129.3435 | representative | N | K:LOCATED | 경북 포항·영덕에 건조주의보
+#6251 | K | caution | military_talks | korea_peninsula | - | mentioned,none | - | - | - | K:DROPPED:non_security_type | [르포] 압록강변 가림막·호텔 예약중단…'김정은 방중설'에 단둥 촉각
+#6252 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 전문가들 "김정은 방중 이유 충분"…북미 징검다리 역할엔 견해차
+#6255 | K | caution | natural_disaster | korea_peninsula | 동해 | affected | 38.2000,130.0000 | representative | N | K:LOCATED | 낮 최고 20도 ‘포근’…동해안 ‘건조’ 산불 주의
+#6258 | K | caution | general_alert | korea_peninsula | 평양 | mentioned | - | - | - | K:DROPPED:non_security_type | 북한 해커는 어떻게 길러졌나…수학 영재 뽑아 군 대학으로
+#6271 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 李, 트럼프와 골프회동 묻자 “쉬운 일정 아닐 것…난 백돌이”
+#6286 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | [단독] "직원 약 40명 휴대폰 제출"…'한밤 소집' 이어 또
+#6288 | K | caution | major_fire | korea_peninsula | 화성시 | occurred_at | 37.1995,126.8315 | representative | N | K:LOCATED | 화성 금속 용기 제조 공장서 불…"화재 피해 복구 작업 중 다시 불"
+#6291 | K | caution | natural_disaster | korea_peninsula | 강원 | affected | 37.8841,127.7310 | representative | N | K:LOCATED | 태백 등 강원 11곳 강풍주의보 발효
+#6350 | K | high | cyber_attack | korea_peninsula | - | mentioned | - | - | - | K:DROPPED:non_event_report | 北 어떻게 해커부대 육성했나…"김일성 때부터 영재 조기발굴"
+#6354 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 주행 AI 기술 ‘3D 드론뷰’ 삼국지 - 채널A
+#6358 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 경주 산불에 주민대피령…7시간 만에 주불 진화 - 채널A
+#6392 | G | high | general_alert | global | 호르무즈 해협 | occurred_at | - | - | - | G:DROPPED:non_security_type | 이란, 호르무즈서 동일 선박 반복 공격…두달간 최소 6척
+#6424 | K | critical | major_fire | korea_peninsula | 경남 | occurred_at | 35.2383,128.6922 | representative | N | K:LOCATED | 사천 곤양면서 산불 3시간 만에 주불 잡혀…한때 주민 대피령
+#6440 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 김정은-시진핑 초밀착… 올해 두번째 회담 임박
+#6441 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 단둥 호텔 “4일까지 예약 불가”… 김정은 열차 방중에 무게
+#6452 | K | high | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 인터넷우체국 8일간 해킹, 최소 11만명 정보유출
+#6465 | K | caution | disease_outbreak | korea_peninsula | - | occurred_at | - | - | - | K:UNLOCATED | 싱싱하다고 날로 먹었다간…"1분 넘게 익혀라" 경고
+#6469 | K | caution | major_fire | korea_peninsula | 군산 | occurred_at | 35.9677,126.7366 | representative | N | K:LOCATED | 군산 도시통합센터 전산실 화재…교통신호 장애
+#6505 | G | caution | cyber_attack | global | 워싱턴 D.C. | occurred_at | 38.9091,-77.0357 | representative | N | G:LOCATED | 美SAT 시행기관, 해킹에 일부 개인정보 노출…AI 이용 공격 정황
+#6555 | K | caution | major_fire | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 진주 아파트·사천 야산서 화재…각 26명·11명 대피
+#6593 | G | caution | military_talks | global | 베이징 | targeted | - | - | - | G:DROPPED:non_security_type | 北 김정은, 방탄열차 태양호 탑승할 듯…베이징까지 편도 20시간 - 채널A
+#6597 | G | caution | border_clash | global | 호르무즈 해협 | occurred_at | 26.5698,56.2468 | representative | N | G:LOCATED | “빨리 나와” 경고 무시한 선박에 미사일 ‘펑’…미국 “호르무즈는 우리 통제 하에 있다” [현장영상] - 채
+#6607 | K | caution | military_exercise | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 김정은, 미사일 인재 양성 주문…주애와 공군기지 비행 참관(종합)
+#6608 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | [속보] 北 "김정은, 시진핑 초청에 의해 곧 중국 방문"
+#6610 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 中 "김정은, 시진핑 초청으로 중국 국빈방문 예정"(종합)
+#6630 | K | caution | cyber_attack | korea_peninsula | 평양 | mentioned | - | - | - | K:DROPPED:non_event_report | “北 수학영재 키워 해커부대 배치…가족에 평양 아파트 배정”
+#6634 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 김정은, 7번째 방중서 첫 국빈 초청…전용열차로 이동 유력
+#6635 | K | caution | military_exercise | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 김정은, 비행기지·미사일총국 방문…국방력 강화·현대화 강조
+#6638 | K | caution | general_alert | korea_peninsula | 고양 | mentioned | - | - | - | K:DROPPED:non_security_type | 이용철 신임 법무장관 "공소취소는 법·원칙 따라 검사들이 처리할 것"
+#6643 | G | caution | natural_disaster | global | 도쿄 | affected | 35.6811,139.6532 | representative | Y | G:LOCATED | “日 난카이까지 대지진 대비”…국내 흔들림 전 안전안내문자 발송
+#6651 | K | caution | military_talks | korea_peninsula | 평양 | mentioned | - | - | - | K:DROPPED:non_security_type | “아쉬울 것 없다” 높아진 김정은 몸값…트럼프 ‘패싱’ 후 시진핑과 ‘판 키우기’
+#6652 | K | caution | military_talks | korea_peninsula | - | mentioned | - | - | - | K:DROPPED:non_security_type | 김정은→시진핑→트럼프…북미 대화 ‘메시지 외교’ 가동되나
+#6653 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | “김정은 국빈 방중” 中·北 동시 발표…북미대화 조율 주목
+#6685 | G | high | natural_disaster | global | 워싱턴 D.C. | occurred_at | 38.9060,-77.0418 | representative | Y | G:LOCATED | 美 알래스카 애투섬 인근서 규모 7.5 지진…쓰나미 경보 발령(종합)
+#6688 | G | high | natural_disaster | global | 모스크바 | occurred_at | 55.7604,37.6201 | representative | Y | G:LOCATED | 러시아 캄차카반도 바다서 규모 7.4 지진 발생
+#6692 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 김정은, 시진핑 초청으로 첫 국빈방중…6개월만에 정상회담(종합2보)
+#6734 | K | caution | cyber_attack | korea_peninsula | 대구 | occurred_at | 35.8714,128.6014 | representative | N | K:LOCATED | 대구·경북 대학 잇단 해킹…계명대도 2만여명 개인정보 유출
+#6742 | K | caution | major_fire | korea_peninsula | 강원 | occurred_at | 37.8854,127.7298 | representative | N | K:LOCATED | 주민 대피 돕고 산불 막고…배우 김민 등 4명 강원지사 표창
+#6747 | K | caution | natural_disaster | korea_peninsula | 강원 | affected | 37.7481,128.8738 | representative | N | K:LOCATED | 정선 등 강원 7곳 강풍주의보…태백 등 11곳 강풍주의보 유지
+#6775 | G | high | border_clash | global | 호르무즈 해협 | occurred_at | 26.5622,56.2529 | representative | N | G:LOCATED | U.S. Forces Destroy IRGC Sea Drone to Disrupt Mine-Laying At
+#6777 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | Kim Jong Un to visit China, says state media
+#6802 | G | high | force_protection | global | 호르무즈 해협 | occurred_at | 26.5660,56.2525 | representative | N | G:LOCATED | Iran says troops positioned on strategic islands, along coas
+#6825 | G | caution | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | SolarWinds 제품 보안 업데이트 권고
+#6839 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | [일지] 김정은, 집권 후 일곱번째 방중
+#6854 | K | caution | general_alert | korea_peninsula | 김포 | mentioned | - | - | - | K:DROPPED:non_security_type | 학생·학부모가 함께 만든 용인 교육 페스티벌 열려
+#6856 | K | caution | general_alert | korea_peninsula | 서울 | mentioned | - | - | - | K:DROPPED:non_security_type | 김재섭 '캉쿤의혹' 송치…정원오 여론조사왜곡 의혹은 불송치(종합)
+#6857 | K | caution | general_alert | korea_peninsula | 개성 | mentioned | - | - | - | K:DROPPED:non_security_type | 장애예술인 작품 전시부터 동화 낭독까지…KTis 지역사회와 소통 확대
+#6864 | K | caution | military_exercise | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 방중직전 ‘727 1953’ 아우루스 탄 김정은, 中서도 이용할까
+#6883 | G | caution | evacuation | global | - | none | - | - | - | G:UNLOCATED | [쇼츠] '폭탄'으로 돌변한 열기구…빛 축제 잇단 대피 소동
+#6889 | KG | caution | military_talks | both | - | none | - | - | - | K:DROPPED:non_security_type/G:DROPPED:non_security_type | 中 "시진핑, 김정은과 양자관계·공동 관심사 논의할 것"
+#6902 | G | high | border_clash | global | 호르무즈 해협 | occurred_at | 26.5695,56.2468 | representative | N | G:LOCATED | 미군 "호르무즈서 기뢰 부설하려던 이란 무인정 파괴"
+#6924 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | KT스카이라이프 휴대전화번호 등 고객 개인정보 7만여건 유출
+#6951 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 외교부 이메일 첨부파일 내 개인정보 추가 유출…주민번호 등
+#6984 | G | high | force_protection | global | 호르무즈 해협 | occurred_at | 26.5633,56.2530 | representative | N | G:LOCATED | US forces destroy Iranian sea drone attempting to lay mines 
+#7005 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | Kim Jong Un to make first state visit to China's Xi Jinping 
+#7010 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | [르포] 김정은 방중 임박에 中단둥 경계 강화…압록강변 노점상 철수
+#7035 | G | caution | natural_disaster | global | - | affected | - | - | - | G:UNLOCATED | Powerful Alaska earthquake prompts brief tsunami warning
+#7058 | K | high | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | [속보] 우체국 개인정보 유출 총 73만건…이름·주소·전화번호 등
+#7065 | K | high | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 인터넷우체국 해킹에 73만여명 이름·주소·전화번호 털려(종합)
+#7096 | K | high | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 우체국 해킹으로 73만명 정보 유출…보이스피싱 주의해야
+#7127 | K | caution | natural_disaster | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 남해 동부 먼바다에 풍랑주의보
+#7130 | K | high | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 인터넷우체국 해킹…73만여 명 개인정보 유출
+#7163 | K | caution | general_alert | korea_peninsula | 평양 | occurred_at | - | - | - | K:DROPPED:non_security_type | Why North Korea expelled Switzerland's diplomats
+#7184 | G | high | natural_disaster | global | - | occurred_at | - | - | - | G:UNLOCATED | 멕시코 남부서 규모 6.8 지진…수도에서도 진동 감지(종합)
+#7239 | K | caution | military_talks | korea_peninsula | 평양 | occurred_at | - | - | - | K:DROPPED:non_security_type | Kim Jong Un makes rare diplomatic move with top US rival wee
+#7248 | K | caution | major_fire | korea_peninsula | 대전 | occurred_at | 36.3490,127.3815 | representative | N | K:LOCATED | 대전 둔산동 아파트 13층서 불…주민 4명 구조
+#7265 | G | caution | border_clash | global | 사우디아라비아 | occurred_at | 24.7172,46.6741 | representative | N | G:LOCATED | 기뢰 설치 전 해상드론 ‘쾅’…중동 긴장 고조 - 채널A
+#7277 | G | high | air_raid | global | 키이우 | occurred_at | 50.4459,30.5266 | representative | N | G:LOCATED | 러-우 드론 1400대 ‘겨울전쟁’…에너지 시설 타격 - 채널A
+#7286 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 日매체 "김정은 전용열차, 북중 국경 통과한 듯"
+#7287 | G | high | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | 가나서 금융기관 사이버 공격…현금 인출 일시 제한
+#7294 | K | caution | military_talks | korea_peninsula | 베이징 | targeted | - | - | - | K:DROPPED:non_security_type | 김정은 전용열차, 중국 진입한 듯…오후 베이징 도착 전망(종합)
+#7308 | K | critical | natural_disaster | korea_peninsula | 강릉 | occurred_at | 37.7551,128.8726 | representative | N | K:LOCATED | 강릉 산불 강풍 타고 확산일로…주민 대피·고속도로 통제(종합)
+#7320 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 김정은 첫 국빈방중… 시진핑 방미前 회담
+#7326 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 김정은 뒷배 자처한 시진핑, 비핵화 침묵한채 국빈 초청
+#7329 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 靑 “中과 긴밀 소통” 김정은 방중 예의주시
+#7330 | K | critical | nuclear_cbrn | korea_peninsula | 영변 | occurred_at | 39.7958,125.7547 | exact | N | K:LOCATED | 당국, 김정은 지난달 찾은 핵시설은 ‘영변’ 판단
+#7349 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 작년 ‘쉬었음’ 청년 60만… 80%는 취직했다 그만둬
+#7354 | G | caution | force_protection | global | 사우디아라비아 | targeted | 24.7102,46.6765 | representative | N | G:LOCATED | "사우디 남부 가스시설, 후티 드론에 피격…가동 차질 없어"
+#7383 | K | critical | natural_disaster | korea_peninsula | 강릉 | affected,occurred_at | - | - | - | K:MERGED->#7308 | 강원영동 건조·강풍…산불 등 화재 위험 유의
+#7387 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 김정은 오전 1시경 국경 통과…베이징선 대규모 환영 행사 채비
+#7389 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 트럼프엔 ‘노쇼’, 시진핑 국빈초청엔 ‘응답’…美, 김정은 방중 주시
+#7391 | K | critical | natural_disaster | korea_peninsula | 강릉 | occurred_at | - | - | - | K:MERGED->#7308 | 강릉 성산면서 산불, 강풍 타고 확산중…인근 주민 대피 명령 - 채널A
+#7395 | K | caution | general_alert | korea_peninsula | 강릉 | mentioned | - | - | - | K:DROPPED:non_security_type | 강릉 산불에 '국가소방동원령' 발령…주민·학생 478명 대피
+#7443 | K | high | major_fire | korea_peninsula | 강릉 | affected,occurred_at | 37.7470,128.8772 | representative | N | K:LOCATED | 강릉 산불 확산에 325명 대피…일출 동시에 헬기 16대 투입(종합2보)
+#7495 | G | caution | border_clash | global | 호르무즈 해협 | occurred_at | 26.5717,56.2490 | representative | N | G:LOCATED | 또 한 밤 중 호르무즈 해협서 유조선 ‘펑’…이란 “우리 통제 어기면 기뢰로 침몰할 것” [현장영상] - 채
+#7500 | G | caution | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | 美 CISA 발표 주요 Exploit 정보공유(Update. 2026-11-30)
+#7501 | K | high | natural_disaster | korea_peninsula | 강릉 | occurred_at | 37.7507,128.8781 | representative | N | K:LOCATED | 순간풍속 68㎞/h·실효습도 36%…악조건에도 큰 피해 막았다
+#7502 | K | caution | military_talks | korea_peninsula | 베이징 | targeted | - | - | - | K:DROPPED:non_security_type | 김정은 전용열차 中선양도 통과한 듯…오후 베이징 도착 예상
+#7504 | K | caution | military_talks | korea_peninsula | 평양 | occurred_at | - | - | - | K:DROPPED:non_security_type | 김정은, 리설주와 전용열차로 방중…조용원·최선희 수행
+#7506 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | [속보] 北, 김정은 전용열차로 방중 출발 확인
+#7507 | G | caution | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | CISA Adds Two Known Exploited Vulnerabilities to Catalog
+#7508 | G | caution | cyber_attack | global | - | none | - | - | - | G:DROPPED:non_event_report | Defending Against Malicious Use of Agentic Offensive Framewo
+#7535 | K | critical | natural_disaster | korea_peninsula | 강릉 | occurred_at | - | - | - | K:MERGED->#7822 | 강릉 산불 7시간 만에 주불 진화 완료…산림 37㏊ 피해
+#7536 | K | critical | evacuation | korea_peninsula | 강릉 | occurred_at | 37.7531,128.8786 | representative | N | K:LOCATED | [쇼츠] 강풍 타고 민가까지 번진 불…주민·학생 등 575명 긴급 대피
+#7549 | G | caution | market_shock | global | 베이징 | occurred_at | 39.9087,116.4049 | representative | N | G:LOCATED | 中, 군사 전용 우려해 '다리 달린 로봇' 수출 통제
+#7611 | K | caution | border_clash | korea_peninsula | 서울 | occurred_at | 37.5617,126.9764 | representative | N | K:LOCATED | 희망조약돌 이재원 이사장, 서울시의회의장상 수상
+#7622 | G | caution | market_shock | global | 워싱턴 D.C. | occurred_at | - | - | - | G:DROPPED:non_event_report | AI 채권 홍수에 '우량채 갈아타기' 신용 서열 깨진다
+#7628 | G | caution | general_alert | global | - | mentioned | - | - | - | G:DROPPED:non_security_type | 獨총리, 우크라에 공개 경고…"지중해·발트해로 확전 안돼"
+#7644 | K | caution | general_alert | korea_peninsula | 양주 | mentioned | - | - | - | K:DROPPED:non_security_type | 이윤보다 사람·지역을 먼저…착한 소비로 이웃 돕는다
+#7648 | K | caution | cyber_attack | korea_peninsula | 서울 | occurred_at | 37.5677,126.9820 | representative | N | K:LOCATED | 컴닥터, 서울 취약계층에 연탄 1만 장 기탁… 임직원 봉사도
+#7655 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | "발열 조끼에 두꺼운 웃옷 피해야"…소비자원, 저온화상 주의보
+#7685 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 中, 첫 국빈 방문 김정은에 ‘최고 수준’ 의전 나설지 주목
+#7690 | G | high | natural_disaster | global | 로스앤젤레스 | occurred_at | - | - | - | G:MERGED->#7794 | Los Angeles braces for 'life-threatening' storms and flash f
+#7699 | K | caution | major_fire | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 강릉 산불 7시간 만에 주불 진화 완료…산림 37㏊ 피해(종합)
+#7702 | K | caution | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 우본, 인터넷우체국 개인정보 유출로 피해 발생하면 손해배상
+#7703 | K | caution | border_clash | korea_peninsula | 인천 | occurred_at | 37.4563,126.7052 | representative | N | K:LOCATED | 인천경찰청, 세종시 교직원 피습에 학교전담경찰관 소집회의
+#7714 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 중증 장애인, 집에서 재활치료 받는다…방문재활 서비스 도입
+#7737 | K | caution | market_shock | korea_peninsula | 서울 | occurred_at | - | - | - | K:DROPPED:non_event_report | 쌀값 5.5배·환율 7.1배 폭등…북한 시장 3년 만에 무슨 일이
+#7743 | K | critical | major_fire | korea_peninsula | 강릉 | occurred_at | 37.7544,128.8777 | representative | N | K:LOCATED | '강릉 산불' 주불 진화…7시간 만에 잡혔다
+#7765 | K | caution | military_talks | korea_peninsula | 베이징 | occurred_at | - | - | - | K:DROPPED:non_security_type | '김정은 첫 국빈 방중' 베이징 긴장감…경찰력 늘리고 검문 강화
+#7767 | G | high | cyber_attack | global | 브뤼셀 | targeted | 50.8529,4.3545 | representative | Y | G:LOCATED | Canadian government says it was targeted by 'AI-enabled' cyb
+#7775 | K | caution | major_fire | korea_peninsula | 경주 | occurred_at | 35.8575,129.2282 | representative | N | K:LOCATED | [영상] 경북 경주 산불…헬기 25대 투입해 진화 중
+#7787 | G | caution | cyber_attack | global | - | none | - | - | - | G:DROPPED:location_unknown | Vite 제품 보안 업데이트 권고
+#7794 | G | high | natural_disaster | global | 로스앤젤레스 | occurred_at | 34.0565,-118.2447 | representative | N | G:LOCATED | [영상] 美 LA 12년만 최대 지진에 멕시코 6.8 강진…흔들린 '불의 고리'
+#7799 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 우체국 등기 개인정보 73만 명 유출…보이스피싱 등 2차 피해 우려 - 채널A
+#7822 | K | high | natural_disaster | korea_peninsula | 강릉 | occurred_at | 37.7560,128.8726 | representative | N | K:LOCATED | 강릉 산불 7시간 만에 주불 진화 완료…산림 37㏊ 피해
+#7824 | K | caution | general_alert | korea_peninsula | 서울 | mentioned | - | - | - | K:DROPPED:non_security_type | [단독] 휴가 중 음주운전한 현직 경찰관 적발…직위해제 조치
+#7827 | K | caution | force_protection | korea_peninsula | - | none | - | - | - | K:UNLOCATED | ‘바퀴달린 스파이’ 커넥티드카, 군사시설 못간다
+#7828 | K | caution | military_talks | korea_peninsula | 베이징 | occurred_at | - | - | - | K:DROPPED:non_security_type | North Korea's Kim Jong Un arrives in China
+#7833 | K | caution | force_protection | korea_peninsula | - | none | - | - | - | K:UNLOCATED | ‘커넥티드 카’, 이제 군사 보안 시설 못 간다…중국산은 ‘고위험군’
+#7835 | G | caution | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | Jenkins 제품 보안 업데이트 권고
+#7836 | G | caution | cyber_attack | global | - | none | - | - | - | G:DROPPED:location_unknown | Apache 제품 보안 업데이트 권고
+#7837 | G | caution | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | WordPress 플러그인 보안 업데이트 권고
+#7865 | G | high | cyber_attack | global | - | occurred_at | - | - | - | G:UNLOCATED | Canada: AI-linked cyberattacks target government networks
+#7868 | K | caution | military_talks | korea_peninsula | 베이징 | occurred_at | - | - | - | K:DROPPED:non_security_type | 北김정은, 베이징 도착…'첫 中 국빈방문' 일정 돌입(종합)
+#7873 | KG | caution | general_alert | both | 베이징 | occurred_at | - | - | - | K:DROPPED:non_security_type/G:DROPPED:non_security_type | [속보] 北김정은 탑승 추정 차량, 베이징 북한대사관 방향 이동
+#7875 | K | caution | disease_outbreak | korea_peninsula | - | occurred_at | - | - | - | K:UNLOCATED | 호흡기세포융합바이러스(RSV) 감염증 2주간 2배 증가, 예방수칙을 지켜주세요!(12.1.화)}
+#7876 | G | caution | disease_outbreak | global | - | affected | - | - | - | G:UNLOCATED | 에볼라 국내 유입 가능성 낮지만, 철저한 대비를 위해 위기경보 ‘관심’ 유지(12.1.화)}
+#7882 | G | caution | general_alert | global | - | none | - | - | - | G:DROPPED:non_security_type | 中, '다리 달린 로봇' 수출 통제…군사 전용 우려(종합)
+#7886 | G | caution | cyber_attack | global | 워싱턴 D.C. | occurred_at | 38.9087,-77.0418 | representative | N | G:LOCATED | 美FBI, AI 사이버공격 급증에 맞대응…기업 등 방어 지원
+#7909 | G | caution | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | 캐나다도 정부기관 해킹 비상…"AI 활용 사이버공격 탐지"
+#7914 | K | caution | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 경찰, '서버 폐기 의혹' 황태선 전 KT 정보보안실장 등 송치
+#7917 | K | critical | major_fire | korea_peninsula | 대전 | occurred_at | 36.3504,127.3845 | representative | N | K:LOCATED | 대전 산성동 아파트 9층서 불…일부 주민 대피
+#7933 | K | critical | natural_disaster | korea_peninsula | 경주 | occurred_at | 35.8562,129.2247 | representative | N | K:LOCATED | 경주 산불 4시간만에 주불 진화…당국, 야간 잔불정리(종합3보)
+#7940 | K | caution | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 정부, 해킹당한 인터넷우체국 전면 재구축…"보안취약점 조치"(종합)
+#7950 | K | high | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 한화생명도 해킹당했다…고객·설계사 288명 개인정보 유출
+#7980 | K | high | cyber_attack | korea_peninsula | 서울 | affected | 37.5676,126.9768 | representative | N | K:LOCATED | NH투자증권, 해킹으로 고객과 임직원 5102명 정보 유출 - 채널A
+#7990 | K | caution | general_alert | korea_peninsula | 시흥 | mentioned | - | - | - | K:DROPPED:non_security_type | [D리포트] 라텍스 베개로 위장한 대마 513kg 밀반입…세관 선별망 뚫렸다
+#7991 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | [단독]검은색 마스킹, AI로 ‘쓱’…가석방대상 기업-정치인 등 490명 정보 훤히
+#7995 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | [속보]시진핑, 베이징 인민대회당서 김정은 국빈 환영식…정상외교 막 올라
+#8055 | K | caution | border_clash | korea_peninsula | 강화도 | occurred_at | 37.7464,126.4879 | exact | N | K:LOCATED | 강화도서 북한 반보병지뢰 발견…해병대 폭파 처리
+#8082 | K | caution | military_talks | korea_peninsula | 베이징 | occurred_at | - | - | - | K:DROPPED:non_security_type | ‘국빈 김정은’에 인민대회당 환영식… 中, 영접인사는 공개 안해
+#8083 | K | caution | border_clash | korea_peninsula | 세종 | mentioned | - | - | - | K:DROPPED:mentioned_only | 허술한 학교 보안… 학생 보호인력 80% 자원봉사자에 의존
+#8086 | K | caution | military_talks | korea_peninsula | - | mentioned | - | - | - | K:DROPPED:non_security_type | 北체제 보장 처음 공언한 시진핑, 金에 “장기집권 능력 높여야”
+#8108 | K | critical | major_fire | korea_peninsula | 강릉 | occurred_at | 37.7519,128.8761 | representative | N | K:LOCATED | 축구장 53개 면적 태우고 7시간 만에 진화
+#8110 | G | caution | cyber_attack | global | 런던 | occurred_at | 51.5074,-0.1278 | representative | N | G:LOCATED | AI해킹 위험 경종…"오픈AI 모델에 최고난도 장벽 또 뚫려"
+#8122 | G | caution | disease_outbreak | global | - | occurred_at | - | - | - | G:UNLOCATED | '6천명 사망' 민주콩고서 신종에볼라 전용백신 첫 시험
+#8152 | G | caution | force_protection | global | 런던 | occurred_at | 51.5060,-0.1283 | representative | Y | G:LOCATED | 영국 내 美공군기지에 또 수상한 소포…긴급 조사
+#8170 | G | high | market_shock | global | 호르무즈 해협 | occurred_at | 26.5626,56.2512 | representative | N | G:LOCATED | 호르무즈 유조선 잇단 기뢰 피격에 국제유가 5% 가까이 급등
+#8212 | K | caution | general_alert | korea_peninsula | 군산 | mentioned | - | - | - | K:DROPPED:non_security_type | 전북 교사 94% "부정행위 적발·처리에 민원·법적 분쟁 부담"
+#8321 | G | caution | disease_outbreak | global | - | none | - | - | - | G:UNLOCATED | Vaccine trials begin against Ebola strain behind DR Congo's 
+#8323 | K | caution | military_talks | korea_peninsula | 베이징 | occurred_at | - | - | - | K:DROPPED:non_security_type | North Korea's leader Kim Jong-un arrives in Beijing for hist
+#8356 | G | caution | force_protection | global | 브뤼셀 | occurred_at | 50.8543,4.3481 | representative | Y | G:LOCATED | US, NATO intel base in UK on alert as suspicious package tes
+#8402 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 국내 페스트 유입 대비 진단검사 대응 민·관 합동훈련 실시(12.2.수)}
+#8409 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 北 "북중정상, 중요문제 토의…주권·안보 공동수호 견해일치"
+#8415 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 김정은 "북중관계 발전, 제1전략사업"…시진핑 "北 확고히 지지"
+#8424 | G | caution | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | Nextgen Healthcare Mirth Connect
+#8425 | G | caution | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | OFFIS DCMTK (DICOM Toolkit)
+#8426 | G | caution | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | WAGO OS Linux
+#8469 | K | caution | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | "北 실태 고발 활동가들, 사이버공격·디지털감시 시달려"
+#8493 | K | caution | military_talks | korea_peninsula | - | mentioned | - | - | - | K:DROPPED:non_security_type | 위상 높아진 김여정, 외국과 정상회담 테이블에도 첫 등장
+#8498 | K | caution | general_alert | korea_peninsula | 서울 | mentioned | - | - | - | K:DROPPED:non_security_type | [단독]대학 강의실서 수업중 여대생 폭행 20대男, 범행전 쪽지로 식사 요구
+#8503 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | M&A 미공개 정보로 200억 ‘꿀꺽’…코스닥 상장사 임원 등 11명 적발
+#8504 | K | high | cyber_attack | korea_peninsula | - | none | - | - | - | K:UNLOCATED | 靑, 국가 핵심인프라 안보 TF 가동…발전소·병원 등 위험 점검
+#8516 | K | caution | cyber_attack | korea_peninsula | 부산 | affected | 35.1818,129.0797 | representative | N | K:LOCATED | 대학 18곳서 계정 6만8644개 유출…주진우 “해킹 근원지 파악해야”
+#8537 | K | caution | cyber_attack | korea_peninsula | 서울 | affected,mentioned | 37.5715,126.9763 | representative | N | K:LOCATED | OpenSSL 제품 보안 업데이트 권고
+#8554 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 김정은, 방중 이틀째 中중앙당교 왜 갔나…당대당교류 확대 의지
+#8557 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | '김정은 방문 가능성' 中톈진, 도시통제 움직임…일부 휴교령도
+#8559 | K | caution | military_talks | korea_peninsula | 베이징 | occurred_at | - | - | - | K:DROPPED:non_security_type | 김정은-시진핑, 노동신문·인민일보 1면에…北은 기사로 도배(종합)
+#8644 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 전 연인 보복하려는 지인에게 집 주소 알려준 경찰관 송치
+#8659 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | North Korea and China pledged closer ties in Kim's first sta
+#8694 | G | high | natural_disaster | global | 로스앤젤레스 | occurred_at | 34.0522,-118.2437 | representative | Y | G:LOCATED | El Niño-fuelled storm floods streets in northern Mexico
+#8703 | K | high | nuclear_cbrn | korea_peninsula | - | occurred_at | - | - | - | K:DROPPED:non_event_report | "北 운용가능 핵탄두 상당 증가…김정은 핵 사용 오판 가능성도"
+#8747 | K | caution | general_alert | korea_peninsula | 서울 | mentioned | - | - | - | K:DROPPED:non_security_type | 공소청, '정원오 의혹 제기' 김재섭 선거법 위반 무혐의 결론(종합)
+#8760 | G | caution | military_talks | global | - | none | - | - | - | G:DROPPED:non_security_type | 김정은 방문 유력 톈진은…北최고지도자 방중 '단골 코스'
+#8786 | K | caution | military_talks | korea_peninsula | 베이징 | occurred_at | - | - | - | K:DROPPED:non_security_type | 김정은, 국빈방중 이틀째 '中권력심장'서 차담…'트럼프급 예우'(종합)
+#8792 | KG | caution | general_alert | both | - | none | - | - | - | K:DROPPED:non_security_type/G:DROPPED:non_security_type | Red-state AGs plot new legal strategy to challenge Democrati
+#8807 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:ai_excluded_non_risk | [단독] '짜깁기 논문' 쓰고 '석사장교 6개월' 군 복무
+#8811 | K | caution | military_talks | korea_peninsula | 모스크바 | occurred_at | - | - | - | K:DROPPED:non_security_type | "김덕훈 北내각 제1부총리 등 대표단 방러…북러 밀월 유지"(종합)
+#8836 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | North Korea and China pledged closer ties in Kim's first sta
+#8925 | K | caution | military_talks | korea_peninsula | - | mentioned | - | - | - | K:DROPPED:non_security_type | [속보] 北 "김정은, 톈진서 도시계획전람관·고문화거리 등 방문"
+#8933 | K | caution | general_alert | korea_peninsula | 서울 | mentioned | - | - | - | K:DROPPED:non_security_type | 서울120다산콜, 자치구 찾아 상담 교육…민원대응 노하우 공유
+#8934 | K | caution | military_talks | korea_peninsula | 라선 | mentioned | - | - | - | K:DROPPED:non_security_type | 美 G20 앞두고… 경고음 커진 ‘북핵 방조’ 도미노
+#8940 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | G20서 트럼프 만날 李, 북핵 논의 ‘韓패싱 우려’ 해소 과제
+#8941 | K | high | missile | korea_peninsula | - | none | - | - | - | K:DROPPED:non_event_report | “北 실전 사용 가능 핵탄두 상당히 증가” 대남 핵타격 위협 커져
+#8943 | K | caution | military_talks | korea_peninsula | 모스크바 | targeted | - | - | - | K:DROPPED:non_security_type | 北 경제통 김덕훈 일행은 러시아로… 투트랙 밀착
+#8947 | K | high | cyber_attack | korea_peninsula | 부산 | targeted | 35.1796,129.0756 | representative | N | K:LOCATED | “대학 100곳 해킹” 주장한 ‘김젠’, 연구관리 시스템까지 노렸다
+#8948 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 코스닥 상장사 임원 등 M&A정보 이용 200억대 부당이득
+#8950 | K | caution | general_alert | korea_peninsula | 청주 | mentioned | - | - | - | K:DROPPED:non_security_type | 61만원 뺏으려… 대전 길거리서 흉기살인
+#8961 | K | caution | major_fire | korea_peninsula | 서울 | occurred_at | 37.5665,126.9780 | representative | N | K:LOCATED | 여의도 초고층 건물서 화재…긴급 대피
+#8974 | G | high | market_shock | global | 호르무즈 해협 | occurred_at | 26.5644,56.2512 | representative | N | G:LOCATED | 또 호르무즈서 유조선 ‘펑’…이란, 미국 보란 듯 “미국 지원 받은 선박” [현장영상] - 채널A
+#9071 | K | caution | general_alert | korea_peninsula | 경기 | mentioned | - | - | - | K:DROPPED:non_security_type | 애견훈련소서 손님에게 수액 투여 의혹…대표 입건
+#9073 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 행안부, 내년 예산 86조 3천억 원…지역사랑상품권 지원 2.2배로
+#9074 | K | caution | general_alert | korea_peninsula | 서해5도 | mentioned | - | - | - | K:DROPPED:non_security_type | 색동원 입소자 폭행하고 CCTV 영상 미보관…종사자 7명 송치
+#9091 | G | high | border_clash | global | 호르무즈 해협 | occurred_at | 26.5667,56.2500 | representative | N | G:LOCATED | 미-이란, '호르무즈 충돌' 여름후 최고조…"미, 이틀에 한번꼴 공습"
+#9104 | G | high | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | 트럼프家 코인발행사, 北탈취 바이낸스 자금 중 370억원 첫 회수
+#9171 | G | caution | natural_disaster | global | - | occurred_at | - | - | - | G:UNLOCATED | Fort Irwin Weathers Rare Flooding In The Desert
+#9186 | G | caution | nuclear_cbrn | global | 호르무즈 해협 | occurred_at | 26.5685,56.2468 | representative | N | G:LOCATED | Americans' confidence in US military hits record low amid Ir
+#9199 | G | high | air_raid | global | 키이우 | occurred_at | 50.4489,30.5249 | representative | N | G:LOCATED | 갑자기 건물 ‘와르르’ 대낮 폐허 된 우크라이나…‘드론 100대’ 러시아 기습 공격으로 5명 사망 [현장영상
+#9204 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 북러, 제품 평가·인증 분야 협력 합의…美 "대북제재 이행해야"
+#9216 | G | caution | missile | global | 모스크바 | occurred_at | 55.7558,37.6173 | representative | N | G:LOCATED | 버스 기다리다가 미사일 ‘펑’ 날벼락…대놓고 민간인 폭격한 러시아 [현장영상] - 채널A
+#9231 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | G20 앞두고 김정은 만난 시진핑…대북 영향력·대미 지렛대 확보
+#9232 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 김정은 방중서 뭘 얻었나…中의 핵묵인 속 대미외교 몸값 높여
+#9233 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 김정은 방중으로 더 멀어진 北비핵화…난제 떠안은 韓 외교(종합)
+#9236 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 전문가 "김정은 방중서 합의문 없었지만…北, 中으로 기울 듯"
+#9242 | K | caution | military_talks | korea_peninsula | - | mentioned | - | - | - | K:DROPPED:non_security_type | 靑 “북중 교류, 한반도 평화·안정에 기여하길… 中 건설적 역할 기대”
+#9245 | K | caution | military_talks | korea_peninsula | 평양 | mentioned | - | - | - | K:DROPPED:non_security_type | 통일부 “북중, 전략적 연대로 공동대응 부각…방중에 주애 미식별”
+#9286 | G | caution | general_alert | global | - | none | - | - | - | G:DROPPED:non_security_type | EU, 중동해역서 러 '그림자 함대' 의심 선박 첫 승선검색
+#9339 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 사격훈련 이동중 도심서 차량화재 목격한 軍간부들, '신속 진화'
+#9345 | K | caution | cyber_attack | korea_peninsula | - | none | - | - | - | K:DROPPED:non_event_report | 소비자단체협의회 "개인정보 유출 피해 복합·장기화 우려"
+#9348 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | '소독시설 얼면 방역 공백'…농진청, 축산농가 방역 주의보
+#9370 | K | caution | general_alert | korea_peninsula | 서울 | mentioned | - | - | - | K:DROPPED:non_security_type | 정순택 대주교, 경찰청장 만나 세계청년대회 안전 당부
+#9371 | K | caution | general_alert | korea_peninsula | 청주 | mentioned | - | - | - | K:DROPPED:non_security_type | 괴산 연풍주민들 "백두대간에 송전탑 설치 반대…지중화하라"(종합)
+#9377 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | ‘대장동 항소포기’ 비판하다 강등된 정유미, 2심도 인사취소 판결
+#9388 | K | caution | general_alert | korea_peninsula | 강화도 | mentioned | - | - | - | K:DROPPED:non_security_type | 한국해양수산연수원 경인권 종합비상훈련장, 인천에 둥지
+#9430 | K | caution | natural_disaster | korea_peninsula | 경북 | affected | 36.5760,128.5056 | representative | N | K:LOCATED | 경북 북부 앞바다에 풍랑주의보
+#9507 | K | caution | general_alert | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 학예회 준비 때문에 아동 머리 뜯은 교사…“발로 차기도”
+#9529 | G | caution | market_shock | global | 호르무즈 해협 | affected | - | - | - | G:DROPPED:non_event_report | 美 호르무즈 유조선 호위에 정작 中 최대 수혜…원유 수입 회복
+#9559 | G | caution | cyber_attack | global | - | none | - | - | - | G:UNLOCATED | Spring 제품 보안 업데이트 권고
+#9570 | K | caution | major_fire | korea_peninsula | 성남 | occurred_at | 37.4201,127.1265 | representative | N | K:LOCATED | 성남 샤니 제빵공장 화재로 근로자 330여 명 대피
+#9575 | K | caution | military_talks | korea_peninsula | - | none | - | - | - | K:DROPPED:non_security_type | 김정은 국빈 초청한 시진핑, 사흘간 '특급예우'로 북중혈맹 과시
+
+## 1. Scope vs. coordinates
+# korea scope = theater korea_peninsula|both: a marker outside the peninsula box is only suspicious when theater is korea_peninsula;
+# global scope: a marker inside the peninsula box is suspicious when theater is global.
+#4734 korea-scope/theater=korea_peninsula but marker OUTSIDE peninsula: region=모스크바 (55.756,37.617) Ukrainian intelligence says North Korea paused mis
+=> 1 finding(s)
+(info) theater=both markers outside the peninsula box (expected: overseas events with Korea impact): 0
+
+## 1b. Country-level hub used as the marker although the AI named a more specific, ungrounded place
+# silent = marker NOT flagged '좌표 미검증' (the reader cannot tell the position is only a stand-in)
+#4866 [global] marker=워싱턴 D.C. ai-location=['플로리다주'] flagged(미검증) :: 트럼프, 폭우 피해 플로리다에 재난 선포…1억달러 긴급 지원
+#5400 [global] marker=테헤란 ai-location=['Kuwait'] flagged(미검증) :: Iran denies responsibility for Kuwait drone strike
+#5475 [global] marker=테헤란 ai-location=['Gulf of Oman'] flagged(미검증) :: U.S. Forces Disable Commercial Vessel During Block
+#5533 [global] marker=호르무즈 해협 ai-location=['Gulf of Oman'] flagged(미검증) :: US military disables tanker ship attempting to sli
+#5728 [global] marker=워싱턴 D.C. ai-location=['우간다'] flagged(미검증) :: 5700명 사망 에볼라…아프리카 최초 우간다서 백신 임상 착수
+#5804 [global] marker=런던 ai-location=['영국 미군 공군기지'] flagged(미검증) :: "英기지에 美전투기 노린 드론 출몰…이란 연루 의심"
+#5831 [global] marker=모스크바 ai-location=['러시아 캄차카반도 옐리조보'] flagged(미검증) :: 러시아 극동 캄차카반도서 규모 6.7 지진
+#6643 [global] marker=도쿄 ai-location=['일본 난카이 해곡'] flagged(미검증) :: “日 난카이까지 대지진 대비”…국내 흔들림 전 안전안내문자 발송
+#6685 [global] marker=워싱턴 D.C. ai-location=['알래스카 애투섬 인근'] flagged(미검증) :: 美 알래스카 애투섬 인근서 규모 7.5 지진…쓰나미 경보 발령(종합)
+#6688 [global] marker=모스크바 ai-location=['러시아 캄차카반도 해역'] flagged(미검증) :: 러시아 캄차카반도 바다서 규모 7.4 지진 발생
+#7767 [global] marker=브뤼셀 ai-location=['Canada'] flagged(미검증) :: Canadian government says it was targeted by 'AI-en
+#8152 [global] marker=런던 ai-location=['영국 몰즈워스 공군기지'] flagged(미검증) :: 영국 내 美공군기지에 또 수상한 소포…긴급 조사
+#8356 [global] marker=브뤼셀 ai-location=['RAF Molesworth'] flagged(미검증) :: US, NATO intel base in UK on alert as suspicious p
+#8694 [global] marker=로스앤젤레스 ai-location=['Tijuana'] flagged(미검증) :: El Niño-fuelled storm floods streets in northern M
+=> stand-in markers: 14 | silent (shown as verified): 0 | flagged unverified: 14
+
+## 2. Incidents without a marker, by reason (per scope)
+[korea_impact] total without marker: 184
+   139  DROPPED:non_security_type
+    35  UNLOCATED
+     7  DROPPED:non_event_report
+     2  DROPPED:mentioned_only
+     1  DROPPED:ai_excluded_non_risk
+[global] total without marker: 49
+    31  UNLOCATED
+    11  DROPPED:non_security_type
+     4  DROPPED:non_event_report
+     3  DROPPED:location_unknown
+
+## 3. Markers piled on the same ~1 km cell (>=3 markers)
+[korea_impact] cell (37.57,126.98) x7 regions={'서울': 7} ids=[4835, 5036, 6114, 7648, 7980, 8537, 8961] precision=['representative']
+[korea_impact] cell (37.75,128.88) x6 regions={'강릉': 6} ids=[5715, 7443, 7501, 7536, 7743, 8108] precision=['representative']
+[korea_impact] cell (36.50,125.50) x3 regions={'인천': 1, '서해': 2} ids=[4635, 5700, 5982] precision=['representative']
+[korea_impact] cell (37.75,128.87) x3 regions={'강원': 3} ids=[4892, 5730, 6747] precision=['representative']
+[korea_impact] cell (33.50,126.53) x3 regions={'제주': 3} ids=[4896, 5626, 6032] precision=['representative']
+[korea_impact] cell (35.18,129.08) x3 regions={'부산': 3} ids=[5283, 8516, 8947] precision=['representative']
+[global] cell (26.57,56.25) x8 regions={'호르무즈 해협': 8} ids=[4652, 5533, 6597, 6802, 6902, 7495, 9091, 9186] precision=['representative']
+[global] cell (51.51,-0.13) x5 regions={'런던': 5} ids=[4567, 5804, 5914, 8110, 8152] precision=['representative']
+[global] cell (38.91,-77.04) x5 regions={'워싱턴 D.C.': 5} ids=[5415, 5728, 6505, 6685, 7886] precision=['representative']
+[global] cell (26.56,56.25) x4 regions={'호르무즈 해협': 4} ids=[6775, 6984, 8170, 8974] precision=['representative']
+[global] cell (34.05,-118.24) x3 regions={'로스앤젤레스': 3} ids=[5937, 6161, 8694] precision=['representative']
+=> 11 pile-up cell(s) with several distinct places or non-exact precision (centre-point overlap)
+
+## 4. Headline place vs. marker region
+#4550 [korea_impact] headline names another place: marker=서울 headline-place=베이징 :: [D리포트] 성형외과 가짜 후기 8천 건 적발…중국 해킹조직에서 사들인 계정 활용
+#4555 [korea_impact] marker place not named in headline/summary (background or inferred): marker=전남 headline-place=- :: [단독] 한전 유출 개인정보 텔레그램서 거래…"건당 500원"
+#4734 [korea_impact] marker place not named in headline/summary (background or inferred): marker=모스크바 headline-place=- :: Ukrainian intelligence says North Korea paused missile deliv
+#4806 [korea_impact] marker place not named in headline/summary (background or inferred): marker=평양 headline-place=- :: Kim Jong Un makes rare show of nuclear warheads after snubbi
+#4813 [korea_impact] marker place not named in headline/summary (background or inferred): marker=전남 headline-place=- :: 靑 ‘해킹 2차 피해’ 차단 총력…“정보 판매 사이트 차단·수사 강화”
+#5036 [korea_impact] marker place not named in headline/summary (background or inferred): marker=서울 headline-place=- :: 개인정보 유출신고 벌써 작년 2배 넘어…개보위, 긴급대응 돌입
+#5533 [global] headline names another place: marker=호르무즈 해협 headline-place=테헤란 :: US military disables tanker ship attempting to slip through 
+#5804 [global] headline names another place: marker=런던 headline-place=테헤란 :: "英기지에 美전투기 노린 드론 출몰…이란 연루 의심"
+#5809 [korea_impact] headline names another place: marker=서귀포 headline-place=제주 :: 제주시북부에 강풍경보…제주도산지에 대설주의보 유지
+#6114 [korea_impact] marker place not named in headline/summary (background or inferred): marker=서울 headline-place=- :: 李대통령도 “기가 막혀”…성형 가짜 후기, 대체 어땠길래
+#6161 [global] marker place not named in headline/summary (background or inferred): marker=로스앤젤레스 headline-place=- :: [영상] "착륙 중단, 고도 올려!"…LA 앞바다 5.0 지진에 비행기 재이륙
+#6597 [global] headline names another place: marker=호르무즈 해협 headline-place=워싱턴 D.C. :: “빨리 나와” 경고 무시한 선박에 미사일 ‘펑’…미국 “호르무즈는 우리 통제 하에 있다” [현장영상] - 채
+#6802 [global] headline names another place: marker=호르무즈 해협 headline-place=테헤란 :: Iran says troops positioned on strategic islands, along coas
+#7265 [global] marker place not named in headline/summary (background or inferred): marker=사우디아라비아 headline-place=- :: 기뢰 설치 전 해상드론 ‘쾅’…중동 긴장 고조 - 채널A
+#7277 [global] marker place not named in headline/summary (background or inferred): marker=키이우 headline-place=- :: 러-우 드론 1400대 ‘겨울전쟁’…에너지 시설 타격 - 채널A
+#7536 [korea_impact] marker place not named in headline/summary (background or inferred): marker=강릉 headline-place=- :: [쇼츠] 강풍 타고 민가까지 번진 불…주민·학생 등 575명 긴급 대피
+#7794 [global] marker place not named in headline/summary (background or inferred): marker=로스앤젤레스 headline-place=- :: [영상] 美 LA 12년만 최대 지진에 멕시코 6.8 강진…흔들린 '불의 고리'
+#7980 [korea_impact] marker place not named in headline/summary (background or inferred): marker=서울 headline-place=- :: NH투자증권, 해킹으로 고객과 임직원 5102명 정보 유출 - 채널A
+#8110 [global] headline names another place: marker=런던 headline-place=워싱턴 D.C. :: AI해킹 위험 경종…"오픈AI 모델에 최고난도 장벽 또 뚫려"
+#8537 [korea_impact] marker place not named in headline/summary (background or inferred): marker=서울 headline-place=- :: OpenSSL 제품 보안 업데이트 권고
+#8947 [korea_impact] marker place not named in headline/summary (background or inferred): marker=부산 headline-place=- :: “대학 100곳 해킹” 주장한 ‘김젠’, 연구관리 시스템까지 노렸다
+#8974 [global] headline names another place: marker=호르무즈 해협 headline-place=테헤란 :: 또 호르무즈서 유조선 ‘펑’…이란, 미국 보란 듯 “미국 지원 받은 선박” [현장영상] - 채널A
+#9186 [global] headline names another place: marker=호르무즈 해협 headline-place=테헤란 :: Americans' confidence in US military hits record low amid Ir
+=> 23 finding(s)
+
+## 5. DB count vs. /api/v1/map/incidents?days=7&scope=... (default severities critical,high,caution)
+[korea_impact] DB alert-grade in scope: 268 | API markers: 79 | API unlocated panel: 35
+   accounted: located=79 unlocated=35 merged-into-cluster=5 dropped=149
+      dropped  139  DROPPED:non_security_type
+      dropped    7  DROPPED:non_event_report
+      dropped    2  DROPPED:mentioned_only
+      dropped    1  DROPPED:ai_excluded_non_risk
+   API markers not in the DB alert-grade baseline (e.g. info recovered by the out-of-theater rule): 0 ids=[]
+   UNEXPLAINED (map_eligible but not drawn): 0 ids=[]
+[global] DB alert-grade in scope: 100 | API markers: 84 | API unlocated panel: 32
+   accounted: located=47 unlocated=31 merged-into-cluster=4 dropped=18
+      dropped   11  DROPPED:non_security_type
+      dropped    4  DROPPED:non_event_report
+      dropped    3  DROPPED:location_unknown
+   API markers not in the DB alert-grade baseline (e.g. info recovered by the out-of-theater rule): 37 ids=[4531, 4532, 4649, 4658, 4712, 4713, 4852, 4944, 4999, 5399]
+   UNEXPLAINED (map_eligible but not drawn): 0 ids=[]
+
+## 6. 사람 확인 필요 (자동 판정이 애매한 건)
+[1] scope/좌표 불일치: 1건
+   - #4734 korea-scope/theater=korea_peninsula but marker OUTSIDE peninsula: region=모스크바 (55.756,37.617) Ukrainian intelligence says North Korea paused mis
+[1b] 국가 허브 대체 마커(미표시): 0건
+[3] 같은 좌표 중첩: 11건
+   - [korea_impact] cell (37.57,126.98) x7 regions={'서울': 7} ids=[4835, 5036, 6114, 7648, 7980, 8537, 8961] precision=['representative']
+   - [korea_impact] cell (37.75,128.88) x6 regions={'강릉': 6} ids=[5715, 7443, 7501, 7536, 7743, 8108] precision=['representative']
+   - [korea_impact] cell (36.50,125.50) x3 regions={'인천': 1, '서해': 2} ids=[4635, 5700, 5982] precision=['representative']
+   - [korea_impact] cell (37.75,128.87) x3 regions={'강원': 3} ids=[4892, 5730, 6747] precision=['representative']
+   - [korea_impact] cell (33.50,126.53) x3 regions={'제주': 3} ids=[4896, 5626, 6032] precision=['representative']
+   - [korea_impact] cell (35.18,129.08) x3 regions={'부산': 3} ids=[5283, 8516, 8947] precision=['representative']
+   - [global] cell (26.57,56.25) x8 regions={'호르무즈 해협': 8} ids=[4652, 5533, 6597, 6802, 6902, 7495, 9091, 9186] precision=['representative']
+   - [global] cell (51.51,-0.13) x5 regions={'런던': 5} ids=[4567, 5804, 5914, 8110, 8152] precision=['representative']
+   - [global] cell (38.91,-77.04) x5 regions={'워싱턴 D.C.': 5} ids=[5415, 5728, 6505, 6685, 7886] precision=['representative']
+   - [global] cell (26.56,56.25) x4 regions={'호르무즈 해협': 4} ids=[6775, 6984, 8170, 8974] precision=['representative']
+   - [global] cell (34.05,-118.24) x3 regions={'로스앤젤레스': 3} ids=[5937, 6161, 8694] precision=['representative']
+[4] 지명 불일치: 23건
+   - #4550 [korea_impact] headline names another place: marker=서울 headline-place=베이징 :: [D리포트] 성형외과 가짜 후기 8천 건 적발…중국 해킹조직에서 사들인 계정 활용
+   - #4555 [korea_impact] marker place not named in headline/summary (background or inferred): marker=전남 headline-place=- :: [단독] 한전 유출 개인정보 텔레그램서 거래…"건당 500원"
+   - #4734 [korea_impact] marker place not named in headline/summary (background or inferred): marker=모스크바 headline-place=- :: Ukrainian intelligence says North Korea paused missile deliv
+   - #4806 [korea_impact] marker place not named in headline/summary (background or inferred): marker=평양 headline-place=- :: Kim Jong Un makes rare show of nuclear warheads after snubbi
+   - #4813 [korea_impact] marker place not named in headline/summary (background or inferred): marker=전남 headline-place=- :: 靑 ‘해킹 2차 피해’ 차단 총력…“정보 판매 사이트 차단·수사 강화”
+   - #5036 [korea_impact] marker place not named in headline/summary (background or inferred): marker=서울 headline-place=- :: 개인정보 유출신고 벌써 작년 2배 넘어…개보위, 긴급대응 돌입
+   - #5533 [global] headline names another place: marker=호르무즈 해협 headline-place=테헤란 :: US military disables tanker ship attempting to slip through 
+   - #5804 [global] headline names another place: marker=런던 headline-place=테헤란 :: "英기지에 美전투기 노린 드론 출몰…이란 연루 의심"
+   - #5809 [korea_impact] headline names another place: marker=서귀포 headline-place=제주 :: 제주시북부에 강풍경보…제주도산지에 대설주의보 유지
+   - #6114 [korea_impact] marker place not named in headline/summary (background or inferred): marker=서울 headline-place=- :: 李대통령도 “기가 막혀”…성형 가짜 후기, 대체 어땠길래
+   - #6161 [global] marker place not named in headline/summary (background or inferred): marker=로스앤젤레스 headline-place=- :: [영상] "착륙 중단, 고도 올려!"…LA 앞바다 5.0 지진에 비행기 재이륙
+   - #6597 [global] headline names another place: marker=호르무즈 해협 headline-place=워싱턴 D.C. :: “빨리 나와” 경고 무시한 선박에 미사일 ‘펑’…미국 “호르무즈는 우리 통제 하에 있다” [현장영상] - 채
+   - #6802 [global] headline names another place: marker=호르무즈 해협 headline-place=테헤란 :: Iran says troops positioned on strategic islands, along coas
+   - #7265 [global] marker place not named in headline/summary (background or inferred): marker=사우디아라비아 headline-place=- :: 기뢰 설치 전 해상드론 ‘쾅’…중동 긴장 고조 - 채널A
+   - #7277 [global] marker place not named in headline/summary (background or inferred): marker=키이우 headline-place=- :: 러-우 드론 1400대 ‘겨울전쟁’…에너지 시설 타격 - 채널A
+   - #7536 [korea_impact] marker place not named in headline/summary (background or inferred): marker=강릉 headline-place=- :: [쇼츠] 강풍 타고 민가까지 번진 불…주민·학생 등 575명 긴급 대피
+   - #7794 [global] marker place not named in headline/summary (background or inferred): marker=로스앤젤레스 headline-place=- :: [영상] 美 LA 12년만 최대 지진에 멕시코 6.8 강진…흔들린 '불의 고리'
+   - #7980 [korea_impact] marker place not named in headline/summary (background or inferred): marker=서울 headline-place=- :: NH투자증권, 해킹으로 고객과 임직원 5102명 정보 유출 - 채널A
+   - #8110 [global] headline names another place: marker=런던 headline-place=워싱턴 D.C. :: AI해킹 위험 경종…"오픈AI 모델에 최고난도 장벽 또 뚫려"
+   - #8537 [korea_impact] marker place not named in headline/summary (background or inferred): marker=서울 headline-place=- :: OpenSSL 제품 보안 업데이트 권고
+   - #8947 [korea_impact] marker place not named in headline/summary (background or inferred): marker=부산 headline-place=- :: “대학 100곳 해킹” 주장한 ‘김젠’, 연구관리 시스템까지 노렸다
+   - #8974 [global] headline names another place: marker=호르무즈 해협 headline-place=테헤란 :: 또 호르무즈서 유조선 ‘펑’…이란, 미국 보란 듯 “미국 지원 받은 선박” [현장영상] - 채널A
+   - #9186 [global] headline names another place: marker=호르무즈 해협 headline-place=테헤란 :: Americans' confidence in US military hits record low amid Ir
+[5] 미설명 누락: 0건
+
+## summary (type: count)
+1 scope/coord: 1 | 1b silent hub stand-ins: 0 | 3 pile-ups: 11 | 4 place mismatch: 23 | 5 unexplained: 0

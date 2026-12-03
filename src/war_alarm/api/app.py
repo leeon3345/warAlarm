@@ -19,6 +19,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from war_alarm.api.cache import close_redis_client, create_redis_client
+from war_alarm.api.diagnostics import (
+    MAP_INCIDENTS_PATH,
+    REQUEST_ID_HEADER,
+    MapApiFailureLog,
+    resolve_request_id,
+)
 from war_alarm.api.errors import APIError, ProblemDetail
 from war_alarm.api.metrics import METRICS_CONTENT_TYPE, MetricsCollector
 from war_alarm.api.v1.router import v1_router
@@ -144,6 +150,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = None
     app.state.session_factory = None
     app.state.metrics = MetricsCollector()
+    app.state.map_api_failures = MapApiFailureLog()
     app.state.redis_client = create_redis_client(cfg)
 
     @app.middleware("http")
@@ -200,6 +207,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=status_code,
                     duration_sec=duration,
                 )
+
+    @app.middleware("http")
+    async def _request_id_middleware(request: Request, call_next) -> Response:
+        """Tag every response with ``X-Request-ID`` and keep failed map API calls for the admin console (T27)."""
+        request_id = resolve_request_id(request.headers.get(REQUEST_ID_HEADER))
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            response.headers[REQUEST_ID_HEADER] = request_id
+            return response
+        finally:
+            if request.url.path == MAP_INCIDENTS_PATH and status_code >= 400:
+                failures: MapApiFailureLog | None = getattr(app.state, "map_api_failures", None)
+                if failures is not None:
+                    failures.record(
+                        status_code=status_code,
+                        occurred_at=utc_now(),
+                        request_id=request_id,
+                    )
 
     # Global Exception Handlers enforcing RFC 7807 & Zero Secret Leakage
 

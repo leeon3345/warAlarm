@@ -194,6 +194,31 @@ def test_dry_run_measure_single_item_and_stage_specific_commands(tmp_path: Path)
     assert "-auto-approve" not in infra, "terraform's own confirmation must stay"
 
 
+def _filled_env_file(example: Path, dest: Path, *, blank: tuple[str, ...] = ()) -> None:
+    keys = re.findall(r"^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)=", example.read_text(encoding="utf-8"), flags=re.M)
+    extra = ["WAR_ALARM_ADMIN_PASSWORD"] + (["WAR_ALARM_BACKUP_MASTER_KEY"] if "WAR_ALARM_BACKUP_SFTP_EXPECTED_UID" in keys else [])
+    keys = list(dict.fromkeys([*keys, *extra]))  # push_env.sh also requires these operator-only keys
+    dest.write_text("".join(f"{k}={'' if k in blank else 'realvalue-' + k.lower()}\n" for k in keys), encoding="utf-8")
+
+
+def test_app_dry_run_passes_when_only_the_backup_uid_is_still_empty(tmp_path: Path) -> None:
+    """On the operator PC the lb does not exist yet, so web02.env still lacks the uid that the uid step writes.
+
+    The dry-run only *prints* that write, so the later env_web check must tolerate exactly that one open key."""
+    env = _isolated_env(tmp_path)
+    env_dir = Path(env["WA_ENV_DIR"])
+    for dirname, name, blank in (("web01", "web01", ()), ("web02-data", "web02", ("WAR_ALARM_BACKUP_SFTP_EXPECTED_UID",))):
+        _filled_env_file(REPO_ROOT / "deploy" / "ncp" / dirname / ".env.example", env_dir / f"{name}.env", blank=blank)
+    result = _run([BASH, str(GO), "app", "--dry-run"], env)
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out[-1500:]
+    assert "app/env_web" in out and "uid step" in out
+    # a different open key must still fail
+    (env_dir / "web02.env").write_text((env_dir / "web02.env").read_text(encoding="utf-8").replace("realvalue-postgres_password", ""), encoding="utf-8")
+    failing = _run([BASH, str(GO), "app", "--dry-run"], env)
+    assert failing.returncode != 0 and "env_web" in failing.stdout + failing.stderr
+
+
 # --------------------------------------------------------------------------------------------------------------------
 # runbook section 5 hints
 
@@ -455,7 +480,7 @@ def test_grafana_dashboard_is_provisioned_and_uses_only_real_metrics() -> None:
     assert dashboard["uid"] == "waralarm-ops" and len(dashboard["panels"]) >= 10
     metrics_src = (REPO_ROOT / "src" / "war_alarm" / "api" / "metrics.py").read_text(encoding="utf-8")
     defined = set(re.findall(r'"(war_alarm_[a-z_]+)"', metrics_src))
-    exprs = [t["expr"] for p in dashboard["panels"] for t in p["targets"]]
+    exprs = [t["expr"] for p in dashboard["panels"] for t in p.get("targets", [])]
     used = {m for e in exprs for m in re.findall(r"\b(war_alarm_[a-z_]+)", e)}
     assert used, "dashboard must query WarAlarm metrics"
     for name in used:
@@ -464,7 +489,11 @@ def test_grafana_dashboard_is_provisioned_and_uses_only_real_metrics() -> None:
     assert any("up{job=\"waralarm-api\"}" in e for e in exprs), "S1 fail-over panel needs up{job=waralarm-api}"
     assert any("histogram_quantile(0.95" in e and "/api/v1/map/incidents" in e for e in exprs)
     for panel in dashboard["panels"]:
-        assert panel["datasource"]["uid"] == "prometheus"
+        if panel["type"] != "text":
+            assert panel["datasource"]["uid"] == "prometheus"
+    notes = [p for p in dashboard["panels"] if p["type"] == "text"]
+    assert notes and all("워커 메트릭 미수집" in p["options"]["content"] for p in notes), "unscraped worker metrics must be explained, not charted empty"
+    assert not any("war_alarm_llm" in e for e in exprs), "worker-only LLM metrics are not scraped"
 
     provider = (lb / "grafana" / "provisioning" / "dashboards" / "waralarm.yml").read_text(encoding="utf-8")
     compose = (lb / "docker-compose.yml").read_text(encoding="utf-8")
