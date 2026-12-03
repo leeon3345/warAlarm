@@ -1,7 +1,9 @@
+%% id: diagram_04
+%% style: light
+%% caption: [그림 4] 장애·보안 시나리오 대응 루프 — 탐지 → SLO 판단 → 격리·조치 → 검증 → 포스트모템
 flowchart LR
-  d["탐지<br/>Prometheus 알람 · /health · k6 프로브 · gitleaks"] --> j["판단<br/>영향 범위·SLO 위반 여부<br/>(§1.3 표 기준)"]
-  j --> a["조치<br/>자동: next_upstream 전환<br/>수동: 컨테이너 복구 · 키 폐기·로테이션"]
-  a --> v["검증<br/>smoke_ncp · failover 요약 JSON<br/>재스캔 no leaks"]
-  v --> p["포스트모템<br/>근본 원인 · 재발 방지 · 액션 아이템<br/>(scenarios/ 양식)"]
-  p -. "설계 변경" .-> d
-  j -.- ex["구체 시퀀스: S1 = 그림 9 · S4 = 그림 11"]
+  d["① 탐지<br/>Prom·프로브·gitleaks"] --> j["② SLO 판단<br/>§1.3 지표 대조"]
+  j --> a["③ 격리·조치<br/>자동 전환·키 폐기"]
+  a --> v["④ 정량 검증<br/>failover JSON·재스캔"]
+  v --> p["⑤ 포스트모템<br/>S1 그림 9 · S4 그림 11"]
+  p -. "통제 규칙 보강" .-> d

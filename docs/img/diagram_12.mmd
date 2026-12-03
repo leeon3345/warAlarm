@@ -1,0 +1,9 @@
+%% id: diagram_12
+%% style: light
+%% caption: [그림 12] 한반도 긴장도 지수 v1 융합도 — 6개 지표 → compute_tension 규칙(CORE_KEYS) → 0~4단계 · 카드/알림
+flowchart LR
+  c["핵심 4지표 (CORE_KEYS)<br/>보도 · 군용 · GPS · 지진(USGS)"] --> calc["compute_tension 규칙<br/>7일 기준선 비교 · 축적중 분리"]
+  a["보조 2지표 (최대 상승 상한)<br/>해상 군함 · 시장(USD/KRW↑·KOSPI↓)"] --> calc
+  calc --> lv["0 정상 ~ 4 심각 판정<br/>경계 이상: 보도+센서 또는 지진"]
+  lv --> ui["상황판 카드 · 근거 보기 모달<br/>(/about#tension 단일 상수 표)"]
+  lv --> dc["Discord 알림 (≥2 주의 상승)<br/>60m 쿨다운 · outbox anchor"]

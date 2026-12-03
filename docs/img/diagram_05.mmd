@@ -1,19 +1,12 @@
-flowchart TB
-  subgraph ingest["수집 · 정규화 · 이중 판정"]
-    direction LR
-    src["27개 활성 출처<br/>RSS/Atom · 공식 피드"] -->|"평균 302s · SKIP LOCKED"| col["수집<br/>중복 키 · 10분 오버랩"]
-    col --> rec[("source_records")]
-    rec --> norm["정규화<br/>본문 정제 · 위치·정정 감지"]
-    norm --> rule["룰 엔진<br/>결정론적 안전망"]
-    norm --> ai["AI 분류 (Gemini 무료)<br/>3-Pass · 7일 캐시"]
-  end
-  subgraph verify["교차 검증 · 사건 병합 · 전파"]
-    direction LR
-    dual{"룰 + AI<br/>보수적 이견 정책"} -->|"CRITICAL 외 이견 시 발송 보류"| link["링커<br/>사건 병합 · 정정 연결"]
-    link --> inc[("incidents · event_assessments")]
-    inc --> box[("alert_outbox")]
-    box --> send["orchestrator 발송<br/>Discord/Telegram/Slack (tinyproxy)"]
-    inc --> ui["상황판 지도·피드<br/>(L1 5s / L2 30s 캐시)"]
-  end
-  rule --> dual
+%% id: diagram_05
+%% style: light
+%% caption: [그림 5] OSINT 수집·이중 검증 파이프라인 — 27개 활성 출처 → 룰+Gemini 보수적 이견 정책 → 링커 · Outbox
+flowchart LR
+  src["① 27개 활성 출처<br/>평균 302s 폴링"] --> col["② 수집 · 정규화<br/>SKIP LOCKED · 정정 2분류"]
+  col --> rule["③a 룰 엔진<br/>결정론적 안전망"]
+  col --> ai["③b Gemini 무료 배치<br/>3-Pass · 7일 캐시"]
+  rule --> dual{"④ 보수적 이견 정책<br/>CRITICAL 외 보류"}
   ai --> dual
+  dual --> link["⑤ 사건 링커<br/>DB 저장 · 좌표화"]
+  link --> box["⑥ Outbox 발송<br/>Discord/Tel/Slack"]
+  link --> ui["상황판 · 지도 API<br/>(L1 5s / L2 30s)"]

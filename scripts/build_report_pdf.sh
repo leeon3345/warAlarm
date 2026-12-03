@@ -14,6 +14,8 @@
 # 4. Prints total pages and body pages (everything before "## 부록", 10-30 pages recommended).
 set -euo pipefail
 
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOCS="$ROOT/docs"
 IMG="$DOCS/img"
@@ -47,7 +49,13 @@ find_chromium() {
   done
 }
 
-# ---- 1. extract + render mermaid blocks ----------------------------------------------------------------------------
+# ---- 1a. render Graphviz architecture SVGs (diagram_01, diagram_06) -----------------------------------------------
+if [[ "$DO_MERMAID" == "1" && -f "$ROOT/scripts/render_arch_diagrams.py" ]]; then
+  command -v dot >/dev/null || die "graphviz (dot) is required: brew install graphviz"
+  "$PY" "$ROOT/scripts/render_arch_diagrams.py"
+fi
+
+# ---- 1b. extract + render mermaid blocks (respecting `%% id: diagram_NN`) -----------------------------------------
 rm -f "$IMG"/diagram_*.mmd
 "$PY" - "$SRC" "$IMG" "$TMP/blocks.txt" <<'PY'
 import re, sys
@@ -56,7 +64,8 @@ text = open(src, encoding="utf-8").read()
 blocks = re.findall(r"```mermaid\n(.*?)```", text, flags=re.S)
 with open(listing, "w") as fh:
     for i, body in enumerate(blocks, 1):
-        name = f"diagram_{i:02d}"
+        m_id = re.search(r"^%% id:\s*(diagram_\d+)\s*$", body, flags=re.M)
+        name = m_id.group(1) if m_id else f"diagram_{i:02d}"
         open(f"{img}/{name}.mmd", "w", encoding="utf-8").write(body)
         fh.write(name + "\n")
 print(f"{len(blocks)} mermaid block(s) found")
@@ -66,52 +75,34 @@ cat > "$TMP/mermaid_light.json" <<'JSON'
 {
   "theme": "base",
   "themeVariables": {
+    "background": "#ffffff",
     "fontFamily": "Apple SD Gothic Neo, Noto Sans CJK KR, sans-serif",
-    "fontSize": "14px",
-    "primaryColor": "#f5f3ff",
+    "fontSize": "13.5px",
+    "primaryColor": "#eef2ff",
     "primaryTextColor": "#0f172a",
-    "primaryBorderColor": "#7c5cff",
-    "lineColor": "#6366f1",
-    "secondaryColor": "#eef2ff",
+    "primaryBorderColor": "#6366f1",
+    "lineColor": "#475569",
+    "secondaryColor": "#ecfdf5",
     "tertiaryColor": "#f8fafc",
     "clusterBkg": "#f8fafc",
-    "clusterBorder": "#cbd5e1",
-    "edgeLabelBackground": "#ffffff"
+    "clusterBorder": "#94a3b8",
+    "edgeLabelBackground": "#ffffff",
+    "actorBkg": "#ffffff",
+    "actorBorder": "#6366f1",
+    "actorTextColor": "#0f172a",
+    "signalColor": "#334155",
+    "signalTextColor": "#0f172a",
+    "noteBkgColor": "#fefce8",
+    "noteTextColor": "#1e293b",
+    "noteBorderColor": "#eab308",
+    "labelBoxBkgColor": "#eef2ff",
+    "labelBoxBorderColor": "#6366f1",
+    "labelTextColor": "#1e1b4b",
+    "activationBkgColor": "#f1f5f9",
+    "activationBorderColor": "#64748b"
   },
-  "flowchart": { "curve": "basis", "padding": 14, "htmlLabels": true, "nodeSpacing": 42, "rankSpacing": 50 }
-}
-JSON
-
-cat > "$TMP/mermaid_dark.json" <<'JSON'
-{
-  "theme": "base",
-  "themeVariables": {
-    "darkMode": true,
-    "background": "#0f1420",
-    "fontFamily": "Apple SD Gothic Neo, Noto Sans CJK KR, sans-serif",
-    "fontSize": "14px",
-    "primaryColor": "#1b2234",
-    "primaryTextColor": "#f1f5f9",
-    "primaryBorderColor": "#7c5cff",
-    "lineColor": "#94a3b8",
-    "secondaryColor": "#151b2b",
-    "tertiaryColor": "#111726",
-    "clusterBkg": "#141a29",
-    "clusterBorder": "#334155",
-    "edgeLabelBackground": "#0f1420",
-    "actorBkg": "#1b2234",
-    "actorBorder": "#7c5cff",
-    "actorTextColor": "#f8fafc",
-    "signalColor": "#cbd5e1",
-    "signalTextColor": "#f1f5f9",
-    "noteBkgColor": "#1e1b4b",
-    "noteTextColor": "#e2e8f0",
-    "noteBorderColor": "#7c5cff",
-    "labelBoxBkgColor": "#1b2234",
-    "labelTextColor": "#f1f5f9"
-  },
-  "flowchart": { "curve": "basis", "padding": 14, "htmlLabels": true, "nodeSpacing": 36, "rankSpacing": 44 },
-  "sequence": { "actorMargin": 42, "messageMargin": 32, "boxMargin": 10, "useMaxWidth": true }
+  "flowchart": { "curve": "basis", "padding": 14, "htmlLabels": true, "nodeSpacing": 38, "rankSpacing": 48 },
+  "sequence": { "actorMargin": 36, "messageMargin": 30, "boxMargin": 10, "useMaxWidth": true }
 }
 JSON
 
@@ -131,12 +122,8 @@ while IFS= read -r name; do
   [[ -z "$name" ]] && continue
   rm -f "$IMG/$name.svg"
   if [[ "$DO_MERMAID" == "1" && -n "$CHROME" ]]; then
-    cfg="$TMP/mermaid_dark.json"
-    bg="#0f1420"
-    if [[ "$name" == "diagram_01" ]] || grep -q '^%% style: light' "$IMG/$name.mmd"; then
-      cfg="$TMP/mermaid_light.json"
-      bg="white"
-    fi
+    cfg="$TMP/mermaid_light.json"
+    bg="white"
     if PUPPETEER_SKIP_DOWNLOAD=1 npx --yes "$MERMAID_CLI" -i "$IMG/$name.mmd" -o "$IMG/$name.svg" -c "$cfg" -p "$TMP/puppeteer.json" -b "$bg" >"$TMP/$name.log" 2>&1 && [[ -s "$IMG/$name.svg" ]]; then
       rendered=$((rendered + 1))
     else
@@ -149,7 +136,7 @@ while IFS= read -r name; do
 done < "$TMP/blocks.txt"
 echo "mermaid: $rendered rendered, $failed failed"
 
-# Replace mermaid blocks with figure tags + captions and inject KPI strip after §1
+# Replace mermaid blocks & standalone diagram SVGs with figure tags + captions and inject KPI strip after §1
 "$PY" - "$SRC" "$IMG" "$DOCS/.REPORT_build.md" "$TMP/body.md" <<'PY'
 import os, re, sys
 
@@ -170,18 +157,20 @@ captions = {
 counter = {"n": 0}
 def repl(m):
     counter["n"] += 1
-    n = counter["n"]
-    name = f"diagram_{n:02d}"
+    body = m.group(0)
+    m_id = re.search(r"^%% id:\s*(diagram_(\d+))\s*$", body, flags=re.M)
+    if m_id:
+        name = m_id.group(1)
+        n = int(m_id.group(2))
+    else:
+        n = counter["n"]
+        name = f"diagram_{n:02d}"
     svg_path = f"{img}/{name}.svg"
     if os.path.exists(svg_path):
-        body = m.group(0)
-        # `%% caption: ...` and `%% style: light` comment lines inside the mermaid block override the defaults
         cm = re.search(r"^%% caption: (.+)$", body, flags=re.M)
         cap = cm.group(1).strip() if cm else captions.get(n, f"[그림 {n}]")
-        light = n == 1 or re.search(r"^%% style: light$", body, flags=re.M)
-        cls = "diagram-card diagram-light" if light else "diagram-card diagram-dark"
         return (
-            f'\n<figure class="{cls}">\n'
+            f'\n<figure class="diagram-card diagram-light">\n'
             f'  <img src="img/{name}.svg" alt="{cap}" />\n'
             f'  <figcaption>{cap}</figcaption>\n'
             f'</figure>\n\n'
@@ -189,6 +178,17 @@ def repl(m):
     return m.group(0)
 
 processed = re.sub(r"```mermaid\n.*?```\n?", repl, text, flags=re.S)
+
+def img_repl(m):
+    cap, rel = m.group(1), m.group(2)
+    return (
+        f'\n<figure class="diagram-card diagram-light">\n'
+        f'  <img src="{rel}" alt="{cap}" />\n'
+        f'  <figcaption>{cap}</figcaption>\n'
+        f'</figure>\n'
+    )
+
+processed = re.sub(r"^!\[(\[그림 \d+\][^\]]*)\]\((img/diagram_\d+\.svg)\)\s*$", img_repl, processed, flags=re.M)
 
 kpi_strip = """
 <div class="kpi-strip">
@@ -724,9 +724,9 @@ html, body {
   width: 100%;
   max-width: 100%;
   border-collapse: collapse;
-  margin: 7pt 0 10pt 0;
+  margin: 5.5pt 0 8pt 0;
   font-size: 8pt;
-  line-height: 1.46;
+  line-height: 1.44;
   page-break-inside: auto;
 }
 .report-body thead { display: table-header-group; }
@@ -736,14 +736,14 @@ html, body {
   color: #f8fafc;
   font-weight: 700;
   text-align: left;
-  padding: 5pt 6pt;
+  padding: 4.5pt 6pt;
   border: none;
   overflow-wrap: anywhere;
 }
 .report-body th:first-child { border-top-left-radius: 4pt; }
 .report-body th:last-child { border-top-right-radius: 4pt; }
 .report-body td {
-  padding: 4.5pt 6pt;
+  padding: 4pt 6pt;
   border: none;
   border-bottom: 1px solid #e2e8f0;
   vertical-align: top;
@@ -804,8 +804,8 @@ html, body {
 
 /* Diagrams & Screenshot Grids */
 .diagram-card {
-  margin: 8pt 0 11pt 0;
-  padding: 7pt 8pt;
+  margin: 5pt 0 7pt 0;
+  padding: 5pt 7pt;
   border-radius: 7pt;
   page-break-inside: avoid;
   text-align: center;
@@ -827,8 +827,8 @@ html, body {
   margin: 0 auto;
 }
 .diagram-card figcaption {
-  margin-top: 5pt;
-  font-size: 7.8pt;
+  margin-top: 4pt;
+  font-size: 7.7pt;
   color: #64748b;
   text-align: center;
 }
@@ -838,7 +838,7 @@ html, body {
 .fig-grid-2 {
   display: flex;
   gap: 8pt;
-  margin: 7pt 0 9pt 0;
+  margin: 5pt 0 7pt 0;
   page-break-inside: avoid;
 }
 .fig-grid-2 figure {
@@ -853,6 +853,9 @@ html, body {
   display: block;
   width: 100%;
   height: auto;
+  max-height: 146pt;
+  object-fit: contain;
+  background: #0f172a;
   border-radius: 3pt;
   border: 1px solid #cbd5e1;
 }

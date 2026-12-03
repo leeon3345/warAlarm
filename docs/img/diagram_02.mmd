@@ -1,3 +1,6 @@
+%% id: diagram_02
+%% style: light
+%% caption: [그림 2] 정상 요청 처리 흐름 — 브라우저 → Nginx L1(5s) → FastAPI → Redis L2(30s Fail-Open) → PostgreSQL
 sequenceDiagram
   autonumber
   participant B as 브라우저
@@ -6,19 +9,24 @@ sequenceDiagram
   participant R as Redis (L2 30s)
   participant D as PostgreSQL
   B->>N: GET /api/v1/map/incidents
-  alt L1 HIT 또는 UPDATING(stale)
-    N-->>B: 200 (X-Cache-Status: HIT)
-  else L1 MISS
-    N->>A: least_conn 업스트림 선택
-    A->>R: GET 지도 캐시 키 (타임아웃 0.5s)
-    alt L2 HIT
-      R-->>A: 캐시 응답
-    else L2 MISS 또는 Redis 오류(fail-open)
-      A->>D: SELECT (partial index)
-      D-->>A: 행
-      A->>R: SET (TTL 30s, 실패 무시)
+  rect rgb(236, 253, 245)
+    alt L1 HIT / UPDATING(stale)
+      N-->>B: 200 (X-Cache-Status: HIT)
     end
-    A-->>N: 200 (X-Redis-Cache)
-    N-->>B: 200 (X-Cache-Status: MISS)
   end
-  Note over N,A: 업스트림 오류·타임아웃·502/503/504면 다른 api로 재시도 (proxy_next_upstream_tries 2, 장애 시 동작은 그림 9)<br/>/api/v1/incidents 와 /health/ready 는 캐시하지 않는다
+  rect rgb(238, 242, 255)
+    alt L1 MISS → L2 · DB 조회
+      N->>A: least_conn (:8000)
+      A->>R: GET 캐시 키 (0.5s)
+      alt L2 HIT
+        R-->>A: 캐시 응답
+      else L2 MISS / fail-open
+        A->>D: SELECT partial index
+        D-->>A: 행 반환
+        A->>R: SET TTL 30s
+      end
+      A-->>N: 200 (X-Redis-Cache)
+      N-->>B: 200 (X-Cache-Status: MISS)
+    end
+  end
+  Note over N,A: /api/v1/incidents·/health/ready는 비캐시 통과 · 장애 전환은 §6.1 [그림 9] 참조

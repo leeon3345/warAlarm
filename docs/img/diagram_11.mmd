@@ -1,28 +1,25 @@
+%% id: diagram_11
+%% style: light
 %% caption: [그림 11] S4 — 더미 시크릿 커밋 탐지(A)·비인가 아웃바운드 차단(B)·폐기 로테이션(C) 시퀀스
 sequenceDiagram
   autonumber
   participant G as go.sh s4
-  participant C as 임시 clone
-  participant L as gitleaks
-  participant X as web02 api<br/>컨테이너
-  participant T as tinyproxy
+  participant C as 임시 clone · gitleaks
+  participant W as web02 api 컨테이너
+  participant T as tinyproxy (:8888)
   participant I as 인터넷
-  Note over G,L: A. 더미 키 커밋 탐지
-  G->>C: git clone --no-hardlinks
-  G->>L: 대조군 detect (no leaks)
-  G->>C: 전용 브랜치 + 더미 키 커밋
-  G->>L: detect --redact
-  L-->>G: leaks found 1 · exit 1
-  G->>C: clone·브랜치 삭제
-  Note over G,T: B. 비인가 아웃바운드
-  G->>X: curl example.org (프록시 강제)
-  X->>T: CONNECT example.org
-  T-->>X: 403 · Filtered 로그
-  G->>X: curl --noproxy (우회)
-  X--xI: IGW·NAT 없음 → 타임아웃
-  G->>X: curl www.who.int (대조군)
-  X->>T: CONNECT www.who.int
-  T->>I: allowlist 통과
-  I-->>X: 2xx/3xx
-  G->>T: docker logs → Filtered 줄
-  Note over G: C. 폐기 → push_env.sh web02<br/>→ worker 재생성 → rotation_timeline.md
+  rect rgb(254, 249, 195)
+    G->>C: 대조군 detect (0 leaks) → 더미 키 커밋
+    C-->>G: detect --redact → exit 1 (t_detect) · 임시 삭제
+  end
+  rect rgb(254, 242, 242)
+    G->>W: curl example.org (프록시) / --noproxy (우회)
+    W->>T: CONNECT example.org
+    T-->>W: 403 Filtered (통과 0건)
+    W--xI: 직접 연결 타임아웃 (IGW·NAT 없음)
+  end
+  rect rgb(236, 253, 245)
+    W->>T: curl www.who.int (allowlist 대조)
+    T->>I: 허용 도메인 전달 → 2xx/3xx
+    G->>T: 차단 로그 채증 · 폐기·로테이션 타임라인(≤600s)
+  end

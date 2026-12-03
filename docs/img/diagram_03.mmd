@@ -1,13 +1,12 @@
-%% caption: [그림 3] CI 파이프라인 — infra-ci.yml 3개 Job(병렬) → 통과 후 사람이 태그·배포 단계로 이동
+%% id: diagram_03
+%% style: light
+%% caption: [그림 3] CI 파이프라인 — infra-ci.yml 3개 병렬 Job 통과 후 태그·go.sh 배포 이동
 flowchart LR
-  push["git push · PR → main"] --> j1 & j2 & j3
-  subgraph ci["infra-ci.yml · ubuntu-latest · Job 3개 (needs 없음 = 병렬)"]
-    direction TB
-    j1["terraform-and-pac<br/>fmt · init/validate · tflint<br/>Checkov + 커스텀 PaC 4종 (soft_fail false)"]
-    j2["secrets-scan<br/>gitleaks 8.21.2 · fetch-depth 0 (전체 이력)"]
-    j3["pytest-suite · Python 3.12<br/>bash -n · compose config · ruff · mypy · pytest"]
-  end
-  j1 & j2 & j3 --> gate{"3개 Job 모두 통과?"}
-  gate -- "예" --> tag["사람이 release-2026-12-rc4 태그<br/>→ go.sh preflight (그림 7)"]
-  gate -- "아니오" --> fix["수정 후 재 push"]
-  fix -.-> push
+  push["① push / PR<br/>(main)"] --> j1["② terraform-and-pac<br/>fmt·validate·tflint<br/>Checkov PaC 4종"]
+  push --> j2["② secrets-scan<br/>gitleaks v8.21.2<br/>전 이력 스캔"]
+  push --> j3["② pytest-suite<br/>ruff·mypy·compose<br/>pytest 전체"]
+  j1 --> gate{"③ 전체 PASS?"}
+  j2 --> gate
+  j3 --> gate
+  gate -- "예" --> tag["④ 태그 release-2026-12-rc4<br/>→ go.sh (그림 7)"]
+  gate -. "아니오 · 수정" .-> push

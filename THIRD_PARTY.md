@@ -29,6 +29,7 @@
 | `mypy` (dev) | `1.20.2` (`>=1.13.0,<2.0.0`) | MIT | https://github.com/python/mypy | 핵심 모듈 정적 타입 검증 |
 | `hypothesis` (dev) | `6.170.17` (`>=6.115.0,<7.0.0`) | MPL-2.0 | https://github.com/HypothesisWorks/hypothesis | 속성 기반 불변량 퍼징 테스트(개발 검증 전용) |
 | `playwright` (dev) | `1.65.2` (`>=1.49.0,<2.0.0`) | Apache-2.0 | https://github.com/microsoft/playwright-python | 크롬·WebKit 교차 브라우저 점검·PDF 생성(개발 검증 전용, 런타임 이미지 미포함) |
+| `diagrams` (문서 도식) | `0.25.1` (`graphviz` 0.20.3) | MIT | https://diagrams.mingrammer.com | 보고서 아키텍처 SVG 자동 배치(`scripts/render_arch_diagrams.py`, 문서 빌드 전용) |
 
 ---
 
@@ -74,6 +75,9 @@
 | `hashicorp/setup-terraform` | `@v3` | MPL-2.0 | https://github.com/hashicorp/setup-terraform | CI Terraform CLI 설치 |
 | `terraform-linters/setup-tflint` | `@v4` | MIT | https://github.com/terraform-linters/setup-tflint | CI TFLint 설치 |
 | `bridgecrewio/checkov-action` | `@v12` | Apache-2.0 | https://github.com/bridgecrewio/checkov-action | CI Checkov PaC 실행 |
+| `Graphviz` (`dot`, 문서 도식) | `16.1.2` (Homebrew) | EPL-1.0 | https://graphviz.org | `diagrams` 아키텍처 SVG 자동 레이아웃 엔진(로컬 PDF/도식 빌드 전용) |
+| `@iconify-json/logos` | `1.2.21` | CC0-1.0 | https://github.com/iconify/icon-sets | Gemini·Discord 공식 컴포넌트 식별 아이콘(문서 도식 내 구성 요소 식별 전용, 서비스 로고 아님) |
+| `@iconify-json/simple-icons` | `1.2.105` | CC0-1.0 | https://github.com/simple-icons/simple-icons | k6·OpenStreetMap 식별 아이콘(오프라인 패키지 추출, 웹 직접 내려받기 미사용) |
 
 ---
 
