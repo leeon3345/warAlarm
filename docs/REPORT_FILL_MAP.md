@@ -14,13 +14,13 @@
 
 | 파일 | `실측 대기` 총 등장 횟수 | 치환 대상 슬롯 | 비-치환 안내 문구 | 기타 자리표시자 (`[태그 후 기입]` 등) |
 | :--- | :---: | :---: | :---: | :---: |
-| `docs/REPORT.md` | **53** | 50 *(행 단위 36행)* | 3 *(L5, L392, L800 맥락 문구 포함)* | 5 *(회고 5 · `rc4`/`T28`/`T28B` 반영 완료)* |
+| `docs/REPORT.md` | **53** | 50 *(행 단위 36행)* | 3 *(L5, L307, L613 맥락 문구 포함)* | 5 *(회고 5 · `rc4`/`T28`/`T28B` 반영 완료)* |
 | `README.md` | **10** | 7 *(L17~L23)* | 3 *(L154, L161, L171)* | 2 *(L5 `[공개 전환 후 기입]`, L6 `[녹화·업로드 후 기입]`)* |
 | `scenarios/S1_web01_down_under_load.md` | **35** | 34 | 1 *(L3 상태 설명)* | 0 |
 | `scenarios/S4_dummy_secret_leak_and_egress.md` | **20** | 19 | 1 *(L9 상태 설명)* | 0 |
 | **합계** | **118** | **110** | **8** | **7** |
 
-> 참고: `docs/REPORT.md` L392 `(클라우드 실측 대기)`와 L800 `(실측 대기)`는 표/본문 슬롯이기도 하므로 아래 §1과 §5에 모두 명시했다.
+> 참고: `docs/REPORT.md` L307 `(클라우드 실측 대기)`와 L613 `(실측 대기)`는 표/본문 슬롯이기도 하므로 아래 §1과 §5에 모두 명시했다.
 
 ---
 
@@ -40,46 +40,46 @@
 | **R-10** | §1.4(1) L86 DB 도달률 | `baseline` vs `cache_on` 인스턴스 RPS 비교 | `evidence/prom_{baseline,cache_on}_cache_summary.json` → `http_mean_rps_by_instance`, `redis_l2_hit_rate_pct` | `req/s`, `%` | 캐시 적중 시 DB 도달 절반 이하 검증 |
 | **R-11** | §1.4(2) L98 일일 수집량 | 클라우드 상시 가동 `collection_runs`·신규 레코드 | 클라우드 DB `sizing_queries.sql` 재실행(선택) 또는 `/admin` 수집 통계 | `회/일`, `건/일` | 로컬 40% 대비 상시 가동 확인 |
 | **R-12** | §1.4(4) L121 워커당 처리량 | `cache_on` RPS ÷ 4 워커 + CPU 사용률 | `evidence/k6_cache_on.json` `metrics.http_reqs.values.rate` + Prometheus CPU | `req/s`, `%` | 150 req/s 위기 가정 충족 여부 |
-| **R-13** | *(기입 완료)* §3 (L320) `rc4` 해시 | `6c56ccd` (`6c56ccd11fca966e5781a6e39ec6b0b564590793`) | `git rev-parse release-2026-12-rc4` | 해시 문자열 | 태그·HEAD 일치 (`go.sh preflight`) |
-| **R-14** | §3.2 (L340) 배포 재현성 | 최초 `apply` / `destroy` / 재`apply` 초 및 IP 재접속 캡처 | `evidence/infra/deploy_<YYYYMMDD>/timing.tsv` (`infra.apply`, `infra.repro_destroy`, `infra.repro_apply`의 `seconds` 열) | `s` (정수) | 3회 모두 `status=OK`, 25 resources |
-| **R-15** | §4.4 (L392) `limit_req` 429 실측 | `200`/`429` 분포, `RESTORE=OK` | `evidence/measure/ratelimit_<YYYYMMDD>.txt` → 상태 코드 분포 표, `RESULT`, `RESTORE` | `건수`, `%` | `429 > 0` AND `RESTORE=OK` |
+| **R-13** | *(기입 완료)* §3 (L251) `rc4` 해시 | `6c56ccd` (`6c56ccd11fca966e5781a6e39ec6b0b564590793`) | `git rev-parse release-2026-12-rc4` | 해시 문자열 | 태그·HEAD 일치 (`go.sh preflight`) |
+| **R-14** | §3.2 (L271) 배포 재현성 | 최초 `apply` / `destroy` / 재`apply` 초 및 IP 재접속 캡처 | `evidence/infra/deploy_<YYYYMMDD>/timing.tsv` (`infra.apply`, `infra.repro_destroy`, `infra.repro_apply`의 `seconds` 열) | `s` (정수) | 3회 모두 `status=OK`, 25 resources |
+| **R-15** | §4.4 (L307) `limit_req` 429 실측 | `200`/`429` 분포, `RESTORE=OK` | `evidence/measure/ratelimit_<YYYYMMDD>.txt` → 상태 코드 분포 표, `RESULT`, `RESTORE` | `건수`, `%` | `429 > 0` AND `RESTORE=OK` |
 | **R-16** | *(해소 완료)* | `docs/report_inbox/T27.md` 반영 완료 | §4.4, §5, §10, §11.1 반영됨 | — | — |
-| **R-17** | §5 (L437) Grafana 캡처 | `waralarm-ops` 대시보드 실측 스크린샷 경로 | 수동 캡처 (`evidence/infra/deploy_<YYYYMMDD>/grafana_*.png` 등) | 이미지 링크 | IP/비밀번호 마스킹 확인 |
-| **R-18a** | §5 (L443) 처리량 RPS (baseline) | `baseline` 초당 요청 수 | `evidence/k6_baseline.json` → `metrics.http_reqs.values.rate` (보조: `prom_baseline_cache_summary.json` `http_mean_rps_by_instance`) | `req/s`, 소수 1자리 | 참고 기준선 |
-| **R-18b** | §5 (L443) 처리량 RPS (cache_on) | `cache_on` 초당 요청 수 | `evidence/k6_cache_on.json` → `metrics.http_reqs.values.rate` (보조: `prom_cache_on_cache_summary.json` `http_mean_rps_by_instance`) | `req/s`, 소수 1자리 | 위기 가정 **≥ 150 req/s** 확인 |
-| **R-18c** | §5 (L443) 처리량 개선율 | `(cache_on - baseline) / baseline × 100` | R-18a, R-18b 계산값 | `%`, 소수 1자리 (`+x.x%`) | 양수(+) 개선 |
-| **R-19a** | §5 (L444) 지도 `p95` (baseline) | `baseline` 지도 p95 | `evidence/k6_baseline.json` → `metrics.waralarm_map_incidents_duration_ms.values["p(95)"]` | `ms`, 소수 1자리 | 기준선 |
-| **R-19b** | §5 (L444) 지도 `p95` (cache_on) | `cache_on` 지도 p95 | `evidence/k6_cache_on.json` → `metrics.waralarm_map_incidents_duration_ms.values["p(95)"]` | `ms`, 소수 1자리 | **≤ 150 ms** (SLO #3) |
-| **R-19c** | §5 (L444) 지도 `p95` 개선율 | `(baseline - cache_on) / baseline × 100` | R-19a, R-19b 계산값 | `%`, 소수 1자리 (`-x.x%`) | 지연 단축 |
-| **R-20a** | §5 (L445) 지도 `p99` (baseline) | `baseline` 지도 p99 | `evidence/k6_baseline.json` → `metrics.waralarm_map_incidents_duration_ms.values["p(99)"]` | `ms`, 소수 1자리 | 기준선 |
-| **R-20b** | §5 (L445) 지도 `p99` (cache_on) | `cache_on` 지도 p99 | `evidence/k6_cache_on.json` → `metrics.waralarm_map_incidents_duration_ms.values["p(99)"]` | `ms`, 소수 1자리 | 참고 지표 |
-| **R-20c** | §5 (L445) 지도 `p99` 개선율 | `(baseline - cache_on) / baseline × 100` | R-20a, R-20b 계산값 | `%`, 소수 1자리 | 지연 단축 |
-| **R-21a** | §5 (L446) HTTP 오류율 (baseline) | `baseline` 실패율 | `evidence/k6_baseline.json` → `metrics.http_req_failed.values.rate` (×100) | `%`, 소수 2자리 | 참고 |
-| **R-21b** | §5 (L446) HTTP 오류율 (cache_on) | `cache_on` 실패율 | `evidence/k6_cache_on.json` → `metrics.http_req_failed.values.rate` (×100) | `%`, 소수 2자리 | **< 1 %** (SLO #4) |
-| **R-21c** | §5 (L446) 오류율 비고 | 차이 및 `waralarm_http_error_rate` 대조 | `evidence/k6_{baseline,cache_on}.json` | `%p` | `0.00%` 기대 |
-| **R-22a** | §5 (L447) Nginx L1 HIT율 (cache_on) | L1 `HIT` 비율 | `evidence/k6_cache_on.json` → `waralarm_nginx_cache_hit_total.values.count ÷ Σ(hit,miss,expired,bypass,updating_or_stale,off,other)` × 100 | `%`, 소수 2자리 | L1 동작 확인 |
-| **R-22b** | §5 (L447) L1 HIT 비고 | `UPDATING/STALE` 포함 여부 및 leak=0 | `evidence/k6_cache_on.json` → `waralarm_cache_on_disabled_leak_total.values.count == 0` | `건` | 누출 `0건` |
-| **R-23** | §5 (L448) Redis L2 Hit Rate (cache_on) | Prometheus 기반 L2 Hit Rate | `evidence/prom_cache_on_cache_summary.json` → `redis_l2_hit_rate_pct` | `%`, 소수 2자리 | L2 적중 확인 |
-| **R-24a~c** | §5 (L449) `vm-web02-data` DB/CPU 피크 | `baseline` / `cache_on` CPU·DB 피크 및 감소율 | Prometheus `node_exporter` CPU 쿼리 또는 Grafana 캡처(수동 확인) | `%`, `%p` | `cache_on` 시 부하 감소 확인 |
-| **R-25** | §6.1 (L527) 무중단 전환 여부 | `zero_downtime_transition`, `fault_window_failed_requests`, `pre_fault_failed_requests` | `evidence/failover_drill_summary.json` → `zero_downtime_transition`, `failure_breakdown.*` | `bool`, `건` | `true` AND `0건` |
-| **R-26** | §6.1 (L528) 안정화 시간 | `fault_done_to_first_ok_ms`, `fault_done_to_stabilized_confirmed_ms` | `evidence/failover_drill_summary.json` → `post_stop_stabilization.*` | `ms` / `s`(소수 1자리) | **≤ 30 s** |
-| **R-27** | §6.1 (L529) 지연·중단 상세 | `post_stop_degraded_probe_count`, `during_stop_degraded_probe_count`, `fault_window_outage_rto_ms` | `evidence/failover_drill_summary.json` → `post_stop_stabilization.*`, `failure_breakdown.*` | `건`, `ms` | `post_stop_degraded ≤ 3건` |
-| **R-28** | §6.1 (L530) Prometheus 타임라인 | `up == 0` 전이, `before→during`/`during→after` 인스턴스 증분·RPS, `WarAlarmApiDown` 시각 | `evidence/failover_drill_summary.json` → `prometheus.{up_range_transitions,interval_deltas,alert_range_timeline}` | `epoch/ISO`, `req/s` | `10.30.2.11`→`10.30.2.12` 트래픽 전환 확인 |
-| **R-29** | §6.2 (L559) 백업 소요·크기·lb 사본 | `BACKUP_JOB_SECONDS`, `ciphertext_bytes`, `LB_COPY` | `evidence/measure/backup_<YYYYMMDD>.txt` → `BACKUP_JOB_SECONDS`, `BACKUP_LATEST_JSON.ciphertext_bytes`, `LB_COPY` | `s`(소수 3자리), `bytes/MB` | `BACKUP_JOB_EXIT=0` AND `LB_COPY` 확인 |
-| **R-30** | §6.2 (L560) 복원 RTO / RPO | `RTO_SECONDS`(별도 `DRILL_DB_START_SECONDS`), `RPO_DATA_SECONDS`, `RPO_BOUND_SECONDS` | `evidence/measure/drill_<YYYYMMDD>.txt` → `RTO_SECONDS`, `DRILL_DB_START_SECONDS`, `RPO_DATA_SECONDS`, `RPO_BOUND_SECONDS` | `s`(소수 1자리), `분/시간` | **RTO ≤ 30분**, **RPO ≤ 6시간** |
-| **R-31** | §6.2 (L561) 행 수 대조·정리 | `ROWCOUNT_RESULT`, `CLEANUP` | `evidence/measure/drill_<YYYYMMDD>.txt` → `ROWCOUNT_RESULT`, `CLEANUP` | `PASS/FAIL`, `OK` | `PASS` AND `CLEANUP=OK` |
-| **R-32** | §7 (L571) S1 요약 결과 | 오류율, 무중단 전환, 안정화 시간 | `evidence/scenarios/s1_<YYYYMMDD>/failover_drill_summary.json` (또는 `evidence/failover_drill_summary.json`) | `%`, `건`, `s` | `< 1%`, `0건`, `≤ 30 s` |
-| **R-33** | §7 (L572) S1 확장 결과 | 워커 silent stall 대응 전 상태 (실행 시) | `scenarios/S1_web01_down_under_load.md` §8 기록 | 텍스트 | 선택 확장 |
-| **R-34** | §7 (L573) S4 요약 결과 | gitleaks 탐지 수, 비인가 응답, 로테이션 소요 | `evidence/scenarios/s4_<YYYYMMDD>/{gitleaks_detect_output.txt,egress_proxy_denied.txt,rotation_timeline.md}` | `건`, `HTTP 코드`, `분/초` | 탐지 `≥ 1`, 통과 `0건(403)`, `≤ 10분` |
-| **R-35** | §8.1 (L627) `CB1` 단가 최종 확인 | 요금 계산기 기준 `CB1` 100 GB 실단가 | 배포 당일 NCP 콘솔 요금 계산기 캡처/확인 | `원/GB-월` | 11,520원 참고치와 대조 |
-| **R-36** | §8.1 (L630) 실 응답 크기 | `/api/v1/map/incidents`·`incidents` 평균 응답 바이트 | `evidence/k6_cache_on.json` (`metrics.data_received.values.count ÷ http_reqs.values.count`) | `KB`, 소수 1자리 | 아웃바운드 무료 한도 내 확인 |
-| **R-37** | §8.1 (L632) 실제 청구액 | 배포·실측 당일 실제 청구 금액 + 캡처 경로 | NCP 콘솔 이용 요금 화면 캡처 (`evidence/infra/billing_*.png`) | `원` | 마스킹(계정ID 가림) 확인 |
-| **R-38** | §8.1 (L634, L638, L639) 사용자당 실측 보정 | 실제 청구 기반 월 환산 ÷ 50명 / ÷ 500명 | R-37 실제 요금 기반 환산 | `원/인·월` | 산식 명시 |
-| **R-39** | §8.2 (L644) 자원 정리 (`destroy`) | `go.sh down` 소요 시간 + 콘솔 반납 캡처 | `evidence/infra/deploy_<YYYYMMDD>/timing.tsv` (`down.destroy`) + 콘솔 캡처 | `s`, 이미지 | 서버 0, 공인 IP 0, 스토리지 0 |
-| **R-40** | §11.1 (L752) T28 긴장도 실배포 수치 | 배포 후 24h 단계 분포, 알림 건수·오탐, `/analysis/tension` 지연 *(원고는 T28/T28B 반영 완료)* | 실배포 DB/로그(`tension_index` outbox·`/analysis/tension`) | `%`, `건`, `ms` | 로컬 재생(`68.6/23.7/7.7/0/0`)과 대조 |
-| **R-41** | §11.2 (L800) 비용 구조 요약 | §8.1 실측 반영(요금 계산기·실제 청구액) | R-35, R-37과 동기화 | `원` | §8.1과 일치 |
-| **R-42** | §13 (L874~878) 회고 | `[사람이 작성]` × 4 + `[실측 후 작성]` × 1 | 사람 직접 작성 | 자유 서술 | **자동 채우기 제외** |
-| **R-43** | *(기입 완료)* 부록 A.2 (L910) 태그 해시 | `6c56ccd` (`release-2026-12-rc4`) | `git rev-parse release-2026-12-rc4` | 해시 | §3과 동일 |
+| **R-17** | §5 (L352) Grafana 캡처 | `waralarm-ops` 대시보드 실측 스크린샷 경로 | 수동 캡처 (`evidence/infra/deploy_<YYYYMMDD>/grafana_*.png` 등) | 이미지 링크 | IP/비밀번호 마스킹 확인 |
+| **R-18a** | §5 (L358) 처리량 RPS (baseline) | `baseline` 초당 요청 수 | `evidence/k6_baseline.json` → `metrics.http_reqs.values.rate` (보조: `prom_baseline_cache_summary.json` `http_mean_rps_by_instance`) | `req/s`, 소수 1자리 | 참고 기준선 |
+| **R-18b** | §5 (L358) 처리량 RPS (cache_on) | `cache_on` 초당 요청 수 | `evidence/k6_cache_on.json` → `metrics.http_reqs.values.rate` (보조: `prom_cache_on_cache_summary.json` `http_mean_rps_by_instance`) | `req/s`, 소수 1자리 | 위기 가정 **≥ 150 req/s** 확인 |
+| **R-18c** | §5 (L358) 처리량 개선율 | `(cache_on - baseline) / baseline × 100` | R-18a, R-18b 계산값 | `%`, 소수 1자리 (`+x.x%`) | 양수(+) 개선 |
+| **R-19a** | §5 (L359) 지도 `p95` (baseline) | `baseline` 지도 p95 | `evidence/k6_baseline.json` → `metrics.waralarm_map_incidents_duration_ms.values["p(95)"]` | `ms`, 소수 1자리 | 기준선 |
+| **R-19b** | §5 (L359) 지도 `p95` (cache_on) | `cache_on` 지도 p95 | `evidence/k6_cache_on.json` → `metrics.waralarm_map_incidents_duration_ms.values["p(95)"]` | `ms`, 소수 1자리 | **≤ 150 ms** (SLO #3) |
+| **R-19c** | §5 (L359) 지도 `p95` 개선율 | `(baseline - cache_on) / baseline × 100` | R-19a, R-19b 계산값 | `%`, 소수 1자리 (`-x.x%`) | 지연 단축 |
+| **R-20a** | §5 (L360) 지도 `p99` (baseline) | `baseline` 지도 p99 | `evidence/k6_baseline.json` → `metrics.waralarm_map_incidents_duration_ms.values["p(99)"]` | `ms`, 소수 1자리 | 기준선 |
+| **R-20b** | §5 (L360) 지도 `p99` (cache_on) | `cache_on` 지도 p99 | `evidence/k6_cache_on.json` → `metrics.waralarm_map_incidents_duration_ms.values["p(99)"]` | `ms`, 소수 1자리 | 참고 지표 |
+| **R-20c** | §5 (L360) 지도 `p99` 개선율 | `(baseline - cache_on) / baseline × 100` | R-20a, R-20b 계산값 | `%`, 소수 1자리 | 지연 단축 |
+| **R-21a** | §5 (L361) HTTP 오류율 (baseline) | `baseline` 실패율 | `evidence/k6_baseline.json` → `metrics.http_req_failed.values.rate` (×100) | `%`, 소수 2자리 | 참고 |
+| **R-21b** | §5 (L361) HTTP 오류율 (cache_on) | `cache_on` 실패율 | `evidence/k6_cache_on.json` → `metrics.http_req_failed.values.rate` (×100) | `%`, 소수 2자리 | **< 1 %** (SLO #4) |
+| **R-21c** | §5 (L361) 오류율 비고 | 차이 및 `waralarm_http_error_rate` 대조 | `evidence/k6_{baseline,cache_on}.json` | `%p` | `0.00%` 기대 |
+| **R-22a** | §5 (L362) Nginx L1 HIT율 (cache_on) | L1 `HIT` 비율 | `evidence/k6_cache_on.json` → `waralarm_nginx_cache_hit_total.values.count ÷ Σ(hit,miss,expired,bypass,updating_or_stale,off,other)` × 100 | `%`, 소수 2자리 | L1 동작 확인 |
+| **R-22b** | §5 (L362) L1 HIT 비고 | `UPDATING/STALE` 포함 여부 및 leak=0 | `evidence/k6_cache_on.json` → `waralarm_cache_on_disabled_leak_total.values.count == 0` | `건` | 누출 `0건` |
+| **R-23** | §5 (L363) Redis L2 Hit Rate (cache_on) | Prometheus 기반 L2 Hit Rate | `evidence/prom_cache_on_cache_summary.json` → `redis_l2_hit_rate_pct` | `%`, 소수 2자리 | L2 적중 확인 |
+| **R-24a~c** | §5 (L364) `vm-web02-data` DB/CPU 피크 | `baseline` / `cache_on` CPU·DB 피크 및 감소율 | Prometheus `node_exporter` CPU 쿼리 또는 Grafana 캡처(수동 확인) | `%`, `%p` | `cache_on` 시 부하 감소 확인 |
+| **R-25** | §6.1 (L394) 무중단 전환 여부 | `zero_downtime_transition`, `fault_window_failed_requests`, `pre_fault_failed_requests` | `evidence/failover_drill_summary.json` → `zero_downtime_transition`, `failure_breakdown.*` | `bool`, `건` | `true` AND `0건` |
+| **R-26** | §6.1 (L395) 안정화 시간 | `fault_done_to_first_ok_ms`, `fault_done_to_stabilized_confirmed_ms` | `evidence/failover_drill_summary.json` → `post_stop_stabilization.*` | `ms` / `s`(소수 1자리) | **≤ 30 s** |
+| **R-27** | §6.1 (L396) 지연·중단 상세 | `post_stop_degraded_probe_count`, `during_stop_degraded_probe_count`, `fault_window_outage_rto_ms` | `evidence/failover_drill_summary.json` → `post_stop_stabilization.*`, `failure_breakdown.*` | `건`, `ms` | `post_stop_degraded ≤ 3건` |
+| **R-28** | §6.1 (L397) Prometheus 타임라인 | `up == 0` 전이, `before→during`/`during→after` 인스턴스 증분·RPS, `WarAlarmApiDown` 시각 | `evidence/failover_drill_summary.json` → `prometheus.{up_range_transitions,interval_deltas,alert_range_timeline}` | `epoch/ISO`, `req/s` | `10.30.2.11`→`10.30.2.12` 트래픽 전환 확인 |
+| **R-29** | §6.2 (L408) 백업 소요·크기·lb 사본 | `BACKUP_JOB_SECONDS`, `ciphertext_bytes`, `LB_COPY` | `evidence/measure/backup_<YYYYMMDD>.txt` → `BACKUP_JOB_SECONDS`, `BACKUP_LATEST_JSON.ciphertext_bytes`, `LB_COPY` | `s`(소수 3자리), `bytes/MB` | `BACKUP_JOB_EXIT=0` AND `LB_COPY` 확인 |
+| **R-30** | §6.2 (L409) 복원 RTO / RPO | `RTO_SECONDS`(별도 `DRILL_DB_START_SECONDS`), `RPO_DATA_SECONDS`, `RPO_BOUND_SECONDS` | `evidence/measure/drill_<YYYYMMDD>.txt` → `RTO_SECONDS`, `DRILL_DB_START_SECONDS`, `RPO_DATA_SECONDS`, `RPO_BOUND_SECONDS` | `s`(소수 1자리), `분/시간` | **RTO ≤ 30분**, **RPO ≤ 6시간** |
+| **R-31** | §6.2 (L410) 행 수 대조·정리 | `ROWCOUNT_RESULT`, `CLEANUP` | `evidence/measure/drill_<YYYYMMDD>.txt` → `ROWCOUNT_RESULT`, `CLEANUP` | `PASS/FAIL`, `OK` | `PASS` AND `CLEANUP=OK` |
+| **R-32** | §7 (L420) S1 요약 결과 | 오류율, 무중단 전환, 안정화 시간 | `evidence/scenarios/s1_<YYYYMMDD>/failover_drill_summary.json` (또는 `evidence/failover_drill_summary.json`) | `%`, `건`, `s` | `< 1%`, `0건`, `≤ 30 s` |
+| **R-33** | §7 (L421) S1 확장 결과 | 워커 silent stall 대응 전 상태 (실행 시) | `scenarios/S1_web01_down_under_load.md` §8 기록 | 텍스트 | 선택 확장 |
+| **R-34** | §7 (L422) S4 요약 결과 | gitleaks 탐지 수, 비인가 응답, 로테이션 소요 | `evidence/scenarios/s4_<YYYYMMDD>/{gitleaks_detect_output.txt,egress_proxy_denied.txt,rotation_timeline.md}` | `건`, `HTTP 코드`, `분/초` | 탐지 `≥ 1`, 통과 `0건(403)`, `≤ 10분` |
+| **R-35** | §8.1 (L450) `CB1` 단가 최종 확인 | 요금 계산기 기준 `CB1` 100 GB 실단가 | 배포 당일 NCP 콘솔 요금 계산기 캡처/확인 | `원/GB-월` | 11,520원 참고치와 대조 |
+| **R-36** | §8.1 (L453) 실 응답 크기 | `/api/v1/map/incidents`·`incidents` 평균 응답 바이트 | `evidence/k6_cache_on.json` (`metrics.data_received.values.count ÷ http_reqs.values.count`) | `KB`, 소수 1자리 | 아웃바운드 무료 한도 내 확인 |
+| **R-37** | §8.1 (L455) 실제 청구액 | 배포·실측 당일 실제 청구 금액 + 캡처 경로 | NCP 콘솔 이용 요금 화면 캡처 (`evidence/infra/billing_*.png`) | `원` | 마스킹(계정ID 가림) 확인 |
+| **R-38** | §8.1 (L457, L461, L462) 사용자당 실측 보정 | 실제 청구 기반 월 환산 ÷ 50명 / ÷ 500명 | R-37 실제 요금 기반 환산 | `원/인·월` | 산식 명시 |
+| **R-39** | §8.2 (L467) 자원 정리 (`destroy`) | `go.sh down` 소요 시간 + 콘솔 반납 캡처 | `evidence/infra/deploy_<YYYYMMDD>/timing.tsv` (`down.destroy`) + 콘솔 캡처 | `s`, 이미지 | 서버 0, 공인 IP 0, 스토리지 0 |
+| **R-40** | §11.1 (L565) T28 긴장도 실배포 수치 | 배포 후 24h 단계 분포, 알림 건수·오탐, `/analysis/tension` 지연 *(원고는 T28/T28B 반영 완료)* | 실배포 DB/로그(`tension_index` outbox·`/analysis/tension`) | `%`, `건`, `ms` | 로컬 재생(`68.6/23.7/7.7/0/0`)과 대조 |
+| **R-41** | §11.2 (L613) 비용 구조 요약 | §8.1 실측 반영(요금 계산기·실제 청구액) | R-35, R-37과 동기화 | `원` | §8.1과 일치 |
+| **R-42** | §13 (L687~691) 회고 | `[사람이 작성]` × 4 + `[실측 후 작성]` × 1 | 사람 직접 작성 | 자유 서술 | **자동 채우기 제외** |
+| **R-43** | *(기입 완료)* 부록 A.2 (L723) 태그 해시 | `6c56ccd` (`release-2026-12-rc4`) | `git rev-parse release-2026-12-rc4` | 해시 | §3과 동일 |
 
 ---
 

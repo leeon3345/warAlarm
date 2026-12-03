@@ -49,13 +49,12 @@ find_chromium() {
   done
 }
 
-# ---- 1a. render Graphviz architecture SVGs (diagram_01, diagram_06) -----------------------------------------------
-if [[ "$DO_MERMAID" == "1" && -f "$ROOT/scripts/render_arch_diagrams.py" ]]; then
-  command -v dot >/dev/null || die "graphviz (dot) is required: brew install graphviz"
-  "$PY" "$ROOT/scripts/render_arch_diagrams.py"
+# ---- 1a. render unified architectural & workflow SVGs (diagram_01..diagram_12) ------------------------------------
+if [[ "$DO_MERMAID" == "1" && -f "$ROOT/scripts/render_report_diagrams.py" ]]; then
+  "$PY" "$ROOT/scripts/render_report_diagrams.py" "$IMG"
 fi
 
-# ---- 1b. extract + render mermaid blocks (respecting `%% id: diagram_NN`) -----------------------------------------
+# ---- 1b. extract + render any remaining mermaid blocks (if present) --------------------------------------------------
 rm -f "$IMG"/diagram_*.mmd
 "$PY" - "$SRC" "$IMG" "$TMP/blocks.txt" <<'PY'
 import re, sys
@@ -71,69 +70,40 @@ with open(listing, "w") as fh:
 print(f"{len(blocks)} mermaid block(s) found")
 PY
 
-cat > "$TMP/mermaid_light.json" <<'JSON'
+rendered=0
+failed=0
+if [[ "$DO_MERMAID" == "1" && -s "$TMP/blocks.txt" ]]; then
+  cat > "$TMP/mermaid_light.json" <<'JSON'
 {
   "theme": "base",
   "themeVariables": {
     "background": "#ffffff",
     "fontFamily": "Apple SD Gothic Neo, Noto Sans CJK KR, sans-serif",
-    "fontSize": "13.5px",
-    "primaryColor": "#eef2ff",
-    "primaryTextColor": "#0f172a",
-    "primaryBorderColor": "#6366f1",
-    "lineColor": "#475569",
-    "secondaryColor": "#ecfdf5",
-    "tertiaryColor": "#f8fafc",
-    "clusterBkg": "#f8fafc",
-    "clusterBorder": "#94a3b8",
-    "edgeLabelBackground": "#ffffff",
-    "actorBkg": "#ffffff",
-    "actorBorder": "#6366f1",
-    "actorTextColor": "#0f172a",
-    "signalColor": "#334155",
-    "signalTextColor": "#0f172a",
-    "noteBkgColor": "#fefce8",
-    "noteTextColor": "#1e293b",
-    "noteBorderColor": "#eab308",
-    "labelBoxBkgColor": "#eef2ff",
-    "labelBoxBorderColor": "#6366f1",
-    "labelTextColor": "#1e1b4b",
-    "activationBkgColor": "#f1f5f9",
-    "activationBorderColor": "#64748b"
+    "fontSize": "13.5px"
   },
   "flowchart": { "curve": "basis", "padding": 14, "htmlLabels": true, "nodeSpacing": 38, "rankSpacing": 48 },
   "sequence": { "actorMargin": 36, "messageMargin": 30, "boxMargin": 10, "useMaxWidth": true }
 }
 JSON
-
-CHROME=""
-if [[ "$DO_MERMAID" == "1" ]]; then
   CHROME="$(find_chromium || true)"
   if [[ -z "$CHROME" ]]; then
     warn "no Chromium found for mermaid-cli (set PUPPETEER_EXECUTABLE_PATH); diagrams stay as code blocks"
   else
     printf '{"executablePath": "%s", "args": ["--no-sandbox"]}\n' "$CHROME" > "$TMP/puppeteer.json"
+    while IFS= read -r name; do
+      [[ -z "$name" ]] && continue
+      rm -f "$IMG/$name.svg"
+      if PUPPETEER_SKIP_DOWNLOAD=1 npx --yes "$MERMAID_CLI" -i "$IMG/$name.mmd" -o "$IMG/$name.svg" -c "$TMP/mermaid_light.json" -p "$TMP/puppeteer.json" -b white >"$TMP/$name.log" 2>&1 && [[ -s "$IMG/$name.svg" ]]; then
+        rendered=$((rendered + 1))
+      else
+        failed=$((failed + 1))
+        warn "$name: mermaid render failed (kept as code block). Last log lines:"
+        tail -3 "$TMP/$name.log" >&2 || true
+        rm -f "$IMG/$name.svg"
+      fi
+    done < "$TMP/blocks.txt"
   fi
 fi
-
-rendered=0
-failed=0
-while IFS= read -r name; do
-  [[ -z "$name" ]] && continue
-  rm -f "$IMG/$name.svg"
-  if [[ "$DO_MERMAID" == "1" && -n "$CHROME" ]]; then
-    cfg="$TMP/mermaid_light.json"
-    bg="white"
-    if PUPPETEER_SKIP_DOWNLOAD=1 npx --yes "$MERMAID_CLI" -i "$IMG/$name.mmd" -o "$IMG/$name.svg" -c "$cfg" -p "$TMP/puppeteer.json" -b "$bg" >"$TMP/$name.log" 2>&1 && [[ -s "$IMG/$name.svg" ]]; then
-      rendered=$((rendered + 1))
-    else
-      failed=$((failed + 1))
-      warn "$name: mermaid render failed (kept as code block). Last log lines:"
-      tail -3 "$TMP/$name.log" >&2 || true
-      rm -f "$IMG/$name.svg"
-    fi
-  fi
-done < "$TMP/blocks.txt"
 echo "mermaid: $rendered rendered, $failed failed"
 
 # Replace mermaid blocks & standalone diagram SVGs with figure tags + captions and inject KPI strip after §1

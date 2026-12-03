@@ -1,9 +1,0 @@
-%% id: diagram_04
-%% style: light
-%% caption: [그림 4] 장애·보안 시나리오 대응 루프 — 탐지 → SLO 판단 → 격리·조치 → 검증 → 포스트모템
-flowchart LR
-  d["① 탐지<br/>Prom·프로브·gitleaks"] --> j["② SLO 판단<br/>§1.3 지표 대조"]
-  j --> a["③ 격리·조치<br/>자동 전환·키 폐기"]
-  a --> v["④ 정량 검증<br/>failover JSON·재스캔"]
-  v --> p["⑤ 포스트모템<br/>S1 그림 9 · S4 그림 11"]
-  p -. "통제 규칙 보강" .-> d
