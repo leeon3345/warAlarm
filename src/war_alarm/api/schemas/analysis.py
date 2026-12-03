@@ -83,3 +83,56 @@ class MaritimeAnalysisResponse(BaseModel):
     metrics: MaritimeMetrics
     events: list[MaritimeEvent]
     notes: list[str]
+
+
+# ---------------------------------------------------------------------------
+# T28: 한반도 긴장도 지수 (read-only; not a probability or prediction)
+# ---------------------------------------------------------------------------
+TensionState = Literal["normal", "elevated", "spike", "insufficient"]
+
+
+class TensionReason(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    key: str
+    state: Literal["elevated", "spike"]
+    state_label: str
+    text: str
+
+
+class TensionSubindicator(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    key: Literal["news", "military", "gps", "maritime", "market", "seismic"]
+    label: str
+    state: TensionState
+    state_label: str
+    headline: str
+    reason: str
+    evidence: dict[str, Any] = Field(default_factory=dict, description='"근거 보기": source_name/source_url/observed_at/facts/records')
+    metrics: dict[str, Any] = Field(default_factory=dict)
+
+
+class TensionGap(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    key: str
+    label: str
+    why: str
+
+
+class TensionResponse(BaseModel):
+    """Rule-based level 0-4 from cross-checking unusual signals. Explicitly NOT a probability or a prediction."""
+
+    model_config = ConfigDict(frozen=True)
+
+    level: int = Field(ge=0, le=4)
+    label: str
+    reasons: list[TensionReason] = Field(default_factory=list, description="At most 3, strongest first.")
+    subindicators: list[TensionSubindicator]
+    data_gaps: list[TensionGap] = Field(default_factory=list, description="Indicators left out for lack of a baseline.")
+    computed_at: str
+    method_version: str
+    scope: Literal["korea_impact", "global"]
+    rule: str = ""
+    disclaimer: str

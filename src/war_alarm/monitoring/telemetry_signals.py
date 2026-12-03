@@ -18,6 +18,7 @@ from typing import Any
 
 import httpx
 
+from war_alarm.analysis.evidence import build_evidence
 from war_alarm.config import Settings, get_settings
 from war_alarm.domain.keys import utc_now
 
@@ -107,6 +108,23 @@ def _extract_yahoo_latest_and_prev_close(payload: dict[str, Any]) -> tuple[float
     return price, prev_close
 
 
+def _yahoo_market_z(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """z-score of the latest daily % change from the SAME 1-month daily response (no extra request)."""
+    from war_alarm.analysis.tension_index import market_z_score
+
+    try:
+        first = payload["chart"]["result"][0]
+        stamps = first.get("timestamp") or []
+        closes = first["indicators"]["quote"][0].get("close") or []
+    except (KeyError, IndexError, TypeError):
+        return None
+    series: list[tuple[str, float]] = []
+    for ts_raw, close_raw in zip(stamps, closes, strict=False):
+        if isinstance(ts_raw, (int, float)) and isinstance(close_raw, (int, float)):
+            series.append((datetime.fromtimestamp(float(ts_raw), tz=timezone.utc).strftime("%Y-%m-%d"), float(close_raw)))
+    return market_z_score(series)
+
+
 def _fetch_yahoo_market_signal(
     client: httpx.Client,
     *,
@@ -120,7 +138,7 @@ def _fetch_yahoo_market_signal(
     direction: str,  # "up" | "down" | "abs"
     source_name: str = "Yahoo Finance",
 ) -> dict[str, Any]:
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5d&interval=1d"
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1mo&interval=1d"
     try:
         resp = client.get(url)
         resp.raise_for_status()
@@ -153,6 +171,18 @@ def _fetch_yahoo_market_signal(
                 signal_status = "caution"
 
         sign = "+" if pct_change > 0 else ""
+        z_info = _yahoo_market_z(payload)
+        facts = [
+            ("심볼", symbol),
+            ("최신", value_fmt.format(price)),
+            ("전일 종가", value_fmt.format(prev_close) if prev_close else "없음"),
+            ("전일 대비", f"{sign}{pct_change:.2f}%"),
+        ]
+        if z_info is not None:
+            facts.append(("z-score", f"{z_info['z']:+.2f} (직전 {z_info['n']}일 일간 변동 σ {z_info['std']:.2f}%)"))
+        else:
+            facts.append(("z-score", "30일 기준선 수집 중"))
+        facts.append(("판정", f"주의 ≥ {caution_pct}% · 경계 ≥ {high_pct}% ({'상승' if direction == 'up' else ('하락' if direction == 'down' else '절대값')} 방향)"))
         return {
             "key": key,
             "label": label,
@@ -163,6 +193,13 @@ def _fetch_yahoo_market_signal(
             "source_name": source_name,
             "detail": f"직전 종가 {value_fmt.format(prev_close)}" if prev_close else "최근 거래 기준",
             "numeric_value": round(price, 4),
+            "evidence": build_evidence(
+                source_name=source_name,
+                source_url=f"https://finance.yahoo.com/quote/{symbol}",
+                observed_at=utc_now(),
+                facts=facts,
+                records=[{"title": f"{label} {symbol}", "detail": "Yahoo Finance 시세 페이지", "url": f"https://finance.yahoo.com/quote/{symbol}"}],
+            ),
         }
     except Exception as exc:
         logger.debug("Telemetry Yahoo fetch failed for %s: %s", symbol, exc)
@@ -297,38 +334,159 @@ def fetch_market_history_30d(
     return by_date
 
 
+FAA_NAS_STATUS_URL = "https://nasstatus.faa.gov"
+_KST = timezone(timedelta(hours=9))
+# NOTAM text patterns for *routine* (scheduled, everyday) airport closures. Only positive evidence marks a closure routine;
+# an unknown / empty text stays "unscheduled" so a real closure is never silently greyed out.
+_FAA_CLSD_EXC_RE = re.compile(r"\bCLSD\s+EXC\b", re.IGNORECASE)  # "AD AP CLSD EXC HEL" - closed except helicopters
+_FAA_CLSD_DLY_RE = re.compile(r"\bCLSD\s+DLY\s+\d{4}\s*-\s*\d{4}\b", re.IGNORECASE)  # "CLSD DLY 0730-1415"
+_FAA_NIGHT_MAX_HOURS = 12.0  # a local-night closure shorter than this is the usual night curfew
+_FAA_NIGHT_START_HOUR = 20  # local 20:00 ...
+_FAA_NIGHT_END_HOUR = 10  # ... to 10:00 next day (both ends of the closure must fall inside)
+
+
+def _parse_faa_time(raw: Any) -> datetime | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _to_kst_text(dt: datetime | None) -> str | None:
+    return dt.astimezone(_KST).strftime("%m-%d %H:%M KST") if dt is not None else None
+
+
+def _local_hour_by_longitude(dt: datetime, lon: float) -> int:
+    """Approximate local clock hour from longitude (15 deg per hour, no DST) - enough to tell night from day."""
+    return int((dt.astimezone(timezone.utc) + timedelta(hours=round(lon / 15.0))).hour)
+
+
+def classify_faa_closure(closure: dict[str, Any], *, longitude: float | None = None) -> dict[str, Any]:
+    """Classify one FAA ``airportClosure`` object as a routine (everyday) or unscheduled closure.
+
+    Routine when the NOTAM text says ``CLSD EXC ...`` (closed except helicopters / life-flight), ``CLSD DLY hhmm-hhmm``
+    (daily recurring), or - with a known longitude - the closure lasts under 12 h and sits inside the local night.
+    """
+    text = str(closure.get("simpleText") or closure.get("text") or "").strip()
+    start = _parse_faa_time(closure.get("startTime"))
+    end = _parse_faa_time(closure.get("endTime"))
+    reason = "unscheduled"
+    if text:
+        if _FAA_CLSD_DLY_RE.search(text):
+            reason = "daily"
+        elif _FAA_CLSD_EXC_RE.search(text):
+            reason = "except"
+    if reason == "unscheduled" and start is not None and end is not None and longitude is not None and end > start:
+        hours = (end - start).total_seconds() / 3600.0
+        if hours < _FAA_NIGHT_MAX_HOURS:
+            sh, eh = _local_hour_by_longitude(start, longitude), _local_hour_by_longitude(end, longitude)
+
+            def _night(h: int) -> bool:
+                return h >= _FAA_NIGHT_START_HOUR or h < _FAA_NIGHT_END_HOUR
+
+            if _night(sh) and _night(eh):
+                reason = "night"
+    labels = {
+        "daily": "정기 폐쇄(매일 반복 NOTAM)",
+        "except": "정기 폐쇄(헬기 등 예외 운항 허용)",
+        "night": "정기 폐쇄(현지 야간 12시간 미만)",
+        "unscheduled": "비정기 폐쇄",
+    }
+    return {
+        "routine": reason != "unscheduled",
+        "routine_reason": reason,
+        "kind_label": labels[reason],
+        "notam_text": text,
+        "notam_number": closure.get("notamNumber"),
+        "start_kst": _to_kst_text(start),
+        "end_kst": _to_kst_text(end),
+    }
+
+
 def _fetch_faa_nas_events(client: httpx.Client) -> dict[str, Any]:
-    """Fetch live US FAA National Airspace System ground stops, closures, and delays."""
+    """Fetch live US FAA National Airspace System ground stops, closures, and delays (US airports only).
+
+    ``closures`` counts only non-routine closures; everyday NOTAM closures (night curfews, "CLSD EXC HEL", "CLSD DLY")
+    are counted separately in ``routine_closures`` so they never raise the warning colour. ``events`` keeps the
+    airport name, KST times and the NOTAM text for the "근거 보기" drill-down.
+    """
     url = "https://nasstatus.faa.gov/api/airport-events"
+    empty: dict[str, Any] = {
+        "ok": False,
+        "ground_stops": 0,
+        "closures": 0,
+        "routine_closures": 0,
+        "delays": 0,
+        "events_summary": [],
+        "events": [],
+    }
     try:
         resp = client.get(url, timeout=httpx.Timeout(connect=3.0, read=6.0, write=3.0, pool=3.0))
         resp.raise_for_status()
         items = resp.json()
         if not isinstance(items, list):
-            return {"ok": False, "ground_stops": 0, "closures": 0, "delays": 0, "events_summary": []}
+            return dict(empty)
         ground_stops = 0
         closures = 0
+        routine_closures = 0
         delays = 0
         summaries: list[str] = []
+        events: list[dict[str, Any]] = []
         for item in items:
             if not isinstance(item, dict):
                 continue
             code = str(item.get("airportId") or "").strip()
+            name = str(item.get("airportLongName") or "").strip()
+            try:
+                lon = float(item["longitude"]) if item.get("longitude") not in (None, "") else None
+            except (TypeError, ValueError):
+                lon = None
             gs = item.get("groundStop")
             cl = item.get("airportClosure")
             gd = item.get("groundDelay")
             ad = item.get("arrivalDelay")
             dd = item.get("departureDelay")
             if isinstance(cl, dict) and cl:
-                closures += 1
-                reason = str(cl.get("reason") or "폐쇄").strip()
-                if code:
-                    summaries.append(f"{code}: 공항 폐쇄 ({reason[:28]})")
+                info = classify_faa_closure(cl, longitude=lon)
+                if info["routine"]:
+                    routine_closures += 1
+                else:
+                    closures += 1
+                    reason = str(cl.get("reason") or info["notam_text"] or "폐쇄").strip().replace("\r", " ")
+                    if code:
+                        summaries.append(f"{code}: 공항 폐쇄 ({reason[:28]})")
+                events.append(
+                    {
+                        "type": "closure",
+                        "airport_id": code,
+                        "airport_name": name,
+                        "routine": info["routine"],
+                        "kind_label": info["kind_label"],
+                        "start_kst": info["start_kst"],
+                        "end_kst": info["end_kst"],
+                        "notam_text": info["notam_text"][:300].replace("\r", " "),
+                    }
+                )
             if isinstance(gs, dict) and gs:
                 ground_stops += 1
-                reason = str(gs.get("reason") or "Ground Stop").strip()
+                reason = str(gs.get("reason") or gs.get("simpleText") or "Ground Stop").strip().replace("\r", " ")
                 if code:
                     summaries.append(f"{code}: 이륙 중단 ({reason[:28]})")
+                events.append(
+                    {
+                        "type": "ground_stop",
+                        "airport_id": code,
+                        "airport_name": name,
+                        "routine": False,
+                        "kind_label": "이륙 중단(Ground Stop)",
+                        "start_kst": _to_kst_text(_parse_faa_time(gs.get("startTime"))),
+                        "end_kst": _to_kst_text(_parse_faa_time(gs.get("endTime"))),
+                        "notam_text": reason[:300],
+                    }
+                )
             if any(isinstance(d, dict) and d for d in (gd, ad, dd)):
                 delays += 1
                 if code and len(summaries) < 6:
@@ -339,12 +497,14 @@ def _fetch_faa_nas_events(client: httpx.Client) -> dict[str, Any]:
             "ok": True,
             "ground_stops": ground_stops,
             "closures": closures,
+            "routine_closures": routine_closures,
             "delays": delays,
             "events_summary": summaries[:6],
+            "events": events[:20],
         }
     except Exception as exc:
         logger.debug("Telemetry FAA NAS fetch failed: %s", exc)
-        return {"ok": False, "ground_stops": 0, "closures": 0, "delays": 0, "events_summary": []}
+        return dict(empty)
 
 
 def _fetch_opensky_airspace_signal(
@@ -393,6 +553,7 @@ def _fetch_opensky_airspace_signal(
 
         gs = int(faa_info.get("ground_stops") or 0)
         cl = int(faa_info.get("closures") or 0)
+        routine_cl = int(faa_info.get("routine_closures") or 0)
         dl = int(faa_info.get("delays") or 0)
         faa_ok = bool(faa_info.get("ok"))
 
@@ -402,13 +563,15 @@ def _fetch_opensky_airspace_signal(
                     key="korea_airspace_adsb",
                     label="글로벌 항공 · 공항 통제",
                     category="항공·물리",
-                    source_name="OpenSky · FAA NAS",
+                    source_name="OpenSky · FAA NAS(미국 공항만)",
                 ),
                 None,
                 [],
                 faa_info,
             )
 
+        # Warning colour only for ground stops and NON-routine closures (T28 2-B): everyday night/helicopter-only NOTAMs
+        # are counted separately and never raise the status.
         if cl >= 3 or gs >= 3 or (count is not None and count < 1500):
             signal_status = "high"
         elif cl >= 1 or gs >= 1 or (count is not None and count < 2800):
@@ -417,16 +580,53 @@ def _fetch_opensky_airspace_signal(
             signal_status = "normal"
 
         val_text = f"{count:,}대" if count is not None else (f"FAA 중단 {gs}·폐쇄 {cl}" if (gs or cl) else "FAA 정상")
-        delta_text = f"FAA 중단 {gs} · 폐쇄 {cl} · 지연 {dl}" if faa_ok else "전세계 실시간 공역"
+        # Keep the historical substring "FAA 중단 .. · 폐쇄 .. · 지연 .." intact for existing consumers.
+        delta_text = (
+            f"FAA 중단 {gs} · 폐쇄 {cl} · 지연 {dl} · 정기 폐쇄 {routine_cl} (미국 공항만)"
+            if faa_ok
+            else "전세계 실시간 공역"
+        )
         top_str = ", ".join(f"{c['country']} {c['count']:,}" for c in top_countries_list[:3])
         if gs > 0 or cl > 0:
             detail = " / ".join(faa_info.get("events_summary") or []) or f"미 공항 Ground Stop {gs} · 폐쇄 {cl}"
         elif count is not None and count < 2800:
             detail = f"전세계 운항기 수 평시 대비 저조 ({count:,}대)"
+        elif routine_cl > 0:
+            detail = f"미 FAA 정기 폐쇄(일상) {routine_cl}건은 경고에서 제외 · 전세계 실시간 공역 모니터링"
         elif top_str:
             detail = f"전세계 실시간 공역 ({top_str})"
         else:
             detail = "미 FAA 공항 정상 · 전세계 실시간 공역 모니터링"
+
+        faa_records = [
+            {
+                "title": f"{e.get('airport_id') or '?'} {e.get('airport_name') or ''} — {e.get('kind_label') or ''}".strip(),
+                "detail": " · ".join(
+                    x
+                    for x in (
+                        f"{e.get('start_kst')} ~ {e.get('end_kst')}" if e.get("start_kst") or e.get("end_kst") else "",
+                        str(e.get("notam_text") or ""),
+                    )
+                    if x
+                ),
+                "url": FAA_NAS_STATUS_URL,
+            }
+            for e in (faa_info.get("events") or [])
+        ]
+        evidence = build_evidence(
+            source_name="미국 FAA NAS Status(미국 공항만) · OpenSky Network",
+            source_url=FAA_NAS_STATUS_URL,
+            observed_at=utc_now(),
+            facts=[
+                ("범위", "미국 공항만 — 한반도 안보와 무관한 참고 신호이며 긴장도 지수 입력에서 제외"),
+                ("Ground Stop", f"{gs}건"),
+                ("비정기 폐쇄", f"{cl}건"),
+                ("정기 폐쇄(일상)", f"{routine_cl}건 — 회색, 경고 제외"),
+                ("운항 지연", f"{dl}건"),
+                ("OpenSky 전세계 항공기", f"{count:,}대" if count is not None else "수신 대기"),
+            ],
+            records=faa_records,
+        )
 
         return (
             {
@@ -436,15 +636,16 @@ def _fetch_opensky_airspace_signal(
                 "value_text": val_text,
                 "delta_text": delta_text,
                 "status": signal_status,
-                "source_name": "OpenSky · FAA",
+                "source_name": "OpenSky · FAA(미국 공항만)",
                 "detail": detail,
+                "evidence": evidence,
             },
             count,
             top_countries_list,
             faa_info,
         )
 
-    empty_faa = {"ok": False, "ground_stops": 0, "closures": 0, "delays": 0, "events_summary": []}
+    empty_faa = {"ok": False, "ground_stops": 0, "closures": 0, "routine_closures": 0, "delays": 0, "events_summary": [], "events": []}
     url = (
         f"https://opensky-network.org/api/states/all"
         f"?lamin={_KOREA_LAT_MIN}&lomin={_KOREA_LON_MIN}"
@@ -728,8 +929,11 @@ def _fetch_usgs_seismic_signal(
             in_korea = _KOREA_LAT_MIN <= lat <= _KOREA_LAT_MAX and _KOREA_LON_MIN <= lon <= _KOREA_LON_MAX
             raw_ms = props.get("time")
             time_utc: str | None = None
+            time_iso: str | None = None
             if isinstance(raw_ms, (int, float)):
-                time_utc = datetime.fromtimestamp(float(raw_ms) / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+                _ev_dt = datetime.fromtimestamp(float(raw_ms) / 1000.0, tz=timezone.utc)
+                time_utc = _ev_dt.strftime("%Y-%m-%d %H:%M UTC")
+                time_iso = _ev_dt.isoformat().replace("+00:00", "Z")
             raw_url = str(props.get("url") or "").strip()
             safe_url = raw_url if raw_url.startswith("https://") else None
             item = {
@@ -740,6 +944,7 @@ def _fetch_usgs_seismic_signal(
                 "lat": round(lat, 3),
                 "lon": round(lon, 3),
                 "time_utc": time_utc,
+                "time_iso": time_iso,
                 "in_korea": in_korea,
                 "tsunami": bool(props.get("tsunami")),
                 "url": safe_url,
@@ -2903,6 +3108,112 @@ def _fetch_kodis_ais_vessel_signal(
         return sig, ocean_obs, vessel_summary
 
 
+def _attach_signal_evidence(
+    signals: list[dict[str, Any]],
+    *,
+    now_utc: datetime,
+    scope: str,
+    opensky_total: int | None,
+    opensky_countries: Sequence[Mapping[str, Any]],
+    mil_global_total: int | None,
+    mil_kr_aircraft: Sequence[Mapping[str, Any]],
+    mil_region_counts: Sequence[Mapping[str, Any]],
+    gps_low_nacp_count: int,
+    gps_checked_count: int,
+    vessels: Mapping[str, Any],
+    earthquakes: Sequence[Mapping[str, Any]],
+    ocean_obs: Mapping[str, Any] | None,
+) -> None:
+    """Add the "근거 보기" payload to every signal that does not carry one yet (T28 Step 2-B). No new requests."""
+    is_global = scope in ("global", "all")
+    for sig in signals:
+        if sig.get("evidence"):
+            continue
+        key = sig.get("key")
+        if key == "korea_airspace_adsb":
+            sig["evidence"] = build_evidence(
+                source_name="OpenSky Network",
+                source_url="https://opensky-network.org/",
+                observed_at=now_utc,
+                facts=[
+                    ("범위", "한반도 FIR 상공 민간 항공기(ADS-B)"),
+                    ("탐지 항공기", f"{opensky_total:,}대" if opensky_total is not None else "수신 대기"),
+                    ("상위 등록국", ", ".join(f"{c.get('country')} {c.get('count')}" for c in opensky_countries[:4]) or "없음"),
+                ],
+            )
+        elif key == "korea_military_adsb":
+            sig["evidence"] = build_evidence(
+                source_name="adsb.fi / adsb.lol (공개 군용기 ADS-B)",
+                source_url="https://adsb.fi/",
+                observed_at=now_utc,
+                facts=[
+                    ("공개 군용기", f"{mil_global_total}대(전세계)" if is_global and mil_global_total is not None else f"{len(mil_kr_aircraft)}대(한반도)"),
+                    ("지역별", ", ".join(f"{r.get('country')} {r.get('count')}" for r in mil_region_counts[:6]) or "해당 없음"),
+                    ("한계", "북·중·러 군용기는 ADS-B를 거의 켜지 않아 미·한 군용기 중심입니다"),
+                ],
+                records=[
+                    {
+                        "title": f"{a.get('callsign') or a.get('hex') or '?'} ({a.get('aircraft_type') or 'MIL'})",
+                        "detail": f"{a.get('description') or ''} · {a.get('lat')}, {a.get('lon')}",
+                        "url": None,
+                    }
+                    for a in list(mil_kr_aircraft)[:8]
+                ],
+            )
+        elif key == "usgs_seismic":
+            sig["evidence"] = build_evidence(
+                source_name="USGS GeoJSON (2.5_day)",
+                source_url="https://earthquake.usgs.gov/earthquakes/map/",
+                observed_at=now_utc,
+                facts=[
+                    ("범위", "한반도 인접 M2.5+ · 전세계 M4.5+ (24시간)"),
+                    ("표시 이벤트", f"{len(earthquakes)}건"),
+                ],
+                records=[
+                    {
+                        "title": f"M{e.get('mag')} · 깊이 {e.get('depth_km')}km · {e.get('place')}",
+                        "detail": f"{e.get('time_utc') or '시각 미상'} · {'한반도 인접' if e.get('in_korea') else '해외'}",
+                        "url": e.get("url"),
+                    }
+                    for e in list(earthquakes)[:8]
+                ],
+            )
+        elif key == "noaa_space_weather":
+            sig["evidence"] = build_evidence(
+                source_name="NOAA SWPC · ADS-B NACp",
+                source_url="https://www.swpc.noaa.gov/",
+                observed_at=now_utc,
+                facts=[
+                    ("저정밀(NACp) 항공기", f"{gps_low_nacp_count} / 확인 {gps_checked_count}대"),
+                    ("참고", "우주기상(Kp)은 전파 장애 참고용이며 긴장도 지수 입력에서 제외"),
+                ],
+            )
+        elif key == "kodis_ocean":
+            facts: list[tuple[str, str]] = [
+                ("AISStream 표본", f"{int(vessels.get('aisstream_sample_count') or 0):,}척"),
+                ("군함·항모", f"{int(vessels.get('warship_count') or 0)}척"),
+                ("유조선", f"{int(vessels.get('tanker_count') or 0)}척"),
+            ]
+            if is_global:
+                facts.append(("GFW 통행 해구", f"{int(vessels.get('gfw_presence_1d_cell_count') or vessels.get('gfw_presence_cell_count') or 0):,}개"))
+            else:
+                facts.append(("연안 AIS", f"{vessels.get('coastal_ais_count')}척" if vessels.get("coastal_ais_count") is not None else "수신 대기"))
+                facts.append(("GFW SAR 미송출", f"{int(vessels.get('gfw_sar_dark_detections') or 0)}건"))
+                facts.append(("GFW 중국어선 조업", f"{float(vessels.get('gfw_chn_fishing_hours') or 0):,.0f}시간"))
+                if ocean_obs and ocean_obs.get("record_time"):
+                    facts.append(("KODIS 관측 시각", str(ocean_obs.get("record_time"))))
+            sig["evidence"] = build_evidence(
+                source_name="AISStream · Global Fishing Watch" + ("" if is_global else " · GICOMS KODIS"),
+                source_url="https://globalfishingwatch.org/",
+                observed_at=now_utc,
+                facts=facts,
+                records=[
+                    {"title": "AISStream", "detail": "실시간 선박 위치(AIS)", "url": "https://aisstream.io/"},
+                    {"title": "Global Fishing Watch", "detail": "위성 선박 통행·SAR 탐지", "url": "https://globalfishingwatch.org/"},
+                ],
+            )
+
+
 def collect_live_telemetry_signals(
     *,
     settings: Settings | None = None,
@@ -3186,6 +3497,22 @@ def collect_live_telemetry_signals(
             kodis_sig,
         ]
 
+    _attach_signal_evidence(
+        signals,
+        now_utc=now_utc,
+        scope=eff_scope,
+        opensky_total=opensky_total,
+        opensky_countries=opensky_countries,
+        mil_global_total=mil_global_total,
+        mil_kr_aircraft=mil_kr_aircraft,
+        mil_region_counts=mil_region_counts,
+        gps_low_nacp_count=gps_low_nacp_count,
+        gps_checked_count=gps_checked_count,
+        vessels=kodis_vessels,
+        earthquakes=seismic_events,
+        ocean_obs=kodis_ocean_obs,
+    )
+
     elevated_count = sum(1 for s in signals if s["status"] in ("caution", "high"))
     has_high = any(s["status"] == "high" for s in signals)
     if has_high or elevated_count >= 3:
@@ -3208,8 +3535,10 @@ def collect_live_telemetry_signals(
             "civilian_top_countries": opensky_countries,
             "faa_ground_stops": int(faa_info.get("ground_stops") or 0),
             "faa_closures": int(faa_info.get("closures") or 0),
+            "faa_routine_closures": int(faa_info.get("routine_closures") or 0),
             "faa_delays": int(faa_info.get("delays") or 0),
             "faa_events_summary": list(faa_info.get("events_summary") or []),
+            "faa_events": list(faa_info.get("events") or []),
             "military_global_total": mil_global_total,
             "military_korea_count": len(mil_kr_aircraft),
             "military_region_counts": mil_region_counts,

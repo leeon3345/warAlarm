@@ -38,3 +38,12 @@
   .about-hero-copy { padding: 2.5rem 1.25rem; }
   .about-stat-value { font-size: var(--fs-2xl); }
 }
+
+/* T28: 긴장도 지수 방법론 */
+.about-tension-note { color: var(--text-muted); font-size: var(--fs-md); line-height: 1.6; margin-bottom: 1rem; }
+.about-table { width: 100%; border-collapse: collapse; margin: 0 0 1.25rem; font-size: var(--fs-sm); }
+.about-table caption { text-align: left; font-weight: 700; padding: 0.4rem 0; color: var(--text); }
+.about-table th, .about-table td { border-bottom: 1px solid rgba(255,255,255,0.12); padding: 0.5rem 0.6rem; text-align: left; vertical-align: top; color: var(--text-muted); line-height: 1.5; }
+.about-table thead th, .about-table tbody th { color: var(--text); font-weight: 600; white-space: nowrap; }
+.about-h3 { font-size: var(--fs-xl); margin: 1rem 0 0.5rem; }
+.about-tension-limits { color: var(--text-muted); font-size: var(--fs-sm); line-height: 1.7; padding-left: 1.2rem; }

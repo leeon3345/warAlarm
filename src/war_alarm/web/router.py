@@ -1013,7 +1013,11 @@ def render_about(
     return templates.TemplateResponse(
         request=request,
         name="about.html",
-        context={"cards": cards, "system_status": get_system_status_telemetry(session)},
+        context={
+            "cards": cards,
+            "tension_doc": about_data.build_tension_doc(),
+            "system_status": get_system_status_telemetry(session),
+        },
     )
 
 

@@ -595,3 +595,42 @@ body .incident-group-fold > summary { color: var(--accent-text); font-weight: 60
 .mt-rank-fill { display: block; height: 100%; background: linear-gradient(90deg, #7dd3fc, var(--accent-text)); border-radius: 999px; }
 .mt-rank-val { font-variant-numeric: tabular-nums; color: var(--text); min-width: 4.5rem; text-align: right; }
 .mt-rank-list { display: grid; gap: 0.5rem; }
+
+
+/* T28: 한반도 긴장도 지수 카드 + "근거 보기" */
+.tension-card { margin: 0 0 0.6rem; padding: 0.75rem 1rem; background: var(--surface); border-radius: var(--radius-lg); border-left: 4px solid var(--border-color); }
+.tension-card[data-level="0"] { border-left-color: #34d399; }
+.tension-card[data-level="1"] { border-left-color: #93c5fd; }
+.tension-card[data-level="2"] { border-left-color: var(--sev-caution); }
+.tension-card[data-level="3"] { border-left-color: var(--sev-high); }
+.tension-card[data-level="4"] { border-left-color: var(--sev-critical); }
+.tension-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.tension-title { font-size: var(--fs-md); font-weight: 700; color: var(--text); }
+.tension-badge { font-size: var(--fs-md); font-weight: 800; padding: 0.12rem 0.65rem; border-radius: 999px; border: 1px solid var(--border-color); color: var(--text-muted); }
+.tension-card[data-level="0"] .tension-badge { color: #6ee7b7; border-color: rgba(52,211,153,0.5); }
+.tension-card[data-level="1"] .tension-badge { color: #bfdbfe; border-color: rgba(147,197,253,0.5); }
+.tension-card[data-level="2"] .tension-badge { color: var(--sev-caution); border-color: currentColor; }
+.tension-card[data-level="3"] .tension-badge { color: var(--sev-high); border-color: currentColor; }
+.tension-card[data-level="4"] .tension-badge { color: var(--sev-critical); border-color: currentColor; }
+.tension-level-num { font-size: var(--fs-xs); color: var(--text-muted); }
+.tension-reasons { margin: 0.45rem 0 0.35rem; padding: 0; list-style: none; display: grid; gap: 0.2rem; font-size: var(--fs-sm); color: var(--text); }
+.tension-reasons li::before { content: "▸ "; color: var(--text-muted); }
+.tension-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.35rem 0; }
+.tension-chip { font-size: var(--fs-xs); padding: 0.1rem 0.55rem; border-radius: 999px; border: 1px solid var(--border-color); color: var(--text-muted); background: transparent; cursor: pointer; }
+.tension-chip[data-state="normal"] { color: #6ee7b7; border-color: rgba(52,211,153,0.4); }
+.tension-chip[data-state="elevated"] { color: var(--sev-caution); border-color: currentColor; }
+.tension-chip[data-state="spike"] { color: var(--sev-high); border-color: currentColor; font-weight: 700; }
+.tension-chip[data-state="insufficient"] { color: var(--text-muted); border-style: dashed; }
+.tension-gaps { font-size: var(--fs-xs); color: var(--text-muted); margin: 0.2rem 0; }
+.tension-disclaimer { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 0.35rem; }
+.tension-spark { display: block; margin-top: 0.3rem; }
+.ev-box { margin-top: 0.3rem; font-size: var(--fs-xs); color: var(--text-muted); }
+.ev-box > summary { cursor: pointer; color: #93c5fd; list-style: none; }
+.ev-box > summary::-webkit-details-marker { display: none; }
+.ev-box > summary::before { content: "▸ "; }
+.ev-box[open] > summary::before { content: "▾ "; }
+.ev-body { margin-top: 0.25rem; padding: 0.35rem 0.5rem; border-radius: 6px; background: rgba(255,255,255,0.04); display: grid; gap: 0.2rem; white-space: normal; word-break: break-word; }
+.ev-body a { color: #93c5fd; }
+.ev-fact b { color: var(--text); font-weight: 600; }
+.ev-rec { padding-top: 0.15rem; border-top: 1px dashed rgba(255,255,255,0.12); }
+.faa-routine { color: #94a3b8; }

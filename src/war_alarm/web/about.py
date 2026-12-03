@@ -73,3 +73,73 @@ def build_about_cards(
             }
         )
     return cards
+
+
+def build_tension_doc() -> dict[str, Any]:
+    """Rows for the `/about#tension` methodology section, generated from the live constants so page and rules cannot drift."""
+    from war_alarm.analysis.tension_index import (
+        DISCLAIMER,
+        METHOD_VERSION,
+        PUNGGYE_RI_LAT,
+        PUNGGYE_RI_LON,
+        PUNGGYE_RI_SOURCE,
+        TENSION_CONSTANTS as K,
+    )
+
+    return {
+        "disclaimer": DISCLAIMER,
+        "method_version": METHOD_VERSION,
+        "indicators": [
+            {
+                "name": "보도",
+                "source": "WAR ALARM이 수집한 사건(RSS·공공 API)",
+                "rule": (
+                    f"최근 {K['news_window_hours']}시간 경보급 점수(심각×{K['news_points_critical']:.0f} + 경계×{K['news_points_high']:.0f})가 "
+                    f"{K['news_baseline_days']}일 하루 평균의 {K['news_elevated_ratio']:.0f}배 이상이고 {K['news_elevated_min_points']:.0f}점 이상이면 상승, "
+                    f"{K['news_spike_ratio']:.0f}배·{K['news_spike_min_points']:.0f}점 이상이면 급등. 수집 {K['news_min_coverage_days']:.0f}일 미만이면 제외"
+                ),
+            },
+            {
+                "name": "군용 항공",
+                "source": "adsb.fi / adsb.lol 공개 군용기 ADS-B 스냅샷",
+                "rule": (
+                    f"최근 {K['mil_recent_hours']}시간 평균 대수 ÷ {K['mil_baseline_days']}일 중앙값이 {K['mil_elevated_ratio']:.0f}배 이상(최소 {K['mil_elevated_min_count']:.0f}대)이면 상승, "
+                    f"{K['mil_spike_ratio']:.0f}배(최소 {K['mil_spike_min_count']:.0f}대) 이상이면 급등. 기준선 스냅샷 {K['mil_min_baseline_snapshots']}개 미만이면 제외"
+                ),
+            },
+            {
+                "name": "GPS 교란",
+                "source": "ADS-B 위치 정확도(NACp) — 상황판의 GPS 교란 지수",
+                "rule": f"교란 의심(평시 2배 이상, 표본 20대 이상)이면 상승, 평시 {K['gps_spike_ratio']:.0f}배 이상이면 급등. 표본·기준선 부족이면 제외",
+            },
+            {
+                "name": "해상",
+                "source": "AISStream · Global Fishing Watch · GICOMS KODIS 스냅샷(군함·SAR 미송출·연안 선박)",
+                "rule": f"시간 단위 평균에 7일 기준선 z-score/증감률 규칙을 적용(표본 {K['maritime_min_samples']}개 미만 제외, 현재값 {K['maritime_min_current']:.0f} 미만은 정상 처리)",
+            },
+            {
+                "name": "시장",
+                "source": "Yahoo Finance 30일 일봉(원/달러 KRW=X, 코스피 ^KS11)",
+                "rule": (
+                    f"일간 변동률 ÷ 직전 30일 일간 변동률 표준편차(z). 원화 약세·코스피 하락 방향만 보며 |z| ≥ {K['market_elevated_z']:.0f} 상승, ≥ {K['market_spike_z']:.0f} 급등. "
+                    f"변동률 표본 {K['market_min_returns']}개 미만이면 제외"
+                ),
+            },
+            {
+                "name": "지진 플래그",
+                "source": "USGS 24시간 지진 피드(M2.5+)",
+                "rule": (
+                    f"풍계리 핵실험장({PUNGGYE_RI_LAT}°N {PUNGGYE_RI_LON}°E) 반경 {K['seismic_radius_km']:.0f}km 안, 깊이 ≤ {K['seismic_max_depth_km']:.0f}km, 규모 ≥ {K['seismic_min_mag']} 이면 급등 + "
+                    "\"핵실험 의심(미확인)\". 같은 시간대 '인공지진·핵실험' 보도가 있으면 \"보도 확인\" 표시"
+                ),
+                "note": f"좌표 근거: {PUNGGYE_RI_SOURCE}",
+            },
+        ],
+        "levels": [
+            {"level": "심각 (4)", "rule": "지진 플래그 + 보도 확인, 또는 보도 급등을 포함한 급등 3개 이상"},
+            {"level": "경계 (3)", "rule": "지진 플래그, 또는 보도 급등 + 센서(군용 항공·GPS·해상) 급등 1개 이상"},
+            {"level": "주의 (2)", "rule": "상승 이상 2개 이상, 또는 급등 1개"},
+            {"level": "관심 (1)", "rule": "상승 1개"},
+            {"level": "정상 (0)", "rule": "그 외"},
+        ],
+    }

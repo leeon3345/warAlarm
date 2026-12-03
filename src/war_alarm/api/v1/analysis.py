@@ -9,9 +9,10 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from war_alarm.analysis.maritime_report import build_maritime_analysis
+from war_alarm.analysis.tension_inputs import compute_live_tension
 from war_alarm.api.cache import read_map_cache_json, write_map_cache_json
 from war_alarm.api.deps import get_readonly_db_session
-from war_alarm.api.schemas.analysis import MaritimeAnalysisResponse
+from war_alarm.api.schemas.analysis import MaritimeAnalysisResponse, TensionResponse
 from war_alarm.config import get_settings
 from war_alarm.monitoring.telemetry_signals import (
     collect_live_telemetry_signals,
@@ -66,5 +67,44 @@ def get_maritime_analysis(
     result = MaritimeAnalysisResponse.model_validate(payload)
     if client is not None:
         write_map_cache_json(client, cache_key, result.model_dump_json(by_alias=True), ttl_sec=MARITIME_CACHE_TTL_SEC)
+    response.headers["X-Redis-Cache"] = outcome if client is not None else "disabled"
+    return result
+
+
+TENSION_CACHE_TTL_SEC = 60
+
+
+@router.get(
+    "/analysis/tension",
+    response_model=TensionResponse,
+    summary="한반도 긴장도 지수 v1: unusual-signal cross-check, level 0-4 (read-only, cached 60s; not a probability)",
+)
+def get_tension_index(
+    request: Request,
+    response: Response,
+    scope: Literal["korea_impact", "global"] = Query("korea_impact", description="korea_impact or global"),
+    session: Session = Depends(get_readonly_db_session),
+) -> TensionResponse:
+    """Level, top-3 reasons, six sub-indicator states with evidence, and the indicators still accumulating a baseline.
+
+    Public and diagnostics-free: no HTTP errors or internal state are included. Indicators without a baseline are
+    reported as ``insufficient`` and excluded from the level.
+    """
+    cfg = getattr(request.app.state, "settings", None) or get_settings()
+    client = getattr(request.app.state, "redis_client", None) if cfg.redis_cache_enabled else None
+    cache_key = f"analysis:tension:v1:{scope}"
+    cached_json, outcome = read_map_cache_json(client, cache_key)
+    if cached_json is not None:
+        try:
+            cached = TensionResponse.model_validate_json(cached_json)
+            response.headers["X-Redis-Cache"] = "hit"
+            return cached
+        except Exception:
+            logger.warning("Invalid cached tension payload for %s; recomputing.", cache_key)
+            outcome = "error"
+
+    result = TensionResponse.model_validate(compute_live_tension(session, settings=cfg, scope=scope).to_dict())
+    if client is not None:
+        write_map_cache_json(client, cache_key, result.model_dump_json(), ttl_sec=TENSION_CACHE_TTL_SEC)
     response.headers["X-Redis-Cache"] = outcome if client is not None else "disabled"
     return result

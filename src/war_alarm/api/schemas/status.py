@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -73,6 +73,10 @@ class TelemetrySignalItemResponse(BaseModel):
     source_name: str
     detail: str
     numeric_value: float | None = None
+    evidence: dict[str, Any] | None = Field(
+        default=None,
+        description='"근거 보기" payload: source_name, source_url, observed_at, facts[], records[] (T28 Step 2-B).',
+    )
 
 
 class CountryCountItem(BaseModel):
@@ -240,9 +244,25 @@ class SeismicEventTelemetryItem(BaseModel):
     lat: float
     lon: float
     time_utc: str | None = None
+    time_iso: str | None = None
     in_korea: bool = False
     tsunami: bool = False
     url: str | None = None
+
+
+class FaaEventItem(BaseModel):
+    """One FAA NAS Status event (US airports only). Routine closures are flagged and never raise the warning colour."""
+
+    model_config = ConfigDict(frozen=True)
+
+    type: Literal["closure", "ground_stop"]
+    airport_id: str = ""
+    airport_name: str = ""
+    routine: bool = False
+    kind_label: str = ""
+    start_kst: str | None = None
+    end_kst: str | None = None
+    notam_text: str = ""
 
 
 class KoreaTelemetryDetailResponse(BaseModel):
@@ -254,8 +274,10 @@ class KoreaTelemetryDetailResponse(BaseModel):
     civilian_top_countries: list[CountryCountItem] = Field(default_factory=list)
     faa_ground_stops: int = 0
     faa_closures: int = 0
+    faa_routine_closures: int = 0
     faa_delays: int = 0
     faa_events_summary: list[str] = Field(default_factory=list)
+    faa_events: list[FaaEventItem] = Field(default_factory=list)
     military_global_total: int | None = None
     military_korea_count: int = 0
     military_region_counts: list[CountryCountItem] = Field(default_factory=list)

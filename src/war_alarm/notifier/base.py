@@ -57,6 +57,7 @@ _ACTION_LABELS: dict[str, str] = {
     "standard_alert": "일반 알림",
     "operator_review": "운영자 검토 요청",
     "log_only": "기록 보관",
+    "tension_index": "긴장도 지수",
 }
 
 
@@ -289,9 +290,10 @@ class AlertMessage(BaseModel):
     def format_plain_text(self) -> str:
         """Render a deterministic, plain-text crisis notification free of markup injection risks."""
         region_display = self.region or "미지정"
+        is_tension = self.action == "tension_index"
         lines = [
             f"[{self.action_label} | {self.verification_label}] {self.title}",
-            f"- 사건 ID: #{self.incident_id}",
+            *([] if is_tension else [f"- 사건 ID: #{self.incident_id}"]),
             f"- 심각도: {self.severity_label}",
             f"- 사실 확인: {self.verification_label}",
             f"- 지역: {region_display}",

@@ -1630,6 +1630,20 @@
   </a>
 </section>
 {% endif %}
+<!-- T28: 한반도 긴장도 지수 v1. Rule-based cross-check of unusual signals; NOT a probability or a prediction. -->
+<section id="tension-card" class="tension-card" data-level="" aria-label="한반도 긴장도 지수">
+  <div class="tension-head">
+    <span class="tension-title">{{ ic('radar', 14) }} 한반도 긴장도 지수</span>
+    <span id="tension-badge" class="tension-badge">계산 중…</span>
+    <span id="tension-level-num" class="tension-level-num"></span>
+  </div>
+  <ul id="tension-reasons" class="tension-reasons"></ul>
+  <div id="tension-chips" class="tension-chips" aria-label="하위 지표 상태"></div>
+  <div id="tension-evidence"></div>
+  <div id="tension-gaps" class="tension-gaps"></div>
+  <svg id="tension-spark" class="tension-spark" width="240" height="40" viewBox="0 0 240 40" aria-hidden="true" hidden></svg>
+  <div class="tension-disclaimer">평소 대비 이상 신호의 교차 확인이며 예측·확률이 아닙니다 · <a href="/about#tension">방법 보기</a></div>
+</section>
 <!-- Compact Collapsible Severity Criteria & Ops Framing Strip -->
 <section id="severity-criteria-guide" class="severity-guide-banner" style="padding:0.3rem 0.75rem;margin-bottom:0.5rem;" aria-label="위험 등급 및 기간 기준 안내">
   <details>
@@ -1791,7 +1805,7 @@
 
         <div class="korea-telemetry-block">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.2rem;">
-            <span style="font-size:var(--fs-xs);font-weight:700;color:#d4d4d4;">{% if _filters.scope == 'global' %}{{ ic('plane', 14) }} 글로벌 항공 · FAA 공항 통제{% else %}{{ ic('plane', 14) }} 한반도 상공 전체 항공기{% endif %}</span>
+            <span style="font-size:var(--fs-xs);font-weight:700;color:#d4d4d4;">{% if _filters.scope == 'global' %}{{ ic('plane', 14) }} 글로벌 항공 · FAA 공항 통제(미국 공항만){% else %}{{ ic('plane', 14) }} 한반도 상공 전체 항공기{% endif %}</span>
             <span id="sidebar-civil-count-badge" style="font-size:var(--fs-xs);font-weight:700;color:#6ee7b7;">-</span>
           </div>
           <div id="sidebar-civil-countries" data-loading-placeholder data-loading-cause="OpenSky 응답이 없습니다(익명 호출 한도 초과 또는 상류 장애)." style="font-size:var(--fs-xs);color:var(--text-muted);line-height:1.35;">OpenSky 실시간 수신 중...</div>
@@ -4331,6 +4345,108 @@
         }
       }
 
+      // ---- T28: "근거 보기" (evidence drill-down) shared by sensor/market cards and the tension card ----
+      const openEvidenceKeys = new Set();
+      function safeEvidenceUrl(raw) {
+        if (typeof raw !== "string") return null;
+        const t = raw.trim();
+        if (t.startsWith("/") && !t.startsWith("//")) return t;
+        try {
+          const u = new URL(t);
+          return u.protocol === "https:" ? u.href : null;
+        } catch (_e) { return null; }
+      }
+      function evidenceLinkHtml(url, text) {
+        const safe = safeEvidenceUrl(url);
+        return safe
+          ? '<a href="' + escapeHtml(safe) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(text) + '</a>'
+          : escapeHtml(text);
+      }
+      function formatKst(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        return d.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) + " KST";
+      }
+      function evidenceBodyHtml(ev) {
+        if (!ev) return "";
+        const facts = (Array.isArray(ev.facts) ? ev.facts : []).map((f) =>
+          '<div class="ev-fact"><b>' + escapeHtml(f.label) + '</b> ' + escapeHtml(f.value) + '</div>').join("");
+        const recs = (Array.isArray(ev.records) ? ev.records : []).map((r) =>
+          '<div class="ev-rec"><div>' + evidenceLinkHtml(r.url, r.title || "") + '</div>' +
+          (r.detail ? '<div>' + escapeHtml(r.detail) + '</div>' : '') + '</div>').join("");
+        const head = '<div class="ev-fact"><b>출처</b> ' + evidenceLinkHtml(ev.source_url, ev.source_name || "") +
+          (ev.observed_at ? ' · 관측 ' + escapeHtml(formatKst(ev.observed_at)) : '') + '</div>';
+        return '<div class="ev-body">' + head + facts + recs + '</div>';
+      }
+      function evidenceDetailsHtml(evKey, ev) {
+        if (!ev) return "";
+        return '<details class="ev-box" data-ev-key="' + escapeHtml(evKey) + '"' + (openEvidenceKeys.has(evKey) ? " open" : "") + '>' +
+          '<summary>근거 보기</summary>' + evidenceBodyHtml(ev) + '</details>';
+      }
+      // `toggle` does not bubble: capture it once so an open drill-down survives the periodic re-render.
+      document.addEventListener("toggle", (e) => {
+        const t = e.target;
+        if (!(t instanceof HTMLElement) || !t.classList.contains("ev-box")) return;
+        const k = t.getAttribute("data-ev-key");
+        if (!k) return;
+        if (t.open) openEvidenceKeys.add(k); else openEvidenceKeys.delete(k);
+      }, true);
+
+      // ---- T28: 한반도 긴장도 지수 card ----
+      let latestTension = null;
+      let tensionEvidenceKey = null;
+      function renderTensionEvidence() {
+        const box = document.getElementById("tension-evidence");
+        if (!box) return;
+        const sub = latestTension && (latestTension.subindicators || []).find((s) => s.key === tensionEvidenceKey);
+        box.innerHTML = sub
+          ? '<div class="ev-body"><div class="ev-fact"><b>' + escapeHtml(sub.label) + ' · ' + escapeHtml(sub.state_label) + '</b> ' + escapeHtml(sub.reason) + '</div></div>' + evidenceBodyHtml(sub.evidence)
+          : "";
+      }
+      async function refreshTension() {
+        const card = document.getElementById("tension-card");
+        if (!card) return;
+        try {
+          const resp = await fetch("/api/v1/analysis/tension?scope=" + encodeURIComponent(scopeKey));
+          if (!resp.ok) return;
+          const d = await resp.json();
+          latestTension = d;
+          card.setAttribute("data-level", String(d.level));
+          const badge = document.getElementById("tension-badge");
+          if (badge) badge.textContent = d.label;
+          const num = document.getElementById("tension-level-num");
+          if (num) num.textContent = "단계 " + d.level + " / 4";
+          const reasonsEl = document.getElementById("tension-reasons");
+          if (reasonsEl) {
+            const rs = Array.isArray(d.reasons) ? d.reasons : [];
+            reasonsEl.innerHTML = rs.length
+              ? rs.map((r) => '<li><button type="button" class="tension-chip" data-state="' + escapeHtml(r.state) + '" data-tension-ev="' + escapeHtml(r.key) + '" style="border:none;padding:0 0.2rem;text-align:left;font-size:inherit;">' + escapeHtml(r.text) + ' <span style="color:#93c5fd;">· 근거 보기</span></button></li>').join("")
+              : '<li style="color:var(--text-muted);">평소 범위를 벗어난 신호가 없습니다</li>';
+          }
+          const chipsEl = document.getElementById("tension-chips");
+          if (chipsEl) {
+            chipsEl.innerHTML = (d.subindicators || []).map((s) =>
+              '<button type="button" class="tension-chip" data-state="' + escapeHtml(s.state) + '" data-tension-ev="' + escapeHtml(s.key) + '" title="' + escapeHtml(s.reason) + '">' + escapeHtml(s.label) + ' ' + escapeHtml(s.state_label) + '</button>').join("");
+          }
+          const gapsEl = document.getElementById("tension-gaps");
+          if (gapsEl) {
+            const gaps = Array.isArray(d.data_gaps) ? d.data_gaps : [];
+            gapsEl.textContent = gaps.length ? ("단계 계산에서 제외된 지표(기준선 축적 중): " + gaps.map((g) => g.label).join(", ")) : "";
+          }
+          card.querySelectorAll("[data-tension-ev]").forEach((el) => {
+            el.addEventListener("click", () => {
+              const k = el.getAttribute("data-tension-ev");
+              tensionEvidenceKey = tensionEvidenceKey === k ? null : k;
+              renderTensionEvidence();
+            });
+          });
+          renderTensionEvidence();
+        } catch (err) {
+          console.warn("Failed to load tension index:", err);
+        }
+      }
+
       async function refreshTelemetrySignals(forceRefresh) {
         const gridEl = document.getElementById("telemetry-signals-grid");
         const badgeEl = document.getElementById("telemetry-overall-badge");
@@ -4376,6 +4492,7 @@
                 '<div>' +
                   '<div style="font-size:var(--fs-xs);color:' + stColor + ';margin-top:0.15rem;">' + escapeHtml(sig.delta_text || "") + '</div>' +
                   '<div style="font-size:var(--fs-xs);color:var(--text-muted);margin-top:0.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + escapeHtml(sig.detail || "") + '">' + escapeHtml(sig.detail || "") + '</div>' +
+                  evidenceDetailsHtml("sig:" + (sig.key || ""), sig.evidence) +
                 '</div>' +
               '</div>'
             );
@@ -4453,12 +4570,22 @@
               if (scopeKey === "global") {
                 const gs = Number(kt.faa_ground_stops || 0);
                 const cl = Number(kt.faa_closures || 0);
+                const rcl = Number(kt.faa_routine_closures || 0);
                 const dl = Number(kt.faa_delays || 0);
                 const faaColor = (gs > 0 || cl > 0) ? "#fde047" : "#6ee7b7";
-                const faaEvents = Array.isArray(kt.faa_events_summary) ? kt.faa_events_summary : [];
+                const faaEvents = Array.isArray(kt.faa_events) ? kt.faa_events : [];
+                const faaRows = faaEvents.slice(0, 6).map((e) => {
+                  const cls = e.routine ? "faa-routine" : "";
+                  const when = (e.start_kst || e.end_kst) ? (" · " + escapeHtml((e.start_kst || "") + " ~ " + (e.end_kst || ""))) : "";
+                  return '<div class="' + cls + '" style="font-size:var(--fs-xs);margin-bottom:0.1rem;">' +
+                    escapeHtml(e.airport_id || "") + ' ' + escapeHtml(e.airport_name || "") + ' — ' + escapeHtml(e.kind_label || "") + when +
+                    (e.notam_text ? '<div style="color:#64748b;">' + escapeHtml(e.notam_text) + '</div>' : '') + '</div>';
+                }).join("");
                 civCountriesEl.innerHTML =
-                  '<div style="color:' + faaColor + ';font-weight:700;margin-bottom:0.15rem;">미 FAA NAS: 이륙중단 ' + gs + ' · 공항폐쇄 ' + cl + ' · 지연 ' + dl + '</div>' +
-                  (faaEvents.length ? ('<div style="font-size:var(--fs-xs);color:#cbd5e1;margin-bottom:0.15rem;">' + faaEvents.slice(0, 3).map((e) => escapeHtml(e)).join(" / ") + '</div>') : '') +
+                  '<div style="color:' + faaColor + ';font-weight:700;margin-bottom:0.15rem;">미국 FAA(미국 공항만): 이륙중단 ' + gs + ' · 비정기 폐쇄 ' + cl + ' · 지연 ' + dl +
+                    ' · <span class="faa-routine">정기 폐쇄(일상) ' + rcl + '</span></div>' +
+                  faaRows +
+                  '<div style="font-size:var(--fs-xs);margin-bottom:0.15rem;"><a href="https://nasstatus.faa.gov" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;">FAA NAS Status 원문 ↗</a></div>' +
                   (tops.length ? ('<div>상위 운항국: ' + tops.slice(0, 4).map((c) => escapeHtml(c.country) + " " + Number(c.count).toLocaleString()).join(" · ") + '</div>') : '<div>전세계 OpenSky 트래픽 수신 대기</div>');
               } else {
                 civCountriesEl.textContent = tops.length
@@ -5476,6 +5603,8 @@
         });
       }
 
+      refreshTension();
+      setInterval(refreshTension, 120000);
       refreshTelemetrySignals(false);
       refreshTelemetryHistory();
       setInterval(() => {
