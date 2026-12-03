@@ -32,13 +32,13 @@
 | 〃 | 백업·복구와 RPO·RTO 측정 (3점) | §6.2 | `src/war_alarm/backup/`, `scripts/deploy/setup_backup_sftp.sh`, `scripts/deploy/measure.sh` (`backup`, `drill`), `deploy/ncp/web02-data/scripts/measure-{backup,drill}.sh` | **부분** | T26 SFTP 키 자동화·`db-drill`·`measure.sh` 본문 보강(**문서로 가능**), 실배포 RPO/RTO는 **실측 필요** |
 | 〃 | 모니터링·관측성(Prometheus 규칙 5종, Alertmanager, Grafana 대시보드 프로비저닝) | §2.2, §5, §6.1 | `deploy/ncp/lb-mon/prometheus/{prometheus,alerts}.yml`, `deploy/ncp/lb-mon/grafana/provisioning/dashboards/waralarm.yml`, `deploy/ncp/lb-mon/grafana/dashboards/waralarm-ops.json` | **부분** | T27 Step 6 Grafana 대시보드 프로비저닝 본문 반영(**문서로 가능**), 실행 화면 캡처는 **실측 필요** |
 | **⑤ 보안 (10점)** | 정적 분석(Checkov 42/0/7 + 커스텀 PaC 4종, 스킵 7건 사유, `tflint`, `ruff`, `mypy`) | §4.2, §4.3 | `.github/workflows/infra-ci.yml`, `terraform/policies/*.py`, `evidence/ci/green_run.png`, `scripts/verify_all.py` | **충족** | 완료 |
-| 〃 | 접근 제어(T19 503 fail-closed·nginx allowlist·`limit_req` 429, T21 Referrer/CSP/자체 호스팅, 키 전용 SSH) | §4.1, §4.4 | `evidence/ui_final/12_admin_lockdown_401.txt`, `scripts/evidence_admin_lockdown.sh`, `scripts/evidence_rate_limit.sh`, `scripts/deploy/harden_ssh.sh` | **부분** | 로컬 `/admin` 401/422·헤더 충족, `rate_limit` 429 클라우드 실측은 **실측 필요**, T27 Step 5 관리자 진단 패널 자리 반영(**문서로 가능**) |
+| 〃 | 접근 제어(T19 503 fail-closed·nginx allowlist·`limit_req` 429, T21 Referrer/CSP/자체 호스팅, T27 진단 분리·`X-Request-ID`, 키 전용 SSH) | §4.1, §4.4 | `evidence/ui_final/12_admin_lockdown_401.txt`, `evidence/t27/{admin_data_status_panel,nav_*}.png`, `tests/test_t27_data_status_screens.py`, `scripts/evidence_{admin_lockdown,rate_limit}.sh`, `scripts/deploy/harden_ssh.sh` | **부분** | 로컬 `/admin` 401/422·헤더·T27 Step 5·7 반영 완료, `rate_limit` 429 클라우드 실측만 **실측 필요** |
 | 〃 | 시크릿 관리(`SecretStr`, 로그 마스킹 `wa_mask`, `gitleaks` CI+일반 clone, `.env.example` 분리) | §4.5 | `.gitleaksignore`, `scripts/package_submission.sh`, `scripts/deploy/lib.sh`, `src/war_alarm/monitoring/security.py` | **충족** | 완료 |
 | 〃 | 라이선스 준수(`MIT`, `THIRD_PARTY.md`, GPL/AGPL/LGPL 사용 방식 명시) | §4.5 | `LICENSE`, `THIRD_PARTY.md` | **충족** | `Dockerfile`·피드 30종·텔레메트리 API·Chart.js 미사용 반영 완료 |
 | **⑥ AI 활용 (8점)** | 사전 설계·지침(2점: 스펙 → 작업 규칙 → 통과 게이트, `ai-log.md` §0 역할 분담·"지킬 것" 준수) | §12.1 | `ai-log.md` §0, `wiki/PROJECT_GUIDELINE.md`, `tasks/T04~T13`, `docs/T18~T29` | **충족** | `ai-log.md` §0(역할 분담·자동 승인 **부분 준수** 포함) 반영 완료 |
 | 〃 | 결과 확인 방법(3점: `verify_all.py`, PG pytest 835/0, 교차 브라우저, 사람 확인, 탐침 스크립트, 이중 검증) | §12.2 | `scripts/verify_all.py`, `evidence/ui_final/13_crossbrowser_table.txt`, `evidence/infra/state_lock_*.log`, `evidence/t24/` | **충족** | 완료 |
 | 〃 | AI가 틀린 사례(3점: `ai-log.md` 20건 중 대표 3건 + 발견·교정 근거) | §12.3 | `ai-log.md` 사례 1~20, `evidence/t24/`, `tests/test_t21_osm_referrer_hotfix.py`, `tests/test_t24_correction_false_positives.py` | **충족** | 20건 기준·사례 18~20 요약 보강(**문서로 가능**) |
-| **⑦ 창의·상용화 (7점)** | 문제 선택과 차별점(2점: GPS 교란, 센서 맥락 카드, 해상 커버리지 필터, 정정 2분류, AI 이견, 사건 묶음 + T28 긴장도 지수 예정) | §11.1 | `evidence/ui_final/01..08*.png`, `src/war_alarm/web/`, `docs/report_inbox/` (T28 대기) | **부분** | T28 긴장도 지수 원고 반영 예정 자리 확보(**문서로 가능**; T28 병합 후 inbox 반영은 **사람/후속 동기화 필요**) |
+| **⑦ 창의·상용화 (7점)** | 문제 선택과 차별점(2점: GPS 교란, 센서 맥락 카드, 해상 커버리지 필터, 정정 2분류, AI 이견, 사건 묶음, T27 진단·품질 감사 + T28 긴장도 지수 예정) | §11.1 | `evidence/ui_final/01..08*.png`, `evidence/t27/{admin_data_status_panel,map_7d_*}.png`, `src/war_alarm/web/`, `docs/report_inbox/` (T28 대기) | **부분** | T27 Step 5·7·8·9 반영 완료, T28 긴장도 지수 원고 반영만 대기(**사람/후속 동기화 필요**) |
 | 〃 | 비용 구조(3점: NCP KR 공시 요금표 기반 월 비용·사용자당 비용·무료 API 쿼터 한계·실제 청구액) | §8.1, §11.2 | `terraform/main.tf`, `docs/REPORT.md` §8.1 (요금표 조회일·URL) | **부분** | NCP 상용 공시 요금(`c2-g3`·`s2-g3`·Public IP·Object Storage·트래픽) 계산식 완성(**문서로 가능**), CB1 최종 요금 계산기 대조·실제 청구 캡처는 **실측 필요** |
 | 〃 | 규모가 커질 때 바뀌는 점(병목 4단계)과 법적 위험·완화(저작권·오탐·개인정보·약관) (2점) | §11.3, §11.4 | `src/war_alarm/config.py`, `src/war_alarm/web/templates/dashboard.html`, `THIRD_PARTY.md` | **충족** | 완료 |
 | **⑧ 시나리오 (20점)** | 시나리오 2개 이상(S1 + S4 둘 다 선택): 상황·목표·절차·증거 체크리스트·타임라인·전후 비교·설계 변경·포스트모템 | §7 | `scenarios/README.md`, `scenarios/S1_web01_down_under_load.md`, `scenarios/S4_dummy_secret_leak_and_egress.md`, `scripts/deploy/go.sh` (`s1`, `s4`) | **실측 대기** | 5항목 양식·`go.sh s1/s4` 경로 완비(**문서로 가능**), 실제 실행·캡처·타임라인·포스트모템 작성은 **실측 필요** |
@@ -72,7 +72,7 @@
 | `config/` (배포·모니터링·프록시 설정) | `deploy/` (`deploy/ncp/{lb-mon,web01,web02-data}/`, `deploy/docker-compose.yml`), `docker-compose.yml` | **충족** | 포함 (`.env`, `.env.*` 제외, `.env.example`만 포함) |
 | `tests/` | `tests/test_*.py` (51개 모듈), `tests/fixtures/` | **충족** | 포함 |
 | `scenarios/` | `scenarios/README.md`, `scenarios/S1_web01_down_under_load.md`, `scenarios/S4_dummy_secret_leak_and_egress.md` | **충족** | 포함 |
-| `evidence/` | `evidence/{ci,infra,sizing,t21,t24,ui_before_after,ui_final,ui_t20,ui_t21}/`, `evidence/t14_benchmark_after_t19.txt` (실측 당일 `measure/`, `scenarios/` 추가) | **부분** | 포함 (실측 당일 파일 추가 예정) |
+| `evidence/` | `evidence/{ci,infra,sizing,t21,t24,t27,ui_before_after,ui_final,ui_t20,ui_t21}/`, `evidence/t14_benchmark_after_t19.txt` (실측 당일 `measure/`, `scenarios/` 추가) | **부분** | 포함 (실측 당일 파일 추가 예정) |
 | `ai-log.md` | `ai-log.md` (§0 + 사례 1~20) | **충족** | 포함 |
 | 라이선스 고지 | `LICENSE`, `THIRD_PARTY.md` | **충족** | 포함 |
 
@@ -88,10 +88,10 @@
 | **사람 결정** | **2** | §13 회고 직접 작성, 공개 저장소 전환(+2점) 및 시연 영상 링크 기입 |
 | **없음** | **0** | 없음 |
 
-- **이 세션(문서 작업)으로 메운 항목**: 워크플로우(`go.sh`) 반영, T26 백업·드릴·Grafana 프로비저닝 반영, `ai-log.md` §0(자동 승인 부분 준수 포함) 반영, NCP 공시 요금표 기반 월/사용자당 비용 계산, 과장 표현 정리, `THIRD_PARTY.md` 30개 피드·텔레메트리·`Dockerfile` OS 패키지·Chart.js 미사용 정정, `README.md` 수치·구성도·실행 경로 정리, T27 Step 5·T28 자리 확보, `REPORT_FILL_MAP.md` 및 `fill_report.py` 작성.
+- **이 세션(문서 작업)으로 메운 항목**: 워크플로우(`go.sh`) 반영, T26 백업·드릴·Grafana 프로비저닝 반영, T27 Step 5·7·8·9(`docs/report_inbox/T27.md`, 보수적 이견 13건·허브 중첩·기관 소재지 한계 포함) 반영, `ai-log.md` §0(자동 승인 부분 준수 포함) 반영, NCP 공시 요금표 기반 월/사용자당 비용 계산, 과장 표현 정리, `THIRD_PARTY.md` 30개 피드·텔레메트리·`Dockerfile` OS 패키지·Chart.js 미사용 정정, `README.md` 수치·구성도·실행 경로 정리, T28 자리 확보, `REPORT_FILL_MAP.md` 및 `fill_report.py` 작성.
 - **실측이 필요한 항목 (배포 당일)**: `go.sh infra` 재현성 타이밍(`timing.tsv`), `go.sh app` 스모크·관리자 `/admin` 신선도 화면·Grafana 화면·`rc4` 태그 해시, `go.sh measure` (`bench`, `backup`, `drill`, `ratelimit`), `go.sh s1`/`s4` 타임라인·Prometheus 캡처 3장·포스트모템, `go.sh down` `destroy` 캡처, NCP 콘솔 이용 요금 캡처 및 CB1 최종 단가 확인.
 - **사람 결정이 필요한 항목**:
   1. `docs/REPORT.md` §13 회고 5개 질문 직접 작성.
   2. GitHub 공개 저장소 전환 여부(+2점, 전환 전 일반 clone `gitleaks` 재실행 필수) 및 `README.md` URL·시연 영상 링크 기입.
-  3. 실DB 잔여 정정 표시 9건(`evidence/t24/stale_flags_real_db.txt`) 정리 SQL 실행 여부.
-  4. `docs/report_inbox/`에 T27 Step 5 · T28 최종 원고가 도착한 뒤 `REPORT.md` 본문에 최종 이관 및 `release-2026-12-rc4` 태그 해시 기입.
+  3. 실DB 잔여 정정 표시 9건(`evidence/t24/stale_flags_real_db.txt`) 정리 SQL 실행 여부 및 T27 데이터 정책 판단(이견 13건·비물리 사건 기관 소재지 마커·`#4734` 모스크바 마커·허브 중첩).
+  4. `docs/report_inbox/T28_tension_index.md` 도착 시 `REPORT.md` 본문 이관 및 `release-2026-12-rc4` 태그 해시 기입.

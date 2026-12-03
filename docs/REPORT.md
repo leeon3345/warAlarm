@@ -18,7 +18,7 @@
 ### 1.1 서비스 타깃 정의 · 설계 우선순위(1순위 가용성, 2순위 성능·확장) 및 트레이드오프 분석
 
 - **고객·타깃 및 제공 범위**: 한반도 지정학·공급망·사이버·보건 리스크를 실시간으로 추적해야 하는 **일반 사용자·금융/물류 실무자 및 공공기관 관제 담당자**를 타깃으로 하며, 매수/매도 의견이나 종목 추천, 전쟁·사건 발발 확률 예측 없이 **이미 보도·발표된 사실 기반 정보·출처 프로비넌스·영향 분야(섹터) 메타데이터만 제공**하는 **순수 정보 제공 전용** 서비스입니다.
-- **설계 우선순위 선정 근거**: 위기·재난·안보 정보 전달 서비스는 돌발 사건 보도 시 **서비스가 멈추거나 알림·상황판이 중단되면 상황 파악 지연이 직결**되므로 **1순위를 가용성(Availability)**으로, 경보 보도 직후 동시 접속 트래픽과 피드 수집량이 몰릴 때 **응답 지연을 억제하고 API·DB 병목을 차단하기 위해 2순위를 성능·확장(Performance & Scalability)**으로 결정했습니다.
+- **설계 우선순위 선정 근거**: 위기·재난·안보 정보 전달 서비스는 돌발 사건 보도 시 **서비스가 멈추거나 알림·상황판이 중단되면 상황 파악 지연이 직결**되므로 **1순위로 가용성**(Availability)을, 경보 보도 직후 동시 접속 트래픽과 피드 수집량이 몰릴 때 **응답 지연을 억제하고 API·DB 병목을 차단하기 위해 2순위로 성능·확장성**(Performance & Scalability)을 결정했습니다.
 
 | 순위 | 우선순위 축 | 설계의 중심 (구현 반영) | 주요 측정 지표 |
 | :--- | :--- | :--- | :--- |
@@ -110,7 +110,7 @@
 | 30일 / 1년 추정 | **≈ 265 MB / ≈ 3.2 GB** | 8.8 MB × 30, × 365 |
 | 위기 3배 가정(레코드 수 3배) | 1년 ≈ 9.7 GB | 보수적 상한 |
 
-참고: DB 데이터를 지우는 정책은 없다(백업만 14일/최소 5개 보관). 1년 3.2 GB는 `vm-web02-data` 루트 40 GB의 **약 8 %**, 위기 가정 상한 9.7 GB도 **약 24 %**다.
+참고: DB 데이터를 지우는 정책은 없다(백업만 14일/최소 5개 보관). 1년 3.2 GB는 `vm-web02-data` 루트 40 GB의 **약 8% 규모**며, 위기 가정 상한 9.7 GB도 **약 24% 수준**이다.
 
 **(4) VM 스펙 적정성 결론**
 
@@ -185,8 +185,8 @@ flowchart TB
   orch -- "알림 웹훅" --> tiny
   api1 -. "HTTP(S)_PROXY" .-> tiny
   tiny -- "허용 도메인만" --> ext
-  orch -- "SFTP 22 암호화 백업" --> sftp
-  mon -- "scrape :8000 /metrics, :9100" --> api1
+  orch -- "SFTP 22" --> sftp
+  mon -- ":8000/:9100 scrape" --> api1
   mon --> api2
   mon -- "알람" --> tiny
 ```
@@ -227,19 +227,19 @@ sequenceDiagram
 > 원커맨드 래퍼 [`scripts/deploy/go.sh`](../scripts/deploy/go.sh)(`preflight → infra → app → measure → s1/s4 → collect → down`)와 간단 경로는 [`docs/DEPLOY_RUNBOOK.md`](DEPLOY_RUNBOOK.md) §0에 정의되어 있으며, 아래 도식은 실제 `go.sh`가 호출하는 개별 스크립트(`infra-ci.yml` 포함) 순서와 일치한다.
 
 ```mermaid
-flowchart LR
-  push["git push<br/>(사람이 실행)"] --> ci
-  subgraph ci["CI: infra-ci.yml"]
-    direction TB
-    c1["terraform fmt/validate · tflint"] --> c2["Checkov + 커스텀 PaC 4종"]
-    c2 --> c3["gitleaks (fetch-depth 0)"] --> c4["pytest · bash -n"]
+flowchart TB
+  subgraph ci["1단계 · CI 자동 검증 (infra-ci.yml)"]
+    direction LR
+    push["git push"] --> c1["terraform fmt/validate · tflint"] --> c2["Checkov + 커스텀 PaC 4종"] --> c3["gitleaks (전체 이력)"] --> c4["pytest · bash -n"]
   end
-  ci --> pre["go.sh preflight<br/>env·태그·IP·backend 확인"]
-  pre --> infra["go.sh infra<br/>plan 검토 → apply → destroy → 재apply"]
-  infra --> ssh["go.sh app (1/3)<br/>get_root_password → harden_ssh → sync · push_env lb · certs"]
-  ssh --> egress["go.sh app (2/3)<br/>bring_up egress · UID 자동기입 · push_env web · setup_backup_sftp"]
-  egress --> ship["go.sh app (3/3)<br/>bring_up docker · ship_image(amd64) · bring_up data/app/edge"]
-  ship --> smoke["smoke_ncp · post_deploy<br/>→ go.sh measure / s1 / s4 / collect / down"]
+  subgraph go["2단계 · go.sh 원커맨드 배포·실측 (release-2026-12-rc4)"]
+    direction LR
+    pre["preflight<br/>env·태그·IP·backend"] --> infra["infra<br/>plan → apply → 재현성 destroy/재apply"]
+    infra --> app["app<br/>SSH 강화 · sync · egress · SFTP 키<br/>amd64 ship_image · data/app/edge · smoke"]
+    app --> meas["measure · s1 · s4<br/>k6 · backup/drill · 시나리오"]
+    meas --> down["collect · down<br/>증거 마스킹 · destroy"]
+  end
+  ci --> go
 ```
 
 **(3) 시나리오 대응 흐름 — 탐지 → 판단 → 조치 → 검증 → 포스트모템**
@@ -256,20 +256,25 @@ flowchart LR
 **(4) 수집 파이프라인 흐름 — 수집 → 정규화 → 룰 + AI 이중 검증 → 링커 → 아웃박스 → 발송**
 
 ```mermaid
-flowchart LR
-  src["27개 활성 출처<br/>RSS/Atom · 공식 피드"] -->|"폴링 주기 평균 302s<br/>SKIP LOCKED 스케줄러"| col["수집<br/>중복 키 · 10분 오버랩"]
-  col --> rec[("source_records")]
-  rec --> norm["정규화<br/>본문 정제 · 위치·유형·정정 감지"]
-  norm --> rule["룰 엔진<br/>결정론적 안전망"]
-  norm --> ai["AI 분류 (Gemini 무료)<br/>3-Pass 비차단 · 7일 캐시"]
-  rule --> dual{"룰 + AI<br/>이중 검증"}
+flowchart TB
+  subgraph ingest["수집 · 정규화 · 이중 판정"]
+    direction LR
+    src["27개 활성 출처<br/>RSS/Atom · 공식 피드"] -->|"평균 302s · SKIP LOCKED"| col["수집<br/>중복 키 · 10분 오버랩"]
+    col --> rec[("source_records")]
+    rec --> norm["정규화<br/>본문 정제 · 위치·정정 감지"]
+    norm --> rule["룰 엔진<br/>결정론적 안전망"]
+    norm --> ai["AI 분류 (Gemini 무료)<br/>3-Pass · 7일 캐시"]
+  end
+  subgraph verify["교차 검증 · 사건 병합 · 전파"]
+    direction LR
+    dual{"룰 + AI<br/>보수적 이견 정책"} -->|"CRITICAL 외 이견 시 발송 보류"| link["링커<br/>사건 병합 · 정정 연결"]
+    link --> inc[("incidents · event_assessments")]
+    inc --> box[("alert_outbox")]
+    box --> send["orchestrator 발송<br/>Discord/Telegram/Slack (tinyproxy)"]
+    inc --> ui["상황판 지도·피드<br/>(L1 5s / L2 30s 캐시)"]
+  end
+  rule --> dual
   ai --> dual
-  dual -->|"AI 이견: CRITICAL 아니면 발송 보류"| link
-  dual --> link["링커<br/>사건 병합 · 정정 연결"]
-  link --> inc[("incidents · event_assessments")]
-  inc --> box[("alert_outbox")]
-  box --> send["orchestrator 발송<br/>Discord/Telegram/Slack (tinyproxy 경유)"]
-  inc --> ui["상황판 지도·피드<br/>(캐시 L1/L2)"]
 ```
 
 ### 2.4 네트워크와 접근 경로 분리
@@ -415,7 +420,7 @@ flowchart LR
 | **T21 Referrer 조정** | `Referrer-Policy: strict-origin-when-cross-origin`(OSM 타일 정책 준수 + 외부에는 origin만). 사고 경위: ai-log 사례 14 | `tests/test_t21_osm_referrer_hotfix.py`, `scripts/deploy/smoke_ncp.sh`의 헤더 점검 |
 | **T21 공급망 축소** | Leaflet 1.9.4 자체 호스팅(npm 배포본과 SRI 해시 바이트 일치 확인), 외부 CDN 제거, CSP `script-src 'self'`, 외부 출처는 타일 호스트뿐 | `tests/test_t21_static_assets.py`, `THIRD_PARTY.md`, 교차 브라우저 점검의 "OSM 타일 외 외부 요청 0" |
 | **키 전용 SSH (T23)** | root·비밀번호 로그인 차단, 운영자 키만, 점프 호스트 경유 | `scripts/deploy/harden_ssh.sh`, 런북 §2 |
-| **T27 Step 5 진단 분리** *(T27 반영 예정)* | 공개 상황판이 0건/오류를 조용히 무시하지 않고 중립 문구만 표기하며, HTTP 코드·`X-Request-ID`·출처별 `last_success_at` 등 상세 진단은 `require_admin` 보호 하의 관리자 콘솔 "데이터 상태" 패널에만 격리 (`docs/report_inbox/` 대기) | `[T27 Step 5 inbox 반영 대기]` |
+| **T27 Step 5·7 진단 분리 & 내비게이션·추적 ID** | 공개 상황판은 빈 결과("선택한 기간(N시간)에 표시할 사건이 없습니다")와 오류("일시적으로 불러오지 못했습니다. 잠시 후 다시 시도합니다", 기존 마커 유지)만 중립 표기하고 HTTP 코드·`X-Request-ID`·수집 상태는 공개 HTML에서 배제. `require_admin` 보호 관리자 콘솔(`/admin`)에만 **"데이터 상태" 패널**(지도 API 최근 실패·시각·`X-Request-ID`, 출처별 `last_success_at`+"N분 전"·15분 초과 경고색, 최근 24h 사건 수) 제공. 모든 응답에 `X-Request-ID` 부여, 상단 "관리자 콘솔" 버튼은 글자 탭+자물쇠 아이콘으로 통일해 관리자 화면에서만 활성 밑줄 표시 | `evidence/t27/admin_data_status_panel.png`, `evidence/t27/nav_{chromium,webkit}_*.png`, `tests/test_t27_data_status_screens.py` |
 
 ### 4.5 시크릿 관리와 라이선스
 
@@ -428,7 +433,7 @@ flowchart LR
 ## 5. 정량 성능 검증 (`k6` 부하 테스트 · 캐시 전/후 비교)
 
 > 측정 오케스트레이터 및 스크립트: [`scripts/deploy/measure.sh`](../scripts/deploy/measure.sh) (`bench`) · [`scripts/loadtest/run_ncp_benchmark.sh`](../scripts/loadtest/run_ncp_benchmark.sh) · [`scripts/loadtest/k6_waralarm_loadtest.js`](../scripts/loadtest/k6_waralarm_loadtest.js)  
-> - **Grafana 운영 대시보드 프로비저닝 (T27 Step 6)**: `deploy/ncp/lb-mon/grafana/provisioning/dashboards/waralarm.yml`과 `dashboards/waralarm-ops.json`("warAlarm 운영", 16개 패널)을 Compose 볼륨으로 자동 프로비저닝한다. RPS(전체/인스턴스별), 상태 코드 분포, 5xx 비율, `/api/v1/map/incidents`(150 ms SLO)·`/api/v1/incidents`(300 ms SLO) p95 지연, `up{job="waralarm-api"}`(S1 페일오버), 지도 캐시 hit/miss, LLM 요청·폴백 지표를 즉시 조회할 수 있다. 실측 화면 캡처는 `[실측 대기]`.
+> - **Grafana 운영 대시보드 프로비저닝 (T27 Step 6)**: `deploy/ncp/lb-mon/grafana/provisioning/dashboards/waralarm.yml`과 `dashboards/waralarm-ops.json`("warAlarm 운영")을 Compose 볼륨으로 자동 프로비저닝한다. RPS(전체/인스턴스별), 상태 코드 분포, 5xx 비율, `/api/v1/map/incidents`(150 ms SLO)·`/api/v1/incidents`(300 ms SLO) p95 지연, `up{job="waralarm-api"}`(S1 페일오버), 지도 캐시 hit/miss 지표를 즉시 조회할 수 있다. *(참고: `worker` 컨테이너에는 `/metrics` 스크레이프 엔드포인트가 없어 LLM 패널은 `"web02 워커 메트릭 미수집"` 안내 텍스트 패널로 대체했다 — 워커 메트릭 수집을 위해서는 별도 메트릭 서버 및 ACG/UFW/scrape 변경이 필요해 이번 범위에서 제외.)* 실측 화면 캡처는 `[실측 대기]`.
 > - **순차 전환 후 사전 상태 검증 (시험 전 혼합 상태 차단)**: `baseline`·`cache_on` 전환 시 `run_ncp_benchmark.sh`가 `vm-web01`, `vm-web02-data`, `vm-lb-mon` 3대를 **순차 전환**한 뒤, (1) `docker inspect` 런타임 환경/마운트 점검, (2) `vm-lb-mon` → 각 사설 API(`10.30.2.11:8000`, `10.30.2.12:8000`) 직접 HTTP 헤더 확인(두 업스트림 각각의 캐시 설정 개별 검증), (3) 외부 Nginx 엔드포인트 `VERIFY_HTTP_PROBES`(기본 12회) 종단 사전 프로브를 모두 통과해야만 `k6` 부하 시험을 시작해 **시험 전 혼합 상태를 차단**합니다.
 >   - **양방향 전환 실패 복구·진단 정책**: `baseline` 전환/시험 중 실패 시 운영 안전 상태(`cache_on`)로 자동 롤백합니다(롤백 실패 시 3대 VM 진단 리포트 출력 후 수동 복구 안내). 반대로 `cache_on` 전환 중 실패 시에는 운영 트래픽의 캐시 OFF 자동 강등을 막기 위해 기본적으로 `baseline`으로 되돌리지 않고 즉시 3대 VM 실상태(`evidence/cluster_state_diagnostic.json`)를 점검·출력해 혼합 상태 및 수동 복구(`verify-state cache_on` → `switch cache_on`) 필요 상황을 알립니다(유지보수 창구에서 양방향 롤백이 필요하면 `ROLLBACK_CACHE_ON_TO_BASELINE=true` 선택 가능). 전환 진행 중에는 서비스 트래픽 비수신/유지보수 창구 사용을 권장합니다.  
 > - **Redis L2 적중률 및 구간 처리량 실측 기준**: Nginx `proxy_cache`는 L1 `HIT`/`UPDATING`/`STALE` 응답 시 최초 업스트림 응답의 `X-Redis-Cache` 헤더를 최대 5초간 재전송하므로, `k6` 응답 헤더 기반 L2 지표(`waralarm_redis_cache_upstream_*`)는 **Nginx 캐시 미재전송 응답(`MISS`/`EXPIRED`/`BYPASS`/`OFF`)에 한해서만** 보조 참고하고, **공식 Redis L2 Hit Rate 및 구간 처리량은 Prometheus `war_alarm_map_cache_requests_total{outcome="hit"|"miss"}` / `war_alarm_http_requests_total`의 구간 증분(`before`/`after` 차분 및 평균 RPS)·`query_range` 시계열**을 기준으로 산출합니다.
@@ -450,9 +455,9 @@ flowchart LR
 ### 6.1 API 서버 페일오버 실측 (`vm-web01` 중단 시)
 - 절차: `MODE=failover`에서는 5초 Nginx 캐시가 적용된 `/api/v1/map/incidents`를 배제하고 **비캐시 업스트림 경로(`GET /api/v1/incidents?limit=20`, `GET /health/ready`)만 호출**하여 캐시 마스킹을 차단합니다. `k6`는 양 시나리오에서 HTTP 요청당(`status !== 200` 개별 판정) `waralarm_failover_failed_requests_total`과 `[FAILOVER_HTTP_FAILURE]`(요청 시작/완료 시각)를 기록하며, `run_ncp_benchmark.sh failover`는 `docker stop waralarm_web01_api` 시작·완료 시각(`fault_start_epoch_ms`, `fault_done_epoch_ms`), 장애 유지 중 주기 폴링(`prom_failover_poll_timeline.jsonl`), 종료 후 Prometheus `query_range`(`step=5s`), 구간별 인스턴스 요청 증분(`before→during`, `during→after`)을 `evidence/failover_drill_summary.json`으로 집계합니다.
 - 보고·판정 기준:
-  1. **무중단 전환 여부 (`zero_downtime_transition`)와 장애 구간 실패 분리**: 전체 실행 합계가 아니라 `[FAILOVER_HTTP_FAILURE]` 요청별 시각을 기준으로 **장애 주입 시작(`fault_start_epoch_ms`) 이후 구간의 HTTP 실패(`fault_window_failed_requests`)**가 `0건`인지로 무중단 전환 여부를 판정합니다(장애 주입 전 워밍업의 일시 오류 `pre_fault_failed_requests`는 별도 분리 보고). 장애 구간 내 실패 발생 시 `fault_window_outage_rto_ms` 및 `fault_done_to_recover_ms`를 보고합니다.
-  2. **장애 주입 완료(`fault_done_epoch_ms`) 후 안정화 시간 (`post_stop_stabilization`, 무중단 전환 여부와 별도 결과로 분리 보고)**: `docker stop` 완료 이후 시작된 프로브(`probe_start_epoch_ms >= fault_done_epoch_ms`)만을 대상으로 연속 `RECOVERY_STREAK`(기본 5회) 성공을 판정하되, **첫 성공까지 시간(`fault_done_to_first_ok_ms`)**과 **5회 연속 성공 확인 완료까지 시간(`fault_done_to_stabilized_confirmed_ms`)**을 구분해 보고합니다. 지연 프로브(`> 500ms`) 역시 정지 중 구간(`during_stop_degraded_probe_count`)과 정지 완료 이후(`post_stop_degraded_probe_count`)를 분리 집계합니다.
-  3. **Prometheus 관측 정확도(`0~15초` 양자화 오차)**: `deploy/ncp/lb-mon/prometheus/prometheus.yml`의 `scrape_interval`과 `evaluation_interval`이 모두 **`15s`**이므로, `query_range` `step=5s`나 `10s` 폴링을 사용하더라도 `up == 0`·`10.30.2.12:8000` 전이 및 `ALERTS` 시각은 **실제 사건 시각 대비 최대 `+0~15초`의 관측 오차 범위**로 해석합니다(`WarAlarmApiDown` 발화는 추가로 `for: 1m` 대기 포함).
+  1. **무중단 전환 여부 (`zero_downtime_transition`)와 장애 구간 실패 분리**: 전체 실행 합계가 아니라 `[FAILOVER_HTTP_FAILURE]` 요청별 시각을 기준으로 **장애 주입 시작 이후 구간의 HTTP 실패 건수**(`fault_start_epoch_ms` 이후 `fault_window_failed_requests`)가 `0건`인지로 무중단 전환 여부를 판정합니다(장애 주입 전 워밍업의 일시 오류 `pre_fault_failed_requests`는 별도 분리 보고). 장애 구간 내 실패 발생 시 `fault_window_outage_rto_ms` 및 `fault_done_to_recover_ms`를 보고합니다.
+  2. **장애 주입 완료(`fault_done_epoch_ms`) 후 안정화 시간 (`post_stop_stabilization`, 무중단 전환 여부와 별도 결과로 분리 보고)**: `docker stop` 완료 이후 시작된 프로브(`probe_start_epoch_ms >= fault_done_epoch_ms`)만을 대상으로 연속 `RECOVERY_STREAK`(기본 5회) 성공을 판정하되, **첫 성공까지 시간**(`fault_done_to_first_ok_ms`)과 **5회 연속 성공 확인 완료까지 시간**(`fault_done_to_stabilized_confirmed_ms`)을 구분해 보고합니다. 지연 프로브(`> 500ms`) 역시 정지 중 구간(`during_stop_degraded_probe_count`)과 정지 완료 이후(`post_stop_degraded_probe_count`)를 분리 집계합니다.
+  3. **Prometheus 관측 정확도(`0~15초` 양자화 오차)**: `deploy/ncp/lb-mon/prometheus/prometheus.yml`의 `scrape_interval`과 `evaluation_interval`이 모두 **15초(`15s`) 기준**이므로, `query_range` `step=5s`나 `10s` 폴링을 사용하더라도 `up == 0`·`10.30.2.12:8000` 전이 및 `ALERTS` 시각은 **실제 사건 시각 대비 최대 `+0~15초`의 관측 오차 범위**로 해석합니다(`WarAlarmApiDown` 발화는 추가로 `for: 1m` 대기 포함).
 - 실측치:
   - **무중단 전환 여부 (`zero_downtime_transition` / `fault_window_failed_requests` / `pre_fault_failed_requests`)**: `[실측 대기]`
   - **장애 주입 완료(`fault_done_epoch_ms`) 후 안정화 시간 (`fault_done_to_first_ok_ms` / `fault_done_to_stabilized_confirmed_ms`)**: `[실측 대기]`
@@ -555,7 +560,9 @@ flowchart LR
 ## 10. 알려진 한계
 
 - **하루에 걸쳐 보도된 단일 사건의 분할**: 인제스트 링커 시간 창이 2시간이고 병합 기준(동일 제목·엔티티 서명·제목 유사도 ≥ 0.55)이 보수적이라, 하루에 걸쳐 보도된 하나의 사건(예: 울릉도 러시아 군용기 접근)이 여러 사건으로 남을 수 있다(로컬 데이터 dry-run에서 해당 사건군은 병합되지 않음). 사건 삭제를 동반하는 기준 완화는 회귀 위험이 커서 보류했다. 향후 개선: 삭제 없는 '관련 사건 묶음' 표시.
-- **AI 이견 트레이드오프**: 공식 출처의 룰 오탐은 LLM이 단독으로 삭제하지 못하게 했다(미탐 방지). 대신 CRITICAL이 아니면 발송을 보류(`dispatch_held=ai_dissent`, 검토 필요)해 오탐 알림을 막는다. CRITICAL만 "AI 이견" 표시와 함께 발송된다.
+- **보수적 이견 정책 (최근 7일 이견 13건, `T27` 점검)**: 공식 출처 등의 규칙 `HIGH` 판정은 LLM이 단독으로 삭제하지 못하게 했다(미탐 방지). 대신 `CRITICAL`이 아니면 알림 발송만 보류(`dispatch_held=ai_dissent`, 검토 필요)하고 `caution` 상한으로 지도에 남긴다(`CRITICAL`만 "AI 이견" 표시와 함께 발송). 최근 7일 스캔(`evidence/t27/name_false_positive_scan.txt` B·C절)에서도 규칙이 `HIGH`이고 LLM이 `"비위협·과거·생활"`로 이견을 낸 **13건**(해킹·랜섬웨어·산불 키워드 등)이 `caution`으로 지도에 잔류했다. 이는 키워드 오류가 아니라 **미탐 방지를 우선한 '보수적 이견 정책'** 의 의도된 트레이드오프이며, 반대로 규칙 오탐이 출발점인 경우 이견 정책만으로 지도 노출을 거르지 못하므로 규칙 단계의 단어 경계 가드(`strip_figurative_crisis_metaphors`)로 원천 차단한다.
+- **허브 대표점 중첩 (최근 7일 11곳)**: 최근 7일 지도 좌표 감사(`evidence/t27/map_audit_7d_after.txt`)에서 동일 ~1 km 셀에 3건 이상 마커가 겹친 지점이 **11곳** 확인됐다(호르무즈 12건, 서울 7건, 강릉 6건, 런던·워싱턴 각 5건 등). 세부 좌표가 없는 기사를 도시·초크포인트 허브 대표점으로 매핑하는 설계의 구조적 한계다(허브가 구체 지명을 대신하되 지명사전 미검증인 14건은 `needs_review=true` "좌표 미검증" 표시로 완화; 향후 마커 클러스터링 UI 검토).
+- **기관 소재지 좌표 매핑 및 배경 지명 불일치**: 사이버 보안·정책 공지처럼 물리적 발생지가 없는 사건 7건(`#4555`, `#4813`, `#5036`, `#6114`, `#7980`, `#8537`, `#8947`)이 발표·관련 기관 소재지(서울·전남 등) 좌표로 표시된다. 또한 제목 지명과 마커 지명이 다른 사례 23건(대부분 배경·추정 지명)과 한반도 범위에 모스크바 마커가 매핑된 북한-러시아 보도 1건(`#4734`)이 남아 있어, 향후 비물리 사건의 비지리 목록 분리 정책을 검토해야 한다.
 - **링커의 지역 편중과 무관 기사 병합 (T24 발견)**: 사건 링커 점수는 지역(0.7)·시간·유형이 크고 제목 유사도 비중이 작아, 같은 지역(예: 경북)의 무관한 기사가 한 사건에 병합될 수 있다(사건 #4216: 선거법 기사에 행안부 재난문자 교육 기사 2건이 제목 유사도 0.02~0.08로 병합). 정정 연결(대상 선택)과 정정 판정은 T24에서 고쳤지만 **병합 기준 자체는 바꾸지 않았다**(사건 삭제를 동반하는 변경은 회귀 위험이 커서 보류). 실DB에는 이전 오탐으로 붙은 정정 표시 9건이 남아 있고 정리 여부는 사람이 결정한다(`evidence/t24/stale_flags_real_db.txt`).
 
 ---
@@ -574,8 +581,30 @@ flowchart LR
 | **정정 보도 2분류** | `경보 문자 정정`(문자가 잘못, 사건은 실제 → 알림 유지)과 `정정 보도`(사건 부인 → 알림 억제·마커 흐림)를 구분. 정정 보도가 새 사건으로 오인돼 알림이 나가는 것을 막고, 반대로 실제 사건의 알림을 억제하지 않음 | `04_correction_badges.png`(경보 문자 정정), `04b_correction_badge_real_db.png`(정정 보도) | `pipeline/normalizer.py`, `db/repositories.py`(T24 오탐 수정 포함) |
 | **AI 이견 정책** | 룰은 위험인데 AI는 비위험일 때, 공식 출처의 룰 판정은 AI가 단독 삭제하지 못하게 하고(미탐 방지) CRITICAL이 아니면 발송을 보류해 사람이 검토. CRITICAL만 "AI 이견" 표시와 함께 발송 | `05_ai_dissent_review.png`, `05b_operator_review.png` | `engine/`, `dispatch_held=ai_dissent` |
 | **사건 묶음("관련 보도 N건")** | 같은 사건의 재보도를 삭제 없이 접어서 표시 | `03_incident_group_expanded.png` | `web/display.py`(`group_incident_items`) |
-| **관리자 전용 데이터 진단 패널** *(T27 Step 5 반영 예정)* | 공개 상황판에는 중립 문구만 표기하고, HTTP 실패(`X-Request-ID`)·출처별 `last_success_at` 경고는 관리자 콘솔에만 분리 노출 | `[T27 Step 5 inbox 반영 대기]` | `docs/report_inbox/` 반영 예정 |
+| **관리자 전용 데이터 진단 패널 (T27 Step 5·7)** | 공개 상황판은 중립 문구(0건/일시 오류 구분, 기존 마커 유지)만 표기하고, HTTP 실패·`X-Request-ID`·출처별 `last_success_at`(15분 초과 경고색)·24h 사건 수는 `require_admin` 보호 `/admin` 패널에만 격리 | `evidence/t27/admin_data_status_panel.png`, `evidence/t27/nav_*.png` | `web/router.py`, `dashboard.html`, `admin.html` |
+| **부분 문자열 오탐 가드 & 7일 지도 감사 (T27 Step 8·9)** | "불교전통"·"학교전담"의 부분 문자열 `교전` 매치를 한글 단어 경계 가드로 차단(실제 제목 3건+정상 복합어 7건 회귀 테스트). 7일 364건 지도 감사에서 국가 허브 대리 매핑 14건→0건(`needs_review=true` "좌표 미검증" 표기) | `evidence/t27/map_7d_{korea,global}.png`, `evidence/t27/map_audit_7d_after.txt` | `pipeline/normalizer.py`, `web/router.py` |
 | **한반도 긴장도 지수 v1** *(T28 반영 예정)* | 기존 뉴스+센서 6개 하위 지표를 확률·예측이 아닌 **규칙 기반 이상 신호 교차 확인** 단계로 결합하고, 부족한 지표는 제외·표시 (`docs/report_inbox/T28_tension_index.md` 대기) | `[T28 inbox 반영 대기]` | `docs/report_inbox/` 반영 예정 |
+
+<div class="fig-grid-2">
+  <figure>
+    <img src="../evidence/ui_final/01_dashboard_first_screen.png" alt="WarAlarm 상황판 첫 화면" />
+    <figcaption>[화면 1] 공개 상황판(24h 기본) — 지도 정밀도 마커·GPS 교란 지수·사건 목록</figcaption>
+  </figure>
+  <figure>
+    <img src="../evidence/t27/admin_data_status_panel.png" alt="관리자 콘솔 데이터 상태 패널" />
+    <figcaption>[화면 2] 관리자 전용 데이터 상태 패널 — API 실패(X-Request-ID)·출처 신선도·24h 사건 수</figcaption>
+  </figure>
+</div>
+<div class="fig-grid-2">
+  <figure>
+    <img src="../evidence/t27/map_7d_korea.png" alt="7일 한반도 지도 감사" />
+    <figcaption>[화면 3] 최근 7일 한반도 범위 지도 (T27 Step 9 감사 후)</figcaption>
+  </figure>
+  <figure>
+    <img src="../evidence/t27/map_7d_global.png" alt="7일 글로벌 지도 감사" />
+    <figcaption>[화면 4] 최근 7일 글로벌 범위 지도 (허브 미검증 14건 needs_review 표시)</figcaption>
+  </figure>
+</div>
 
 > **T28 한반도 긴장도 지수 · 확장 후보 자리 (`docs/report_inbox/T28_tension_index.md` 반영 예정)**: T28 작업 완료 후 본 절에 지수 설계 원칙("확률·예측이 아닌 교차 확인"), 6개 하위 지표 규칙 표, 로컬 7일 재생 결과 요약, 실배포 수치(`[실측 대기]`), 그리고 향후 확장 후보(항행경보·NOTAM 수집기)를 반영한다.
 
@@ -713,5 +742,5 @@ REPORT·README·`wiki/OPERATIONS.md`·`scenarios/` 간 숫자·정책을 대조�
 
 | inbox 파일 | 출처 작업 | 반영 상태 | 반영 절 |
 | :--- | :--- | :---: | :--- |
-| `(대기 중)` T27 Step 5 원고 | T27 ②③ | 자리 확보(미도착) | §4.4, §11.1 |
+| `docs/report_inbox/T27.md` | T27 ②③ | **반영 완료** (`2026-12-03`) | §4.4, §5, §10, §11.1 |
 | `(대기 중)` `T28_tension_index.md` | T28 | 자리 확보(미도착) | §11.1 |

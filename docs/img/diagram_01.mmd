@@ -43,7 +43,7 @@ flowchart TB
   orch -- "알림 웹훅" --> tiny
   api1 -. "HTTP(S)_PROXY" .-> tiny
   tiny -- "허용 도메인만" --> ext
-  orch -- "SFTP 22 암호화 백업" --> sftp
-  mon -- "scrape :8000 /metrics, :9100" --> api1
+  orch -- "SFTP 22" --> sftp
+  mon -- ":8000/:9100 scrape" --> api1
   mon --> api2
   mon -- "알람" --> tiny

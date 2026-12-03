@@ -1,13 +1,13 @@
-flowchart LR
-  push["git push<br/>(사람이 실행)"] --> ci
-  subgraph ci["CI: infra-ci.yml"]
-    direction TB
-    c1["terraform fmt/validate · tflint"] --> c2["Checkov + 커스텀 PaC 4종"]
-    c2 --> c3["gitleaks (fetch-depth 0)"] --> c4["pytest · bash -n"]
+flowchart TB
+  subgraph ci["1단계 · CI 자동 검증 (infra-ci.yml)"]
+    direction LR
+    push["git push"] --> c1["terraform fmt/validate · tflint"] --> c2["Checkov + 커스텀 PaC 4종"] --> c3["gitleaks (전체 이력)"] --> c4["pytest · bash -n"]
   end
-  ci --> pre["go.sh preflight<br/>env·태그·IP·backend 확인"]
-  pre --> infra["go.sh infra<br/>plan 검토 → apply → destroy → 재apply"]
-  infra --> ssh["go.sh app (1/3)<br/>get_root_password → harden_ssh → sync · push_env lb · certs"]
-  ssh --> egress["go.sh app (2/3)<br/>bring_up egress · UID 자동기입 · push_env web · setup_backup_sftp"]
-  egress --> ship["go.sh app (3/3)<br/>bring_up docker · ship_image(amd64) · bring_up data/app/edge"]
-  ship --> smoke["smoke_ncp · post_deploy<br/>→ go.sh measure / s1 / s4 / collect / down"]
+  subgraph go["2단계 · go.sh 원커맨드 배포·실측 (release-2026-12-rc4)"]
+    direction LR
+    pre["preflight<br/>env·태그·IP·backend"] --> infra["infra<br/>plan → apply → 재현성 destroy/재apply"]
+    infra --> app["app<br/>SSH 강화 · sync · egress · SFTP 키<br/>amd64 ship_image · data/app/edge · smoke"]
+    app --> meas["measure · s1 · s4<br/>k6 · backup/drill · 시나리오"]
+    meas --> down["collect · down<br/>증거 마스킹 · destroy"]
+  end
+  ci --> go
