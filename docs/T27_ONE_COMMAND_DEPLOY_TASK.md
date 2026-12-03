@@ -3,13 +3,14 @@
 - 작성: 2026-12-03 (설계 세션)
 - 시작 조건: main `f00fc86` 이후, 배포 태그 `release-2026-12-rc3`
 - 목적: 배포 당일 사람이 치는 명령을 약 30개에서 **단계별 1개(총 7~8개)**로 줄인다. 사람은 `go.sh <단계>` 실행, `yes` 확인, 녹화, 화면 캡처만 한다.
-- 예상 작업 시간: 2시간 안팎
+- 예상 작업 시간: 4~5시간. **우선순위**: ① Step 1·2·3·4·6(배포를 막는 것) → ② Step 5·7(화면) → ③ Step 8·9(데이터 품질). 시간이 모자라면 ①까지 끝낸 시점에 중간 보고하고 사람 판단을 받는다.
 
 ## 절대 하지 말 것
 - 실제 NCP 접속, `terraform apply/destroy/plan`(실제 backend) 실행, 실제 VM에 SSH
 - `~/.waralarm/*`, `~/.ssh/*`, `terraform/terraform.tfvars`, `terraform/backend.hcl`의 **내용 읽기·출력**(존재 여부와 키 이름 확인은 허용)
 - 실제 IP·키·웹훅을 파일·로그·테스트에 쓰기
-- `src/` 변경(이미지 내용을 rc2/rc3와 같게 유지)
+- `src/` 변경은 **Step 5·7(화면: `web/templates`, `web/static`)과 Step 8·9(분류·지명·좌표 판정 코드)**만 허용한다(rc4는 어차피 새 이미지). DB 스키마·마이그레이션 추가 금지, 각 수정에는 회귀 테스트 필수.
+- 로컬 DB의 기존 데이터 일괄 수정(재분류·좌표 재계산)은 **dry-run 결과만** 만든다. 적용은 사람이 결정한다.
 - main 병합, push, 태그(사람이 한다)
 
 ## 현재 빈틈 (런북 §4를 그대로 따를 때 사람이 막히는 곳)
@@ -63,11 +64,51 @@ git checkout main → evidence 커밋
 - [ ] 배포 대상 참조를 `release-2026-12-rc4`로 바꾼다: README 7행, 런북, `scenarios/S1·S4` 머리말, `dryrun_all.sh`·`ship_image.sh` 기본값/예시, `go.sh`. 역사적 기록(T22/T25 지시서, evidence, README 21행)은 그대로.
 - [ ] REPORT §3의 해시는 건드리지 않는다(사람이 태그 직후 기록).
 
+## Step 5. (추가) 지도·사건 목록이 비었을 때 원인 구분 — **진단 정보는 관리자 콘솔에만**
+점검 결과: `dashboard.html`의 `refreshMapMarkers()`는 `if (!resp.ok) return;`으로 실패를 **조용히 무시**하고, 예외는 `console.warn`만 한다(4252·4314행 부근). 그래서 "사건이 없음"과 "불러오기 실패", "수집 멈춤"을 구분할 수 없다.
+- [ ] **공개 상황판**: 중립 문구 한 줄만. ① 정상 + 0건 → "선택한 기간(N시간)에 표시할 사건이 없습니다" ② 실패 → "일시적으로 불러오지 못했습니다. 잠시 후 다시 시도합니다". HTTP 코드·요청 ID·수집 상태는 공개 화면에 **보이지 않는다**(공격 표면 노출 방지). 실패 시 이전 마커는 지우지 않는다.
+- [ ] **관리자 콘솔**(기존 `require_admin` 보호 영역)에 "데이터 상태" 패널: 지도 API 최근 실패(HTTP 코드·시각·`X-Request-ID`), 마지막 수집 성공 시각(출처별 `last_success_at`, "N분 전", 15분 넘으면 경고색), 최근 N시간 사건 수(한반도/글로벌). 새 API가 필요하면 관리자 보호 하에서만 추가.
+- [ ] 콘솔 로그에는 상태 코드와 `X-Request-ID`를 남긴다.
+- [ ] 테스트: 지도 API 503/네트워크 오류/빈 배열 세 경우의 공개 문구, 공개 HTML에 진단 문자열(HTTP 코드·`last_success_at`)이 없음, 관리자 패널은 비인증 시 401/403.
+
+## Step 6. (추가) Grafana 대시보드 프로비저닝
+점검 결과: `deploy/ncp/lb-mon/grafana/provisioning/`에는 데이터소스만 있고 **대시보드가 없다**. 런북 🎥[4/8]·S1은 "Grafana(RPS·p95)"를 띄우라고 하지만 당일에 패널을 손으로 만들어야 한다.
+- [ ] `provisioning/dashboards/` + 대시보드 JSON 1개("warAlarm 운영"), 기존 메트릭만 사용:
+  - RPS: `sum(rate(war_alarm_http_requests_total[1m])) by (instance)`
+  - 5xx 비율, 상태 코드별 요청: `war_alarm_http_requests_total`의 상태 라벨
+  - p95: `histogram_quantile(0.95, sum(rate(war_alarm_http_request_duration_seconds_bucket[1m])) by (le, instance))` (경로 라벨이 있으면 `/api/v1/map/incidents` 패널 따로)
+  - `up{job="waralarm-api"}`(S1 페일오버 구간 확인), 지도 캐시 hit/miss(`war_alarm_map_cache_requests_total`), LLM 요청·폴백(`war_alarm_llm_*`)
+  - 라벨 이름은 실제 코드(`src/war_alarm` 메트릭 정의)와 `prometheus/` 스크레이프 설정을 읽고 맞춘다. 추측 금지.
+- [ ] compose의 grafana 볼륨에 dashboards 프로비저닝 경로 추가, 기본 홈 대시보드로 지정. 관리자 비밀번호는 기존처럼 env에서.
+- [ ] 게이트: JSON 문법 검사, 로컬에서 `docker compose` 설정 검증(`config`), 가능하면 로컬 Prometheus+Grafana로 패널이 뜨는지 한 번 확인(실제 NCP 아님).
+
+## Step 7. (추가) 상단 내비게이션의 "관리자 콘솔" 버튼
+점검 결과(스크린샷): `상황판`·`소개`는 글자 탭(활성 시 보라 밑줄)인데 `관리자 콘솔`만 항상 흰색 알약 버튼이라, 다른 페이지에 있어도 선택된 것처럼 보인다.
+- [ ] 기본 상태는 다른 탭과 같은 글자 스타일(필요하면 작은 자물쇠 아이콘). **관리자 콘솔 페이지에 있을 때만** 활성 표시(다른 탭과 같은 밑줄 규칙, 또는 그때만 흰 테두리).
+- [ ] 모든 페이지(상황판, 소개, 관리자 콘솔, 로그인/잠금 화면)에서 활성 탭이 정확히 하나인지 확인. Chromium·WebKit 캡처를 `evidence/t27/nav_*.png`로.
+
+## Step 8. (추가) 사람 이름 "이재원"을 재난으로 오분류
+점검 결과: 최근 기사에서 인명 "이재원"이 포함된 기사가 재난(위기 사건)으로 올라왔다. 코드에 `이재`·`재원` 문자열 키워드는 없으므로(설계 세션 grep 확인) 원인은 아직 모른다. **가정하지 말고 추적한다.**
+- [ ] 로컬 DB에서 해당 기사·사건을 찾는다(`title/summary LIKE '%이재원%'`). 판정 경로(규칙 매치 근거, LLM 판정·이견 기록, 링커 `link_reason`)를 출력해 어느 단계에서 재난이 됐는지 확정한다.
+- [ ] 원인에 맞게 고친다. 예: 부분 문자열 매치라면 인명 패턴 가드(성+이름 2~3음절 뒤 `씨/기자/의원/감독/선수/대표/교수/위원장` 등, 또는 따옴표 인용 인명) / LLM이라면 프롬프트·이견 정책 / 링커라면 병합 기준.
+- [ ] 같은 유형이 더 있는지 최근 7일 사건에서 인명·고유명사 오탐을 훑어 표로 남긴다(`evidence/t27/name_false_positive_scan.txt`). 한 건만 막는 하드코딩 금지, 일반화된 가드 + 실제 제목을 쓴 회귀 테스트.
+- [ ] 기존 오분류 데이터는 dry-run 재판정 결과만 남긴다.
+
+## Step 9. (추가) 최근 7일 위기 사건 지도 매핑 점검 (한반도·글로벌 둘 다)
+- [ ] 점검 스크립트 `scripts/audit_map_7d.py`(로컬 DB만): 최근 7일 사건마다 id·scope·severity·제목·지명·위경도·정밀도·`needs_review`를 표로 내고, 아래를 자동 판정한다.
+  1. 한반도 범위 사건인데 좌표가 한반도 경계 밖 / 글로벌 사건인데 좌표가 한반도 안
+  2. 좌표 없음(미매핑) 건수와 사유
+  3. 같은 좌표에 몰린 사건(국가·도시 중심점 겹침)
+  4. 제목·본문의 지명과 좌표 지역 불일치(배경 지명 오승격 포함, ai-log 사례 11 참고)
+  5. **DB 기준 건수와 `/api/v1/map/incidents?days=7&scope=korea_impact|global` 응답 건수 대조**(필터·심각도 기본값 때문에 빠지는 것 포함, 빠지는 이유 표시)
+- [ ] 결과를 `evidence/t27/map_audit_7d_before.txt`로 남기고, 체계적 오류는 고친 뒤 `..._after.txt`(dry-run 재계산 기준)로 전후 비교. 판단이 애매한 건은 "사람 확인 필요" 목록으로.
+- [ ] 로컬 서버를 띄워 7일·한반도 / 7일·글로벌 지도 화면 캡처를 `evidence/t27/map_7d_{korea,global}.png`로.
+
 ## 통과 게이트
 - [ ] `bash -n`, shellcheck(있으면) 경고 0
 - [ ] `go.sh <모든 단계> --dry-run` 통과, 출력에 실제 IP·키 없음
 - [ ] Step 1 회귀 테스트 + 전체 pytest(PostgreSQL 포함, skipped 0)
-- [ ] `git diff main -- src/` 비어 있음, gitleaks 통과
+- [ ] `src/` 변경은 Step 5·7·8·9 범위만, 마이그레이션 추가 없음, gitleaks 통과
 - [ ] `git grep -n "release-2026-12-rc3"` 결과가 역사적 기록과 REPORT §3뿐
 
 ## 완료 보고 양식
@@ -75,4 +116,5 @@ git checkout main → evidence 커밋
 2. `go.sh` 단계별 dry-run 출력 요약(각 10줄 이내)
 3. 사람이 배포 당일 칠 명령 전체 목록
 4. 자동화하지 못하고 사람에게 남긴 것과 이유
-5. 사람이 병합 후 할 일: CI 그린 확인 → `release-2026-12-rc4` 태그·push → REPORT §3 해시 기록
+5. Step 8 원인(어느 단계였는지)과 수정, Step 9 점검 요약(유형별 건수 전/후, 사람 확인 필요 목록)
+6. 사람이 병합 후 할 일: CI 그린 확인 → `release-2026-12-rc4` 태그·push → REPORT §3 해시 기록
