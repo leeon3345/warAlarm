@@ -85,10 +85,14 @@ TENSION_CONSTANTS: dict[str, Any] = {
     "maritime_elevated_z": 1.8,
     "maritime_spike_z": 2.5,
     "maritime_min_delta_pct": 50.0,
+    # T28B Step 8: 해상 지표는 단독으로 급등까지 올리지 않는다(어선·군함 소표본 변동이 로컬 7일 재생에서 급등 → 주의를 만들었음).
+    "maritime_max_state": "elevated",
     # 시장: 일간 변동률 / 직전 30일 일간 변동률 표준편차. 원화 약세(원/달러↑)·코스피 하락 방향만 본다.
     "market_min_returns": 15,
     "market_elevated_z": 2.0,
     "market_spike_z": 3.0,
+    # T28B Step 8: 시장은 비안보 요인으로도 움직이므로 단독으로 '주의'를 만들 수 없게 상승까지만 반영한다.
+    "market_max_state": "elevated",
     # 지진 플래그: 풍계리 핵실험장 인근 얕은 지진.
     "seismic_max_depth_km": 10.0,
     "seismic_min_mag": 2.5,
@@ -442,6 +446,11 @@ _MARITIME_LABELS = {
 }
 
 
+def _cap_state(level: str, cap: str) -> str:
+    """Clamp a sub-indicator state to its configured maximum (normal < elevated < spike)."""
+    return cap if _STATE_RANK.get(level, 0) > _STATE_RANK.get(cap, 0) else level
+
+
 def _eval_maritime(inp: MaritimeInput | None, now: datetime) -> Subindicator:
     key = "maritime"
     if inp is None:
@@ -473,6 +482,7 @@ def _eval_maritime(inp: MaritimeInput | None, now: datetime) -> Subindicator:
             level = "elevated" if float(z_val) >= c("maritime_elevated_z") else "normal"
         elif level == "elevated" and float(z_val) < c("maritime_elevated_z"):
             level = "normal"
+        level = _cap_state(level, str(c("maritime_max_state")))
         facts.append((label, f"현재 {cur}{unit} · 7일 평균 {base}{unit} · z={summ.get('z_score')} · 증감 {summ.get('delta_pct')}%"))
         if _STATE_RANK.get(level, 0) > _STATE_RANK[worst_state]:
             worst_state, worst = level, (mkey, summ)
@@ -571,6 +581,7 @@ def _eval_market(inp: MarketInput | None, now: datetime) -> Subindicator:
             level = SPIKE
         elif stress_z >= c("market_elevated_z"):
             level = ELEVATED
+        level = _cap_state(level, str(c("market_max_state")))
         if level != NORMAL and (_STATE_RANK[level], stress_z) > (_STATE_RANK[worst_state], worst_z):
             worst_state, worst_z = level, stress_z
             worst_txt = f"{label} {z['pct']:+.1f}%({direction}, z={stress_z:.1f})"

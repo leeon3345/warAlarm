@@ -110,7 +110,7 @@ def level(**states: str | tuple[str, bool] | None) -> int:
 def test_each_state_helper_produces_the_intended_state() -> None:
     res = compute_tension(build(news=SPIKE, military=ELEVATED, gps=SPIKE, maritime=ELEVATED, market=SPIKE, seismic=SPIKE), now=NOW)
     got = {s.key: s.state for s in res.subindicators}
-    assert got == {"news": SPIKE, "military": ELEVATED, "gps": SPIKE, "maritime": ELEVATED, "market": SPIKE, "seismic": SPIKE}
+    assert got == {"news": SPIKE, "military": ELEVATED, "gps": SPIKE, "maritime": ELEVATED, "market": ELEVATED, "seismic": SPIKE}
 
 
 def test_level_normal_when_nothing_unusual() -> None:
@@ -127,7 +127,7 @@ def test_level_1_single_elevated() -> None:
 
 def test_level_2_two_elevated_or_one_spike() -> None:
     assert level(military=ELEVATED, gps=ELEVATED) == 2
-    assert level(maritime=SPIKE) == 2
+    assert level(gps=SPIKE) == 2
     assert level(news=SPIKE) == 2  # a lone news spike (no sensor) stays 주의
 
 
@@ -151,7 +151,8 @@ def test_level_4_quake_with_news_confirmation() -> None:
 
 def test_level_4_three_spikes_including_news() -> None:
     assert level(news=SPIKE, military=SPIKE, gps=SPIKE) == 4
-    assert level(news=SPIKE, military=SPIKE, market=SPIKE) == 4
+    # T28B: market can never count as a spike, so it cannot supply the third spike
+    assert level(news=SPIKE, military=SPIKE, market=SPIKE) == 3
 
 
 def test_three_spikes_without_news_do_not_reach_4() -> None:
@@ -230,20 +231,20 @@ def test_military_reason_states_the_adsb_visibility_limit() -> None:
 def test_market_z_direction_krw_weakness_is_stress_but_krw_strength_is_not() -> None:
     weak = MarketInput(series={"usd_krw": _series(_HIST + [1.8]), "kospi": _series(_HIST + [0.1], 2500.0)})
     strong = MarketInput(series={"usd_krw": _series(_HIST + [-1.8]), "kospi": _series(_HIST + [0.1], 2500.0)})
-    assert next(s for s in compute_tension(TensionInputs(scope="korea_impact", market=weak), now=NOW).subindicators if s.key == "market").state == SPIKE
+    assert next(s for s in compute_tension(TensionInputs(scope="korea_impact", market=weak), now=NOW).subindicators if s.key == "market").state == ELEVATED  # T28B: capped at 상승
     assert next(s for s in compute_tension(TensionInputs(scope="korea_impact", market=strong), now=NOW).subindicators if s.key == "market").state == NORMAL
 
 
 def test_market_z_direction_kospi_fall_is_stress_but_rise_is_not() -> None:
     fall = MarketInput(series={"usd_krw": _series(_HIST + [0.1]), "kospi": _series(_HIST + [-1.8], 2500.0)})
     rise = MarketInput(series={"usd_krw": _series(_HIST + [0.1]), "kospi": _series(_HIST + [1.8], 2500.0)})
-    assert next(s for s in compute_tension(TensionInputs(scope="korea_impact", market=fall), now=NOW).subindicators if s.key == "market").state == SPIKE
+    assert next(s for s in compute_tension(TensionInputs(scope="korea_impact", market=fall), now=NOW).subindicators if s.key == "market").state == ELEVATED  # T28B: capped at 상승
     assert next(s for s in compute_tension(TensionInputs(scope="korea_impact", market=rise), now=NOW).subindicators if s.key == "market").state == NORMAL
 
 
 def test_market_thresholds_2_and_3() -> None:
     assert next(s for s in compute_tension(TensionInputs(scope="korea_impact", market=market(ELEVATED)), now=NOW).subindicators if s.key == "market").state == ELEVATED
-    assert next(s for s in compute_tension(TensionInputs(scope="korea_impact", market=market(SPIKE)), now=NOW).subindicators if s.key == "market").state == SPIKE
+    assert next(s for s in compute_tension(TensionInputs(scope="korea_impact", market=market(SPIKE)), now=NOW).subindicators if s.key == "market").state == ELEVATED  # T28B: capped at 상승
 
 
 def test_market_zero_returns_from_forward_fill_do_not_shrink_the_std() -> None:
@@ -334,3 +335,15 @@ def test_evidence_links_are_https_or_site_paths_only() -> None:
     recs = next(s for s in res.subindicators if s.key == "news").evidence["records"]
     assert [r["url"] for r in recs] == [None, None]
     assert inp.news is not None
+
+
+def test_t28b_maritime_and_market_alone_never_exceed_elevated_and_cannot_make_caution() -> None:
+    """T28B Step 8: 해상은 급등 없이 최대 상승, 시장 단독은 최대 상승 -> '관심'(1)까지만."""
+    maritime = next(s for s in compute_tension(build(maritime=SPIKE), now=NOW).subindicators if s.key == "maritime")
+    assert maritime.state == ELEVATED
+    assert level(maritime=SPIKE) == 1 and level(market=SPIKE) == 1 and level(market=ELEVATED) == 1
+    # a market stress plus a lone ordinary sensor still needs the usual two-indicator rule
+    assert level(market=SPIKE, military=ELEVATED) == 2
+    # market + maritime together are two elevated indicators (documented rule), but never a spike
+    assert level(market=SPIKE, maritime=SPIKE) == 2
+    assert level(military=SPIKE, gps=SPIKE, maritime=SPIKE) == 2

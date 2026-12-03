@@ -115,14 +115,14 @@ def build_tension_doc() -> dict[str, Any]:
             {
                 "name": "해상",
                 "source": "AISStream · Global Fishing Watch · GICOMS KODIS 스냅샷(군함·SAR 미송출·연안 선박)",
-                "rule": f"시간 단위 평균에 7일 기준선 z-score/증감률 규칙을 적용(표본 {K['maritime_min_samples']}개 미만 제외, 현재값 {K['maritime_min_current']:.0f} 미만은 정상 처리)",
+                "rule": f"시간 단위 평균에 7일 기준선 z-score/증감률 규칙을 적용(표본 {K['maritime_min_samples']}개 미만 제외, 현재값 {K['maritime_min_current']:.0f} 미만은 정상 처리). 해상 지표는 단독으로 '상승'까지만 반영하고 급등으로 올리지 않습니다",
             },
             {
                 "name": "시장",
                 "source": "Yahoo Finance 30일 일봉(원/달러 KRW=X, 코스피 ^KS11)",
                 "rule": (
                     f"일간 변동률 ÷ 직전 30일 일간 변동률 표준편차(z). 원화 약세·코스피 하락 방향만 보며 |z| ≥ {K['market_elevated_z']:.0f} 상승, ≥ {K['market_spike_z']:.0f} 급등. "
-                    f"변동률 표본 {K['market_min_returns']}개 미만이면 제외"
+                    f"단독 판정은 '상승'까지만 반영해 시장 하나만으로는 '주의'가 되지 않습니다. 변동률 표본 {K['market_min_returns']}개 미만이면 제외"
                 ),
             },
             {
