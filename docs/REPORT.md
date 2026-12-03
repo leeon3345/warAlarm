@@ -150,7 +150,7 @@ flowchart TB
       subgraph lb["vm-lb-mon 10.30.1.10 · c2-g3 2vCPU/4GB"]
         nginx["nginx 1.27<br/>TLS 종단 · L7 LB least_conn · L1 proxy_cache 5s<br/>limit_req 10r/s · 관리자 allowlist"]
         tiny["tinyproxy :8888<br/>도메인 Allowlist · FilterDefaultDeny"]
-        mon["Prometheus · Alertmanager · Grafana<br/>127.0.0.1 바인딩 · waralarm-ops 프로비저닝"]
+        mon["Prometheus · Alertmanager · Grafana<br/>127.0.0.1 바인딩 · waralarm-ops 프로비저닝<br/>Alertmanager 수신자는 placeholder (외부 전달 없음)"]
         sftp["SFTP Chroot (incoming 10GB CB1)<br/>waralarm-archive 타이머"]
       end
     end
@@ -186,10 +186,11 @@ flowchart TB
   api1 -. "HTTP(S)_PROXY" .-> tiny
   tiny -- "허용 도메인만" --> ext
   orch -- "SFTP 22" --> sftp
-  mon -- ":8000/:9100 scrape" --> api1
+  mon -- ":8000/:9100 scrape (15s)" --> api1
   mon --> api2
-  mon -- "알람" --> tiny
 ```
+
+> **출처(확인한 파일)**: `terraform/main.tf`(VPC·서브넷·VM·공인 IP 1개), `deploy/ncp/{lb-mon,web01,web02-data}/docker-compose.yml`(컨테이너·포트), `deploy/ncp/lb-mon/nginx/nginx.conf`(`least_conn`·`proxy_cache` 5 s·`limit_req` 10 r/s), `deploy/ncp/lb-mon/tinyproxy/tinyproxy.conf`. 이전 판의 "Prometheus → tinyproxy 알람" 화살표는 `alertmanager.yml`에 외부 수신자가 없어 제거했다(그림 8).
 
 ### 2.3 워크플로우 4종
 
@@ -219,28 +220,32 @@ sequenceDiagram
     A-->>N: 200 (X-Redis-Cache)
     N-->>B: 200 (X-Cache-Status: MISS)
   end
-  Note over N,A: 업스트림 오류·타임아웃·502/503/504면 다른 api로 1회 재시도 (proxy_next_upstream_tries 2)<br/>/api/v1/incidents 와 /health/ready 는 캐시하지 않는다
+  Note over N,A: 업스트림 오류·타임아웃·502/503/504면 다른 api로 재시도 (proxy_next_upstream_tries 2, 장애 시 동작은 그림 9)<br/>/api/v1/incidents 와 /health/ready 는 캐시하지 않는다
 ```
 
-**(2) 배포 흐름 — push → CI → `go.sh` 원커맨드(사전점검 → 인프라 → 앱·SFTP·이미지 → 기동 → 스모크)**
+> **출처**: `nginx.conf`(`proxy_cache_valid 200 5s`, `proxy_next_upstream … tries 2`, `proxy_connect_timeout 2s`), 앱의 지도 캐시 TTL 30 s·Redis 0.5 s 타임아웃(`config.py`, §1.4).
 
-> 원커맨드 래퍼 [`scripts/deploy/go.sh`](../scripts/deploy/go.sh)(`preflight → infra → app → measure → s1/s4 → collect → down`)와 간단 경로는 [`docs/DEPLOY_RUNBOOK.md`](DEPLOY_RUNBOOK.md) §0에 정의되어 있으며, 아래 도식은 실제 `go.sh`가 호출하는 개별 스크립트(`infra-ci.yml` 포함) 순서와 일치한다.
+**(2) CI 파이프라인 — push/PR → `infra-ci.yml` 3개 Job → 사람이 태그**
+
+> CI는 코드·IaC가 **들어오는 시점**의 자동 게이트이고, 배포 당일의 원커맨드 래퍼 [`scripts/deploy/go.sh`](../scripts/deploy/go.sh)(`preflight → infra → app → measure → s1/s4 → collect → down`)는 **클라우드에서 실행하는 단계**다. 후자의 단계·사람 확인 지점·증거 파일은 §3.2 그림 7에 따로 그렸다.
 
 ```mermaid
-flowchart TB
-  subgraph ci["1단계 · CI 자동 검증 (infra-ci.yml)"]
-    direction LR
-    push["git push"] --> c1["terraform fmt/validate · tflint"] --> c2["Checkov + 커스텀 PaC 4종"] --> c3["gitleaks (전체 이력)"] --> c4["pytest · bash -n"]
+%% caption: [그림 3] CI 파이프라인 — infra-ci.yml 3개 Job(병렬) → 통과 후 사람이 태그·배포 단계로 이동
+flowchart LR
+  push["git push · PR → main"] --> j1 & j2 & j3
+  subgraph ci["infra-ci.yml · ubuntu-latest · Job 3개 (needs 없음 = 병렬)"]
+    direction TB
+    j1["terraform-and-pac<br/>fmt · init/validate · tflint<br/>Checkov + 커스텀 PaC 4종 (soft_fail false)"]
+    j2["secrets-scan<br/>gitleaks 8.21.2 · fetch-depth 0 (전체 이력)"]
+    j3["pytest-suite · Python 3.12<br/>bash -n · compose config · ruff · mypy · pytest"]
   end
-  subgraph go["2단계 · go.sh 원커맨드 배포·실측 (release-2026-12-rc4)"]
-    direction LR
-    pre["preflight<br/>env·태그·IP·backend"] --> infra["infra<br/>plan → apply → 재현성 destroy/재apply"]
-    infra --> app["app<br/>SSH 강화 · sync · egress · SFTP 키<br/>amd64 ship_image · data/app/edge · smoke"]
-    app --> meas["measure · s1 · s4<br/>k6 · backup/drill · 시나리오"]
-    meas --> down["collect · down<br/>증거 마스킹 · destroy"]
-  end
-  ci --> go
+  j1 & j2 & j3 --> gate{"3개 Job 모두 통과?"}
+  gate -- "예" --> tag["사람이 release-2026-12-rc4 태그<br/>→ go.sh preflight (그림 7)"]
+  gate -- "아니오" --> fix["수정 후 재 push"]
+  fix -.-> push
 ```
+
+> **출처**: `.github/workflows/infra-ci.yml`(Job 3개: `terraform-and-pac`, `secrets-scan`, `pytest-suite`, 트리거 `main` push/PR, `needs:` 없음, gitleaks `8.21.2`·`fetch-depth: 0`, Checkov `soft_fail: false`·`external_checks_dirs: terraform/policies`).
 
 **(3) 시나리오 대응 흐름 — 탐지 → 판단 → 조치 → 검증 → 포스트모템**
 
@@ -251,7 +256,10 @@ flowchart LR
   a --> v["검증<br/>smoke_ncp · failover 요약 JSON<br/>재스캔 no leaks"]
   v --> p["포스트모템<br/>근본 원인 · 재발 방지 · 액션 아이템<br/>(scenarios/ 양식)"]
   p -. "설계 변경" .-> d
+  j -.- ex["구체 시퀀스: S1 = 그림 9 · S4 = 그림 11"]
 ```
+
+> **출처**: `scenarios/README.md`·`S1_*.md`·`S4_*.md`의 공통 양식(상황 → 대응 목표 → 절차·타임라인 → 증거 → 포스트모템). 이 그림은 공통 루프만 보이고, 시나리오별 실제 호출 순서는 그림 9·11이 담당한다.
 
 **(4) 수집 파이프라인 흐름 — 수집 → 정규화 → 룰 + AI 이중 검증 → 링커 → 아웃박스 → 발송**
 
@@ -277,6 +285,8 @@ flowchart TB
   ai --> dual
 ```
 
+> **출처**: `src/war_alarm/collector/scheduler.py`(`SKIP LOCKED`), `pipeline/`·`worker.py`(정규화·룰·AI·링커), `db/models.py`(`source_records`·`incidents`·`alert_outbox`), `notifier/`(Discord/Telegram/Slack, tinyproxy 경유), 이견 정책은 §10.
+
 ### 2.4 네트워크와 접근 경로 분리
 
 | 경로 | 출발 → 도착 | 포트·프로토콜 | 통제 | 증빙 |
@@ -284,9 +294,38 @@ flowchart TB
 | **사용자 경로** | 인터넷 → `vm-lb-mon` nginx | 443(TLS), 80(301 리다이렉트) | ACG/UFW가 80/443만 허용, nginx `limit_req` 10 r/s·burst 30(초과 429) | `evidence/ui_final/12_admin_lockdown_401.txt` |
 | **관리자 SSH(bastion)** | 운영자 PC → `vm-lb-mon` → web VM(ProxyJump) | 22 | `admin_ssh_cidr` /32만, 키 전용(비밀번호·root 차단), web VM은 `10.30.1.10`에서만 22 | `scripts/deploy/harden_ssh.sh`, Checkov `CKV_NCP_WARALARM_1` |
 | **관리 표면** | 운영자 → nginx `/admin`, `/docs`, 변경 메서드 | 443 | nginx `admin_allow.conf`(관리자 CIDR) + 앱 HTTP Basic, production에서 `/docs` 비활성 | T19 증빙 스크립트 `scripts/evidence_admin_lockdown.sh` |
-| **내부 경로** | nginx → api(8000), api → PostgreSQL(5432), api → Redis(6379), Prometheus → api(8000)·exporter(9100) | VPC 내부 | UFW 출처 IP 제한 + `DOCKER-USER` 체인(`web01`만 5432, `lb`만 8000/9100) | `deploy/ncp/*/scripts/bootstrap-*.sh` |
+| **내부 경로** | nginx → api(8000), api → PostgreSQL(5432), api → Redis(6379), Prometheus → api(8000)·exporter(9100) | VPC 내부 | UFW 출처 IP 제한 + `DOCKER-USER` 체인(5432는 `web01`·web02 자신만, 8000/9100은 `lb`만, 6379는 `web02`·`web01`만) | `deploy/ncp/*/scripts/bootstrap-*.sh` |
 | **egress 경로** | 사설 VM·컨테이너 → `tinyproxy`(10.30.1.10:8888) → 허용 도메인 | 8888 → 80/443 | `HTTP(S)_PROXY` 강제, allowlist 외 거부, IP 리터럴·IMDS(`169.254.0.0/16`) 차단, 사설 VM에 IGW/NAT 없음 | `tinyproxy/allowlist.txt`, 시나리오 S4 |
 | **백업 경로** | `orchestrator`(web02) → lb SFTP chroot | 22, 사용자 `waralarm-backup`(`10.30.2.12`에서만) | 키 인증 + chroot + `internal-sftp -u 0077`, 암호화 `.enc`(HKDF/AES-256-GCM) | `sshd/99-waralarm-sftp.conf` |
+
+```mermaid
+%% style: light
+%% caption: [그림 6] 네트워크·보안 구역도 — VPC·서브넷·NACL/ACG 허용 경로 (terraform/main.tf 기준)
+flowchart TB
+  user["사용자 브라우저<br/>0.0.0.0/0"]
+  admin["운영자 PC<br/>admin_ssh_cidr (/32 필수, 0.0.0.0/0 거부)"]
+  ext["외부 출처 · 웹훅<br/>RSS · Gemini · AISStream · Discord 등"]
+  subgraph vpc["VPC 10.30.0.0/16 · 단일 존 · NACL(무상태) + ACG(상태 유지) 이중 통제 · NACL 끝규칙 DROP 197~199"]
+    subgraph pub["Public Subnet 10.30.1.0/24 · NACL public · 라우트 IGW"]
+      lb["vm-lb-mon 10.30.1.10 · acg-lb-mon · 공인 IP 1개<br/>nginx 80/443 · tinyproxy 8888 · SFTP chroot 22 · 모니터링 127.0.0.1"]
+    end
+    subgraph prv["Private Subnet 10.30.2.0/24 · NACL private · 라우트 LOCAL만 (IGW·NAT 없음)"]
+      w1["vm-web01 10.30.2.11 · acg-web01<br/>api #1 8000 · Redis 6379 · node_exporter 9100"]
+      w2["vm-web02-data 10.30.2.12 · acg-web02-data<br/>PostgreSQL 5432 · api #2 8000 · worker · orchestrator · node_exporter 9100"]
+    end
+  end
+  user -- "TCP 80 · 443" --> lb
+  admin -- "TCP 22" --> lb
+  lb -- "TCP 22 (bastion) · 8000 · 9100" --> w1
+  lb -- "TCP 22 (bastion) · 8000 · 9100" --> w2
+  w1 -- "TCP 5432 (DB)" --> w2
+  w2 -- "TCP 6379 (Redis)" --> w1
+  w1 -- "TCP 8888 (egress 프록시)" --> lb
+  w2 -- "TCP 8888 (egress) · TCP 22 (SFTP 백업, 소스 w2만)" --> lb
+  lb -- "TCP 80 · 443 (tinyproxy allowlist) · UDP 123 (NTP)" --> ext
+```
+
+> **출처**: `terraform/main.tf` — `ncloud_network_acl_rule.public/private`(우선순위 10~130 허용, 197/198/199 DROP), `ncloud_access_control_group_rule.lb_mon/web01/web02_data`(포트·소스 CIDR 전부), `ncloud_route_table.private`(IGW·NAT 없음), `ncloud_public_ip.lb_mon`(공인 IP 1개). 호스트 방화벽 일치 여부는 `deploy/ncp/*/scripts/bootstrap-*.sh`의 `ufw allow`·`DOCKER-USER`에서 확인했다. 그림에서 생략한 항목: DNS(UDP 53 → `169.254.169.53/54`)·IMDS(TCP 80 → `169.254.169.254`)는 세 VM 모두 허용, 컨테이너의 IMDS 접근은 `DOCKER-USER`가 `169.254.0.0/16`을 DROP.
 
 ### 2.5 SPOF 표
 
@@ -375,6 +414,35 @@ flowchart TB
 - **원커맨드 배포·실측 경로 ([`docs/DEPLOY_RUNBOOK.md`](DEPLOY_RUNBOOK.md) §0)**: 배포 당일 수동 명령 약 30개를 `scripts/deploy/go.sh <단계>` 8단계(`preflight → infra → app → measure → s1 → s4 → collect → down`)로 통합했다. 각 하위 단계의 시작·끝 시각(UTC/KST)과 소요 초는 `evidence/infra/deploy_<날짜>/timing.tsv`에, 마스킹된 로그는 `go_<단계>.log`에 자동 기록된다. (`ship_image.sh`는 실행 중 생성되는 `evidence/` 하위 untracked 파일만 깨끗함 검사에서 예외 처리한다.)
 - **재현성 실측 (`go.sh infra`)**: `[실측 대기 — Stage 4 수행 후 timing.tsv 기준 최초 apply / destroy / 재apply 소요 시간, 공인 IP 재생성·재접속 캡처 및 evidence/ 경로 기입]`
 
+
+```mermaid
+%% caption: [그림 7] go.sh 원커맨드 배포·실측 8단계 — 사람 확인 지점(yes)과 생성 증거 파일
+flowchart TB
+  subgraph g1["배포 준비 → 인프라 → 앱"]
+    direction LR
+    s0["① preflight<br/>도구 · ncp.env 키 수 · env 파일 3개<br/>HEAD == 릴리스 태그 · 깨끗한 트리<br/>내 공인 IP ↔ admin_ssh_cidr · backend<br/><b>사람</b>: 불일치 수정 (yes 없음)<br/>증거: go_preflight.log"]
+    s1["② infra<br/>init → plan → <b>yes</b> apply → <b>yes</b> 재현성<br/>destroy (terraform 자체 yes) → plan → apply<br/><b>사람</b>: yes 2회 + terraform 확인 1회<br/>증거: go_infra.log · timing.tsv"]
+    s2["③ app<br/>root 비번 → ssh → 강화 → 동기화 → env → 인증서<br/>→ egress → 백업 SFTP → 이미지 → 기동 → smoke → post<br/><b>사람</b>: 대기 · 브라우저 확인 (yes 없음)<br/>증거: bring_up_*.log · compose_ps_*.txt<br/>setup_backup_sftp.log · infra/smoke_날짜.txt"]
+    s0 --> s1 --> s2
+  end
+  subgraph g2["실측 · 시나리오"]
+    direction LR
+    s3["④ measure<br/>bench(k6·페일오버) → backup → drill → ratelimit<br/><b>사람</b>: 대기<br/>증거: evidence/measure/<br/>{bench,backup,drill,ratelimit}_날짜.txt"]
+    s4["⑤ s1<br/>전 smoke → 페일오버 (오늘 bench 결과 재사용, --fresh로 재주입)<br/>→ nginx upstream 로그 → Prometheus → 타임라인 → 후 smoke<br/>증거: evidence/scenarios/s1_날짜/"]
+    s5["⑥ s4<br/>임시 clone gitleaks → 컨테이너 curl 3줄 + tinyproxy 로그 → 타임라인<br/>증거: evidence/scenarios/s4_날짜/"]
+    s3 --> s4 --> s5
+  end
+  subgraph g3["마무리"]
+    direction LR
+    s6["⑦ collect<br/>새 증거 마스킹 점검 (공인 IP · 키 · 웹훅 · 개인 키 · 홈 경로)<br/>하나라도 있으면 실패<br/><b>사람</b>: 결과 확인 후 커밋"]
+    s7["⑧ down<br/>terraform destroy → 콘솔 체크리스트<br/><b>사람</b>: terraform 확인 yes · 콘솔 확인"]
+    s6 --> s7
+  end
+  g1 --> g2 --> g3
+```
+
+> **공통**: 모든 단계 `--dry-run`, 실패 시 `go.sh <단계> --from <하위단계>`, 로그는 마스킹되어 `evidence/infra/deploy_<날짜>/go_<단계>.log`, 하위 단계 시각은 `timing.tsv`. **출처**: `scripts/deploy/go.sh`(`stage_steps`의 하위 단계 목록, `ask_yes` 2곳(apply·재현성)과 `run_interactive`로 넘기는 terraform destroy 확인, `step_*` 함수), `docs/DEPLOY_RUNBOOK.md` §0 표, `scripts/deploy/measure.sh` 머리말(결과 파일 위치).
+
 ---
 
 ## 4. 보안 아키텍처 및 DevSecOps · Policy-as-Code
@@ -407,7 +475,7 @@ flowchart TB
 | `terraform fmt -check` · `validate`(`-backend=false`) · `tflint --recursive` | 모두 통과 | — | — | `infra-ci.yml` |
 | **gitleaks** v8.21.2 | 로컬: 일반 clone 기준 `85 commits scanned, no leaks found`(2026-11-27, 브랜치 `rc2` 후보) / CI: `fetch-depth: 0` 전 이력 | 과거 테스트 픽스처 5건 오탐은 정확한 fingerprint만 `.gitleaksignore`에 등록 | **워크트리에서 직접 실행하면 `.git`이 파일이라 git 스캔이 실패하고도 "no leaks found"가 나온다** → 패키징·릴리스 점검은 반드시 일반 `git clone` 사본에서 실행(`scripts/package_submission.sh`가 그렇게 한다) | ai-log 사례 3, `scripts/package_submission.sh` |
 | **ruff**(보안 `S` 규칙 포함) · **mypy** | 통과 / 0 / 0 | 사례 13: 도입 중 잠재 런타임 오류 수정 | — | `scripts/verify_all.py` |
-| **pytest** (PostgreSQL 포함) | **835 passed, 0 skipped**(rc2, 2026-11-27) | — | 오프라인(PG 없음)에서는 PG 전용 54건이 skip(의도) | `scripts/output/verification_summary.md` |
+| **pytest** (PostgreSQL 포함) | **917 passed, 0 skipped**(`main` `c0de9db`, 2026-12-03 로컬 PostgreSQL 16 · rc2 시점 835) | — | 오프라인(PG 없음)에서는 PG 전용 54건이 skip(의도) | `scripts/output/verification_summary.md` |
 | **시크릿 리터럴 스캔** (`verify_all.py`) | 통과(`AIza` 리터럴 0건) | — | — | `scripts/verify_all.py` |
 | **교차 브라우저 점검** (Chromium + WebKit) | **16 / 16 PASS**(잘린 요소·콘솔 오류·외부 요청 0) | KPI 고정 높이 클리핑 수정(T21) | — | `evidence/ui_final/13_crossbrowser_table.txt` |
 
@@ -452,6 +520,37 @@ flowchart TB
 
 ## 6. 장애 페일오버 및 백업·복구 드릴 (RPO / RTO 실측)
 
+### 6.0 관측·알림 경로 (그림 8)
+
+```mermaid
+%% caption: [그림 8] 관측·알림 흐름 — api /metrics → Prometheus → Grafana · Alertmanager(placeholder 수신), 앱 알림은 별개 경로
+flowchart LR
+  subgraph srcs["수집 대상"]
+    direction TB
+    m["api #1 (web01) · api #2 (web02-data)<br/>GET /metrics :8000"]
+    ne["node_exporter :9100 × 3<br/>(lb · web01 · web02-data)"]
+    wk["worker · orchestrator<br/>/metrics 없음 = 미수집 (한계)"]
+  end
+  subgraph lbm["vm-lb-mon · 모니터링은 127.0.0.1 바인딩"]
+    direction TB
+    prom["Prometheus :9090<br/>scrape · evaluation 15s"]
+    rules["alerts.yml 5규칙<br/>HostFilesystemUsage Warning · Critical<br/>WarAlarmApiDown (for 1m) · ApiHigh5xxRate (3m)<br/>RedisCacheErrors (2m)"]
+    am["Alertmanager :9093<br/>group_wait 30s · repeat 4h"]
+    ph["수신자: placeholder 웹훅 127.0.0.1:5001<br/>수신 서비스 없음 → 외부 전달 없음"]
+    gf["Grafana :3000 · waralarm-ops<br/>차트 14개 + 텍스트 2개('LLM 패널 미수집' 안내)"]
+  end
+  m --> prom
+  ne --> prom
+  prom --> rules --> am --> ph
+  prom --> gf
+  subgraph appn["별개 경로 · 앱의 사건 알림"]
+    direction LR
+    ob["alert_outbox"] --> orch["orchestrator 발송"] --> tp["tinyproxy :8888"] --> wh["Discord · Telegram · Slack 웹훅"]
+  end
+```
+
+> **출처**: `deploy/ncp/lb-mon/prometheus/prometheus.yml`(스크레이프 대상 `waralarm-api` 2개·`node` 3개, 15 s), `alerts.yml`(규칙 5개와 `for`), `alertmanager/alertmanager.yml`(수신자 `ops-webhook-placeholder` → `127.0.0.1:5001`), `lb-mon/docker-compose.yml`(포트 127.0.0.1 바인딩), `grafana/dashboards/waralarm-ops.json`(stat 6 + timeseries 8 + text 2). **읽는 법**: Prometheus 쪽 알람은 **`ALERTS`로만 확인**하고(S1), 사람에게 가는 Discord 알림은 앱의 `alert_outbox` 경로(그림 5)다. Alertmanager 외부 수신자 연결은 §10 한계로 남겼다.
+
 ### 6.1 API 서버 페일오버 실측 (`vm-web01` 중단 시)
 - 절차: `MODE=failover`에서는 5초 Nginx 캐시가 적용된 `/api/v1/map/incidents`를 배제하고 **비캐시 업스트림 경로(`GET /api/v1/incidents?limit=20`, `GET /health/ready`)만 호출**하여 캐시 마스킹을 차단합니다. `k6`는 양 시나리오에서 HTTP 요청당(`status !== 200` 개별 판정) `waralarm_failover_failed_requests_total`과 `[FAILOVER_HTTP_FAILURE]`(요청 시작/완료 시각)를 기록하며, `run_ncp_benchmark.sh failover`는 `docker stop waralarm_web01_api` 시작·완료 시각(`fault_start_epoch_ms`, `fault_done_epoch_ms`), 장애 유지 중 주기 폴링(`prom_failover_poll_timeline.jsonl`), 종료 후 Prometheus `query_range`(`step=5s`), 구간별 인스턴스 요청 증분(`before→during`, `during→after`)을 `evidence/failover_drill_summary.json`으로 집계합니다.
 - 보고·판정 기준:
@@ -463,6 +562,37 @@ flowchart TB
   - **장애 주입 완료(`fault_done_epoch_ms`) 후 안정화 시간 (`fault_done_to_first_ok_ms` / `fault_done_to_stabilized_confirmed_ms`)**: `[실측 대기]`
   - **지연·중단 상세 (`post_stop_degraded_probe_count` / `during_stop_degraded_probe_count` / `fault_window_outage_rto_ms`)**: `[실측 대기]`
   - **Prometheus 타임라인 (`15s` 스크레이프·평가 기준 `0~15초` 관측 오차 포함 `up == 0` 전이, 구간별 `10.30.2.11`→`10.30.2.12` 증분·RPS, `WarAlarmApiDown` `pending`/`firing`·해제)**: `[실측 대기]`
+
+```mermaid
+%% caption: [그림 9] S1 — 부하 중 vm-web01 정지 페일오버 시퀀스 (T1~T7 = 시각 기록 지점)
+sequenceDiagram
+  autonumber
+  participant K as k6 (운영자 PC)
+  participant N as nginx (lb)
+  participant A1 as api #1 (web01)
+  participant A2 as api #2 (web02-data)
+  participant P as Prometheus (15s)
+  participant M as Alertmanager
+  K->>N: 부하 시작 (/api/v1/incidents?limit=20 · /health/ready)
+  N->>A1: least_conn
+  N->>A2: least_conn
+  Note over K,A2: 워밍업 FAULT_WARMUP_SEC = 20
+  K->>A1: [T1] docker stop waralarm_web01_api (SSH, fault_start_epoch_ms)
+  A1--xN: 연결 거부 또는 타임아웃 (proxy_connect_timeout 2s)
+  N->>A2: proxy_next_upstream → 같은 요청 재시도 (tries 2)
+  A2-->>N: 200
+  Note over N: max_fails=2 · fail_timeout=10s → web01 10초간 제외 (web01 : web02 = 0 : 100 기대)
+  Note over K: [T2] 정지 완료 fault_done_epoch_ms · [T3] 첫 성공 fault_done_to_first_ok_ms · [T4] 연속 5회 성공 fault_done_to_stabilized_confirmed_ms
+  P->>A1: 스크레이프 실패 → [T5] up 0 첫 관측 (최대 +15 s 오차)
+  P->>P: WarAlarmApiDown pending → (for 1m) [T6] firing
+  P->>M: 알람 전달 (수신자 placeholder, 외부 전달 없음)
+  Note over K,A1: 유지 FAULT_HOLD_SEC = 75
+  K->>A1: docker start waralarm_web01_api
+  P->>A1: 스크레이프 성공 → [T7] up 1 · 알람 해제
+  K->>K: failover_drill_summary.json 집계 (zero_downtime_transition · fault_window_failed_requests)
+```
+
+> **출처**: `scripts/loadtest/run_ncp_benchmark.sh`(`FAULT_WARMUP_SEC=20`·`FAULT_HOLD_SEC=75`·`RECOVERY_STREAK=5`), `scenarios/S1_web01_down_under_load.md` §3·§5(타임라인 필드), `nginx.conf`(`upstream waralarm_api`의 `max_fails=2 fail_timeout=10s`, `proxy_next_upstream_tries 2`, `proxy_connect_timeout 2s`), `prometheus.yml`·`alerts.yml`(15 s, `WarAlarmApiDown for 1m`). T1~T7 값은 §6.1 실측치 칸이 채워질 때 같은 필드로 기입한다(`REPORT_FILL_MAP.md`).
 
 ### 6.2 암호화 오프사이트 백업·아카이브·격리 복구 드릴 (T26 자동화 반영)
 - **절차 및 구현**:
@@ -477,6 +607,31 @@ flowchart TB
   - 복원 **RTO**(`RTO_SECONDS`, 드릴 DB 기동 시간 별도) / **RPO(data / bound)**: `[실측 대기]`
   - 행 수 대조(`ROWCOUNT_RESULT`) / 드릴 자원 정리(`CLEANUP`): `[실측 대기]`
 
+```mermaid
+%% caption: [그림 10] 백업·오프사이트·복구 드릴 흐름 — M1~M4 = RPO·RTO 측정 지점
+flowchart TB
+  subgraph w2["vm-web02-data · orchestrator 컨테이너"]
+    b1["backup 잡 (주기 21600 s = 6 h)  [M1 BACKUP_JOB_SECONDS]<br/>pg_dump → AES-256-GCM (.enc) + .meta.json (SHA-256)<br/>로컬 보존 14일 · 최소 5개"]
+    b2["SFTP 업로드 :22<br/>사용자 waralarm-backup · 키 인증 · chroot"]
+    d1["restore_drill 잡 (기본 30일, 수동 measure.sh drill)<br/>최신 로컬 백업 사용  [M3 RPO]"]
+    dd[("db-drill 임시 PostgreSQL<br/>127.0.0.1:5433 · 프로파일 drill")]
+    d2["① 암호문 SHA-256 → ② 복호화 스트림 → pg_restore --jobs=1<br/>③ 카탈로그·권한 감사 → ④ 행 수 대조 (10개 테이블)<br/>⑤ 드릴 DB 삭제  [M4 RTO]"]
+  end
+  subgraph lb["vm-lb-mon"]
+    inc["incoming/ (chroot · 추가 10 GB 볼륨)  [M2 LB_COPY]"]
+    arc["waralarm-archive.timer (15분)<br/>SHA-256 검증 · 원자 이동 · 중복 제거"]
+    ar[("waralarm_archive/<br/>보존 14일 · 최소 5개")]
+    st["waralarm-stage-restore.sh --stage<br/>→ jail/restore (root:waralarm-backup 0440)"]
+  end
+  rec["VM 손실 시 실제 복구 경로 (수동)<br/>backup fetch-sftp (검증) → pg_restore<br/>드릴이 자동 검증하지 않는 구간"]
+  b1 --> b2 -- "SFTP 22" --> inc --> arc --> ar
+  b1 -. "backup_latest.json created_at" .-> d1
+  d1 --> dd --> d2
+  ar -. "수동" .-> st -.-> rec
+```
+
+> **측정 지점**: M1 `BACKUP_JOB_SECONDS` · M2 `LB_COPY`(incoming 또는 archive에서 백업 ID 확인, 10 s 간격 12회 폴링) · M3 `RPO_DATA_SECONDS` = 드릴 시작 − 백업 `created_at`, `RPO_BOUND_SECONDS` = max(21600 s, RPO data) · M4 `RTO_SECONDS` = `restore_drill` 잡 소요(`DRILL_DB_START_SECONDS`는 별도). **정직한 한계**: 드릴은 web02의 **로컬 최신 백업**을 복원한다. lb 오프사이트 사본은 `LB_COPY`로 도착만 확인하고, 거기서 꺼내 복원하는 경로(점선)는 문서화된 수동 절차다. **출처**: `src/war_alarm/orchestrator/scheduler.py`(백업·드릴 잡 주기), `config.py`(`backup_schedule_interval_sec=21600`, `restore_drill_schedule_interval_sec=2592000`, 보존 14일/5개), `backup/service.py`·`restorer.py`(검증 순서), `deploy/ncp/web02-data/scripts/measure-{backup,drill}.sh`, `scripts/deploy/measure.sh`(M2 폴링·RPO/RTO 정의), `lb-mon/scripts/waralarm-archive.sh`·`waralarm-stage-restore.sh`, `lb-mon/systemd/waralarm-archive.timer`(`OnUnitActiveSec=15min`), `cli.py`(`backup fetch-sftp`).
+
 ---
 
 ## 7. 운영 장애·보안 시나리오 재현 및 포스트모템 (`scenarios/`)
@@ -490,6 +645,40 @@ flowchart TB
 | S4 | [`scenarios/S4_dummy_secret_leak_and_egress.md`](../scenarios/S4_dummy_secret_leak_and_egress.md) | 더미 API 키 커밋 탐지 + 컨테이너의 비인가 도메인 아웃바운드 | gitleaks 탐지, 비인가 도메인 통과 0건, 폐기·로테이션 ≤ 10분 | `[실측 대기]` |
 
 공통 규칙·도구·증거 저장 위치는 [`scenarios/README.md`](../scenarios/README.md)에 있다(`evidence/scenarios/s1_<날짜>/`, `s4_<날짜>/`).
+
+
+```mermaid
+%% caption: [그림 11] S4 — 더미 시크릿 커밋 탐지(A)·비인가 아웃바운드 차단(B)·폐기 로테이션(C) 시퀀스
+sequenceDiagram
+  autonumber
+  participant G as go.sh s4 (운영자 PC)
+  participant C as 임시 일반 clone
+  participant L as gitleaks 8.21.2 (docker)
+  participant X as waralarm_web02_api (web02)
+  participant T as tinyproxy (lb :8888)
+  participant I as 인터넷
+  Note over G,L: A. 더미 키 커밋 탐지
+  G->>C: git clone --no-hardlinks (워크트리 사용 금지)
+  G->>L: 대조군 detect (기대: no leaks)
+  G->>C: 브랜치 scenario/s4-dummy-secret + 무작위 더미 키 파일 커밋
+  G->>L: detect --redact
+  L-->>G: leaks found 1 (gcp-api-key) · exit 1 · 값 REDACTED
+  G->>C: clone·브랜치 삭제 (main·원격에는 남지 않음)
+  Note over G,T: B. 비인가 아웃바운드
+  G->>X: SSH → curl -I https://example.org (HTTP(S)_PROXY 강제)
+  X->>T: CONNECT example.org:443
+  T-->>X: 403 (FilterDefaultDeny · Filtered 로그)
+  G->>X: curl --noproxy (프록시 우회)
+  X--xI: IGW·NAT 없음 + NACL/ACG → 타임아웃 (000)
+  G->>X: curl -I https://www.who.int (대조군 · allowlist)
+  X->>T: CONNECT www.who.int
+  T->>I: 허용 도메인 통과
+  I-->>X: 2xx/3xx
+  G->>T: docker logs --since 5m → Filtered 줄 추출 (tinyproxy_filtered_log.txt)
+  Note over G: C. 폐기 → push_env.sh web02 → compose up -d --force-recreate worker → rotation_timeline.md
+```
+
+> **출처**: `scenarios/S4_dummy_secret_leak_and_egress.md` §3.1~3.3, `scripts/deploy/go.sh`(`step_s4_gitleaks`·`step_s4_egress`·`step_s4_timeline`: 대조군 → 더미 키 → 탐지, curl 3줄 판정 `proxy 403`·`direct 000`·`allowed 2xx/3xx`), `tinyproxy.conf`(`FilterDefaultDeny Yes`, `ConnectPort 443/80`), `allowlist.txt`(`^www\.who\.int$` 포함, IP 리터럴 불허), `terraform/main.tf`(private 라우트 테이블에 IGW·NAT 없음). 더미 값은 실행 시 무작위로 만들어 화면·문서에 남기지 않는다.
 
 ---
 
@@ -559,6 +748,7 @@ flowchart TB
 
 ## 10. 알려진 한계
 
+- **Alertmanager 외부 수신자 없음 (도식 대조 중 발견)**: `deploy/ncp/lb-mon/alertmanager/alertmanager.yml`의 수신자는 `ops-webhook-placeholder`(`http://127.0.0.1:5001/alertmanager-placeholder`)뿐이고 이를 받는 서비스가 없다. 따라서 Prometheus 알람(`WarAlarmApiDown` 등)은 `ALERTS`와 Grafana "Alerts firing"에서만 보이고 Discord 등으로 **나가지 않는다**(사건 알림은 앱의 `alert_outbox` 경로로 별개). 수신자 연결은 시크릿(웹훅 URL)과 egress 확인이 필요해 이번 범위 밖으로 두고 사람이 결정한다(그림 8).
 - **하루에 걸쳐 보도된 단일 사건의 분할**: 인제스트 링커 시간 창이 2시간이고 병합 기준(동일 제목·엔티티 서명·제목 유사도 ≥ 0.55)이 보수적이라, 하루에 걸쳐 보도된 하나의 사건(예: 울릉도 러시아 군용기 접근)이 여러 사건으로 남을 수 있다(로컬 데이터 dry-run에서 해당 사건군은 병합되지 않음). 사건 삭제를 동반하는 기준 완화는 회귀 위험이 커서 보류했다. 향후 개선: 삭제 없는 '관련 사건 묶음' 표시.
 - **보수적 이견 정책 (최근 7일 이견 13건, `T27` 점검)**: 공식 출처 등의 규칙 `HIGH` 판정은 LLM이 단독으로 삭제하지 못하게 했다(미탐 방지). 대신 `CRITICAL`이 아니면 알림 발송만 보류(`dispatch_held=ai_dissent`, 검토 필요)하고 `caution` 상한으로 지도에 남긴다(`CRITICAL`만 "AI 이견" 표시와 함께 발송). 최근 7일 스캔(`evidence/t27/name_false_positive_scan.txt` B·C절)에서도 규칙이 `HIGH`이고 LLM이 `"비위협·과거·생활"`로 이견을 낸 **13건**(해킹·랜섬웨어·산불 키워드 등)이 `caution`으로 지도에 잔류했다. 이는 키워드 오류가 아니라 **미탐 방지를 우선한 '보수적 이견 정책'** 의 의도된 트레이드오프이며, 반대로 규칙 오탐이 출발점인 경우 이견 정책만으로 지도 노출을 거르지 못하므로 규칙 단계의 단어 경계 가드(`strip_figurative_crisis_metaphors`)로 원천 차단한다.
 - **허브 대표점 중첩 (최근 7일 11곳)**: 최근 7일 지도 좌표 감사(`evidence/t27/map_audit_7d_after.txt`)에서 동일 ~1 km 셀에 3건 이상 마커가 겹친 지점이 **11곳** 확인됐다(호르무즈 12건, 서울 7건, 강릉 6건, 런던·워싱턴 각 5건 등). 세부 좌표가 없는 기사를 도시·초크포인트 허브 대표점으로 매핑하는 설계의 구조적 한계다(허브가 구체 지명을 대신하되 지명사전 미검증인 14건은 `needs_review=true` "좌표 미검증" 표시로 완화; 향후 마커 클러스터링 UI 검토).
@@ -674,7 +864,7 @@ AI는 자유롭게 코드를 생성한 것이 아니라 **역할 분담과 지�
 | 방법 | 무엇을 확인하나 | 증거 |
 | :--- | :--- | :--- |
 | `verify_all.py` | ruff·mypy·시크릿 스캔·pytest·E2E 스모크(+선택 UI 점검)를 한 명령으로 | `scripts/output/verification_summary.md` |
-| PostgreSQL 포함 pytest | SQLite로는 안 보이는 PG 동작(skipped 0 강제) | 835 passed, 0 skipped |
+| PostgreSQL 포함 pytest | SQLite로는 안 보이는 PG 동작(skipped 0 강제) | 917 passed, 0 skipped |
 | 교차 브라우저 점검 | Chromium·WebKit에서 잘림·콘솔 오류·외부 요청 | `evidence/ui_final/13_crossbrowser_table.txt` |
 | **사람의 브라우저 확인** | 실제 화면·타일·모바일 확인(스크린샷 직접 확인) | `evidence/ui_final/` |
 | 탐침 스크립트 | 동작 가설을 직접 검증: `verify_state_lock.sh`(원격 상태 잠금), `evidence_admin_lockdown.sh`, `ui_crossbrowser_check.py`(수정 전 코드에서 8/12로 실패해 점검 자체가 버그를 잡음을 확인) | `evidence/infra/`, `evidence/ui_t21/` |
@@ -730,7 +920,7 @@ REPORT·README·`wiki/OPERATIONS.md`·`scenarios/` 간 숫자·정책을 대조�
 | 시딩 대상 문구 | OPERATIONS §5 cheat sheet: "대상 10종" | 코드 30종 | **미해소(이력)** | OPERATIONS 역사적 cheat sheet는 미수정 — 실제 수는 `sources` 테이블 기준 |
 | web02 서비스 구성 | REPORT §2.1 표: `collector` 삭제 | `deploy/ncp/web02-data/docker-compose.yml` | 일치 | T22에서 REPORT §2 표 정리 완료 |
 | Alembic 범위 | README: `0001`~`0013` | `migrations/versions/`: `0001`~`0013` | **일치(해소)** | README 전면 동기화 완료 |
-| 테스트 통과 수 및 파일 수 | README: `test_*.py` 51개, PG 포함 `835 passed, 0 skipped` | `tests/test_*.py` 51개, REPORT §4.3 `835 passed, 0 skipped` (`PROJECT_STATUS.md` `469 passed`) | **일치(해소)** | README `23개`·`768/469` 정정, `PROJECT_STATUS.md`는 날짜가 박힌 이력 문서라 미수정 |
+| 테스트 통과 수 및 파일 수 | README: `test_*.py` 51개, PG 포함 `917 passed, 0 skipped` | `tests/test_*.py` 51개, REPORT §4.3 `917 passed, 0 skipped` (`PROJECT_STATUS.md` `469 passed`) | **일치(해소)** | README `23개`·`768/469` 정정, `PROJECT_STATUS.md`는 날짜가 박힌 이력 문서라 미수정 |
 | 배포 경로 | OPERATIONS §4: `/opt/waralarm` | `run_ncp_benchmark.sh`·`go.sh`: `/opt/waralarm` | 일치 | T23에서 통일 완료 |
 | 이미지 배포 대상 | REPORT §3: `release-2026-12-rc4` | 런북·README·`scenarios/S1·S4`·`go.sh`·`ship_image.sh` | 일치 | rc3 → rc4 변경 반영 (해시만 `[태그 후 기입]`) |
 | CB1 총 용량 | REPORT §2 표: 30+10+20+40 = 100 GB | `terraform/outputs.tf` `total_cb1_storage_gb` | 일치 | — |

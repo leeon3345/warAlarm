@@ -6,7 +6,7 @@
 # 1. Mermaid: every ```mermaid block is rendered to docs/img/diagram_NN.svg with @mermaid-js/mermaid-cli (via npx,
 #    pinned version) and styled per diagram role (light architecture vs dark/crisp workflows).
 # 2. Markdown -> HTML with pandoc (GFM tables + raw HTML), wrapped with:
-#    - Full-bleed dark Cover page (Page 1) with overlapping UI screenshots & metadata ("인프라와 설계")
+#    - Full-bleed dark Cover page (Page 1) with overlapping UI screenshots & metadata ("인프라 설계 및 구축")
 #    - Two-column Table of Contents (Page 2) auto-generated from REPORT.md headings
 #    - KPI strip at §1 and clean typography (Apple SD Gothic Neo, keep-all, dark table headers, dark code blocks)
 # 3. HTML -> PDF with Playwright Chromium (`page.pdf`). The python interpreter with playwright installed is taken from
@@ -133,7 +133,7 @@ while IFS= read -r name; do
   if [[ "$DO_MERMAID" == "1" && -n "$CHROME" ]]; then
     cfg="$TMP/mermaid_dark.json"
     bg="#0f1420"
-    if [[ "$name" == "diagram_01" ]]; then
+    if [[ "$name" == "diagram_01" ]] || grep -q '^%% style: light' "$IMG/$name.mmd"; then
       cfg="$TMP/mermaid_light.json"
       bg="white"
     fi
@@ -174,8 +174,12 @@ def repl(m):
     name = f"diagram_{n:02d}"
     svg_path = f"{img}/{name}.svg"
     if os.path.exists(svg_path):
-        cap = captions.get(n, f"[그림 {n}]")
-        cls = "diagram-card diagram-light" if n == 1 else "diagram-card diagram-dark"
+        body = m.group(0)
+        # `%% caption: ...` and `%% style: light` comment lines inside the mermaid block override the defaults
+        cm = re.search(r"^%% caption: (.+)$", body, flags=re.M)
+        cap = cm.group(1).strip() if cm else captions.get(n, f"[그림 {n}]")
+        light = n == 1 or re.search(r"^%% style: light$", body, flags=re.M)
+        cls = "diagram-card diagram-light" if light else "diagram-card diagram-dark"
         return (
             f'\n<figure class="{cls}">\n'
             f'  <img src="img/{name}.svg" alt="{cap}" />\n'
@@ -199,7 +203,7 @@ kpi_strip = """
     <div class="kpi-sub">공식 11 · 글로벌 4대 분야 · 302s 평균 폴링</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-val">835 / 0</div>
+    <div class="kpi-val">917 / 0</div>
     <div class="kpi-lbl">PG 포함 pytest 통과</div>
     <div class="kpi-sub">Checkov 42/0/7 · 교차브라우저 16/16 PASS</div>
   </div>
@@ -886,7 +890,7 @@ def wrap_html(fragment: str) -> str:
         <p class="cover-sub">한반도·동북아 및 글로벌 공개 OSINT와 정량 텔레메트리를 수집·중복 제거·규칙/AI 이중 판정하고, NCP 3-VM 망 분리·L1/L2 캐시·암호화 SFTP 백업으로 운영 재현성을 검증한 위기정보 관제 플랫폼</p>
         <div class="badge-row">
           <span class="badge-primary">최종 보고서 초안 · 실측 대기</span>
-          <span class="badge-outline">release-2026-12-rc4 · 3-VM HA · 27 활성 출처 · PG pytest 835/0</span>
+          <span class="badge-outline">release-2026-12-rc4 · 3-VM HA · 27 활성 출처 · PG pytest 917/0</span>
         </div>
       </div>
     </div>
@@ -898,7 +902,8 @@ def wrap_html(fragment: str) -> str:
 
     <div class="cover-bottom">
       <table class="meta-table">
-        <tr><td class="meta-k">과목명</td><td class="meta-v">인프라와 설계</td></tr>
+        <tr><td class="meta-k">과목명</td><td class="meta-v">인프라 설계 및 구축</td></tr>
+        <tr><td class="meta-k">학기</td><td class="meta-v">2026학년도 2학기</td></tr>
         <tr><td class="meta-k">소속 / 학번</td><td class="meta-v">컴퓨터공학과 · 32203345</td></tr>
         <tr><td class="meta-k">작성자</td><td class="meta-v">이온</td></tr>
         <tr><td class="meta-k">프로젝트</td><td class="meta-v">war-alarm (FastAPI + PostgreSQL 16 + NCP 3-VM)</td></tr>
@@ -906,7 +911,7 @@ def wrap_html(fragment: str) -> str:
       </table>
       <div class="cover-stat-card">
         <div class="cover-stat-kicker">사전 검증 · 정적 게이트 요약</div>
-        <div class="cover-stat-big">pytest 835 · Checkov 42/0</div>
+        <div class="cover-stat-big">pytest 917 · Checkov 42/0</div>
         <div class="cover-stat-sub">CI Green (Run 46554948018) · .tflock 6/6 PASS<br/>교차브라우저 16/16 PASS · 클라우드 실측 대기</div>
       </div>
     </div>

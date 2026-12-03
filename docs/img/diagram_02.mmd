@@ -21,4 +21,4 @@ sequenceDiagram
     A-->>N: 200 (X-Redis-Cache)
     N-->>B: 200 (X-Cache-Status: MISS)
   end
-  Note over N,A: 업스트림 오류·타임아웃·502/503/504면 다른 api로 1회 재시도 (proxy_next_upstream_tries 2)<br/>/api/v1/incidents 와 /health/ready 는 캐시하지 않는다
+  Note over N,A: 업스트림 오류·타임아웃·502/503/504면 다른 api로 재시도 (proxy_next_upstream_tries 2, 장애 시 동작은 그림 9)<br/>/api/v1/incidents 와 /health/ready 는 캐시하지 않는다

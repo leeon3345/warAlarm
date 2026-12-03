@@ -1,0 +1,23 @@
+%% caption: [그림 7] go.sh 원커맨드 배포·실측 8단계 — 사람 확인 지점(yes)과 생성 증거 파일
+flowchart TB
+  subgraph g1["배포 준비 → 인프라 → 앱"]
+    direction LR
+    s0["① preflight<br/>도구 · ncp.env 키 수 · env 파일 3개<br/>HEAD == 릴리스 태그 · 깨끗한 트리<br/>내 공인 IP ↔ admin_ssh_cidr · backend<br/><b>사람</b>: 불일치 수정 (yes 없음)<br/>증거: go_preflight.log"]
+    s1["② infra<br/>init → plan → <b>yes</b> apply → <b>yes</b> 재현성<br/>destroy (terraform 자체 yes) → plan → apply<br/><b>사람</b>: yes 2회 + terraform 확인 1회<br/>증거: go_infra.log · timing.tsv"]
+    s2["③ app<br/>root 비번 → ssh → 강화 → 동기화 → env → 인증서<br/>→ egress → 백업 SFTP → 이미지 → 기동 → smoke → post<br/><b>사람</b>: 대기 · 브라우저 확인 (yes 없음)<br/>증거: bring_up_*.log · compose_ps_*.txt<br/>setup_backup_sftp.log · infra/smoke_날짜.txt"]
+    s0 --> s1 --> s2
+  end
+  subgraph g2["실측 · 시나리오"]
+    direction LR
+    s3["④ measure<br/>bench(k6·페일오버) → backup → drill → ratelimit<br/><b>사람</b>: 대기<br/>증거: evidence/measure/<br/>{bench,backup,drill,ratelimit}_날짜.txt"]
+    s4["⑤ s1<br/>전 smoke → 페일오버 (오늘 bench 결과 재사용, --fresh로 재주입)<br/>→ nginx upstream 로그 → Prometheus → 타임라인 → 후 smoke<br/>증거: evidence/scenarios/s1_날짜/"]
+    s5["⑥ s4<br/>임시 clone gitleaks → 컨테이너 curl 3줄 + tinyproxy 로그 → 타임라인<br/>증거: evidence/scenarios/s4_날짜/"]
+    s3 --> s4 --> s5
+  end
+  subgraph g3["마무리"]
+    direction LR
+    s6["⑦ collect<br/>새 증거 마스킹 점검 (공인 IP · 키 · 웹훅 · 개인 키 · 홈 경로)<br/>하나라도 있으면 실패<br/><b>사람</b>: 결과 확인 후 커밋"]
+    s7["⑧ down<br/>terraform destroy → 콘솔 체크리스트<br/><b>사람</b>: terraform 확인 yes · 콘솔 확인"]
+    s6 --> s7
+  end
+  g1 --> g2 --> g3

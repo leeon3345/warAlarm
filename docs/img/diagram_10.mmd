@@ -1,0 +1,20 @@
+%% caption: [그림 10] 백업·오프사이트·복구 드릴 흐름 — M1~M4 = RPO·RTO 측정 지점
+flowchart TB
+  subgraph w2["vm-web02-data · orchestrator 컨테이너"]
+    b1["backup 잡 (주기 21600 s = 6 h)  [M1 BACKUP_JOB_SECONDS]<br/>pg_dump → AES-256-GCM (.enc) + .meta.json (SHA-256)<br/>로컬 보존 14일 · 최소 5개"]
+    b2["SFTP 업로드 :22<br/>사용자 waralarm-backup · 키 인증 · chroot"]
+    d1["restore_drill 잡 (기본 30일, 수동 measure.sh drill)<br/>최신 로컬 백업 사용  [M3 RPO]"]
+    dd[("db-drill 임시 PostgreSQL<br/>127.0.0.1:5433 · 프로파일 drill")]
+    d2["① 암호문 SHA-256 → ② 복호화 스트림 → pg_restore --jobs=1<br/>③ 카탈로그·권한 감사 → ④ 행 수 대조 (10개 테이블)<br/>⑤ 드릴 DB 삭제  [M4 RTO]"]
+  end
+  subgraph lb["vm-lb-mon"]
+    inc["incoming/ (chroot · 추가 10 GB 볼륨)  [M2 LB_COPY]"]
+    arc["waralarm-archive.timer (15분)<br/>SHA-256 검증 · 원자 이동 · 중복 제거"]
+    ar[("waralarm_archive/<br/>보존 14일 · 최소 5개")]
+    st["waralarm-stage-restore.sh --stage<br/>→ jail/restore (root:waralarm-backup 0440)"]
+  end
+  rec["VM 손실 시 실제 복구 경로 (수동)<br/>backup fetch-sftp (검증) → pg_restore<br/>드릴이 자동 검증하지 않는 구간"]
+  b1 --> b2 -- "SFTP 22" --> inc --> arc --> ar
+  b1 -. "backup_latest.json created_at" .-> d1
+  d1 --> dd --> d2
+  ar -. "수동" .-> st -.-> rec
