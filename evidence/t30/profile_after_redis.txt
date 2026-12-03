@@ -1,0 +1,51 @@
+# T30 profile  db=127.0.0.1:5432/war_alarm
+# redis_cache_enabled=True memory_cache_enabled=False repeat=5
+
+==============================================================================================================
+map/incidents global 168h  GET /api/v1/map/incidents?days=7&hours=168&scope=global
+status=200 bytes=139328 times_ms=[204, 5, 4, 4, 4] sql_statements(first req)=2 sql_time_ms=53
+  slowest sql    52.0 ms  SELECT incidents.id, incidents.representative_title, incidents.summary, incidents.incident_type, incidents.region, incidents.report_kind, incidents.map_eligible
+  slowest sql     0.7 ms  SET TRANSACTION READ ONLY
+
+==============================================================================================================
+map/incidents korea_impact 168h  GET /api/v1/map/incidents?days=7&hours=168&scope=korea_impact
+status=200 bytes=160513 times_ms=[169, 6, 5, 5, 5] sql_statements(first req)=2 sql_time_ms=40
+  slowest sql    39.8 ms  SELECT incidents.id, incidents.representative_title, incidents.summary, incidents.incident_type, incidents.region, incidents.report_kind, incidents.map_eligible
+  slowest sql     0.7 ms  SET TRANSACTION READ ONLY
+
+==============================================================================================================
+analysis/country-risk 168h  GET /api/v1/analysis/country-risk?hours=168
+status=200 bytes=3314 times_ms=[172, 8, 6, 6, 6] sql_statements(first req)=5 sql_time_ms=44
+  slowest sql    15.6 ms  SELECT incidents.id, incidents.representative_title, incidents.summary, incidents.incident_type, incidents.region, incidents.report_kind, incidents.map_eligible
+  slowest sql    14.9 ms  SELECT incident_sources.incident_id AS incident_sources_incident_id, incident_sources.id AS incident_sources_id, incident_sources.source_record_id AS incident_s
+  slowest sql     6.3 ms  SELECT min(incidents.first_observed_at) AS min_1 FROM incidents
+
+==============================================================================================================
+analysis/tension korea_impact  GET /api/v1/analysis/tension?scope=korea_impact
+status=200 bytes=5427 times_ms=[3683, 5, 4, 5, 4] sql_statements(first req)=5 sql_time_ms=19
+  slowest sql     7.5 ms  SELECT incident_sources.incident_id AS incident_sources_incident_id, incident_sources.id AS incident_sources_id, incident_sources.source_record_id AS incident_s
+  slowest sql     4.1 ms  SELECT min(incidents.first_observed_at) AS min_1 FROM incidents
+  slowest sql     3.8 ms  SELECT telemetry_snapshots.recorded_at, telemetry_snapshots.military_count, telemetry_snapshots.gps_low_nacp_count, telemetry_snapshots.gps_checked_count, telem
+
+==============================================================================================================
+analysis/tension global  GET /api/v1/analysis/tension?scope=global
+status=200 bytes=6671 times_ms=[2773, 7, 6, 6, 6] sql_statements(first req)=5 sql_time_ms=26
+  slowest sql     8.7 ms  SELECT incident_sources.incident_id AS incident_sources_incident_id, incident_sources.id AS incident_sources_id, incident_sources.source_record_id AS incident_s
+  slowest sql     7.7 ms  SELECT incidents.id, incidents.representative_title, incidents.summary, incidents.incident_type, incidents.region, incidents.report_kind, incidents.map_eligible
+  slowest sql     6.6 ms  SELECT min(incidents.first_observed_at) AS min_1 FROM incidents
+
+==============================================================================================================
+analysis/tension/history korea_impact  GET /api/v1/analysis/tension/history?scope=korea_impact
+status=200 bytes=8655 times_ms=[643, 7, 6, 6, 7] sql_statements(first req)=5 sql_time_ms=21
+  slowest sql    11.7 ms  SELECT incident_sources.incident_id AS incident_sources_incident_id, incident_sources.id AS incident_sources_id, incident_sources.source_record_id AS incident_s
+  slowest sql     2.9 ms  SELECT min(incidents.first_observed_at) AS min_1 FROM incidents
+  slowest sql     2.5 ms  SELECT telemetry_snapshots.recorded_at, telemetry_snapshots.military_count, telemetry_snapshots.gps_low_nacp_count, telemetry_snapshots.gps_checked_count, telem
+
+# SUMMARY (milliseconds)
+endpoint                                      first   median      min   sql#   sql ms
+map/incidents global 168h                       204        4        4      2       53
+map/incidents korea_impact 168h                 169        5        5      2       40
+analysis/country-risk 168h                      172        6        6      5       44
+analysis/tension korea_impact                  3683        5        4      5       19
+analysis/tension global                        2773        6        6      5       26
+analysis/tension/history korea_impact           643        7        6      5       21

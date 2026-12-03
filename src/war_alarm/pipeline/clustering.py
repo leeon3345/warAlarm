@@ -793,6 +793,8 @@ class EventClusterer:
                 a.get("published_at") is None,
                 a.get("published_at") or "",
                 a.get("title") or "",
+                a.get("source_id") or "",  # tie-breaks: member order follows the database plan (T30)
+                a.get("url") or "",
             )
         )
 

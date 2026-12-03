@@ -11,6 +11,7 @@ Implements Blueprint Section 5.1 & Section 14 requirements:
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from functools import lru_cache
 import html
 import logging
 import re
@@ -961,6 +962,19 @@ _HUB_BARE_COUNTRY_ALIASES: dict[str, set[str]] = {
 }
 
 
+_HUB_STANDIN_BROAD_LOWER: frozenset[str] = frozenset(v.lower() for v in _OVERSEAS_BROAD_COUNTRY_VARIANTS)
+
+
+@lru_cache(maxsize=1024)
+def _hub_standin_variants(hub: str) -> frozenset[str]:
+    """Lower-cased names that mean "the hub's own country/city" (pure function of the static tables)."""
+    variants = {hub.lower()} | _HUB_BARE_COUNTRY_ALIASES.get(hub, set())
+    for canonical, names in _OVERSEAS_CRISIS_REGIONS:
+        if canonical == hub:
+            variants.update(v.lower() for v in names)
+    return frozenset(variants)
+
+
 def overseas_hub_standin_conflict(region: str | None, event_location: str | None) -> bool:
     """True when a global hub marker is only a country-level stand-in for a place the AI named more specifically.
 
@@ -968,23 +982,25 @@ def overseas_hub_standin_conflict(region: str | None, event_location: str | None
     the event at e.g. "러시아 캄차카반도 옐리조보", "플로리다주" or "알래스카 애투섬 인근" - places the gazetteer cannot
     ground - the hub is thousands of km off. Such a marker is kept but must be shown as unverified (T27 Step 9).
     A bare country/hub reference ("미국", "United States") or one naming the hub's own city/site is consistent.
+
+    Memoized (T30): the answer depends only on the two strings and the static tables, and the map/country-risk paths ask
+    it once per incident x source link on every request.
     """
+    return _hub_standin_conflict_cached((region or "").strip(), " ".join(str(event_location or "").split()).strip().lower())
+
+
+@lru_cache(maxsize=16384)
+def _hub_standin_conflict_cached(hub: str, loc: str) -> bool:
     from war_alarm.domain.coordinates import GLOBAL_STRATEGIC_GAZETTEER, get_gazetteer_entry
 
-    hub = (region or "").strip()
-    loc = " ".join(str(event_location or "").split()).strip().lower()
     if not hub or not loc or hub not in GLOBAL_STRATEGIC_GAZETTEER:
         return False
     if get_gazetteer_entry(loc) is not None:
         return False
-    variants = {hub.lower()} | _HUB_BARE_COUNTRY_ALIASES.get(hub, set())
-    for canonical, names in _OVERSEAS_CRISIS_REGIONS:
-        if canonical == hub:
-            variants.update(v.lower() for v in names)
+    variants = _hub_standin_variants(hub)
     if loc in variants:
         return False
-    broad = {v.lower() for v in _OVERSEAS_BROAD_COUNTRY_VARIANTS}
-    if any(v in loc for v in variants if v not in broad):
+    if any(v in loc for v in variants if v not in _HUB_STANDIN_BROAD_LOWER):
         return False
     return True
 
@@ -1001,6 +1017,14 @@ _OVERSEAS_REGION_MATCHERS: list[tuple[str, list[tuple[str, re.Pattern[str] | Non
 ]
 for _ov_can, _ov_matchers in _OVERSEAS_REGION_MATCHERS:
     _CANONICAL_REGION_MATCHERS.setdefault(_ov_can, []).extend(_ov_matchers)
+
+# T30: flattened once at import so extract_overseas_region does no per-call tier/ascii bookkeeping.
+# (tier, canonical, variant, compiled pattern or None, variant is ASCII)
+_OVERSEAS_FLAT_MATCHERS: tuple[tuple[int, str, str, re.Pattern[str] | None, bool], ...] = tuple(
+    (1 if variant in _OVERSEAS_BROAD_COUNTRY_VARIANTS else 0, canonical, variant, pat, variant.isascii())
+    for canonical, matchers in _OVERSEAS_REGION_MATCHERS
+    for variant, pat in matchers
+)
 
 # 해역과 이름이 겹치는 지자체 (T13 보정 3)
 # '동해시'(강원 지자체)와 '동해'(해역)는 canonical root가 각각 '강원'/'동해'로 갈라지므로,
@@ -2651,6 +2675,44 @@ def evaluate_map_eligibility(
     return True, None
 
 
+@lru_cache(maxsize=16384)
+def _extract_overseas_region_cached(text: str) -> str | None:
+    clean_text, _ = strip_dateline(text)
+    if not clean_text.strip():
+        return None
+    lower_text = clean_text.lower()
+    if any(stem in lower_text for stem in _DPRK_LAUNCH_SUBJECT_STEMS) or "北" in clean_text:
+        return None
+
+    from war_alarm.engine.rules import has_korea_theater_context
+
+    if has_korea_theater_context(clean_text):
+        return None
+
+    title_end = len(clean_text.partition("\n")[0])
+    matches: list[tuple[int, int, int, int, str]] = []
+    for tier, canonical_name, variant, pat, ascii_variant in _OVERSEAS_FLAT_MATCHERS:
+        if pat is not None:
+            search_target = lower_text if ascii_variant else clean_text
+            for m in pat.finditer(search_target):
+                st, en = m.start(), m.end()
+                in_title = 0 if st <= title_end else 1
+                matches.append((tier, in_title, st, -(en - st), canonical_name))
+        else:
+            idx = 0
+            while True:
+                found = clean_text.find(variant, idx)
+                if found == -1:
+                    break
+                in_title = 0 if found <= title_end else 1
+                matches.append((tier, in_title, found, -len(variant), canonical_name))
+                idx = found + 1
+
+    if not matches:
+        return None
+    return min(matches)[4]
+
+
 class RecordNormalizer(BaseNormalizer):
     """Deterministic, production-grade normalizer for crisis source records."""
 
@@ -3210,44 +3272,11 @@ class RecordNormalizer(BaseNormalizer):
 
         Guards against Korean peninsula DPRK-launch reporting (e.g. '北, 美본토 겨냥 ICBM 발사')
         and Hangul false positives, and prefers specific city/hub mentions over broad countries.
+
+        Pure function of ``text`` and the static region tables, so the result is memoized (T30): the dashboard
+        endpoints resolve the same few thousand incident texts on every request.
         """
-        clean_text, _ = strip_dateline(text or "")
-        if not clean_text.strip():
-            return None
-        lower_text = clean_text.lower()
-        if any(stem in lower_text for stem in _DPRK_LAUNCH_SUBJECT_STEMS) or "北" in clean_text:
-            return None
-
-        from war_alarm.engine.rules import has_korea_theater_context
-
-        if has_korea_theater_context(clean_text):
-            return None
-
-        title_end = len(clean_text.partition("\n")[0])
-        matches: list[tuple[int, int, int, int, str]] = []
-        for canonical_name, matchers in _OVERSEAS_REGION_MATCHERS:
-            for variant, pat in matchers:
-                tier = 1 if variant in _OVERSEAS_BROAD_COUNTRY_VARIANTS else 0
-                if pat is not None:
-                    search_target = lower_text if variant.isascii() else clean_text
-                    for m in pat.finditer(search_target):
-                        st, en = m.start(), m.end()
-                        in_title = 0 if st <= title_end else 1
-                        matches.append((tier, in_title, st, -(en - st), canonical_name))
-                else:
-                    idx = 0
-                    while True:
-                        found = clean_text.find(variant, idx)
-                        if found == -1:
-                            break
-                        in_title = 0 if found <= title_end else 1
-                        matches.append((tier, in_title, found, -len(variant), canonical_name))
-                        idx = found + 1
-
-        if not matches:
-            return None
-        matches.sort()
-        return matches[0][4]
+        return _extract_overseas_region_cached(text or "")
 
     @staticmethod
     def _extract_regions_detailed(

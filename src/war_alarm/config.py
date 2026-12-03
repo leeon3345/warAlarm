@@ -376,6 +376,27 @@ class Settings(BaseSettings):
         default=False,
         description="Enable Redis L2 cache-aside on GET /api/v1/map/incidents (WAR_ALARM_REDIS_CACHE_ENABLED).",
     )
+    memory_cache_enabled: bool | None = Field(
+        default=None,
+        description=(
+            "Process-memory TTL cache for the dashboard's heavy read endpoints, used when Redis is off or failing "
+            "(WAR_ALARM_MEMORY_CACHE_ENABLED). Unset follows the Redis switch: on when WAR_ALARM_REDIS_CACHE_ENABLED=true "
+            "or environment=development, off otherwise - so the production cache-OFF benchmark baseline (Redis flag false) "
+            "turns it off too. Set it explicitly to override."
+        ),
+    )
+    memory_cache_ttl_sec: int = Field(
+        default=60,
+        ge=1,
+        le=300,
+        description="Upper bound of a process-memory cache entry's lifetime in seconds (WAR_ALARM_MEMORY_CACHE_TTL_SEC).",
+    )
+    memory_cache_max_entries: int = Field(
+        default=256,
+        ge=8,
+        le=4096,
+        description="Maximum number of cached responses kept in process memory (WAR_ALARM_MEMORY_CACHE_MAX_ENTRIES).",
+    )
     map_cache_ttl_sec: int = Field(
         default=30,
         ge=1,

@@ -1,0 +1,327 @@
+# T30 profile  db=127.0.0.1:5432/war_alarm
+# redis_cache_enabled=False memory_cache_enabled=False repeat=5
+
+==============================================================================================================
+map/incidents global 168h  GET /api/v1/map/incidents?days=7&hours=168&scope=global
+status=200 bytes=139328 times_ms=[201, 112, 109, 110, 109] sql_statements(first req)=2 sql_time_ms=55
+  slowest sql    53.3 ms  SELECT incidents.id, incidents.representative_title, incidents.summary, incidents.incident_type, incidents.region, incidents.report_kind, incidents.map_eligible
+  slowest sql     1.5 ms  SET TRANSACTION READ ONLY
+--- cProfile sorted by cumulative (one extra request, profiler overhead included) ---
+         336194 function calls (330967 primitive calls) in 0.182 seconds
+   Ordered by: cumulative time
+   List reduced from 1228 to 18 due to restriction <18>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      2/1    0.000    0.000    0.182    0.182 _client.py:1036(get)
+      2/1    0.000    0.000    0.182    0.182 testclient.py:493(request)
+        1    0.000    0.000    0.182    0.182 _client.py:771(request)
+        1    0.000    0.000    0.182    0.182 _client.py:879(send)
+        1    0.000    0.000    0.180    0.180 _client.py:930(_send_handling_auth)
+        1    0.000    0.000    0.180    0.180 _client.py:964(_send_handling_redirects)
+        1    0.000    0.000    0.180    0.180 _client.py:1001(_send_single_request)
+    94/92    0.000    0.000    0.180    0.002 {method 'run' of '_contextvars.Context' objects}
+        8    0.000    0.000    0.180    0.022 from_thread.py:325(call)
+        1    0.000    0.000    0.179    0.179 testclient.py:234(handle_request)
+        1    0.000    0.000    0.176    0.176 _api.py:240(_run_sync_endpoint)
+        1    0.000    0.000    0.176    0.176 routes.py:172(get_map_incidents)
+        1    0.000    0.000    0.172    0.172 routes.py:135(_query_map_incidents_payload)
+        1    0.002    0.002    0.172    0.172 repositories.py:4038(list_active_map_incidents_and_unlocated)
+        1    0.003    0.003    0.168    0.168 repositories.py:3654(query_clustered_map_incidents_and_unlocated)
+        1    0.000    0.000    0.056    0.056 result.py:1818(all)
+        1    0.000    0.000    0.056    0.056 result.py:582(_allrows)
+        1    0.000    0.000    0.056    0.056 result.py:1732(_fetchall_impl)
+--- cProfile sorted by tottime (one extra request, profiler overhead included) ---
+         336194 function calls (330967 primitive calls) in 0.182 seconds
+   Ordered by: internal time
+   List reduced from 1228 to 18 due to restriction <18>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        7    0.032    0.005    0.037    0.005 connection.py:479(wait)
+      374    0.014    0.000    0.026    0.000 clustering.py:193(normalize_title_for_clustering)
+   116047    0.011    0.000    0.011    0.000 {method 'replace' of 'str' objects}
+     1923    0.009    0.000    0.009    0.000 {method 'search' of 're.Pattern' objects}
+     2043    0.008    0.000    0.008    0.000 decoder.py:351(raw_decode)
+     1361    0.008    0.000    0.008    0.000 {method 'sub' of 're.Pattern' objects}
+      339    0.004    0.000    0.005    0.000 _cursor_base.py:275(_maybe_prepare_gen)
+        1    0.004    0.004    0.026    0.026 cursor.py:274(fetchall)
+ 2836/709    0.004    0.000    0.020    0.000 loading.py:1068(_instance)
+     1826    0.004    0.000    0.004    0.000 state.py:201(__init__)
+ 2836/709    0.004    0.000    0.018    0.000 loading.py:1329(_populate_full)
+     2231    0.004    0.000    0.004    0.000 {method 'decode' of 'bytes' objects}
+        1    0.003    0.003    0.035    0.035 result.py:576(_raw_all_rows)
+    14279    0.003    0.000    0.003    0.000 attributes.py:555(__get__)
+        1    0.003    0.003    0.168    0.168 repositories.py:3654(query_clustered_map_incidents_and_unlocated)
+        1    0.002    0.002    0.172    0.172 repositories.py:4038(list_active_map_incidents_and_unlocated)
+       40    0.002    0.000    0.008    0.000 rules.py:1008(_evaluate_keyword_severity)
+     2043    0.002    0.000    0.012    0.000 decoder.py:340(decode)
+
+==============================================================================================================
+map/incidents korea_impact 168h  GET /api/v1/map/incidents?days=7&hours=168&scope=korea_impact
+status=200 bytes=160513 times_ms=[194, 157, 159, 163, 153] sql_statements(first req)=2 sql_time_ms=44
+  slowest sql    42.6 ms  SELECT incidents.id, incidents.representative_title, incidents.summary, incidents.incident_type, incidents.region, incidents.report_kind, incidents.map_eligible
+  slowest sql     1.5 ms  SET TRANSACTION READ ONLY
+--- cProfile sorted by cumulative (one extra request, profiler overhead included) ---
+         990671 function calls (985795 primitive calls) in 0.344 seconds
+   Ordered by: cumulative time
+   List reduced from 1187 to 18 due to restriction <18>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      2/1    0.000    0.000    0.344    0.344 _client.py:1036(get)
+      2/1    0.000    0.000    0.344    0.344 testclient.py:493(request)
+        1    0.000    0.000    0.344    0.344 _client.py:771(request)
+        1    0.000    0.000    0.344    0.344 _client.py:879(send)
+        1    0.000    0.000    0.342    0.342 _client.py:930(_send_handling_auth)
+        1    0.000    0.000    0.342    0.342 _client.py:964(_send_handling_redirects)
+        1    0.000    0.000    0.342    0.342 _client.py:1001(_send_single_request)
+    94/92    0.000    0.000    0.342    0.004 {method 'run' of '_contextvars.Context' objects}
+        8    0.000    0.000    0.342    0.043 from_thread.py:325(call)
+        1    0.000    0.000    0.341    0.341 testclient.py:234(handle_request)
+        1    0.000    0.000    0.338    0.338 _api.py:240(_run_sync_endpoint)
+        1    0.000    0.000    0.338    0.338 routes.py:172(get_map_incidents)
+        1    0.000    0.000    0.332    0.332 routes.py:135(_query_map_incidents_payload)
+        1    0.003    0.003    0.331    0.331 repositories.py:4038(list_active_map_incidents_and_unlocated)
+        1    0.003    0.003    0.328    0.328 repositories.py:3654(query_clustered_map_incidents_and_unlocated)
+     1812    0.069    0.000    0.135    0.000 clustering.py:193(normalize_title_for_clustering)
+        1    0.005    0.005    0.130    0.130 clustering.py:658(cluster_members)
+    32193    0.010    0.000    0.122    0.000 clustering.py:567(_score_cluster_match)
+--- cProfile sorted by tottime (one extra request, profiler overhead included) ---
+         990671 function calls (985795 primitive calls) in 0.344 seconds
+   Ordered by: internal time
+   List reduced from 1187 to 18 due to restriction <18>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     1812    0.069    0.000    0.135    0.000 clustering.py:193(normalize_title_for_clustering)
+   618825    0.059    0.000    0.059    0.000 {method 'replace' of 'str' objects}
+        7    0.041    0.006    0.046    0.007 connection.py:479(wait)
+       69    0.024    0.000    0.038    0.001 normalizer.py:3281(_extract_regions_detailed)
+    42928    0.011    0.000    0.011    0.000 {method 'find' of 'str' objects}
+    32193    0.010    0.000    0.122    0.000 clustering.py:567(_score_cluster_match)
+     1923    0.008    0.000    0.008    0.000 decoder.py:351(raw_decode)
+        1    0.005    0.005    0.130    0.130 clustering.py:658(cluster_members)
+      261    0.005    0.000    0.053    0.000 repositories.py:3526(_incident_to_cluster_member)
+    25084    0.005    0.000    0.005    0.000 attributes.py:555(__get__)
+      204    0.004    0.000    0.005    0.000 _cursor_base.py:275(_maybe_prepare_gen)
+      522    0.004    0.000    0.004    0.000 clustering.py:144(extract_weapon_categories)
+        1    0.004    0.004    0.024    0.024 cursor.py:274(fetchall)
+ 2660/665    0.004    0.000    0.016    0.000 loading.py:1068(_instance)
+ 2660/665    0.004    0.000    0.014    0.000 loading.py:1329(_populate_full)
+     2111    0.003    0.000    0.003    0.000 {method 'decode' of 'bytes' objects}
+        1    0.003    0.003    0.328    0.328 repositories.py:3654(query_clustered_map_incidents_and_unlocated)
+        1    0.003    0.003    0.033    0.033 result.py:576(_raw_all_rows)
+
+==============================================================================================================
+analysis/country-risk 168h  GET /api/v1/analysis/country-risk?hours=168
+status=200 bytes=3314 times_ms=[207, 150, 139, 145, 149] sql_statements(first req)=5 sql_time_ms=50
+  slowest sql    18.9 ms  SELECT incidents.id, incidents.representative_title, incidents.summary, incidents.incident_type, incidents.region, incidents.report_kind, incidents.map_eligible
+  slowest sql    16.2 ms  SELECT incident_sources.incident_id AS incident_sources_incident_id, incident_sources.id AS incident_sources_id, incident_sources.source_record_id AS incident_s
+  slowest sql     7.0 ms  SELECT min(incidents.first_observed_at) AS min_1 FROM incidents
+--- cProfile sorted by cumulative (one extra request, profiler overhead included) ---
+         218760 function calls (216481 primitive calls) in 0.198 seconds
+   Ordered by: cumulative time
+   List reduced from 1381 to 18 due to restriction <18>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      2/1    0.000    0.000    0.198    0.198 _client.py:1036(get)
+      2/1    0.000    0.000    0.198    0.198 testclient.py:493(request)
+        1    0.000    0.000    0.198    0.198 _client.py:771(request)
+        1    0.000    0.000    0.198    0.198 _client.py:879(send)
+        8    0.000    0.000    0.196    0.025 from_thread.py:325(call)
+  109/105    0.000    0.000    0.196    0.002 {method 'run' of '_contextvars.Context' objects}
+        1    0.000    0.000    0.196    0.196 _client.py:930(_send_handling_auth)
+        1    0.000    0.000    0.195    0.195 _client.py:964(_send_handling_redirects)
+        1    0.000    0.000    0.195    0.195 _client.py:1001(_send_single_request)
+        1    0.000    0.000    0.194    0.194 testclient.py:234(handle_request)
+        1    0.000    0.000    0.190    0.190 _api.py:240(_run_sync_endpoint)
+        1    0.000    0.000    0.190    0.190 analysis.py:177(get_country_risk)
+        1    0.001    0.001    0.189    0.189 country_risk.py:299(compute_live_country_risk)
+        1    0.001    0.001    0.110    0.110 repositories.py:2420(list_scoped_incident_severity_events)
+      139    0.001    0.000    0.082    0.001 rules.py:776(evaluate_record_severity)
+        1    0.001    0.001    0.068    0.068 repositories.py:3654(query_clustered_map_incidents_and_unlocated)
+        2    0.000    0.000    0.050    0.025 result.py:1818(all)
+        2    0.000    0.000    0.050    0.025 result.py:582(_allrows)
+--- cProfile sorted by tottime (one extra request, profiler overhead included) ---
+         218760 function calls (216481 primitive calls) in 0.198 seconds
+   Ordered by: internal time
+   List reduced from 1381 to 18 due to restriction <18>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       10    0.039    0.004    0.044    0.004 connection.py:479(wait)
+     6104    0.033    0.000    0.033    0.000 {method 'search' of 're.Pattern' objects}
+     2342    0.029    0.000    0.029    0.000 {method 'sub' of 're.Pattern' objects}
+      139    0.007    0.000    0.030    0.000 rules.py:1008(_evaluate_keyword_severity)
+      780    0.006    0.000    0.006    0.000 decoder.py:351(raw_decode)
+      112    0.005    0.000    0.009    0.000 clustering.py:193(normalize_title_for_clustering)
+    38541    0.003    0.000    0.003    0.000 {method 'replace' of 'str' objects}
+ 1518/714    0.003    0.000    0.008    0.000 loading.py:1329(_populate_full)
+      235    0.003    0.000    0.003    0.000 _cursor_base.py:275(_maybe_prepare_gen)
+ 1518/714    0.002    0.000    0.011    0.000 loading.py:1068(_instance)
+    15762    0.002    0.000    0.002    0.000 {method 'lower' of 'str' objects}
+      290    0.002    0.000    0.002    0.000 {method 'split' of 're.Pattern' objects}
+        6    0.002    0.000    0.003    0.000 normalizer.py:3281(_extract_regions_detailed)
+     9695    0.002    0.000    0.002    0.000 attributes.py:555(__get__)
+     1225    0.002    0.000    0.002    0.000 {method 'decode' of 'bytes' objects}
+      139    0.002    0.000    0.017    0.000 normalizer.py:2178(is_historical_or_memorial_article)
+        4    0.002    0.000    0.012    0.003 cursor.py:274(fetchall)
+     2641    0.001    0.000    0.002    0.000 rules.py:1050(_matches_critical_kw)
+
+==============================================================================================================
+analysis/tension korea_impact  GET /api/v1/analysis/tension?scope=korea_impact
+status=200 bytes=5427 times_ms=[3924, 39, 29, 23, 23] sql_statements(first req)=5 sql_time_ms=18
+  slowest sql     7.5 ms  SELECT incident_sources.incident_id AS incident_sources_incident_id, incident_sources.id AS incident_sources_id, incident_sources.source_record_id AS incident_s
+  slowest sql     4.2 ms  SELECT min(incidents.first_observed_at) AS min_1 FROM incidents
+  slowest sql     3.6 ms  SELECT telemetry_snapshots.recorded_at, telemetry_snapshots.military_count, telemetry_snapshots.gps_low_nacp_count, telemetry_snapshots.gps_checked_count, telem
+--- cProfile sorted by cumulative (one extra request, profiler overhead included) ---
+         101356 function calls (100758 primitive calls) in 0.046 seconds
+   Ordered by: cumulative time
+   List reduced from 1338 to 18 due to restriction <18>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      2/1    0.000    0.000    0.046    0.046 _client.py:1036(get)
+      2/1    0.000    0.000    0.045    0.045 testclient.py:493(request)
+        1    0.000    0.000    0.045    0.045 _client.py:771(request)
+        1    0.000    0.000    0.045    0.045 _client.py:879(send)
+        8    0.000    0.000    0.044    0.005 from_thread.py:325(call)
+  108/104    0.000    0.000    0.043    0.000 {method 'run' of '_contextvars.Context' objects}
+        1    0.000    0.000    0.043    0.043 _client.py:930(_send_handling_auth)
+        1    0.000    0.000    0.043    0.043 _client.py:964(_send_handling_redirects)
+        1    0.000    0.000    0.043    0.043 _client.py:1001(_send_single_request)
+        1    0.000    0.000    0.042    0.042 testclient.py:234(handle_request)
+        1    0.000    0.000    0.038    0.038 _api.py:240(_run_sync_endpoint)
+        1    0.000    0.000    0.038    0.038 analysis.py:84(get_tension_index)
+        1    0.000    0.000    0.038    0.038 tension_inputs.py:324(compute_live_tension)
+        1    0.000    0.000    0.037    0.037 tension_inputs.py:300(build_tension_inputs)
+        1    0.000    0.000    0.020    0.020 tension_inputs.py:115(build_news_input)
+        1    0.000    0.000    0.016    0.016 repositories.py:2420(list_scoped_incident_severity_events)
+        2    0.000    0.000    0.013    0.007 result.py:582(_allrows)
+        2    0.000    0.000    0.013    0.006 result.py:2333(_fetchall_impl)
+--- cProfile sorted by tottime (one extra request, profiler overhead included) ---
+         101356 function calls (100758 primitive calls) in 0.046 seconds
+   Ordered by: internal time
+   List reduced from 1338 to 18 due to restriction <18>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       10    0.009    0.001    0.010    0.001 connection.py:479(wait)
+    11998    0.006    0.000    0.009    0.000 keys.py:41(ensure_utc)
+    10296    0.002    0.000    0.009    0.000 sensor_insight.py:49(_utc)
+        1    0.002    0.002    0.011    0.011 sensor_insight.py:67(summarize_gps)
+    12774    0.001    0.000    0.001    0.000 {method 'astimezone' of 'datetime.datetime' objects}
+13896/13894    0.001    0.000    0.001    0.000 {built-in method builtins.isinstance}
+      115    0.001    0.000    0.001    0.000 decoder.py:351(raw_decode)
+    12001    0.001    0.000    0.001    0.000 {method 'utcoffset' of 'datetime.timezone' objects}
+        3    0.001    0.000    0.002    0.001 tension_inputs.py:172(_hourly_series)
+  299/184    0.001    0.000    0.001    0.000 loading.py:1329(_populate_full)
+       55    0.001    0.000    0.001    0.000 _cursor_base.py:275(_maybe_prepare_gen)
+       52    0.001    0.000    0.001    0.000 {method 'control' of 'select.kqueue' objects}
+  299/184    0.001    0.000    0.002    0.000 loading.py:1068(_instance)
+      346    0.000    0.000    0.000    0.000 {method 'decode' of 'bytes' objects}
+     2530    0.000    0.000    0.000    0.000 state.py:717(_set_callable)
+        1    0.000    0.000    0.016    0.016 repositories.py:2420(list_scoped_incident_severity_events)
+       38    0.000    0.000    0.001    0.000 router.py:336(classify_risk_domain)
+      8/6    0.000    0.000    0.013    0.002 loading.py:208(chunks)
+
+==============================================================================================================
+analysis/tension global  GET /api/v1/analysis/tension?scope=global
+status=200 bytes=6657 times_ms=[3052, 70, 57, 80, 60] sql_statements(first req)=5 sql_time_ms=26
+  slowest sql     8.6 ms  SELECT incident_sources.incident_id AS incident_sources_incident_id, incident_sources.id AS incident_sources_id, incident_sources.source_record_id AS incident_s
+  slowest sql     6.9 ms  SELECT incidents.id, incidents.representative_title, incidents.summary, incidents.incident_type, incidents.region, incidents.report_kind, incidents.map_eligible
+  slowest sql     6.0 ms  SELECT min(incidents.first_observed_at) AS min_1 FROM incidents
+--- cProfile sorted by cumulative (one extra request, profiler overhead included) ---
+         98077 function calls (97348 primitive calls) in 0.073 seconds
+   Ordered by: cumulative time
+   List reduced from 1384 to 18 due to restriction <18>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      2/1    0.000    0.000    0.073    0.073 _client.py:1036(get)
+      2/1    0.000    0.000    0.073    0.073 testclient.py:493(request)
+        1    0.000    0.000    0.073    0.073 _client.py:771(request)
+        1    0.000    0.000    0.073    0.073 _client.py:879(send)
+        8    0.000    0.000    0.071    0.009 from_thread.py:325(call)
+  108/104    0.000    0.000    0.071    0.001 {method 'run' of '_contextvars.Context' objects}
+        1    0.000    0.000    0.071    0.071 _client.py:930(_send_handling_auth)
+        1    0.000    0.000    0.071    0.071 _client.py:964(_send_handling_redirects)
+        1    0.000    0.000    0.071    0.071 _client.py:1001(_send_single_request)
+        1    0.000    0.000    0.070    0.070 testclient.py:234(handle_request)
+        1    0.000    0.000    0.065    0.065 _api.py:240(_run_sync_endpoint)
+        1    0.000    0.000    0.065    0.065 analysis.py:84(get_tension_index)
+        1    0.000    0.000    0.065    0.065 tension_inputs.py:324(compute_live_tension)
+        1    0.000    0.000    0.064    0.064 tension_inputs.py:300(build_tension_inputs)
+        1    0.000    0.000    0.054    0.054 tension_inputs.py:115(build_news_input)
+        1    0.001    0.001    0.047    0.047 repositories.py:2420(list_scoped_incident_severity_events)
+       40    0.000    0.000    0.023    0.001 rules.py:776(evaluate_record_severity)
+        5    0.000    0.000    0.019    0.004 session.py:2141(_execute_internal)
+--- cProfile sorted by tottime (one extra request, profiler overhead included) ---
+         98077 function calls (97348 primitive calls) in 0.073 seconds
+   Ordered by: internal time
+   List reduced from 1384 to 18 due to restriction <18>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       10    0.015    0.002    0.017    0.002 connection.py:479(wait)
+     1728    0.009    0.000    0.009    0.000 {method 'search' of 're.Pattern' objects}
+      705    0.008    0.000    0.008    0.000 {method 'sub' of 're.Pattern' objects}
+     6933    0.003    0.000    0.005    0.000 keys.py:41(ensure_utc)
+       40    0.002    0.000    0.008    0.000 rules.py:1008(_evaluate_keyword_severity)
+      159    0.002    0.000    0.002    0.000 decoder.py:351(raw_decode)
+        1    0.001    0.001    0.007    0.007 sensor_insight.py:67(summarize_gps)
+     5940    0.001    0.000    0.005    0.000 sensor_insight.py:49(_utc)
+       71    0.001    0.000    0.001    0.000 _cursor_base.py:275(_maybe_prepare_gen)
+     7821    0.001    0.000    0.001    0.000 {method 'astimezone' of 'datetime.datetime' objects}
+9438/9436    0.001    0.000    0.001    0.000 {built-in method builtins.isinstance}
+  427/268    0.001    0.000    0.002    0.000 loading.py:1329(_populate_full)
+  427/268    0.001    0.000    0.003    0.000 loading.py:1068(_instance)
+        1    0.001    0.001    0.047    0.047 repositories.py:2420(list_scoped_incident_severity_events)
+     4653    0.001    0.000    0.001    0.000 {method 'lower' of 'str' objects}
+       52    0.001    0.000    0.001    0.000 {method 'control' of 'select.kqueue' objects}
+       80    0.001    0.000    0.001    0.000 {method 'split' of 're.Pattern' objects}
+     6936    0.001    0.000    0.001    0.000 {method 'utcoffset' of 'datetime.timezone' objects}
+
+==============================================================================================================
+analysis/tension/history korea_impact  GET /api/v1/analysis/tension/history?scope=korea_impact
+status=200 bytes=8655 times_ms=[633, 638, 630, 631, 634] sql_statements(first req)=5 sql_time_ms=16
+  slowest sql    10.1 ms  SELECT incident_sources.incident_id AS incident_sources_incident_id, incident_sources.id AS incident_sources_id, incident_sources.source_record_id AS incident_s
+  slowest sql     2.8 ms  SELECT min(incidents.first_observed_at) AS min_1 FROM incidents
+  slowest sql     1.2 ms  SELECT incidents.id, incidents.representative_title, incidents.summary, incidents.incident_type, incidents.region, incidents.report_kind, incidents.map_eligible
+--- cProfile sorted by cumulative (one extra request, profiler overhead included) ---
+         11044043 function calls (11043291 primitive calls) in 2.519 seconds
+   Ordered by: cumulative time
+   List reduced from 1334 to 18 due to restriction <18>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      2/1    0.000    0.000    2.524    2.524 _client.py:1036(get)
+      2/1    0.000    0.000    2.524    2.524 testclient.py:493(request)
+        1    0.000    0.000    2.524    2.524 _client.py:771(request)
+        1    0.000    0.000    2.524    2.524 _client.py:879(send)
+        8    0.000    0.000    2.522    0.315 from_thread.py:325(call)
+  109/105    0.000    0.000    2.522    0.024 {method 'run' of '_contextvars.Context' objects}
+        1    0.000    0.000    2.521    2.521 _client.py:930(_send_handling_auth)
+        1    0.000    0.000    2.521    2.521 _client.py:964(_send_handling_redirects)
+        1    0.000    0.000    2.520    2.520 _client.py:1001(_send_single_request)
+        1    0.000    0.000    2.519    2.519 testclient.py:234(handle_request)
+        1    0.001    0.001    2.514    2.514 _api.py:240(_run_sync_endpoint)
+        1    0.000    0.000    2.513    2.513 analysis.py:125(get_tension_history)
+        1    0.003    0.003    2.512    2.512 tension_inputs.py:366(iter_tension_history)
+      169    0.011    0.000    1.942    0.011 tension_inputs.py:167(build_gps_input)
+      169    0.300    0.002    1.931    0.011 sensor_insight.py:67(summarize_gps)
+  1784904    0.319    0.000    1.583    0.000 sensor_insight.py:49(_utc)
+  2035773    0.900    0.000    1.453    0.000 keys.py:41(ensure_utc)
+      169    0.003    0.000    0.362    0.002 tension_inputs.py:190(build_maritime_input)
+--- cProfile sorted by tottime (one extra request, profiler overhead included) ---
+         11044043 function calls (11043291 primitive calls) in 2.519 seconds
+   Ordered by: internal time
+   List reduced from 1334 to 18 due to restriction <18>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+  2035773    0.900    0.000    1.453    0.000 keys.py:41(ensure_utc)
+  1784904    0.319    0.000    1.583    0.000 sensor_insight.py:49(_utc)
+      169    0.300    0.002    1.931    0.011 sensor_insight.py:67(summarize_gps)
+  2037038    0.232    0.000    0.232    0.000 {method 'astimezone' of 'datetime.datetime' objects}
+2047427/2047425    0.163    0.000    0.163    0.000 {built-in method builtins.isinstance}
+  2035776    0.159    0.000    0.159    0.000 {method 'utcoffset' of 'datetime.timezone' objects}
+      507    0.139    0.000    0.348    0.001 tension_inputs.py:172(_hourly_series)
+   249527    0.049    0.000    0.237    0.000 tension_inputs.py:47(_utc)
+   140533    0.030    0.000    0.030    0.000 {method 'total_seconds' of 'datetime.timedelta' objects}
+    47615    0.024    0.000    0.038    0.000 {built-in method builtins.sum}
+      169    0.023    0.000    0.123    0.001 tension_inputs.py:151(build_military_input)
+   161580    0.019    0.000    0.019    0.000 {method 'append' of 'list' objects}
+       10    0.019    0.002    0.022    0.002 connection.py:479(wait)
+   140415    0.016    0.000    0.016    0.000 {method 'setdefault' of 'dict' objects}
+      169    0.011    0.000    1.942    0.011 tension_inputs.py:167(build_gps_input)
+    52273    0.009    0.000    0.013    0.000 sensor_insight.py:78(<genexpr>)
+     1314    0.006    0.000    0.006    0.000 {built-in method builtins.sorted}
+      169    0.005    0.000    0.008    0.000 tension_inputs.py:203(build_market_input)
+
+# SUMMARY (milliseconds)
+endpoint                                      first   median      min   sql#   sql ms
+map/incidents global 168h                       201      110      109      2       55
+map/incidents korea_impact 168h                 194      159      153      2       44
+analysis/country-risk 168h                      207      149      139      5       50
+analysis/tension korea_impact                  3924       29       23      5       18
+analysis/tension global                        3052       70       57      5       26
+analysis/tension/history korea_impact           633      633      630      5       16

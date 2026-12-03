@@ -15,9 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from war_alarm.api.cache import (
+    ResponseCache,
     build_map_incidents_cache_key,
-    read_map_cache_json,
-    write_map_cache_json,
 )
 from war_alarm.api.deps import readonly_session_context
 from war_alarm.api.errors import BadRequestError
@@ -209,14 +208,13 @@ def get_map_incidents(
 
     app_state = request.app.state
     settings = getattr(app_state, "settings", None)
-    redis_client = getattr(app_state, "redis_client", None)
     metrics = getattr(app_state, "metrics", None)
 
-    use_cache = settings.redis_cache_enabled if settings is not None else (redis_client is not None)
+    cache = ResponseCache.from_request(request)
     cache_key: str | None = None
-    redis_cache_status = "disabled"
+    cache_status = "disabled"
 
-    if use_cache:
+    if cache.active:
         cache_key = build_map_incidents_cache_key(
             days=days,
             hours=hours,
@@ -224,7 +222,7 @@ def get_map_incidents(
             include_resolved=include_resolved,
             scope=scope,
         )
-        cached_json, outcome = read_map_cache_json(redis_client, cache_key)
+        cached_json, outcome = cache.read(cache_key)
         if cached_json is not None:
             try:
                 cached_payload = MapIncidentsResponse.model_validate_json(cached_json)
@@ -234,18 +232,18 @@ def get_map_incidents(
                     cache_key,
                     sanitize_error_message(str(exc)),
                 )
-                redis_cache_status = "error"
+                cache_status = "error"
                 if metrics is not None:
                     metrics.record_map_cache_outcome("error")
             else:
                 if metrics is not None:
-                    metrics.record_map_cache_outcome("hit")
-                response.headers["X-Redis-Cache"] = "hit"
+                    metrics.record_map_cache_outcome(outcome.replace("-", "_"))
+                response.headers["X-Redis-Cache"] = outcome
                 return cached_payload
         else:
-            redis_cache_status = outcome
+            cache_status = outcome
             if metrics is not None:
-                metrics.record_map_cache_outcome(outcome)
+                metrics.record_map_cache_outcome(outcome.replace("-", "_"))
 
     with readonly_session_context(request) as session:
         payload = _query_map_incidents_payload(
@@ -257,16 +255,11 @@ def get_map_incidents(
             scope=scope,
         )
 
-    if use_cache and cache_key is not None and redis_client is not None:
+    if cache.active and cache_key is not None:
         ttl_sec = settings.map_cache_ttl_sec if settings is not None else 30
-        write_map_cache_json(
-            redis_client,
-            cache_key,
-            payload.model_dump_json(),
-            ttl_sec=ttl_sec,
-        )
+        cache.write(cache_key, payload.model_dump_json(), ttl_sec=ttl_sec)
 
-    response.headers["X-Redis-Cache"] = redis_cache_status
+    response.headers["X-Redis-Cache"] = cache_status
     return payload
 
 

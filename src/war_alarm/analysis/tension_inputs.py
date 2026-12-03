@@ -30,6 +30,7 @@ from war_alarm.analysis.tension_index import (
 )
 from war_alarm.db.models import Incident, TelemetrySnapshot
 from war_alarm.db.repositories import _compute_metric_summary, list_scoped_incident_severity_events
+from war_alarm.domain.enums import SeverityLevel
 from war_alarm.domain.keys import ensure_utc, utc_now
 from war_alarm.web.sensor_insight import summarize_gps, telemetry_scope_for
 
@@ -38,6 +39,9 @@ logger = logging.getLogger(__name__)
 NUCLEAR_TEST_KEYWORDS = ("인공지진", "핵실험", "nuclear test", "nuclear-test", "seismic event near punggye")
 _MARITIME_COLUMNS = ("warship_count", "gfw_sar_dark_detections", "coastal_ais_count")
 _MARITIME_STALE_HOURS = 3
+# The news indicator scores only these two severities; asking the repository for just them keeps the other ~95 % of
+# incident rows out of memory (T30). Must match the keys of ``pts`` in ``news_input_from_items``.
+_NEWS_SEVERITIES = (SeverityLevel.CRITICAL, SeverityLevel.HIGH)
 
 
 def _utc(dt: datetime) -> datetime:
@@ -111,7 +115,9 @@ def _earliest_observed(session: Session) -> datetime | None:
 def build_news_input(session: Session, *, scope: str, now: datetime, bounded: bool = False) -> NewsInput:
     since = now - timedelta(days=c("news_baseline_days"))
     items = security_items_only(
-        list_scoped_incident_severity_events(session, scope=scope, since=since, until=now if bounded else None)
+        list_scoped_incident_severity_events(
+            session, scope=scope, since=since, until=now if bounded else None, severities=_NEWS_SEVERITIES
+        )
     )
     return news_input_from_items(items, now=now, earliest=_earliest_observed(session), bounded=bounded)
 
@@ -381,7 +387,12 @@ def iter_tension_history(
     rows = _load_snapshot_rows(session, scope=eff_scope, now=ref, since=start - lookback)
     stamps = [_utc(r[0]) for r in rows]
     items = security_items_only(
-        list_scoped_incident_severity_events(session, scope=eff_scope, since=start - timedelta(days=c("news_baseline_days")))
+        list_scoped_incident_severity_events(
+            session,
+            scope=eff_scope,
+            since=start - timedelta(days=c("news_baseline_days")),
+            severities=_NEWS_SEVERITIES,
+        )
     )
     earliest = _earliest_observed(session)
     out: list[tuple[datetime, TensionResult]] = []

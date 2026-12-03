@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Iterable
 import logging
 import threading
@@ -184,6 +185,123 @@ def create_redis_client(settings: Settings) -> Any | None:
             sanitize_error_message(str(exc)),
         )
         return None
+
+
+class ProcessTTLCache:
+    """Thread-safe, bounded, TTL string cache living in this process's memory (T30).
+
+    A last-resort layer for when Redis is off or failing: the same JSON payloads, the same keys, a short lifetime
+    (``ttl_sec`` caps whatever the caller asks for) and a hard entry limit so it can never grow without bound.
+    """
+
+    def __init__(self, *, ttl_sec: float = 60.0, max_entries: int = 256) -> None:
+        self.ttl_sec = float(ttl_sec)
+        self.max_entries = max(1, int(max_entries))
+        self._lock = threading.Lock()
+        self._store: OrderedDict[str, tuple[str, float]] = OrderedDict()
+
+    def get(self, key: str) -> str | None:
+        now = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                return None
+            value, expires_at = entry
+            if now >= expires_at:
+                self._store.pop(key, None)
+                return None
+            return value
+
+    def set(self, key: str, value: str, *, ttl_sec: float | None = None) -> None:
+        lifetime = self.ttl_sec if ttl_sec is None else min(self.ttl_sec, float(ttl_sec))
+        now = time.monotonic()
+        with self._lock:
+            self._store.pop(key, None)
+            self._store[key] = (value, now + max(0.0, lifetime))
+            if len(self._store) > self.max_entries:
+                for stale in [k for k, (_, exp) in self._store.items() if now >= exp]:
+                    self._store.pop(stale, None)
+                while len(self._store) > self.max_entries:
+                    self._store.popitem(last=False)  # oldest insertion first
+
+    def clear(self) -> None:
+        with self._lock:
+            self._store.clear()
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._store)
+
+
+def memory_cache_enabled(settings: Settings) -> bool:
+    """Whether the process-memory cache is on for ``settings`` (explicit flag, else follows the Redis switch)."""
+    explicit = getattr(settings, "memory_cache_enabled", None)
+    if explicit is not None:
+        return bool(explicit)
+    return bool(settings.redis_cache_enabled) or settings.environment == "development"
+
+
+def build_memory_cache(settings: Settings) -> ProcessTTLCache | None:
+    if not memory_cache_enabled(settings):
+        return None
+    return ProcessTTLCache(ttl_sec=settings.memory_cache_ttl_sec, max_entries=settings.memory_cache_max_entries)
+
+
+class ResponseCache:
+    """Per-request view over the response cache layers: Redis first, process memory when Redis is off or failing.
+
+    ``read`` returns ``(payload_json | None, outcome)`` with outcome one of ``hit`` / ``miss`` / ``error`` / ``bypass``
+    (Redis), ``memory-hit`` / ``memory-miss`` (process memory) or ``disabled`` (no layer active - the benchmark baseline).
+    A healthy Redis (``miss``) is authoritative: memory is consulted only when Redis is off, unreachable or erroring.
+    """
+
+    def __init__(self, *, redis_enabled: bool, redis_client: Any | None, memory: ProcessTTLCache | None) -> None:
+        self.redis_enabled = bool(redis_enabled)
+        self.redis_client = redis_client if self.redis_enabled else None
+        self.memory = memory
+
+    @classmethod
+    def from_request(cls, request: Any) -> "ResponseCache":
+        state = request.app.state
+        settings = getattr(state, "settings", None)
+        redis_client = getattr(state, "redis_client", None)
+        redis_enabled = settings.redis_cache_enabled if settings is not None else (redis_client is not None)
+        return cls(
+            redis_enabled=redis_enabled,
+            redis_client=redis_client,
+            memory=getattr(state, "memory_cache", None),
+        )
+
+    @property
+    def active(self) -> bool:
+        return self.redis_enabled or self.memory is not None
+
+    def read(self, key: str) -> tuple[str | None, str]:
+        outcome = "disabled"
+        if self.redis_enabled:
+            raw, outcome = read_map_cache_json(self.redis_client, key)
+            if raw is not None:
+                return raw, "hit"
+            if outcome == "miss":
+                return None, "miss"
+        if self.memory is not None:
+            raw = self.memory.get(key)
+            if raw is not None:
+                return raw, "memory-hit"
+            return None, ("memory-miss" if outcome in ("disabled", "bypass") else outcome)
+        return None, outcome
+
+    def write(self, key: str, payload_json: str, *, ttl_sec: int) -> None:
+        if self.redis_client is not None and write_map_cache_json(self.redis_client, key, payload_json, ttl_sec=ttl_sec):
+            return
+        if self.memory is not None:
+            self.memory.set(key, payload_json, ttl_sec=ttl_sec)
+
+    def header_value(self, outcome: str) -> str:
+        """``X-Redis-Cache`` value for a response computed after ``read`` returned ``outcome``."""
+        if not self.redis_enabled and self.memory is None:
+            return "disabled"
+        return outcome
 
 
 def close_redis_client(client: Any | None) -> None:
