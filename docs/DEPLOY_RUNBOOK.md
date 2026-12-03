@@ -1,10 +1,47 @@
 # NCP 배포 당일 런북 (T23)
 
+## 0. 간단 경로 (T27: 원커맨드 래퍼 `scripts/deploy/go.sh`)
+
+배포 당일 사람이 치는 명령은 **단계별 1개**다. 사람이 하는 일은 `go.sh <단계>` 실행, `yes` 확인, 화면 녹화, 화면 캡처뿐이다. 래퍼는 아래 §4의 명령을 순서대로 실행하고, 실패하면 막힌 하위 단계와 §5의 해당 행 제목을 보여 준 뒤 멈춘다.
+
+```bash
+git checkout release-2026-12-rc4
+scripts/deploy/go.sh preflight
+scripts/deploy/go.sh infra
+scripts/deploy/go.sh app
+scripts/deploy/go.sh measure
+scripts/deploy/go.sh s1 && scripts/deploy/go.sh s4
+# (NCP 요금 화면 캡처)
+scripts/deploy/go.sh collect
+scripts/deploy/go.sh down
+git checkout main   # → evidence 커밋
+```
+
+| 단계 | 하는 일 (요약) | 사람이 하는 것 | 녹화 (런북 🎥) |
+| :--- | :--- | :--- | :--- |
+| `preflight` | 도구, `ncp.env` 키 개수, env 파일 3개, 태그·깨끗함, 이 PC 공인 IP ↔ `admin_ssh_cidr`·`LOADTEST_CIDR`, backend. 실패 항목을 한꺼번에 보고 | 불일치 항목 수정 | — |
+| `infra` | init → plan(추가 수 요약) → `yes` → apply → "재현성 destroy→apply?" `yes` → destroy(terraform 자체 확인) → plan → apply. 소요 시간 자동 기록 | `yes` 2~3번 | `02_인프라` |
+| `app` | §4의 4)~6): root 비번, SSH, 강화, 동기화, env, 인증서, egress, **백업 SFTP UID 자동 기입**, 이미지(태그 자동), 기동, smoke(`--insecure` 자동), post_deploy | 대기, 브라우저 확인 | `01_서비스소개`(smoke부터) |
+| `measure` | bench → backup → drill → ratelimit. `measure <항목>`으로 하나만 | 대기 | `04_성능`, `07_백업복구`, `03_보안` |
+| `s1` | 전 smoke → 장애 주입·복구(오늘 bench의 failover 결과가 있으면 **재사용**, `--fresh`로 강제 재실행) → nginx upstream 로그·Prometheus 데이터 → 타임라인 → 후 smoke | Prometheus 캡처 3장 | `05_S1` |
+| `s4` | 임시 clone에서 더미 키 → gitleaks 탐지 → clone 삭제, web02 컨테이너 curl 3줄 + tinyproxy 차단 로그, 단계별 시각 | 대기 | `06_S4` |
+| `collect` | 새 증거의 마스킹 점검(공인 IPv4, 키, 웹훅, 개인 키, 홈 경로). 하나라도 있으면 `파일:줄`과 마스킹된 값만 출력하고 실패 | 결과 확인 후 커밋 | — |
+| `down` | `terraform destroy`(terraform 자체 확인) → 소요 시간 → 콘솔 확인 체크리스트·정리 안내 | `yes`, 콘솔 확인 | `08_정리` |
+
+- 각 단계는 시작할 때 `🎥 지금 녹화 시작: NN_이름`을 크게 출력한다(번호는 아래 🎥 [n/8]과 같다).
+- 모든 단계는 `--dry-run`을 지원한다(NCP·SSH 호출 없음). **`scripts/deploy/go.sh <단계> --dry-run`으로 먼저 훑어 보라.**
+- 로그는 마스킹되어 `evidence/infra/deploy_<날짜>/go_<단계>.log`에 남고, 하위 단계별 시작·끝 시각(UTC·KST)과 소요 초는 같은 폴더의 `timing.tsv`에 쌓인다. REPORT §3.2의 destroy·재apply 소요 시간은 `infra`가 마지막에 출력한다.
+- 실패하면 `go.sh <단계> --from <하위단계>`로 이어서 실행한다(완료 표시는 같은 폴더의 `.go_state`). 하위 단계 목록은 `go.sh <단계> --list`. 자정을 넘기면 `WA_DATE=<yyyymmdd>`로 폴더를 고정한다.
+- **래퍼가 하지 않는 것**: 콘솔 크레딧·예산 확인, 디스코드 웹훅 값 입력(§3.2), 지도·KPI 눈으로 확인, 화면 녹화·캡처, 요금 화면 캡처, 증거 커밋, 서브 계정 키 폐기. `ship_image.sh`의 깨끗함 검사는 `evidence/` 아래 untracked 파일을 무시한다(§4의 4)~5)가 만드는 로그 때문).
+
+아래 §1 이후는 **세부 절차(막힐 때 참조)**다. 래퍼가 실행하는 명령과 같다.
+
 - **대상**: `terraform apply`로 VM 3대가 생긴 뒤 앱을 올리고 검증하기까지(최초 배포, 실측 당일)
 - **원칙**: 체크박스를 위에서 아래로 실행한다. 각 단계에 명령, 기대 결과, 저장할 증거 파일을 적었다.
 - **코드가 하는 일 / 사람이 하는 일**: 스크립트(`scripts/deploy/`)는 로컬에서만 검증했고(shellcheck, `--dry-run`, 단위 테스트, amd64 빌드) **실제 NCP에서는 아직 한 번도 실행하지 않았다.** 첫 실행에서 막히는 곳은 §5 장애 대응 표에 정리했다.
 - **증거 위치**: `evidence/infra/deploy_<날짜>/`(스크립트가 자동 기록, 공인 IP·키·비밀번호는 마스킹), `evidence/infra/smoke_<날짜>.txt`
 - 모든 스크립트는 `--dry-run`을 지원한다. 처음에는 `scripts/deploy/dryrun_all.sh`로 전체 흐름을 가짜 호스트 이름으로 훑어 보라.
+- 아래 §1~§6은 `go.sh`가 부르는 개별 스크립트의 세부 설명이다. 래퍼가 막혔을 때 어느 명령에서 무엇을 확인해야 하는지 찾는 용도로 쓴다.
 
 ## 1. 경로·이름 표준
 
@@ -58,13 +95,13 @@
 - `terraform/terraform.tfvars`, `terraform/backend.hcl`, `admin_ssh_cidr` = **k6를 돌릴 PC의 공인 IP /32**
 - 도구: `terraform`, `docker`(buildx), `openssl`, `python3`, `curl`, `ssh`/`scp`/`tar`, (`k6`)
 
-## 4. 당일 절차
+## 4. 당일 절차 (세부 절차, 막힐 때 참조 — 평소에는 §0의 `go.sh`)
 
 ### 1) 사전 확인
 - [ ] NCP 콘솔: 크레딧·예산 알림 설정, 서브 계정 키 유효
 - [ ] `source ~/.waralarm/ncp.env` 후 `env | grep -c '^NCP_\|^AWS_'`(개수만 확인, 값은 보지 않는다)
 - [ ] `~/.waralarm/env/` 3개 파일 + `scripts/deploy/push_env.sh <host> --check-only` 3회 통과(web02는 UID 때문에 나중에 다시)
-- [ ] 코드: `git checkout release-2026-12-rc3 && git status`(깨끗해야 함). 태그 해시가 `docs/REPORT.md` §3의 값과 같은지 확인
+- [ ] 코드: `git checkout release-2026-12-rc4 && git status`(깨끗해야 함). 태그 해시가 `docs/REPORT.md` §3의 값과 같은지 확인
 - [ ] `admin_ssh_cidr` = k6 PC 공인 IP: `curl -s https://api.ipify.org`(화면에 남기지 말 것)
 
 ### 2) 인프라 생성 (캡처)
@@ -115,8 +152,8 @@ ssh wa-lb id -u waralarm-backup                                         # → we
 scripts/deploy/push_env.sh web01 && scripts/deploy/push_env.sh web02
 scripts/deploy/setup_backup_sftp.sh                                     # 백업 SFTP 키 배치 + /incoming 쓰기·삭제 시험 (lb 부트스트랩 이후, web02 앱 기동 전)
 scripts/deploy/bring_up.sh docker                                       # web02, web01: Docker(프록시 경유)
-scripts/deploy/ship_image.sh release-2026-12-rc3                        # amd64 빌드 → scp → sha256 → docker load
-#   안내된 WAR_ALARM_IMAGE=war-alarm:release-2026-12-rc3 를 web01.env/web02.env에 반영했다면 push_env.sh를 다시 실행
+scripts/deploy/ship_image.sh release-2026-12-rc4                        # amd64 빌드 → scp → sha256 → docker load
+#   안내된 WAR_ALARM_IMAGE=war-alarm:release-2026-12-rc4 를 web01.env/web02.env에 반영했다면 push_env.sh를 다시 실행
 scripts/deploy/bring_up.sh data app edge                                # web02 → web01 → lb(nginx+모니터링)
 ```
 - 기대(단계별): lb `tinyproxy forwards allowlisted HTTPS` → `setup_backup_sftp.sh` 5단계 끝 `[OK] backup SFTP ready`(로그에 `put`/`ls -ln`/`rm`과 lb `waralarm-backup`의 UID) → `docker --version` 3대 → `sha256sum: OK`, `architecture amd64` → web02 `db healthy`, `migrate exited 0`, `healthy: .../health/ready` → web01 `healthy` → lb `nginx -t` OK, `healthy: https://127.0.0.1/health/live`

@@ -119,6 +119,13 @@ wa_ssh_script() {
   ssh $WA_SSH_OPTS "$alias_name" sudo env "$@" bash -s < "$script"
 }
 
+# wa_dirty_paths: `git status --porcelain` lines that make the work tree "not clean" for a release build (T27).
+# Untracked files under evidence/ (deploy logs, measurement results written while the pipeline runs) are ignored on
+# purpose; any tracked change and any untracked file outside evidence/ still counts.
+wa_dirty_paths() {
+  git -C "${1:-$WA_REPO}" status --porcelain -z --untracked-files=all | tr '\0' '\n' | grep -v '^?? evidence/' || true
+}
+
 wa_require_cmds() {
   local c
   for c in "$@"; do

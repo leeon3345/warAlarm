@@ -2,10 +2,11 @@
 # Build the amd64 app image from a release tag on the operator's Mac (Apple Silicon is arm64, the VMs are x86_64),
 # save it as a gzip tarball with a sha256 file, and load it on vm-web01 / vm-web02-data.
 #
-#   scripts/deploy/ship_image.sh release-2026-12-rc3 [--dry-run] [--build-only]
+#   scripts/deploy/ship_image.sh release-2026-12-rc4 [--dry-run] [--build-only]
 #   scripts/deploy/ship_image.sh local-test --no-git-check --build-only     # local verification only
 #
-# Preconditions for a real run: `git describe --exact-match` == <git-tag> and a clean work tree; Docker is installed on
+# Preconditions for a real run: `git describe --exact-match` == <git-tag> and a clean work tree (untracked files under
+# evidence/ are ignored: the deploy logs of the earlier steps live there);  Docker is installed on
 # the web VMs (bring_up.sh docker). The VMs cannot build (only tinyproxy-allowlisted egress), hence ship, not build.
 # The remote .env is NOT touched: set WAR_ALARM_IMAGE there yourself (the script prints the value to use).
 set -euo pipefail
@@ -39,7 +40,8 @@ elif [[ "$WA_DRY_RUN" == "1" ]]; then
   log "[dry-run] would require: git describe --exact-match --tags == $TAG and a clean work tree"
 else
   [[ "$(git describe --exact-match --tags HEAD 2>/dev/null || true)" == "$TAG" ]] || die "HEAD is not tag '$TAG' (git checkout $TAG first)"
-  [[ -z "$(git status --porcelain)" ]] || die "work tree is not clean"
+  dirty="$(wa_dirty_paths)"
+  [[ -z "$dirty" ]] || die "work tree is not clean (untracked files under evidence/ are allowed): $(printf '%s' "$dirty" | head -5 | tr '\n' ' ')"
 fi
 
 wa_run mkdir -p "$WA_REPO/dist"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the whole pipeline in --dry-run mode against FAKE host names and print what it would do.
 #
-#   scripts/deploy/dryrun_all.sh [release-tag]        # default: release-2026-12-rc3
+#   scripts/deploy/dryrun_all.sh [release-tag]        # default: release-2026-12-rc4
 #
 # Nothing is executed remotely and no real secret is read: env files are generated in a temp dir from
 # deploy/ncp/*/.env.example with random values, so push_env.sh exercises its real key/placeholder checks.
@@ -9,7 +9,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-TAG="${1:-release-2026-12-rc3}"
+TAG="${1:-release-2026-12-rc4}"
 
 export WA_DRY_RUN=1
 export WA_SSH_LB="fake-lb" WA_SSH_WEB01="fake-web01" WA_SSH_WEB02="fake-web02"
