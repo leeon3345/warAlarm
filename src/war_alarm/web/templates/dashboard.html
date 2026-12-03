@@ -1636,7 +1636,7 @@
     <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;font-size:var(--fs-xs);">
       <span>
         <strong style="color:#a78bfa;">관제 체계</strong>
-        <span style="color:#d4d4d4;">한반도 안보·재난 조기경보 + 사이버·보건·경제안보 하이브리드 관제</span>
+        <span style="color:#d4d4d4;">한반도 안보·재난 위기 동향 + 사이버·보건·경제안보 하이브리드 관제</span>
       </span>
       <span style="display:inline-flex;align-items:center;gap:0.55rem;color:#a3a3a3;">
         <span><strong>기준:</strong> {{ _filters.window_label|default('최근 24시간') }} · {{ _filters.scope_label|default('한반도') }} · {{ 'LOW 포함' if _filters.include_low else 'LOW 분리' }} · {{ 'INFO 포함' if _filters.include_info else 'INFO 제외' }}</span>
@@ -2362,6 +2362,8 @@
     const RISK_DOMAIN_RULES = {{ (risk_domain_rules | default({})) | tojson }};
     const CORRECTED_INCIDENT_IDS = new Set({{ (corrected_incident_ids | default([])) | tojson }});
     const DASHBOARD_FILTERS = {{ (dashboard_filters | default({"window": "24h", "window_hours": 24, "map_days": 1, "scope": "korea_impact", "include_info": false, "include_low": false})) | tojson }};
+    // Public failure wording (T27): neutral, no HTTP code / request id / collector state. Details live in the admin console.
+    const MAP_FETCH_FAILED_TEXT = "일시적으로 불러오지 못했습니다. 잠시 후 다시 시도합니다";
 
     function escapeHtml(raw) {
       if (!raw) return "";
@@ -2788,8 +2790,10 @@
         try {
           const resp = await fetch("/ui/incident-feed?" + params.toString());
           if (!resp.ok) {
+            // Public wording stays neutral; status / request id go to the console only (details: admin console).
+            console.warn("Incident feed request failed:", resp.status, resp.headers.get("X-Request-ID") || "-");
             if (paginationStatusEl) {
-              paginationStatusEl.textContent = "사건 목록 조회 실패 (HTTP " + resp.status + ")";
+              paginationStatusEl.textContent = MAP_FETCH_FAILED_TEXT;
             }
             return;
           }
@@ -2823,7 +2827,7 @@
         } catch (err) {
           console.warn("Failed to load filtered incidents:", err);
           if (paginationStatusEl) {
-            paginationStatusEl.textContent = "사건 목록을 불러오는 중 오류가 발생했습니다.";
+            paginationStatusEl.textContent = MAP_FETCH_FAILED_TEXT;
           }
         } finally {
           if (filterApplyBtn) filterApplyBtn.disabled = false;
@@ -4250,7 +4254,12 @@
             ? "&severity=" + encodeURIComponent(mapSevs.join(","))
             : "";
           const resp = await fetch("/api/v1/map/incidents?days=" + mapDays + "&hours=" + mapHours + "&scope=" + mapScope + sevQuery);
-          if (!resp.ok) return;
+          if (!resp.ok) {
+            // Keep the previous markers; public text is neutral, diagnostics only in the console / admin console.
+            console.warn("Crisis map request failed:", resp.status, resp.headers.get("X-Request-ID") || "-");
+            if (counterEl) counterEl.textContent = MAP_FETCH_FAILED_TEXT;
+            return;
+          }
           const payload = await resp.json();
           const items = Array.isArray(payload.incidents) ? payload.incidents : [];
           const unlocated = Array.isArray(payload.unlocated_events) ? payload.unlocated_events : [];
@@ -4308,11 +4317,17 @@
           const winLabel = DASHBOARD_FILTERS.window_label || ("최근 " + retentionDays + "일");
           if (counterEl) {
             const unlocatedNote = unlocated.length > 0 ? " (위치 미상 " + unlocated.length + "건 별도 목록)" : "";
-            counterEl.textContent = winLabel + " 경보 사건 " + items.length + "건 표시" + unlocatedNote;
+            if (items.length === 0 && unlocated.length === 0) {
+              const hoursNum = Number(DASHBOARD_FILTERS.window_hours || 24);
+              counterEl.textContent = "선택한 기간(" + hoursNum + "시간)에 표시할 사건이 없습니다";
+            } else {
+              counterEl.textContent = winLabel + " 경보 사건 " + items.length + "건 표시" + unlocatedNote;
+            }
           }
           renderUnlocatedEvents(unlocated, items.length + unlocated.length, retentionDays);
         } catch (err) {
           console.warn("Failed to load crisis map incidents:", err);
+          if (counterEl) counterEl.textContent = MAP_FETCH_FAILED_TEXT;
         }
       }
 

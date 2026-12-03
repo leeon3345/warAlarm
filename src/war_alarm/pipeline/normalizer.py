@@ -954,6 +954,41 @@ _DOMESTIC_INSTITUTION_FALLBACK_REGIONS: tuple[tuple[int, str, tuple[str, ...]], 
 )
 
 
+# Extra bare country names that mean "the whole country" for a hub (kept out of the matchers on purpose).
+_HUB_BARE_COUNTRY_ALIASES: dict[str, set[str]] = {
+    "워싱턴 D.C.": {"usa", "u.s.", "u.s.a.", "us", "america", "미합중국"},
+    "런던": {"great britain", "england", "잉글랜드"},
+}
+
+
+def overseas_hub_standin_conflict(region: str | None, event_location: str | None) -> bool:
+    """True when a global hub marker is only a country-level stand-in for a place the AI named more specifically.
+
+    The global gazetteer pins countries to one hub ("러시아" -> 모스크바, "미국" -> 워싱턴 D.C.). When the LLM reports
+    the event at e.g. "러시아 캄차카반도 옐리조보", "플로리다주" or "알래스카 애투섬 인근" - places the gazetteer cannot
+    ground - the hub is thousands of km off. Such a marker is kept but must be shown as unverified (T27 Step 9).
+    A bare country/hub reference ("미국", "United States") or one naming the hub's own city/site is consistent.
+    """
+    from war_alarm.domain.coordinates import GLOBAL_STRATEGIC_GAZETTEER, get_gazetteer_entry
+
+    hub = (region or "").strip()
+    loc = " ".join(str(event_location or "").split()).strip().lower()
+    if not hub or not loc or hub not in GLOBAL_STRATEGIC_GAZETTEER:
+        return False
+    if get_gazetteer_entry(loc) is not None:
+        return False
+    variants = {hub.lower()} | _HUB_BARE_COUNTRY_ALIASES.get(hub, set())
+    for canonical, names in _OVERSEAS_CRISIS_REGIONS:
+        if canonical == hub:
+            variants.update(v.lower() for v in names)
+    if loc in variants:
+        return False
+    broad = {v.lower() for v in _OVERSEAS_BROAD_COUNTRY_VARIANTS}
+    if any(v in loc for v in variants if v not in broad):
+        return False
+    return True
+
+
 def _compile_overseas_matcher(variant: str) -> re.Pattern[str] | None:
     if variant in _OVERSEAS_HANGUL_PATTERNS:
         return _OVERSEAS_HANGUL_PATTERNS[variant]
@@ -1685,11 +1720,35 @@ _CYBER_TECHNICAL_BREACH_CUE_RE = re.compile(
 )
 
 
-def strip_figurative_crisis_metaphors(text: str | None) -> str:
-    """Mask figurative political/sports/entertainment/shopping crisis metaphors so they do not trigger security rules."""
+# Hangul word-boundary guard (T27 Step 8). Crisis keywords are matched as substrings, so a keyword can appear
+# *across* a word boundary of two unrelated words: "불교|전통" and "학교|전담" both contain "교전" (engagement), and
+# "개발|사업" contains "발사" (launch). Only compounds whose first word is a closed, unambiguous noun ending are listed:
+# religion/school/diplomacy nouns ending in "교" followed by "전", and "개발" followed by "사". Genuine military
+# compounds ("남북교전", "국지교전", "상호교전", "군사교전", "시험발사") never start with these nouns.
+# A space is inserted at the boundary instead of deleting text, so other keywords in the same word ("종교|전쟁") still match.
+_ACCIDENTAL_COMPOUND_BOUNDARIES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(r"(불교|기독교|천주교|가톨릭교|개신교|유교|힌두교|이슬람교|종교|학교|외교|포교|수교)(전)"),
+        r"\1 \2",
+    ),
+    (re.compile(r"(개발)(사)"), r"\1 \2"),
+)
+
+
+def split_accidental_compounds(text: str | None) -> str:
+    """Insert a space where a crisis keyword would otherwise match across two unrelated Hangul words."""
     if not text:
         return ""
-    return _FIGURATIVE_CRISIS_METAPHOR_RE.sub(" ", text)
+    for pattern, replacement in _ACCIDENTAL_COMPOUND_BOUNDARIES:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+def strip_figurative_crisis_metaphors(text: str | None) -> str:
+    """Mask figurative metaphors and split accidental keyword substrings so they do not trigger security rules."""
+    if not text:
+        return ""
+    return split_accidental_compounds(_FIGURATIVE_CRISIS_METAPHOR_RE.sub(" ", text))
 
 _SENTENCE_SPLIT_RE = re.compile(r"[.\n!?。]+")
 _NON_EVENT_BACKGROUND_SENTENCE_RE = re.compile(

@@ -99,6 +99,69 @@
   </div>
 </section>
 
+<section class="card" id="data-status-panel" aria-label="데이터 상태">
+  <div class="card-header">
+    <h2 class="card-title">데이터 상태 (운영자 전용)</h2>
+  </div>
+  <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.75rem;">
+    공개 상황판은 "표시할 사건 없음"과 "불러오기 실패"를 중립 문구로만 구분합니다. HTTP 코드·요청 ID·수집 시각은 이 화면에서만 확인합니다.
+  </p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.75rem;margin-bottom:1rem;">
+    <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
+      <div style="font-size:0.75rem;color:var(--text-muted);">마지막 수집 성공 (전체 출처 중 최신)</div>
+      <div id="data-status-latest" style="font-size:1.1rem;font-weight:700;color:{% if data_status.latest_success_warn %}#fcd34d{% else %}#6ee7b7{% endif %};">{{ data_status.latest_success_age_label }}</div>
+      <div style="font-size:0.7rem;color:var(--text-muted);">{{ data_status.latest_success_at or "-" }}</div>
+    </div>
+    <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
+      <div style="font-size:0.75rem;color:var(--text-muted);">최근 {{ data_status.window_hours }}시간 사건 · 한반도</div>
+      <div id="data-status-count-korea" style="font-size:1.3rem;font-weight:700;">{{ data_status.incident_counts.korea }}건</div>
+      <div style="font-size:0.7rem;color:var(--text-muted);">위치 미상 {{ data_status.incident_counts.korea_unlocated }}건 별도</div>
+    </div>
+    <div style="background:var(--surface-card);padding:0.75rem;border-radius:4px;border:1px solid var(--border-color);">
+      <div style="font-size:0.75rem;color:var(--text-muted);">최근 {{ data_status.window_hours }}시간 사건 · 글로벌</div>
+      <div id="data-status-count-global" style="font-size:1.3rem;font-weight:700;">{{ data_status.incident_counts.global }}건</div>
+      <div style="font-size:0.7rem;color:var(--text-muted);">위치 미상 {{ data_status.incident_counts.global_unlocated }}건 별도</div>
+    </div>
+  </div>
+
+  <h3 style="font-size:0.9rem;margin:0.5rem 0;">지도 API 최근 실패 (이 인스턴스, 최대 5건)</h3>
+  {% if data_status.map_failures %}
+  <div class="table-responsive">
+    <table id="data-status-map-failures">
+      <thead><tr><th>HTTP</th><th>시각 (UTC)</th><th>경과</th><th>X-Request-ID</th></tr></thead>
+      <tbody>
+        {% for f in data_status.map_failures %}
+        <tr>
+          <td>{{ f.status_code }}</td>
+          <td>{{ f.occurred_at }}</td>
+          <td>{{ f.age_label }}</td>
+          <td><code>{{ f.request_id }}</code></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p id="data-status-map-failures-empty" style="font-size:0.8rem;color:var(--text-muted);">기록된 실패가 없습니다 (프로세스 재시작 시 초기화).</p>
+  {% endif %}
+
+  <h3 style="font-size:0.9rem;margin:1rem 0 0.5rem;">출처별 마지막 수집 성공 {% if data_status.stale_source_count %}<small style="color:#fcd34d;">(15분 초과 {{ data_status.stale_source_count }}곳)</small>{% endif %}</h3>
+  <div class="table-responsive">
+    <table id="data-status-sources">
+      <thead><tr><th>출처</th><th>last_success_at</th><th>경과</th></tr></thead>
+      <tbody>
+        {% for r in data_status.source_rows %}
+        <tr>
+          <td>{{ r.name }}</td>
+          <td>{{ r.last_success_at or "-" }}</td>
+          <td style="color:{% if r.warn %}#fcd34d{% else %}#6ee7b7{% endif %};">{{ r.age_label }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <div class="grid-dashboard">
   <!-- Left Column: Active Sources Freshness Table -->
   <section class="card">
