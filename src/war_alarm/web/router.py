@@ -43,7 +43,9 @@ from war_alarm.db.repositories import (
 )
 from war_alarm.domain.coordinates import resolve_coordinate_details
 from war_alarm.pipeline.classifier.base import CLASSIFIER_PROMPT_VERSION
+from war_alarm.pipeline.normalizer import split_accidental_compounds
 from war_alarm.web import about as about_data
+from war_alarm.web.data_status import build_data_status
 from war_alarm.web.sensor_insight import (
     compute_gps_jamming_index,
     compute_incident_sensor_context,
@@ -340,7 +342,7 @@ def classify_risk_domain(
             return _RISK_DOMAIN_BY_KEY["civil_defense"]
         return _RISK_DOMAIN_BY_KEY[mapped_key]
 
-    haystack = f"{title or ''} {summary or ''}".lower()
+    haystack = split_accidental_compounds(f"{title or ''} {summary or ''}").lower()
 
     if inc_type in RISK_DOMAIN_RULES["cyber_incident_types"] or any(
         kw in haystack for kw in RISK_DOMAIN_RULES["cyber_keywords"]
@@ -1054,11 +1056,18 @@ def render_admin_dashboard(
         "channel_preferences": get_all_notification_preferences(session),
     }
 
+    data_status = build_data_status(
+        session,
+        sources=sources,
+        failure_log=getattr(request.app.state, "map_api_failures", None),
+    )
+
     return templates.TemplateResponse(
         request=request,
         name="admin.html",
         context={
             "system_status": system_status,
+            "data_status": data_status,
             "sources": sources,
             "alert_summary": alert_summary,
             "incident_overview": incident_overview,

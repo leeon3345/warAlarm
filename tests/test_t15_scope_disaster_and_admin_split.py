@@ -1132,7 +1132,7 @@ async def test_oversized_mois_rss_location_extraction_safety_score_domain_filter
             assert "classifyRiskDomainJs(inc)" in html
             assert "resolveDomainLabel" not in html
             assert 'id="nav-dashboard-link" class="nav-pill is-active"' in html
-            assert 'id="nav-admin-link" class="nav-pill nav-pill-cta "' in html
+            assert 'id="nav-admin-link" class="nav-pill "' in html
             assert 'class="crisis-marker-dot \' + dotClass + \'">\'' in html
 
             map_resp = await client.get("/api/v1/map/incidents?days=7&scope=global")
@@ -1146,7 +1146,7 @@ async def test_oversized_mois_rss_location_extraction_safety_score_domain_filter
             assert admin_resp.status_code == 200
             admin_html = admin_resp.text
             assert 'id="nav-dashboard-link" class="nav-pill "' in admin_html
-            assert 'id="nav-admin-link" class="nav-pill nav-pill-cta is-active"' in admin_html
+            assert 'id="nav-admin-link" class="nav-pill is-active"' in admin_html
 
             # When verified_count == 0 (global scope has only single_source LA event), verified-rate tile is hidden
             dash_global = await client.get("/?scope=global")
