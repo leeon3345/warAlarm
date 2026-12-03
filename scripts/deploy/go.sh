@@ -559,6 +559,12 @@ step_app_uid() {
 }
 step_app_env_web() {
   "$HERE/push_env.sh" web01 ${DRY[@]+"${DRY[@]}"}
+  # Dry-run only prints the uid write of the previous step, so web02.env may still lack that one key here: allow exactly it.
+  if ! is_real && ! "$HERE/push_env.sh" web02 --check-only ${DRY[@]+"${DRY[@]}"} >/dev/null 2>&1; then
+    env_check_host web02 || return 1
+    log "[dry-run] web02.env copy not simulated: in a real run the uid step has already written WAR_ALARM_BACKUP_SFTP_EXPECTED_UID"
+    return 0
+  fi
   "$HERE/push_env.sh" web02 ${DRY[@]+"${DRY[@]}"}
 }
 step_app_sftp() { "$HERE/setup_backup_sftp.sh" ${DRY[@]+"${DRY[@]}"}; }
