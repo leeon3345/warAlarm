@@ -1,28 +1,28 @@
 %% caption: [그림 11] S4 — 더미 시크릿 커밋 탐지(A)·비인가 아웃바운드 차단(B)·폐기 로테이션(C) 시퀀스
 sequenceDiagram
   autonumber
-  participant G as go.sh s4 (운영자 PC)
-  participant C as 임시 일반 clone
-  participant L as gitleaks 8.21.2 (docker)
-  participant X as waralarm_web02_api (web02)
-  participant T as tinyproxy (lb :8888)
+  participant G as go.sh s4
+  participant C as 임시 clone
+  participant L as gitleaks
+  participant X as web02 api<br/>컨테이너
+  participant T as tinyproxy
   participant I as 인터넷
   Note over G,L: A. 더미 키 커밋 탐지
-  G->>C: git clone --no-hardlinks (워크트리 사용 금지)
-  G->>L: 대조군 detect (기대: no leaks)
-  G->>C: 브랜치 scenario/s4-dummy-secret + 무작위 더미 키 파일 커밋
+  G->>C: git clone --no-hardlinks
+  G->>L: 대조군 detect (no leaks)
+  G->>C: 전용 브랜치 + 더미 키 커밋
   G->>L: detect --redact
-  L-->>G: leaks found 1 (gcp-api-key) · exit 1 · 값 REDACTED
-  G->>C: clone·브랜치 삭제 (main·원격에는 남지 않음)
+  L-->>G: leaks found 1 · exit 1
+  G->>C: clone·브랜치 삭제
   Note over G,T: B. 비인가 아웃바운드
-  G->>X: SSH → curl -I https://example.org (HTTP(S)_PROXY 강제)
-  X->>T: CONNECT example.org:443
-  T-->>X: 403 (FilterDefaultDeny · Filtered 로그)
-  G->>X: curl --noproxy (프록시 우회)
-  X--xI: IGW·NAT 없음 + NACL/ACG → 타임아웃 (000)
-  G->>X: curl -I https://www.who.int (대조군 · allowlist)
+  G->>X: curl example.org (프록시 강제)
+  X->>T: CONNECT example.org
+  T-->>X: 403 · Filtered 로그
+  G->>X: curl --noproxy (우회)
+  X--xI: IGW·NAT 없음 → 타임아웃
+  G->>X: curl www.who.int (대조군)
   X->>T: CONNECT www.who.int
-  T->>I: 허용 도메인 통과
+  T->>I: allowlist 통과
   I-->>X: 2xx/3xx
-  G->>T: docker logs --since 5m → Filtered 줄 추출 (tinyproxy_filtered_log.txt)
-  Note over G: C. 폐기 → push_env.sh web02 → compose up -d --force-recreate worker → rotation_timeline.md
+  G->>T: docker logs → Filtered 줄
+  Note over G: C. 폐기 → push_env.sh web02<br/>→ worker 재생성 → rotation_timeline.md

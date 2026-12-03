@@ -1,26 +1,23 @@
 %% caption: [그림 9] S1 — 부하 중 vm-web01 정지 페일오버 시퀀스 (T1~T7 = 시각 기록 지점)
 sequenceDiagram
   autonumber
-  participant K as k6 (운영자 PC)
-  participant N as nginx (lb)
-  participant A1 as api #1 (web01)
-  participant A2 as api #2 (web02-data)
-  participant P as Prometheus (15s)
-  participant M as Alertmanager
-  K->>N: 부하 시작 (/api/v1/incidents?limit=20 · /health/ready)
+  participant K as k6
+  participant N as nginx
+  participant A1 as api web01
+  participant A2 as api web02
+  participant P as Prometheus
+  K->>N: 부하 시작<br/>워밍업 20 s
   N->>A1: least_conn
   N->>A2: least_conn
-  Note over K,A2: 워밍업 FAULT_WARMUP_SEC = 20
-  K->>A1: [T1] docker stop waralarm_web01_api (SSH, fault_start_epoch_ms)
-  A1--xN: 연결 거부 또는 타임아웃 (proxy_connect_timeout 2s)
-  N->>A2: proxy_next_upstream → 같은 요청 재시도 (tries 2)
+  K->>A1: [T1] docker stop
+  A1--xN: 연결 거부 · 2 s 타임아웃
+  N->>A2: 다음 업스트림 재시도
   A2-->>N: 200
-  Note over N: max_fails=2 · fail_timeout=10s → web01 10초간 제외 (web01 : web02 = 0 : 100 기대)
-  Note over K: [T2] 정지 완료 fault_done_epoch_ms · [T3] 첫 성공 fault_done_to_first_ok_ms · [T4] 연속 5회 성공 fault_done_to_stabilized_confirmed_ms
-  P->>A1: 스크레이프 실패 → [T5] up 0 첫 관측 (최대 +15 s 오차)
-  P->>P: WarAlarmApiDown pending → (for 1m) [T6] firing
-  P->>M: 알람 전달 (수신자 placeholder, 외부 전달 없음)
-  Note over K,A1: 유지 FAULT_HOLD_SEC = 75
-  K->>A1: docker start waralarm_web01_api
-  P->>A1: 스크레이프 성공 → [T7] up 1 · 알람 해제
-  K->>K: failover_drill_summary.json 집계 (zero_downtime_transition · fault_window_failed_requests)
+  Note over N: max_fails 2 · fail_timeout 10 s<br/>web01 제외 → 0 : 100
+  Note over K: [T2] 정지 완료 · [T3] 첫 성공<br/>[T4] 연속 5회 성공
+  P->>A1: 스크레이프 실패<br/>[T5] up = 0
+  P->>P: [T6] WarAlarmApiDown<br/>pending → firing (1 m)
+  Note over K,A1: 정지 유지 75 s
+  K->>A1: docker start
+  P->>A1: [T7] up = 1 · 알람 해제
+  K->>K: failover_drill_summary.json

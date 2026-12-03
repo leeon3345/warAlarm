@@ -1,24 +1,23 @@
 %% caption: [그림 8] 관측·알림 흐름 — api /metrics → Prometheus → Grafana · Alertmanager(placeholder 수신), 앱 알림은 별개 경로
-flowchart LR
+flowchart TB
   subgraph srcs["수집 대상"]
-    direction TB
-    m["api #1 (web01) · api #2 (web02-data)<br/>GET /metrics :8000"]
-    ne["node_exporter :9100 × 3<br/>(lb · web01 · web02-data)"]
-    wk["worker · orchestrator<br/>/metrics 없음 = 미수집 (한계)"]
+    direction LR
+    m["api #1 · api #2<br/>/metrics :8000"]
+    ne["node_exporter :9100<br/>× 3 VM"]
+    wk["worker · orchestrator<br/>/metrics 없음 (미수집)"]
   end
-  subgraph lbm["vm-lb-mon · 모니터링은 127.0.0.1 바인딩"]
-    direction TB
-    prom["Prometheus :9090<br/>scrape · evaluation 15s"]
-    rules["alerts.yml 5규칙<br/>HostFilesystemUsage Warning · Critical<br/>WarAlarmApiDown (for 1m) · ApiHigh5xxRate (3m)<br/>RedisCacheErrors (2m)"]
-    am["Alertmanager :9093<br/>group_wait 30s · repeat 4h"]
-    ph["수신자: placeholder 웹훅 127.0.0.1:5001<br/>수신 서비스 없음 → 외부 전달 없음"]
-    gf["Grafana :3000 · waralarm-ops<br/>차트 14개 + 텍스트 2개('LLM 패널 미수집' 안내)"]
+  prom["Prometheus :9090 · scrape · evaluation 15s"]
+  subgraph alr["알람 경로"]
+    direction LR
+    rules["alerts.yml 5규칙<br/>Filesystem 2 · ApiDown<br/>Api5xx · RedisErrors"]
+    am["Alertmanager :9093<br/>wait 30s · repeat 4h"]
+    ph["수신자 placeholder<br/>127.0.0.1:5001<br/>수신 서비스 없음"]
+    rules --> am --> ph
   end
+  gf["Grafana :3000 · waralarm-ops · 차트 14 + 텍스트 2 (LLM 패널 '미수집' 안내)"]
+  appn["별개 경로 · 앱의 사건 알림: alert_outbox → orchestrator → tinyproxy :8888 → Discord · Telegram · Slack"]
   m --> prom
   ne --> prom
-  prom --> rules --> am --> ph
+  prom --> alr
   prom --> gf
-  subgraph appn["별개 경로 · 앱의 사건 알림"]
-    direction LR
-    ob["alert_outbox"] --> orch["orchestrator 발송"] --> tp["tinyproxy :8888"] --> wh["Discord · Telegram · Slack 웹훅"]
-  end
+  gf ~~~ appn

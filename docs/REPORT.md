@@ -524,29 +524,28 @@ flowchart TB
 
 ```mermaid
 %% caption: [그림 8] 관측·알림 흐름 — api /metrics → Prometheus → Grafana · Alertmanager(placeholder 수신), 앱 알림은 별개 경로
-flowchart LR
+flowchart TB
   subgraph srcs["수집 대상"]
-    direction TB
-    m["api #1 (web01) · api #2 (web02-data)<br/>GET /metrics :8000"]
-    ne["node_exporter :9100 × 3<br/>(lb · web01 · web02-data)"]
-    wk["worker · orchestrator<br/>/metrics 없음 = 미수집 (한계)"]
+    direction LR
+    m["api #1 · api #2<br/>/metrics :8000"]
+    ne["node_exporter :9100<br/>× 3 VM"]
+    wk["worker · orchestrator<br/>/metrics 없음 (미수집)"]
   end
-  subgraph lbm["vm-lb-mon · 모니터링은 127.0.0.1 바인딩"]
-    direction TB
-    prom["Prometheus :9090<br/>scrape · evaluation 15s"]
-    rules["alerts.yml 5규칙<br/>HostFilesystemUsage Warning · Critical<br/>WarAlarmApiDown (for 1m) · ApiHigh5xxRate (3m)<br/>RedisCacheErrors (2m)"]
-    am["Alertmanager :9093<br/>group_wait 30s · repeat 4h"]
-    ph["수신자: placeholder 웹훅 127.0.0.1:5001<br/>수신 서비스 없음 → 외부 전달 없음"]
-    gf["Grafana :3000 · waralarm-ops<br/>차트 14개 + 텍스트 2개('LLM 패널 미수집' 안내)"]
+  prom["Prometheus :9090 · scrape · evaluation 15s"]
+  subgraph alr["알람 경로"]
+    direction LR
+    rules["alerts.yml 5규칙<br/>Filesystem 2 · ApiDown<br/>Api5xx · RedisErrors"]
+    am["Alertmanager :9093<br/>wait 30s · repeat 4h"]
+    ph["수신자 placeholder<br/>127.0.0.1:5001<br/>수신 서비스 없음"]
+    rules --> am --> ph
   end
+  gf["Grafana :3000 · waralarm-ops · 차트 14 + 텍스트 2 (LLM 패널 '미수집' 안내)"]
+  appn["별개 경로 · 앱의 사건 알림: alert_outbox → orchestrator → tinyproxy :8888 → Discord · Telegram · Slack"]
   m --> prom
   ne --> prom
-  prom --> rules --> am --> ph
+  prom --> alr
   prom --> gf
-  subgraph appn["별개 경로 · 앱의 사건 알림"]
-    direction LR
-    ob["alert_outbox"] --> orch["orchestrator 발송"] --> tp["tinyproxy :8888"] --> wh["Discord · Telegram · Slack 웹훅"]
-  end
+  gf ~~~ appn
 ```
 
 > **출처**: `deploy/ncp/lb-mon/prometheus/prometheus.yml`(스크레이프 대상 `waralarm-api` 2개·`node` 3개, 15 s), `alerts.yml`(규칙 5개와 `for`), `alertmanager/alertmanager.yml`(수신자 `ops-webhook-placeholder` → `127.0.0.1:5001`), `lb-mon/docker-compose.yml`(포트 127.0.0.1 바인딩), `grafana/dashboards/waralarm-ops.json`(stat 6 + timeseries 8 + text 2). **읽는 법**: Prometheus 쪽 알람은 **`ALERTS`로만 확인**하고(S1), 사람에게 가는 Discord 알림은 앱의 `alert_outbox` 경로(그림 5)다. Alertmanager 외부 수신자 연결은 §10 한계로 남겼다.
@@ -567,29 +566,26 @@ flowchart LR
 %% caption: [그림 9] S1 — 부하 중 vm-web01 정지 페일오버 시퀀스 (T1~T7 = 시각 기록 지점)
 sequenceDiagram
   autonumber
-  participant K as k6 (운영자 PC)
-  participant N as nginx (lb)
-  participant A1 as api #1 (web01)
-  participant A2 as api #2 (web02-data)
-  participant P as Prometheus (15s)
-  participant M as Alertmanager
-  K->>N: 부하 시작 (/api/v1/incidents?limit=20 · /health/ready)
+  participant K as k6
+  participant N as nginx
+  participant A1 as api web01
+  participant A2 as api web02
+  participant P as Prometheus
+  K->>N: 부하 시작<br/>워밍업 20 s
   N->>A1: least_conn
   N->>A2: least_conn
-  Note over K,A2: 워밍업 FAULT_WARMUP_SEC = 20
-  K->>A1: [T1] docker stop waralarm_web01_api (SSH, fault_start_epoch_ms)
-  A1--xN: 연결 거부 또는 타임아웃 (proxy_connect_timeout 2s)
-  N->>A2: proxy_next_upstream → 같은 요청 재시도 (tries 2)
+  K->>A1: [T1] docker stop
+  A1--xN: 연결 거부 · 2 s 타임아웃
+  N->>A2: 다음 업스트림 재시도
   A2-->>N: 200
-  Note over N: max_fails=2 · fail_timeout=10s → web01 10초간 제외 (web01 : web02 = 0 : 100 기대)
-  Note over K: [T2] 정지 완료 fault_done_epoch_ms · [T3] 첫 성공 fault_done_to_first_ok_ms · [T4] 연속 5회 성공 fault_done_to_stabilized_confirmed_ms
-  P->>A1: 스크레이프 실패 → [T5] up 0 첫 관측 (최대 +15 s 오차)
-  P->>P: WarAlarmApiDown pending → (for 1m) [T6] firing
-  P->>M: 알람 전달 (수신자 placeholder, 외부 전달 없음)
-  Note over K,A1: 유지 FAULT_HOLD_SEC = 75
-  K->>A1: docker start waralarm_web01_api
-  P->>A1: 스크레이프 성공 → [T7] up 1 · 알람 해제
-  K->>K: failover_drill_summary.json 집계 (zero_downtime_transition · fault_window_failed_requests)
+  Note over N: max_fails 2 · fail_timeout 10 s<br/>web01 제외 → 0 : 100
+  Note over K: [T2] 정지 완료 · [T3] 첫 성공<br/>[T4] 연속 5회 성공
+  P->>A1: 스크레이프 실패<br/>[T5] up = 0
+  P->>P: [T6] WarAlarmApiDown<br/>pending → firing (1 m)
+  Note over K,A1: 정지 유지 75 s
+  K->>A1: docker start
+  P->>A1: [T7] up = 1 · 알람 해제
+  K->>K: failover_drill_summary.json
 ```
 
 > **출처**: `scripts/loadtest/run_ncp_benchmark.sh`(`FAULT_WARMUP_SEC=20`·`FAULT_HOLD_SEC=75`·`RECOVERY_STREAK=5`), `scenarios/S1_web01_down_under_load.md` §3·§5(타임라인 필드), `nginx.conf`(`upstream waralarm_api`의 `max_fails=2 fail_timeout=10s`, `proxy_next_upstream_tries 2`, `proxy_connect_timeout 2s`), `prometheus.yml`·`alerts.yml`(15 s, `WarAlarmApiDown for 1m`). T1~T7 값은 §6.1 실측치 칸이 채워질 때 같은 필드로 기입한다(`REPORT_FILL_MAP.md`).
@@ -610,24 +606,27 @@ sequenceDiagram
 ```mermaid
 %% caption: [그림 10] 백업·오프사이트·복구 드릴 흐름 — M1~M4 = RPO·RTO 측정 지점
 flowchart TB
-  subgraph w2["vm-web02-data · orchestrator 컨테이너"]
-    b1["backup 잡 (주기 21600 s = 6 h)  [M1 BACKUP_JOB_SECONDS]<br/>pg_dump → AES-256-GCM (.enc) + .meta.json (SHA-256)<br/>로컬 보존 14일 · 최소 5개"]
-    b2["SFTP 업로드 :22<br/>사용자 waralarm-backup · 키 인증 · chroot"]
-    d1["restore_drill 잡 (기본 30일, 수동 measure.sh drill)<br/>최신 로컬 백업 사용  [M3 RPO]"]
-    dd[("db-drill 임시 PostgreSQL<br/>127.0.0.1:5433 · 프로파일 drill")]
-    d2["① 암호문 SHA-256 → ② 복호화 스트림 → pg_restore --jobs=1<br/>③ 카탈로그·권한 감사 → ④ 행 수 대조 (10개 테이블)<br/>⑤ 드릴 DB 삭제  [M4 RTO]"]
+  subgraph bk["① 백업 → 오프사이트 (web02 orchestrator → lb)"]
+    direction LR
+    b1["backup 잡 6h [M1]<br/>pg_dump → AES-256-GCM<br/>.enc + .meta.json"]
+    b2["SFTP :22<br/>chroot 업로드"]
+    inc["lb incoming/<br/>[M2]"]
+    arc["archive.timer 15분<br/>SHA-256 · 원자 이동"]
+    ar[("archive/<br/>14일 · 최소 5")]
+    b1 --> b2 --> inc --> arc --> ar
   end
-  subgraph lb["vm-lb-mon"]
-    inc["incoming/ (chroot · 추가 10 GB 볼륨)  [M2 LB_COPY]"]
-    arc["waralarm-archive.timer (15분)<br/>SHA-256 검증 · 원자 이동 · 중복 제거"]
-    ar[("waralarm_archive/<br/>보존 14일 · 최소 5개")]
-    st["waralarm-stage-restore.sh --stage<br/>→ jail/restore (root:waralarm-backup 0440)"]
+  subgraph dr["② 격리 복구 드릴 (web02) — 입력은 로컬 최신 백업의 created_at"]
+    direction LR
+    d1["restore_drill [M3 RPO]<br/>30일 · 수동 가능"]
+    dd[("db-drill<br/>127.0.0.1:5433")]
+    d2["SHA-256 → 복호화 → pg_restore<br/>→ 감사 → 행 수 대조 → 삭제 [M4 RTO]"]
+    d1 --> dd --> d2
   end
-  rec["VM 손실 시 실제 복구 경로 (수동)<br/>backup fetch-sftp (검증) → pg_restore<br/>드릴이 자동 검증하지 않는 구간"]
-  b1 --> b2 -- "SFTP 22" --> inc --> arc --> ar
-  b1 -. "backup_latest.json created_at" .-> d1
-  d1 --> dd --> d2
-  ar -. "수동" .-> st -.-> rec
+  subgraph rc["③ VM 손실 시 수동 복구 (드릴 미검증 구간)"]
+    direction LR
+    r1["archive/"] --> r2["stage-restore.sh<br/>jail/restore"] --> r3["backup fetch-sftp<br/>(검증)"] --> r4["pg_restore"]
+  end
+  bk ~~~ dr ~~~ rc
 ```
 
 > **측정 지점**: M1 `BACKUP_JOB_SECONDS` · M2 `LB_COPY`(incoming 또는 archive에서 백업 ID 확인, 10 s 간격 12회 폴링) · M3 `RPO_DATA_SECONDS` = 드릴 시작 − 백업 `created_at`, `RPO_BOUND_SECONDS` = max(21600 s, RPO data) · M4 `RTO_SECONDS` = `restore_drill` 잡 소요(`DRILL_DB_START_SECONDS`는 별도). **정직한 한계**: 드릴은 web02의 **로컬 최신 백업**을 복원한다. lb 오프사이트 사본은 `LB_COPY`로 도착만 확인하고, 거기서 꺼내 복원하는 경로(점선)는 문서화된 수동 절차다. **출처**: `src/war_alarm/orchestrator/scheduler.py`(백업·드릴 잡 주기), `config.py`(`backup_schedule_interval_sec=21600`, `restore_drill_schedule_interval_sec=2592000`, 보존 14일/5개), `backup/service.py`·`restorer.py`(검증 순서), `deploy/ncp/web02-data/scripts/measure-{backup,drill}.sh`, `scripts/deploy/measure.sh`(M2 폴링·RPO/RTO 정의), `lb-mon/scripts/waralarm-archive.sh`·`waralarm-stage-restore.sh`, `lb-mon/systemd/waralarm-archive.timer`(`OnUnitActiveSec=15min`), `cli.py`(`backup fetch-sftp`).
@@ -651,31 +650,31 @@ flowchart TB
 %% caption: [그림 11] S4 — 더미 시크릿 커밋 탐지(A)·비인가 아웃바운드 차단(B)·폐기 로테이션(C) 시퀀스
 sequenceDiagram
   autonumber
-  participant G as go.sh s4 (운영자 PC)
-  participant C as 임시 일반 clone
-  participant L as gitleaks 8.21.2 (docker)
-  participant X as waralarm_web02_api (web02)
-  participant T as tinyproxy (lb :8888)
+  participant G as go.sh s4
+  participant C as 임시 clone
+  participant L as gitleaks
+  participant X as web02 api<br/>컨테이너
+  participant T as tinyproxy
   participant I as 인터넷
   Note over G,L: A. 더미 키 커밋 탐지
-  G->>C: git clone --no-hardlinks (워크트리 사용 금지)
-  G->>L: 대조군 detect (기대: no leaks)
-  G->>C: 브랜치 scenario/s4-dummy-secret + 무작위 더미 키 파일 커밋
+  G->>C: git clone --no-hardlinks
+  G->>L: 대조군 detect (no leaks)
+  G->>C: 전용 브랜치 + 더미 키 커밋
   G->>L: detect --redact
-  L-->>G: leaks found 1 (gcp-api-key) · exit 1 · 값 REDACTED
-  G->>C: clone·브랜치 삭제 (main·원격에는 남지 않음)
+  L-->>G: leaks found 1 · exit 1
+  G->>C: clone·브랜치 삭제
   Note over G,T: B. 비인가 아웃바운드
-  G->>X: SSH → curl -I https://example.org (HTTP(S)_PROXY 강제)
-  X->>T: CONNECT example.org:443
-  T-->>X: 403 (FilterDefaultDeny · Filtered 로그)
-  G->>X: curl --noproxy (프록시 우회)
-  X--xI: IGW·NAT 없음 + NACL/ACG → 타임아웃 (000)
-  G->>X: curl -I https://www.who.int (대조군 · allowlist)
+  G->>X: curl example.org (프록시 강제)
+  X->>T: CONNECT example.org
+  T-->>X: 403 · Filtered 로그
+  G->>X: curl --noproxy (우회)
+  X--xI: IGW·NAT 없음 → 타임아웃
+  G->>X: curl www.who.int (대조군)
   X->>T: CONNECT www.who.int
-  T->>I: 허용 도메인 통과
+  T->>I: allowlist 통과
   I-->>X: 2xx/3xx
-  G->>T: docker logs --since 5m → Filtered 줄 추출 (tinyproxy_filtered_log.txt)
-  Note over G: C. 폐기 → push_env.sh web02 → compose up -d --force-recreate worker → rotation_timeline.md
+  G->>T: docker logs → Filtered 줄
+  Note over G: C. 폐기 → push_env.sh web02<br/>→ worker 재생성 → rotation_timeline.md
 ```
 
 > **출처**: `scenarios/S4_dummy_secret_leak_and_egress.md` §3.1~3.3, `scripts/deploy/go.sh`(`step_s4_gitleaks`·`step_s4_egress`·`step_s4_timeline`: 대조군 → 더미 키 → 탐지, curl 3줄 판정 `proxy 403`·`direct 000`·`allowed 2xx/3xx`), `tinyproxy.conf`(`FilterDefaultDeny Yes`, `ConnectPort 443/80`), `allowlist.txt`(`^www\.who\.int$` 포함, IP 리터럴 불허), `terraform/main.tf`(private 라우트 테이블에 IGW·NAT 없음). 더미 값은 실행 시 무작위로 만들어 화면·문서에 남기지 않는다.
@@ -927,6 +926,10 @@ REPORT·README·`wiki/OPERATIONS.md`·`scenarios/` 간 숫자·정책을 대조�
 | 정정 분류 설명 | REPORT §11.1 | `normalizer.py`(T24 이후) | 일치 | — |
 | Python 버전 | README: 기준 Python 3.12 명시(로컬 3.14 호환) | `Dockerfile`·`infra-ci.yml`: Python 3.12 | **일치(해소)** | README 기준 명시 완료 |
 | 프론트엔드 차트 자산 | `THIRD_PARTY.md` §2: 인라인 SVG(`Chart.js` 등 미사용) | `src/war_alarm/web/static/js/maritime_panel.js` | 일치 | 실제 코드와 대조해 사실 기재 |
+| 알람 전달 경로 (T29-B 도식 대조) | 이전 §2.2 구성도: Prometheus → tinyproxy "알람" 화살표 | `alertmanager/alertmanager.yml`: 수신자 `ops-webhook-placeholder`(`127.0.0.1:5001`)뿐 | **불일치(해소)** | 화살표 제거, 그림 8·§10에 "외부 전달 없음" 명시. 수신자 연결(웹훅 시크릿·egress)은 사람이 결정 |
+| 5432 허용 출발지 (T29-B 도식 대조) | §2.4 이전 문장: "`web01`만 5432" | `bootstrap-web02-data.sh` `DOCKER-USER`: `web01`·`web02` 자신(10.30.2.12)만 RETURN, ACG는 web01만 | **일치(해소)** | §2.4 문구를 "web01·web02 자신만"으로 정정(ACG는 web01만, 호스트 규칙은 컨테이너의 호스트 IP 접근 때문에 web02 자신 포함) |
+| 테스트 통과 수 (T29-B) | 표지·README·REPORT: `835 passed` (rc2, 2026-11-27) | 로컬 PostgreSQL 16 `main` `c0de9db`: `917 passed, 0 skipped` (2026-12-03) | **일치(해소)** | 표지·KPI·README·REPORT §4.3·§12.2·`GRADING_CHECKLIST.md` 갱신. T28 병합 뒤에는 수치가 다시 바뀌므로 rc4 직전에 재측정 |
+| 표지 과목명 (T29-B) | 표지: "인프라와 설계" | 안내서: "인프라 설계 및 구축"(2026학년도 2학기) | **불일치(해소)** | `build_report_pdf.sh` 표지 수정, PDF 텍스트 추출로 확인 |
 
 **`docs/report_inbox/` 반영 현황**:
 
@@ -934,3 +937,6 @@ REPORT·README·`wiki/OPERATIONS.md`·`scenarios/` 간 숫자·정책을 대조�
 | :--- | :--- | :---: | :--- |
 | `docs/report_inbox/T27.md` | T27 ②③ | **반영 완료** (`2026-12-03`) | §4.4, §5, §10, §11.1 |
 | `(대기 중)` `T28_tension_index.md` | T28 | 자리 확보(미도착) | §11.1 |
+| `(대기 중)` `T28B.md` | T28-B | 미도착(`main`에 없음, 2026-12-03 확인) | §4.4, §10 |
+
+> T29-B 확인: `T28_tension_index.md`·`T28B.md`는 `main`에 없어 §11.1 도식(긴장도 지수 융합도)은 자리만 두었다. 두 파일이 들어오면 §11.1·§4.4·§10에 반영하고 이 표를 갱신한다.
