@@ -270,3 +270,15 @@ def test_public_templates_never_include_ops_panels():
     for name in ("dashboard.html", "incident_detail.html", "about.html", "base.html"):
         text = _tpl(name)
         assert "_admin_ops_tabs" not in text and "ingest-failure-log" not in text and "ai-status" not in text
+
+
+def test_healthy_sources_with_recent_logged_failures_come_before_silent_ones():
+    log = IngestFailureLog(InMemoryRedisClient())
+    fresh = (NOW - timedelta(minutes=1)).isoformat()
+    sources = [
+        {"id": "a", "name": "A-silent", "consecutive_failures": 0, "last_success_at": fresh},
+        {"id": "b", "name": "B-flaky", "consecutive_failures": 0, "last_success_at": fresh},
+    ]
+    log.record(source_id="b", source_name="B-flaky", failure_type="timeout", message="t", at=NOW)
+    names = [r["name"] for r in build_ingest_failure_view(sources, log, now=NOW)["rows"]]
+    assert names == ["B-flaky", "A-silent"]

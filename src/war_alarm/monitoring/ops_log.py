@@ -214,7 +214,7 @@ def build_ingest_failure_view(
                 "recent": recent,
             }
         )
-    rows.sort(key=lambda r: (not r["broken"], -r["consecutive_failures"], str(r["name"])))
+    rows.sort(key=lambda r: (not r["broken"], -r["consecutive_failures"], not r["recent"], str(r["name"])))
     counts = log.counts_24h(now)
     return {
         "rows": rows,

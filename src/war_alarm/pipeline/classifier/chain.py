@@ -132,6 +132,7 @@ class FallbackClassifierChain:
     def status_snapshot(self, *, now: datetime | None = None) -> dict[str, Any]:
         """Cooldown + daily budget per model, as published to the operator console."""
         current_time = ensure_utc(now, field_name="now") if now else self._now_fn()
+        assert current_time is not None
         models: dict[str, Any] = {}
         for provider in self._providers:
             qkey = self._quota_key(provider)
