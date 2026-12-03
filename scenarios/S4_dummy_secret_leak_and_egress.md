@@ -22,6 +22,8 @@
 | 폐기·로테이션 소요 | **≤ 10분**(더미 기준: 이력 정리 + 키 교체 절차 수행) | 타임라인 | `[실측 대기]` |
 
 ## 3. 재현 절차
+- **원커맨드 경로(권장)**: `scripts/deploy/go.sh s4` — 임시 일반 clone에서 랜덤 더미 키(화면 미출력) 생성·커밋·gitleaks 탐지·삭제, `web02` 컨테이너 `curl` 3줄 + `tinyproxy` 차단 로그 마스킹 발췌, `rotation_timeline.md` 생성을 `evidence/scenarios/s4_<날짜>/`에 자동 저장한다. 아래는 세부 수동 절차다.
+
 ### 3.1 더미 키 커밋 → gitleaks 탐지 (로컬, 일반 clone에서)
 ```bash
 # 1) 일반 clone 사본에서 작업한다(워크트리 금지: gitleaks git 모드가 .git 파일을 읽지 못하고도 "no leaks"를 낸다)
@@ -55,7 +57,7 @@ sudo docker logs --since 5m waralarm_tinyproxy 2>&1 | grep -i -E 'filter|denied|
 5. 걸린 시간을 기록한다.
 
 ## 4. 수집할 증거 체크리스트
-저장 위치: `evidence/scenarios/S4/`
+저장 위치: `evidence/scenarios/s4_<날짜>/` (`go.sh s4` 자동 저장)
 - [ ] `gitleaks_detect_output.txt`: 3.1의 출력(값은 `REDACTED`), 종료 코드 포함
 - [ ] `egress_proxy_denied.txt`: 3.2의 `curl` 3줄(`proxy 403`, `direct` 실패, `allowed` 정상)
 - [ ] `tinyproxy_filtered_log.txt`: 차단 로그 발췌(IP 마스킹)

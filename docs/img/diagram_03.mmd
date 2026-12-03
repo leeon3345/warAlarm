@@ -1,17 +1,13 @@
-flowchart LR
-  push["git push<br/>(사람이 실행)"] --> ci
-  subgraph ci["CI: infra-ci.yml"]
-    direction TB
-    c1["terraform fmt/validate · tflint"] --> c2["Checkov + 커스텀 PaC 4종"]
-    c2 --> c3["gitleaks (fetch-depth 0)"] --> c4["pytest · bash -n"]
+flowchart TB
+  subgraph ci["1단계 · CI 자동 검증 (infra-ci.yml)"]
+    direction LR
+    push["git push"] --> c1["terraform fmt/validate · tflint"] --> c2["Checkov + 커스텀 PaC 4종"] --> c3["gitleaks (전체 이력)"] --> c4["pytest · bash -n"]
   end
-  ci --> plan["terraform plan -out<br/>사람이 검토"]
-  plan --> apply["terraform apply<br/>VM 3대 + 공인 IP 1개"]
-  apply --> ssh["get_root_password → harden_ssh<br/>키 전용 SSH"]
-  ssh --> sync["sync_config · push_env · make_certs"]
-  sync --> egress["bring_up egress<br/>lb: Docker · bootstrap · tinyproxy"]
-  egress --> docker["bring_up docker<br/>web VM: Docker via tinyproxy"]
-  docker --> ship["ship_image<br/>amd64 빌드 → docker load"]
-  ship --> data["bring_up data<br/>postgres → migrate exit 0 → api·worker·orch"]
-  data --> app["bring_up app<br/>redis · api #1"] --> edge["bring_up edge<br/>nginx · 모니터링"]
-  edge --> smoke["smoke_ncp · post_deploy"]
+  subgraph go["2단계 · go.sh 원커맨드 배포·실측 (release-2026-12-rc4)"]
+    direction LR
+    pre["preflight<br/>env·태그·IP·backend"] --> infra["infra<br/>plan → apply → 재현성 destroy/재apply"]
+    infra --> app["app<br/>SSH 강화 · sync · egress · SFTP 키<br/>amd64 ship_image · data/app/edge · smoke"]
+    app --> meas["measure · s1 · s4<br/>k6 · backup/drill · 시나리오"]
+    meas --> down["collect · down<br/>증거 마스킹 · destroy"]
+  end
+  ci --> go

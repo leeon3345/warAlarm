@@ -17,7 +17,8 @@
 | 알람 | `WarAlarmApiDown`이 `1m` + 평가·스크레이프 오차 내 발화 | Prometheus `ALERTS` | `[실측 대기]` |
 
 ## 3. 재현 절차
-사전: `scripts/deploy/smoke_ncp.sh`가 모두 PASS, k6 PC IP가 `LOADTEST_CIDR`(레이트 리밋 예외)에 있음.
+- **원커맨드 경로(권장)**: `scripts/deploy/go.sh s1` (오늘 `measure bench`가 이미 `failover_drill_summary.json`을 생성했다면 장애를 다시 주입하지 않고 재사용하며 `--fresh`로 재실행 가능). 증거는 `evidence/scenarios/s1_<날짜>/`에 자동 수집되며, 아래 수동 명령과 동일하다.
+- **세부 수동 명령**: 사전 `scripts/deploy/smoke_ncp.sh`가 모두 PASS, k6 PC IP가 `LOADTEST_CIDR`(레이트 리밋 예외)에 있음.
 ```bash
 export BASE_URL="https://<lb 공인 IP 또는 도메인>"     LB_MON_SSH="ubuntu@<lb 공인 IP>"
 export REMOTE_REPO_DIR=/opt/waralarm     PROXY_JUMP="$LB_MON_SSH"     INSECURE_SKIP_TLS_VERIFY=true   # 자체서명이면
@@ -27,7 +28,7 @@ scripts/loadtest/run_ncp_benchmark.sh failover                  # k6 + `docker s
 `failover`는 `FAULT_WARMUP_SEC`(20 s) 뒤 `waralarm_web01_api`를 정지하고 `FAULT_HOLD_SEC`(75 s) 유지한 뒤 결과를 `evidence/failover_drill_summary.json`으로 집계한다. 끝나면 `docker start waralarm_web01_api`(스크립트가 복구하지 못했을 때)로 복구하고 `smoke_ncp.sh`를 다시 실행한다.
 
 ## 4. 수집할 증거 체크리스트
-저장 위치: `evidence/scenarios/S1/` (원본 JSON은 `evidence/` 루트에 생기므로 복사)
+저장 위치: `evidence/scenarios/s1_<날짜>/` (`go.sh s1` 자동 저장; 원본 JSON은 `evidence/` 루트에도 생성)
 - [ ] `k6_failover_output.txt`: k6 콘솔 출력(`[FAILOVER_HTTP_FAILURE]` 줄 포함)
 - [ ] `failover_drill_summary.json`, `prom_failover_poll_timeline.jsonl`
 - [ ] `nginx_upstream_log.txt`: `ssh wa-lb 'sudo docker logs --since <시작 시각> waralarm_lb_nginx'` (upstream 장애·재시도 줄만, IP 마스킹)
@@ -71,7 +72,7 @@ scripts/loadtest/run_ncp_benchmark.sh failover                  # k6 + `docker s
 **개선 설계 초안 (적용하지 않음)**
 1. `WAR_ALARM_HEARTBEAT_ENABLED=true` + 외부 데드맨 스위치(`hc-ping.com`은 allowlist에 이미 있음), 60 s 주기.
 2. Prometheus 규칙 후보: `time() - war_alarm_pipeline_stage_last_success_timestamp{stage="collect"} > 900` for `5m` → `WarAlarmWorkerStalled`. (지표 이름은 구현 확인 필요: `pipeline_stage_heartbeats` 테이블이 DB에 있고, 같은 정보를 `/metrics`로 노출하는지 확인 후 확정)
-3. 워커는 `SKIP LOCKED` 설계라 2대 운영이 가능하나 비용·LLM 쿼터 때문에 단일로 유지한다(REPORT §2.4).
+3. 워커는 `SKIP LOCKED` 설계라 2대 운영이 가능하나 비용·LLM 쿼터 때문에 단일로 유지한다(REPORT §2.5).
 
 ## 9. 포스트모템 (템플릿)
 - **요약 (3줄)**: `[실측 대기]`
