@@ -9,11 +9,17 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from war_alarm.analysis.maritime_report import build_maritime_analysis
-from war_alarm.analysis.tension_inputs import compute_live_tension
+from war_alarm.analysis.tension_index import METHOD_VERSION
+from war_alarm.analysis.tension_inputs import compute_live_tension, iter_tension_history
 from war_alarm.api.cache import read_map_cache_json, write_map_cache_json
 from war_alarm.api.deps import get_readonly_db_session
-from war_alarm.api.schemas.analysis import MaritimeAnalysisResponse, TensionResponse
+from war_alarm.api.schemas.analysis import (
+    MaritimeAnalysisResponse,
+    TensionHistoryResponse,
+    TensionResponse,
+)
 from war_alarm.config import get_settings
+from war_alarm.web.sensor_insight import spark_points
 from war_alarm.monitoring.telemetry_signals import (
     collect_live_telemetry_signals,
     count_chokepoint_vessels,
@@ -106,5 +112,61 @@ def get_tension_index(
     result = TensionResponse.model_validate(compute_live_tension(session, settings=cfg, scope=scope).to_dict())
     if client is not None:
         write_map_cache_json(client, cache_key, result.model_dump_json(), ttl_sec=TENSION_CACHE_TTL_SEC)
+    response.headers["X-Redis-Cache"] = outcome if client is not None else "disabled"
+    return result
+
+
+TENSION_HISTORY_CACHE_TTL_SEC = 600
+TENSION_HISTORY_NOTE = (
+    "저장된 센서 스냅샷·사건으로 1시간 간격 재계산한 단계(지진 플래그는 24시간 피드만 있어 제외). 예측이 아닙니다."
+)
+
+
+@router.get(
+    "/analysis/tension/history",
+    response_model=TensionHistoryResponse,
+    summary="한반도 긴장도 지수 7-day trend: hourly re-computation, not stored (read-only, cached 600s)",
+)
+def get_tension_history(
+    request: Request,
+    response: Response,
+    scope: Literal["korea_impact", "global"] = Query("korea_impact"),
+    hours: int = Query(168, ge=24, le=336, description="Look-back hours (default 7 days)"),
+    session: Session = Depends(get_readonly_db_session),
+) -> TensionHistoryResponse:
+    cfg = getattr(request.app.state, "settings", None) or get_settings()
+    client = getattr(request.app.state, "redis_client", None) if cfg.redis_cache_enabled else None
+    cache_key = f"analysis:tension:history:v1:{scope}:{hours}"
+    cached_json, outcome = read_map_cache_json(client, cache_key)
+    if cached_json is not None:
+        try:
+            cached = TensionHistoryResponse.model_validate_json(cached_json)
+            response.headers["X-Redis-Cache"] = "hit"
+            return cached
+        except Exception:
+            logger.warning("Invalid cached tension history for %s; recomputing.", cache_key)
+            outcome = "error"
+
+    try:
+        market = fetch_market_history_30d(settings=cfg, window="30d")
+    except Exception:
+        market = {}
+    series = iter_tension_history(session, scope=scope, hours=hours, market_history=market)
+    levels = [float(r.level) for _, r in series]
+    # Fixed 0-4 scale: add a dummy 4.0 so spark_points (which scales to the max) never inflates a calm week, then drop it.
+    pts = spark_points([*levels, 4.0]) if len(levels) >= 2 else ""
+    pts = " ".join(pts.split(" ")[:-1]) if pts else ""
+    result = TensionHistoryResponse(
+        scope=scope,
+        hours=hours,
+        step_hours=1,
+        points=[{"t": t.isoformat().replace("+00:00", "Z"), "level": r.level} for t, r in series],
+        spark=pts,
+        max_level=int(max(levels)) if levels else 0,
+        note=TENSION_HISTORY_NOTE,
+        method_version=METHOD_VERSION,
+    )
+    if client is not None:
+        write_map_cache_json(client, cache_key, result.model_dump_json(), ttl_sec=TENSION_HISTORY_CACHE_TTL_SEC)
     response.headers["X-Redis-Cache"] = outcome if client is not None else "disabled"
     return result

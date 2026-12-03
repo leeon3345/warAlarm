@@ -1641,7 +1641,7 @@
   <div id="tension-chips" class="tension-chips" aria-label="하위 지표 상태"></div>
   <div id="tension-evidence"></div>
   <div id="tension-gaps" class="tension-gaps"></div>
-  <svg id="tension-spark" class="tension-spark" width="240" height="40" viewBox="0 0 240 40" aria-hidden="true" hidden></svg>
+  <svg id="tension-spark" class="tension-spark" width="240" height="48" viewBox="0 0 240 48" role="img" aria-label="최근 7일 긴장도 단계 추이" hidden></svg>
   <div class="tension-disclaimer">평소 대비 이상 신호의 교차 확인이며 예측·확률이 아닙니다 · <a href="/about#tension">방법 보기</a></div>
 </section>
 <!-- Compact Collapsible Severity Criteria & Ops Framing Strip -->
@@ -4256,6 +4256,122 @@
         );
       }
 
+      // ---- T28: "근거 보기" (evidence drill-down) shared by sensor/market cards and the tension card ----
+      const openEvidenceKeys = new Set();
+      function safeEvidenceUrl(raw) {
+        if (typeof raw !== "string") return null;
+        const t = raw.trim();
+        if (t.startsWith("/") && !t.startsWith("//")) return t;
+        try {
+          const u = new URL(t);
+          return u.protocol === "https:" ? u.href : null;
+        } catch (_e) { return null; }
+      }
+      function evidenceLinkHtml(url, text) {
+        const safe = safeEvidenceUrl(url);
+        return safe
+          ? '<a href="' + escapeHtml(safe) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(text) + '</a>'
+          : escapeHtml(text);
+      }
+      function formatKst(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        return d.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) + " KST";
+      }
+      function evidenceBodyHtml(ev) {
+        if (!ev) return "";
+        const facts = (Array.isArray(ev.facts) ? ev.facts : []).map((f) =>
+          '<div class="ev-fact"><b>' + escapeHtml(f.label) + '</b> ' + escapeHtml(f.value) + '</div>').join("");
+        const recs = (Array.isArray(ev.records) ? ev.records : []).map((r) =>
+          '<div class="ev-rec"><div>' + evidenceLinkHtml(r.url, r.title || "") + '</div>' +
+          (r.detail ? '<div>' + escapeHtml(r.detail) + '</div>' : '') + '</div>').join("");
+        const head = '<div class="ev-fact"><b>출처</b> ' + evidenceLinkHtml(ev.source_url, ev.source_name || "") +
+          (ev.observed_at ? ' · 관측 ' + escapeHtml(formatKst(ev.observed_at)) : '') + '</div>';
+        return '<div class="ev-body">' + head + facts + recs + '</div>';
+      }
+      function evidenceDetailsHtml(evKey, ev) {
+        if (!ev) return "";
+        return '<details class="ev-box" data-ev-key="' + escapeHtml(evKey) + '"' + (openEvidenceKeys.has(evKey) ? " open" : "") + '>' +
+          '<summary>근거 보기</summary>' + evidenceBodyHtml(ev) + '</details>';
+      }
+      // `toggle` does not bubble: capture it once so an open drill-down survives the periodic re-render.
+      document.addEventListener("toggle", (e) => {
+        const t = e.target;
+        if (!(t instanceof HTMLElement) || !t.classList.contains("ev-box")) return;
+        const k = t.getAttribute("data-ev-key");
+        if (!k) return;
+        if (t.open) openEvidenceKeys.add(k); else openEvidenceKeys.delete(k);
+      }, true);
+
+      // ---- T28: 한반도 긴장도 지수 card ----
+      let latestTension = null;
+      let tensionEvidenceKey = null;
+      function renderTensionEvidence() {
+        const box = document.getElementById("tension-evidence");
+        if (!box) return;
+        const sub = latestTension && (latestTension.subindicators || []).find((s) => s.key === tensionEvidenceKey);
+        box.innerHTML = sub
+          ? '<div class="ev-body"><div class="ev-fact"><b>' + escapeHtml(sub.label) + ' · ' + escapeHtml(sub.state_label) + '</b> ' + escapeHtml(sub.reason) + '</div></div>' + evidenceBodyHtml(sub.evidence)
+          : "";
+      }
+      async function refreshTensionSpark() {
+        const svg = document.getElementById("tension-spark");
+        if (!svg) return;
+        try {
+          const resp = await fetch("/api/v1/analysis/tension/history?scope=" + encodeURIComponent(scopeKey));
+          if (!resp.ok) return;
+          const h = await resp.json();
+          if (!h.spark) { svg.setAttribute("hidden", ""); return; }
+          svg.innerHTML =
+            '<title>최근 7일 단계 추이 (최고 ' + Number(h.max_level) + '단계) — ' + escapeHtml(h.note || "") + '</title>' +
+            '<polyline fill="none" stroke="#93c5fd" stroke-width="1.5" stroke-linejoin="round" points="' + escapeHtml(h.spark) + '"></polyline>';
+          svg.removeAttribute("hidden");
+        } catch (_e) { /* trend is optional */ }
+      }
+      async function refreshTension() {
+        const card = document.getElementById("tension-card");
+        if (!card) return;
+        try {
+          const resp = await fetch("/api/v1/analysis/tension?scope=" + encodeURIComponent(scopeKey));
+          if (!resp.ok) return;
+          const d = await resp.json();
+          latestTension = d;
+          card.setAttribute("data-level", String(d.level));
+          const badge = document.getElementById("tension-badge");
+          if (badge) badge.textContent = d.label;
+          const num = document.getElementById("tension-level-num");
+          if (num) num.textContent = "단계 " + d.level + " / 4";
+          const reasonsEl = document.getElementById("tension-reasons");
+          if (reasonsEl) {
+            const rs = Array.isArray(d.reasons) ? d.reasons : [];
+            reasonsEl.innerHTML = rs.length
+              ? rs.map((r) => '<li><button type="button" class="tension-chip" data-state="' + escapeHtml(r.state) + '" data-tension-ev="' + escapeHtml(r.key) + '" style="border:none;padding:0 0.2rem;text-align:left;font-size:inherit;">' + escapeHtml(r.text) + ' <span style="color:#93c5fd;">· 근거 보기</span></button></li>').join("")
+              : '<li style="color:var(--text-muted);">평소 범위를 벗어난 신호가 없습니다</li>';
+          }
+          const chipsEl = document.getElementById("tension-chips");
+          if (chipsEl) {
+            chipsEl.innerHTML = (d.subindicators || []).map((s) =>
+              '<button type="button" class="tension-chip" data-state="' + escapeHtml(s.state) + '" data-tension-ev="' + escapeHtml(s.key) + '" title="' + escapeHtml(s.reason) + '">' + escapeHtml(s.label) + ' ' + escapeHtml(s.state_label) + '</button>').join("");
+          }
+          const gapsEl = document.getElementById("tension-gaps");
+          if (gapsEl) {
+            const gaps = Array.isArray(d.data_gaps) ? d.data_gaps : [];
+            gapsEl.textContent = gaps.length ? ("단계 계산에서 제외된 지표(기준선 축적 중): " + gaps.map((g) => g.label).join(", ")) : "";
+          }
+          card.querySelectorAll("[data-tension-ev]").forEach((el) => {
+            el.addEventListener("click", () => {
+              const k = el.getAttribute("data-tension-ev");
+              tensionEvidenceKey = tensionEvidenceKey === k ? null : k;
+              renderTensionEvidence();
+            });
+          });
+          renderTensionEvidence();
+        } catch (err) {
+          console.warn("Failed to load tension index:", err);
+        }
+      }
+
       async function refreshMapMarkers() {
         try {
           const mapDays = encodeURIComponent(String(DASHBOARD_FILTERS.map_days || 3));
@@ -4342,108 +4458,6 @@
         } catch (err) {
           console.warn("Failed to load crisis map incidents:", err);
           if (counterEl) counterEl.textContent = MAP_FETCH_FAILED_TEXT;
-        }
-      }
-
-      // ---- T28: "근거 보기" (evidence drill-down) shared by sensor/market cards and the tension card ----
-      const openEvidenceKeys = new Set();
-      function safeEvidenceUrl(raw) {
-        if (typeof raw !== "string") return null;
-        const t = raw.trim();
-        if (t.startsWith("/") && !t.startsWith("//")) return t;
-        try {
-          const u = new URL(t);
-          return u.protocol === "https:" ? u.href : null;
-        } catch (_e) { return null; }
-      }
-      function evidenceLinkHtml(url, text) {
-        const safe = safeEvidenceUrl(url);
-        return safe
-          ? '<a href="' + escapeHtml(safe) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(text) + '</a>'
-          : escapeHtml(text);
-      }
-      function formatKst(iso) {
-        if (!iso) return "";
-        const d = new Date(iso);
-        if (Number.isNaN(d.getTime())) return String(iso);
-        return d.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) + " KST";
-      }
-      function evidenceBodyHtml(ev) {
-        if (!ev) return "";
-        const facts = (Array.isArray(ev.facts) ? ev.facts : []).map((f) =>
-          '<div class="ev-fact"><b>' + escapeHtml(f.label) + '</b> ' + escapeHtml(f.value) + '</div>').join("");
-        const recs = (Array.isArray(ev.records) ? ev.records : []).map((r) =>
-          '<div class="ev-rec"><div>' + evidenceLinkHtml(r.url, r.title || "") + '</div>' +
-          (r.detail ? '<div>' + escapeHtml(r.detail) + '</div>' : '') + '</div>').join("");
-        const head = '<div class="ev-fact"><b>출처</b> ' + evidenceLinkHtml(ev.source_url, ev.source_name || "") +
-          (ev.observed_at ? ' · 관측 ' + escapeHtml(formatKst(ev.observed_at)) : '') + '</div>';
-        return '<div class="ev-body">' + head + facts + recs + '</div>';
-      }
-      function evidenceDetailsHtml(evKey, ev) {
-        if (!ev) return "";
-        return '<details class="ev-box" data-ev-key="' + escapeHtml(evKey) + '"' + (openEvidenceKeys.has(evKey) ? " open" : "") + '>' +
-          '<summary>근거 보기</summary>' + evidenceBodyHtml(ev) + '</details>';
-      }
-      // `toggle` does not bubble: capture it once so an open drill-down survives the periodic re-render.
-      document.addEventListener("toggle", (e) => {
-        const t = e.target;
-        if (!(t instanceof HTMLElement) || !t.classList.contains("ev-box")) return;
-        const k = t.getAttribute("data-ev-key");
-        if (!k) return;
-        if (t.open) openEvidenceKeys.add(k); else openEvidenceKeys.delete(k);
-      }, true);
-
-      // ---- T28: 한반도 긴장도 지수 card ----
-      let latestTension = null;
-      let tensionEvidenceKey = null;
-      function renderTensionEvidence() {
-        const box = document.getElementById("tension-evidence");
-        if (!box) return;
-        const sub = latestTension && (latestTension.subindicators || []).find((s) => s.key === tensionEvidenceKey);
-        box.innerHTML = sub
-          ? '<div class="ev-body"><div class="ev-fact"><b>' + escapeHtml(sub.label) + ' · ' + escapeHtml(sub.state_label) + '</b> ' + escapeHtml(sub.reason) + '</div></div>' + evidenceBodyHtml(sub.evidence)
-          : "";
-      }
-      async function refreshTension() {
-        const card = document.getElementById("tension-card");
-        if (!card) return;
-        try {
-          const resp = await fetch("/api/v1/analysis/tension?scope=" + encodeURIComponent(scopeKey));
-          if (!resp.ok) return;
-          const d = await resp.json();
-          latestTension = d;
-          card.setAttribute("data-level", String(d.level));
-          const badge = document.getElementById("tension-badge");
-          if (badge) badge.textContent = d.label;
-          const num = document.getElementById("tension-level-num");
-          if (num) num.textContent = "단계 " + d.level + " / 4";
-          const reasonsEl = document.getElementById("tension-reasons");
-          if (reasonsEl) {
-            const rs = Array.isArray(d.reasons) ? d.reasons : [];
-            reasonsEl.innerHTML = rs.length
-              ? rs.map((r) => '<li><button type="button" class="tension-chip" data-state="' + escapeHtml(r.state) + '" data-tension-ev="' + escapeHtml(r.key) + '" style="border:none;padding:0 0.2rem;text-align:left;font-size:inherit;">' + escapeHtml(r.text) + ' <span style="color:#93c5fd;">· 근거 보기</span></button></li>').join("")
-              : '<li style="color:var(--text-muted);">평소 범위를 벗어난 신호가 없습니다</li>';
-          }
-          const chipsEl = document.getElementById("tension-chips");
-          if (chipsEl) {
-            chipsEl.innerHTML = (d.subindicators || []).map((s) =>
-              '<button type="button" class="tension-chip" data-state="' + escapeHtml(s.state) + '" data-tension-ev="' + escapeHtml(s.key) + '" title="' + escapeHtml(s.reason) + '">' + escapeHtml(s.label) + ' ' + escapeHtml(s.state_label) + '</button>').join("");
-          }
-          const gapsEl = document.getElementById("tension-gaps");
-          if (gapsEl) {
-            const gaps = Array.isArray(d.data_gaps) ? d.data_gaps : [];
-            gapsEl.textContent = gaps.length ? ("단계 계산에서 제외된 지표(기준선 축적 중): " + gaps.map((g) => g.label).join(", ")) : "";
-          }
-          card.querySelectorAll("[data-tension-ev]").forEach((el) => {
-            el.addEventListener("click", () => {
-              const k = el.getAttribute("data-tension-ev");
-              tensionEvidenceKey = tensionEvidenceKey === k ? null : k;
-              renderTensionEvidence();
-            });
-          });
-          renderTensionEvidence();
-        } catch (err) {
-          console.warn("Failed to load tension index:", err);
         }
       }
 
@@ -5604,7 +5618,9 @@
       }
 
       refreshTension();
+      refreshTensionSpark();
       setInterval(refreshTension, 120000);
+      setInterval(refreshTensionSpark, 600000);
       refreshTelemetrySignals(false);
       refreshTelemetryHistory();
       setInterval(() => {

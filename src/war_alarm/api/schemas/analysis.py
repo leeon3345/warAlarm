@@ -136,3 +136,25 @@ class TensionResponse(BaseModel):
     scope: Literal["korea_impact", "global"]
     rule: str = ""
     disclaimer: str
+
+
+class TensionHistoryPoint(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    t: str
+    level: int = Field(ge=0, le=4)
+
+
+class TensionHistoryResponse(BaseModel):
+    """Hourly re-computation of the index over the last days (computed on demand, never stored)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    scope: Literal["korea_impact", "global"]
+    hours: int
+    step_hours: int
+    points: list[TensionHistoryPoint]
+    spark: str = Field(description="SVG polyline points on a fixed 0-4 scale (240x40); empty when fewer than 2 points.")
+    max_level: int = Field(ge=0, le=4)
+    note: str
+    method_version: str

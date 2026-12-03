@@ -602,3 +602,55 @@ def test_seismic_event_dataclass_roundtrip_used_by_inputs() -> None:
     evs = to_seismic_events([{"event_id": "a", "lat": 41.3, "lon": 129.1, "mag": 3.0, "depth_km": 2.0, "time_utc": "2026-12-03 10:00 UTC"},
                              {"event_id": "bad", "lat": "x"}])
     assert len(evs) == 1 and isinstance(evs[0], SeismicEvent) and evs[0].time == datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc)
+
+
+# ================================================================================ Step 4: 7-day trend (computed, not stored)
+def _seed_military_ramp(s) -> None:
+    t0 = NOW - timedelta(days=9)
+    for i in range(9 * 24 * 6):
+        at = t0 + timedelta(minutes=10 * i)
+        s.add(TelemetrySnapshot(scope="korea_impact", recorded_at=at, military_count=10 if at >= NOW - timedelta(hours=6) else 3,
+                                gps_low_nacp_count=2, gps_checked_count=20, warship_count=1, coastal_ais_count=40))
+    s.add(Incident(representative_title="옛 사건", incident_type="artillery", region="서해", report_kind="event",
+                   first_observed_at=NOW - timedelta(days=6), last_observed_at=NOW - timedelta(days=6),
+                   event_time=NOW - timedelta(days=6), severity=SeverityLevel.HIGH, status=IncidentStatus.ACTIVE))
+    s.commit()
+
+
+def test_history_recomputes_hourly_levels_from_stored_data(sqlite_factory) -> None:
+    from war_alarm.analysis.tension_inputs import iter_tension_history
+
+    _, factory = sqlite_factory
+    with factory() as s:
+        _seed_military_ramp(s)
+        series = iter_tension_history(s, scope="korea_impact", now=NOW, hours=24)
+    assert len(series) == 25 and series[0][0] == NOW - timedelta(hours=24) and series[-1][0] == NOW
+    levels = {t: r.level for t, r in series}
+    assert levels[NOW - timedelta(hours=24)] == 0 and levels[NOW - timedelta(hours=12)] == 0
+    assert levels[NOW] == 2  # the military spike alone is 주의, never more
+    assert max(levels.values()) == 2
+    # no future leakage: at the first point the ramp (which starts 6 h before NOW) is invisible
+    assert next(x for x in series[0][1].subindicators if x.key == "military").state == "normal"
+    assert all(r.scope == "korea_impact" for _, r in series)
+
+
+@pytest.mark.anyio
+async def test_tension_history_api_fixed_scale_sparkline_and_no_storage(sqlite_factory) -> None:
+    _, factory = sqlite_factory
+    with factory() as s:
+        before = s.query(TelemetrySnapshot).count()
+    async with _client(_app(sqlite_factory)) as c:
+        resp = await c.get("/api/v1/analysis/tension/history?scope=korea_impact&hours=48")
+        bad = await c.get("/api/v1/analysis/tension/history?hours=5")
+    assert resp.status_code == 200 and bad.status_code == 422
+    data = resp.json()
+    from war_alarm.api.schemas.analysis import TensionHistoryResponse
+
+    TensionHistoryResponse.model_validate(data)
+    assert len(data["points"]) == 49 and data["max_level"] == 0
+    assert len(data["spark"].split()) == 49
+    ys = {float(p.split(",")[1]) for p in data["spark"].split()}
+    assert ys == {45.0}  # calm week sits on the baseline of the fixed 0-4 scale (not stretched to the top)
+    assert "예측이 아닙니다" in data["note"]
+    with factory() as s:
+        assert s.query(TelemetrySnapshot).count() == before  # nothing persisted

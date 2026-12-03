@@ -49,27 +49,34 @@ def _utc(dt: datetime) -> datetime:
 # ---------------------------------------------------------------------------------------------------------------------
 # news
 # ---------------------------------------------------------------------------------------------------------------------
-def build_news_input(session: Session, *, scope: str, now: datetime, bounded: bool = False) -> NewsInput:
+def news_input_from_items(
+    items: Sequence[Mapping[str, Any]], *, now: datetime, earliest: datetime | None, bounded: bool = False
+) -> NewsInput:
+    """Pure: score the alert-grade incidents of the last 7 days. ``bounded`` (replays) also hides anything first seen or
+    dated after ``now``; live calls keep late-dated incidents so small clock skews cannot drop a fresh alert."""
     since = now - timedelta(days=c("news_baseline_days"))
-    items = list_scoped_incident_severity_events(session, scope=scope, since=since, until=now if bounded else None)
     win_cut = now - timedelta(hours=c("news_window_hours"))
     pts = {"critical": c("news_points_critical"), "high": c("news_points_high")}
     window_counts = {"critical": 0, "high": 0}
     baseline_counts = {"critical": 0, "high": 0}
-    window_items: list[dict[str, Any]] = []
+    window_items: list[Mapping[str, Any]] = []
     for it in items:
         sev = it["severity"]
         if sev not in pts:
             continue
-        baseline_counts[sev] += 1
         ev = it["event_at"]
-        if ev is not None and ev >= win_cut:
+        first = it.get("first_observed_at")
+        if ev is None or ev <= since:
+            continue
+        if bounded and (ev > now or (first is not None and first > now)):
+            continue
+        baseline_counts[sev] += 1
+        if ev >= win_cut:
             window_counts[sev] += 1
             window_items.append(it)
     window_points = sum(window_counts[k] * pts[k] for k in pts)
     base_daily = sum(baseline_counts[k] * pts[k] for k in pts) / float(c("news_baseline_days"))
-    earliest = session.scalar(select(func.min(Incident.first_observed_at)))
-    coverage_days = max(0.0, (now - _utc(earliest)).total_seconds() / 86400.0) if earliest is not None else 0.0
+    coverage_days = max(0.0, (now - earliest).total_seconds() / 86400.0) if earliest is not None else 0.0
     window_items.sort(key=lambda i: (0 if i["severity"] == "critical" else 1, -(i["event_at"].timestamp() if i["event_at"] else 0)))
     top = [
         {"title": i["title"], "detail": f"{'심각' if i['severity'] == 'critical' else '경계'} · {i['incident_type']}", "url": f"/incidents/{i['id']}"}
@@ -85,11 +92,22 @@ def build_news_input(session: Session, *, scope: str, now: datetime, bounded: bo
     )
 
 
+def _earliest_observed(session: Session) -> datetime | None:
+    earliest = session.scalar(select(func.min(Incident.first_observed_at)))
+    return _utc(earliest) if earliest is not None else None
+
+
+def build_news_input(session: Session, *, scope: str, now: datetime, bounded: bool = False) -> NewsInput:
+    since = now - timedelta(days=c("news_baseline_days"))
+    items = list_scoped_incident_severity_events(session, scope=scope, since=since, until=now if bounded else None)
+    return news_input_from_items(items, now=now, earliest=_earliest_observed(session), bounded=bounded)
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # snapshot-based sensors
 # ---------------------------------------------------------------------------------------------------------------------
-def _load_snapshot_rows(session: Session, *, scope: str, now: datetime) -> list[Any]:
-    since = now - timedelta(days=c("mil_baseline_days"))
+def _load_snapshot_rows(session: Session, *, scope: str, now: datetime, since: datetime | None = None) -> list[Any]:
+    since = since or (now - timedelta(days=c("mil_baseline_days")))
     return list(
         session.execute(
             select(
@@ -321,3 +339,50 @@ def compute_live_tension(
         military_aircraft=aircraft,
     )
     return compute_tension(inputs, now=ref)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# history (computed on demand, never stored): hourly re-computation from snapshots + incidents
+# ---------------------------------------------------------------------------------------------------------------------
+def iter_tension_history(
+    session: Session,
+    *,
+    scope: str = "korea_impact",
+    now: datetime | None = None,
+    hours: int = 168,
+    step_hours: int = 1,
+    market_history: Mapping[str, Mapping[str, float]] | None = None,
+) -> list[tuple[datetime, TensionResult]]:
+    """Re-compute the index at every ``step_hours`` over the last ``hours`` (oldest first) from stored data only.
+
+    Seismic is left out (the USGS feed only holds 24 h, so past flags cannot be rebuilt); news uses the incident's current
+    ``last_observed_at`` when it has no ``event_time``, which is a replay approximation.
+    """
+    from bisect import bisect_left, bisect_right
+
+    ref = _utc(now) if now else utc_now()
+    ref = ref.replace(minute=0, second=0, microsecond=0)
+    lookback = timedelta(days=c("mil_baseline_days"))
+    start = ref - timedelta(hours=hours)
+    eff_scope = "global" if telemetry_scope_for(scope) == "global" else "korea_impact"
+    rows = _load_snapshot_rows(session, scope=eff_scope, now=ref, since=start - lookback)
+    stamps = [_utc(r[0]) for r in rows]
+    items = list_scoped_incident_severity_events(session, scope=eff_scope, since=start - timedelta(days=c("news_baseline_days")))
+    earliest = _earliest_observed(session)
+    out: list[tuple[datetime, TensionResult]] = []
+    t = start
+    while t <= ref:
+        lo, hi = bisect_left(stamps, t - lookback), bisect_right(stamps, t)
+        window = rows[lo:hi]
+        inputs = TensionInputs(
+            scope=eff_scope,
+            news=news_input_from_items(items, now=t, earliest=earliest, bounded=True),
+            military=build_military_input(window, now=t),
+            gps=build_gps_input(window, now=t),
+            maritime=build_maritime_input(window, now=t),
+            market=build_market_input(market_history or {}, now=t),
+            seismic=None,
+        )
+        out.append((t, compute_tension(inputs, now=t)))
+        t += timedelta(hours=step_hours)
+    return out
