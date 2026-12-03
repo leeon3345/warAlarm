@@ -670,3 +670,16 @@ body .incident-group-fold > summary { color: var(--accent-text); font-weight: 60
   border-radius: 999px; background: rgba(139, 92, 246, 0.22); color: #ddd6fe;
   font-size: 0.72em; line-height: 1.5; text-align: center; font-variant-numeric: tabular-nums;
 }
+
+/* T28B: admin console tabs/badges and ops panels */
+.dash-tab-count.admin-badge-crit { background: rgba(239,68,68,0.28); color: #fecaca; }
+.dash-tab-count.admin-badge-warn { background: rgba(245,158,11,0.28); color: #fde68a; }
+.admin-chip { display: inline-flex; gap: 0.35rem; padding: 0.15rem 0.55rem; font-size: 0.75rem; border-radius: 999px; border: 1px solid var(--border-color); color: var(--text-muted); }
+.admin-chip-warn { color: #fde68a; border-color: rgba(245,158,11,0.5); }
+.admin-row-broken { background: rgba(239,68,68,0.08); }
+.admin-state { padding: 0.2rem 0.7rem; border-radius: 999px; font-weight: 700; font-size: 0.8rem; border: 1px solid var(--border-color); }
+.admin-state-ok { color: #6ee7b7; border-color: rgba(16,185,129,0.4); }
+.admin-state-degraded { color: #fde68a; border-color: rgba(245,158,11,0.5); }
+.admin-state-down { color: #fecaca; border-color: rgba(239,68,68,0.5); }
+.admin-kpi { background: var(--surface-card); padding: 0.7rem; border-radius: 6px; border: 1px solid var(--border-color); font-size: 0.8rem; }
+.admin-kpi-label { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.2rem; }

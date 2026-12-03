@@ -174,3 +174,25 @@ def test_unlocated_and_hybrid_panels_live_in_their_own_tabs():
     # tab choice is remembered like dashboard_filters.js (localStorage, errors swallowed)
     assert "waralarm.dashboard.tab.v1" in src
     assert 'id="tab-unlocated-count"' in src and 'id="tab-hybrid-count"' in src
+
+
+@pytest.mark.anyio
+async def test_admin_console_tabs_headers_and_auth_and_public_pages_stay_clean(sqlite_factory):
+    app = _app(sqlite_factory, admin_password=PW)
+    async with app.router.lifespan_context(app), _client(app) as client:
+        assert (await client.get("/admin")).status_code == 401
+        page = await client.get("/admin", auth=GOOD)
+        assert page.status_code == 200
+        assert page.headers.get("x-war-alarm-instance")
+        for key in ("overview", "maperr", "success", "freshness", "ingest", "ai"):
+            assert f'id="admin-tab-{key}"' in page.text and f'id="admin-panel-{key}"' in page.text
+        assert 'id="ingest-failure-log"' in page.text and 'id="ai-status"' in page.text
+        assert "인스턴스별 메모리" in page.text
+
+        # public surfaces never carry ingest errors or AI status
+        for url in ("/", "/about", "/api/v1/status"):
+            r = await client.get(url)
+            assert r.status_code == 200, url
+            for needle in ("수집 장애 로그", "ingest-failure-log", "ai-status", "ai-state-badge", "ops:ingest", "ops:ai", "X-War-Alarm-Instance"):
+                assert needle not in r.text, (url, needle)
+            assert "x-war-alarm-instance" not in {k.lower() for k in r.headers}

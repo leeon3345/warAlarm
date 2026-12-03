@@ -1,0 +1,74 @@
+{# T28B Steps 6-7: operator-only tabs. Rendered from /admin only; the public pages never include this partial. #}
+{% set _iv = ingest_view|default({"rows": [], "counts_24h": {}, "classes": [], "broken_count": 0, "total_24h": 0, "redis_available": false}) %}
+<div id="admin-panel-ingest" class="dash-tabpanel" role="tabpanel" aria-labelledby="admin-tab-ingest" hidden>
+<section class="card" id="ingest-failure-log" aria-label="수집 장애 로그">
+  <div class="card-header"><h2 class="card-title">수집 장애 로그 (운영자 전용)</h2></div>
+  <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.75rem;">
+    출처별 최근 실패 20건(Redis, 7일 보관). URL의 쿼리스트링·토큰·키는 가려서 저장합니다. 정렬: 연속 실패 3회 이상 또는 마지막 성공 15분 초과 출처가 먼저.
+    {% if not _iv.redis_available %}<strong style="color:#fcd34d;">Redis가 연결되지 않아 새 실패는 기록되지 않습니다 (수집 자체에는 영향 없음).</strong>{% endif %}
+  </p>
+  <div id="ingest-class-counts" style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.9rem;">
+    {% for c in _iv.classes %}
+      <span class="admin-chip{% if _iv.counts_24h.get(c) %} admin-chip-warn{% endif %}" data-class="{{ c }}">{{ c }} <b>{{ _iv.counts_24h.get(c, 0) }}</b></span>
+    {% endfor %}
+    <span class="admin-chip">24시간 합계 <b>{{ _iv.total_24h }}</b></span>
+  </div>
+  <div class="table-responsive">
+    <table id="ingest-failure-table">
+      <thead><tr><th>출처</th><th>연속 실패</th><th>마지막 성공</th><th>최근 분류</th><th>최근 실패 (최대 5건 표시)</th></tr></thead>
+      <tbody>
+      {% for r in _iv.rows %}
+        <tr{% if r.broken %} class="admin-row-broken"{% endif %}>
+          <td><strong>{{ r.name }}</strong>{% if r.broken %} <small style="color:#fca5a5;">장애</small>{% endif %}</td>
+          <td>{{ r.consecutive_failures }}</td>
+          <td>{% if r.age_minutes is none %}기록 없음{% else %}{{ r.age_minutes }}분 전{% endif %}</td>
+          <td>{{ r.last_class or "-" }}</td>
+          <td>
+            {% for f in r.recent %}
+              <div style="font-size:0.75rem;"><code>{{ f.at }}</code> <b>{{ f.class }}</b> — {{ f.message }}</div>
+            {% else %}<span style="color:var(--text-muted);">기록 없음</span>{% endfor %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+</div>
+
+{% set _ai = ai_view|default({"info": {"state": "unknown", "label": "기록 없음", "reason": ""}, "summary": {"models": {}}}) %}
+<div id="admin-panel-ai" class="dash-tabpanel" role="tabpanel" aria-labelledby="admin-tab-ai" hidden>
+<section class="card" id="ai-status" aria-label="AI 상태">
+  <div class="card-header">
+    <h2 class="card-title">AI 상태 (운영자 전용)</h2>
+    <span id="ai-state-badge" class="admin-state admin-state-{{ _ai.info.state }}">{{ _ai.info.label }}</span>
+  </div>
+  <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:0.75rem;">{{ _ai.info.reason }} 공개 화면에는 표시되지 않습니다.</p>
+  <div class="admin-kpi-grid" style="margin-bottom:1rem;">
+    <div class="admin-kpi"><div class="admin-kpi-label">마지막 성공</div>
+      <div id="ai-last-success" style="font-weight:700;color:{% if _ai.info.last_success_warn %}#fcd34d{% else %}#6ee7b7{% endif %};">{{ _ai.info.last_success_at or "기록 없음" }}</div></div>
+    <div class="admin-kpi"><div class="admin-kpi-label">마지막 오류</div><div id="ai-last-error">{{ _ai.info.last_error_at or "없음" }}</div></div>
+    <div class="admin-kpi"><div class="admin-kpi-label">24시간 성공 / 실패</div><div id="ai-counts">{{ _ai.summary.ok_24h|default(0) }} / {{ _ai.summary.fail_24h|default(0) }}</div></div>
+    <div class="admin-kpi"><div class="admin-kpi-label">규칙 대체(24시간, 묶음 단위)</div><div id="ai-rule-fallback">{{ _ai.summary.rule_fallback_24h|default(0) }}</div></div>
+  </div>
+  <div class="table-responsive">
+    <table id="ai-model-table">
+      <thead><tr><th>모델</th><th>일일 사용 / 한도</th><th>쿨다운</th><th>24시간 성공/실패</th><th>마지막 성공</th><th>마지막 오류 (분류)</th></tr></thead>
+      <tbody>
+      {% for name, m in _ai.summary.models.items() %}
+        <tr>
+          <td><code>{{ name }}</code></td>
+          <td>{{ m.daily_count }} / {{ _ai.summary.daily_cap or "-" }}</td>
+          <td>{% if m.in_cooldown %}<span style="color:#fcd34d;">{{ m.cooldown_until }}까지</span>{% else %}없음{% endif %}</td>
+          <td>{{ m.ok_24h }} / {{ m.fail_24h }}</td>
+          <td>{{ m.last_success_at or "-" }}</td>
+          <td>{% if m.last_error_at %}{{ m.last_error_at }} ({{ m.last_error_class }}){% else %}-{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" style="color:var(--text-muted);">워커가 기록한 모델 상태가 없습니다.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+</div>

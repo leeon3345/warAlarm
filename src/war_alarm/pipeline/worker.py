@@ -76,9 +76,12 @@ class RecordProcessingWorker:
         if classifier_chain is not None:
             self._classifier_chain: FallbackClassifierChain | None = classifier_chain
         elif self._settings.llm_enabled:
+            from war_alarm.monitoring.ops_log import make_ai_status_recorder
+
             self._classifier_chain = build_classifier_chain_from_settings(
                 self._settings,
                 metrics=metrics,
+                status_recorder=make_ai_status_recorder(self._settings),
             )
         else:
             self._classifier_chain = None

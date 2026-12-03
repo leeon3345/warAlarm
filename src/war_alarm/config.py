@@ -114,6 +114,8 @@ class Settings(BaseSettings):
     discord_disaster_webhook_url: SecretStr | None = Field(default=None)
     discord_hybrid_webhook_url: SecretStr | None = Field(default=None)
     discord_global_webhook_url: SecretStr | None = Field(default=None)
+    # T28B: operator-only ops channel (AI status transitions). Never used for incident alerts.
+    discord_ops_webhook_url: SecretStr | None = Field(default=None)
     slack_webhook_url: SecretStr | None = Field(default=None)
     public_base_url: str | None = Field(
         default=None,

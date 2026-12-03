@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import timedelta, timezone
+import os
 from pathlib import Path
+import socket
 from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -12,6 +14,13 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from war_alarm.api.deps import get_readonly_db_session, require_admin
+from war_alarm.monitoring.ops_log import (
+    AiStatusStore,
+    IngestFailureLog,
+    build_ingest_failure_view,
+    evaluate_ai_state,
+    resolve_ops_redis_client,
+)
 from war_alarm.web.display import (
     DISPLAY_NOISE_RULES,
     card_status,
@@ -1066,10 +1075,38 @@ def render_admin_dashboard(
         failure_log=getattr(request.app.state, "map_api_failures", None),
     )
 
-    return templates.TemplateResponse(
+    # T28B Steps 5-7: operator-only observability (Redis; every read is fail-open)
+    ops_client = resolve_ops_redis_client(settings, getattr(request.app.state, "redis_client", None))
+    ingest_view = build_ingest_failure_view(sources, IngestFailureLog(ops_client))
+    ai_summary = AiStatusStore(ops_client).summary()
+    ai_info = evaluate_ai_state(ai_summary, llm_enabled=bool(settings.llm_enabled))
+    non_fresh = sum(
+        1 for src in sources if getattr(src.get("health_status"), "value", src.get("health_status")) in ("degraded", "down")
+    )
+    tab_badges: dict[str, dict[str, str]] = {}
+    if data_status["map_failures"]:
+        tab_badges["maperr"] = {"text": f"{len(data_status['map_failures'])}건", "level": "warn"}
+    if data_status["stale_source_count"]:
+        tab_badges["success"] = {"text": f"15분 초과 {data_status['stale_source_count']}곳", "level": "warn"}
+    if non_fresh:
+        tab_badges["freshness"] = {"text": f"{non_fresh}곳", "level": "warn"}
+    if ingest_view["broken_count"]:
+        tab_badges["ingest"] = {"text": f"장애 {ingest_view['broken_count']}곳", "level": "crit"}
+    if ai_info["state"] in ("degraded", "down"):
+        tab_badges["ai"] = {
+            "text": f"{ai_info['label']} · 오류 {ai_summary['fail_24h']}건",
+            "level": "crit" if ai_info["state"] == "down" else "warn",
+        }
+    instance_name = os.environ.get("WAR_ALARM_INSTANCE_NAME") or socket.gethostname()
+
+    response = templates.TemplateResponse(
         request=request,
         name="admin.html",
         context={
+            "ingest_view": ingest_view,
+            "ai_view": {"info": ai_info, "summary": ai_summary},
+            "tab_badges": tab_badges,
+            "instance_name": instance_name,
             "system_status": system_status,
             "data_status": data_status,
             "sources": sources,
@@ -1080,6 +1117,9 @@ def render_admin_dashboard(
             "risk_domain_catalog": RISK_DOMAIN_CATALOG,
         },
     )
+    response.headers["X-War-Alarm-Instance"] = instance_name  # which web instance answered (web01/web02)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 _REPORT_KIND_LABELS: dict[str, str] = {
