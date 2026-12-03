@@ -206,7 +206,7 @@
   {% endif %}
 </div>
 
-<div class="grid-dashboard">
+<div class="grid-dashboard" style="grid-template-columns:1fr;">
   <!-- Left: Provenance Evidence Timeline -->
   <section class="card">
     <div class="card-header">
@@ -245,41 +245,5 @@
       {% endfor %}
     </div>
   </section>
-
-  <!-- Right: 3-Axis Rule Engine Assessments -->
-  <aside class="card">
-    <div class="card-header">
-      <h2 class="card-title">3축 평가 이력 (Explainability)</h2>
-      <span style="font-size:0.85rem;color:var(--text-muted);">{{ incident.assessments|length }}건</span>
-    </div>
-
-    {% for asm in incident.assessments %}
-      <div style="background:var(--surface-card);border:1px solid var(--border-color);border-radius:6px;padding:1rem;margin-bottom:0.75rem;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
-          <span style="font-size:0.8rem;font-weight:700;color:var(--badge-info);">
-            {{ asm.rule_id }} <small style="color:var(--text-muted);">({{ asm.rule_version }})</small>
-          </span>
-          <span class="badge {% if asm.action.value == 'urgent_alert' %}badge-urgent{% elif asm.action.value == 'standard_alert' %}badge-standard{% elif asm.action.value == 'operator_review' %}badge-review{% else %}badge-log{% endif %}">
-            {{ asm.action.value|upper }}
-          </span>
-        </div>
-
-        <div style="font-size:0.875rem;color:#f1f5f9;margin-bottom:0.5rem;line-height:1.4;">
-          <strong>판정 근거:</strong> {{ asm.decision_reason }}
-        </div>
-
-        {% if asm.matched_conditions %}
-          <div style="font-size:0.75rem;color:var(--text-muted);background:rgba(0,0,0,0.2);padding:0.5rem;border-radius:4px;">
-            <div style="font-weight:600;margin-bottom:0.2rem;">매칭 조건:</div>
-            <pre style="margin:0;white-space:pre-wrap;font-family:monospace;">{{ asm.matched_conditions }}</pre>
-          </div>
-        {% endif %}
-
-        <div style="font-size:0.7rem;color:var(--text-muted);margin-top:0.4rem;text-align:right;">
-          평가 시각: {{ asm.assessed_at|kst_time }}
-        </div>
-      </div>
-    {% endfor %}
-  </aside>
 </div>
 {% endblock %}

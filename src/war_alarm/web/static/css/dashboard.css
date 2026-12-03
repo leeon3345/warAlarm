@@ -595,3 +595,91 @@ body .incident-group-fold > summary { color: var(--accent-text); font-weight: 60
 .mt-rank-fill { display: block; height: 100%; background: linear-gradient(90deg, #7dd3fc, var(--accent-text)); border-radius: 999px; }
 .mt-rank-val { font-variant-numeric: tabular-nums; color: var(--text); min-width: 4.5rem; text-align: right; }
 .mt-rank-list { display: grid; gap: 0.5rem; }
+
+
+/* T28: 한반도 긴장도 지수 카드 + "근거 보기" */
+.tension-card { margin: 0 0 0.6rem; padding: 0.75rem 1rem; background: var(--surface); border-radius: var(--radius-lg); border-left: 4px solid var(--border-color); }
+.tension-card[data-level="0"] { border-left-color: #34d399; }
+.tension-card[data-level="1"] { border-left-color: #93c5fd; }
+.tension-card[data-level="2"] { border-left-color: var(--sev-caution); }
+.tension-card[data-level="3"] { border-left-color: var(--sev-high); }
+.tension-card[data-level="4"] { border-left-color: var(--sev-critical); }
+.tension-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.tension-title { font-size: var(--fs-md); font-weight: 700; color: var(--text); }
+.tension-badge { font-size: var(--fs-md); font-weight: 800; padding: 0.12rem 0.65rem; border-radius: 999px; border: 1px solid var(--border-color); color: var(--text-muted); }
+.tension-card[data-level="0"] .tension-badge { color: #6ee7b7; border-color: rgba(52,211,153,0.5); }
+.tension-card[data-level="1"] .tension-badge { color: #bfdbfe; border-color: rgba(147,197,253,0.5); }
+.tension-card[data-level="2"] .tension-badge { color: var(--sev-caution); border-color: currentColor; }
+.tension-card[data-level="3"] .tension-badge { color: var(--sev-high); border-color: currentColor; }
+.tension-card[data-level="4"] .tension-badge { color: var(--sev-critical); border-color: currentColor; }
+.tension-level-num { font-size: var(--fs-xs); color: var(--text-muted); }
+.tension-reasons { margin: 0.45rem 0 0.35rem; padding: 0; list-style: none; display: grid; gap: 0.2rem; font-size: var(--fs-sm); color: var(--text); }
+.tension-reasons li::before { content: "▸ "; color: var(--text-muted); }
+.tension-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.35rem 0; }
+.tension-chip { font-size: var(--fs-xs); padding: 0.1rem 0.55rem; border-radius: 999px; border: 1px solid var(--border-color); color: var(--text-muted); background: transparent; cursor: pointer; }
+.tension-chip[data-state="normal"] { color: #6ee7b7; border-color: rgba(52,211,153,0.4); }
+.tension-chip[data-state="elevated"] { color: var(--sev-caution); border-color: currentColor; }
+.tension-chip[data-state="spike"] { color: var(--sev-high); border-color: currentColor; font-weight: 700; }
+.tension-chip[data-state="insufficient"] { color: var(--text-muted); border-style: dashed; }
+.tension-gaps { font-size: var(--fs-xs); color: var(--text-muted); margin: 0.2rem 0; }
+.tension-disclaimer { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 0.35rem; }
+.tension-spark { display: block; margin-top: 0.3rem; }
+.ev-open-btn { margin-top: 0.3rem; padding: 0.15rem 0.5rem; font-size: var(--fs-xs); color: #93c5fd; background: transparent; border: 1px solid rgba(147,197,253,0.4); border-radius: 999px; cursor: pointer; }
+.ev-open-btn:hover { background: rgba(147,197,253,0.12); }
+.ev-open-btn:focus-visible, .ev-modal-close:focus-visible { outline: 2px solid #8b5cf6; outline-offset: 2px; }
+/* T28B: shared "근거 보기" dialog (desktop: centered window, narrow screens: bottom sheet) */
+.ev-modal { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0,0,0,0.6); }
+.ev-modal[hidden] { display: none; }
+.ev-modal-panel { width: min(560px, 100%); max-height: min(80vh, 640px); display: flex; flex-direction: column; background: var(--surface-dark); color: var(--text); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+.ev-modal-panel:focus { outline: none; }
+.ev-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); }
+.ev-modal-title { margin: 0; font-size: var(--fs-md, 1rem); font-weight: 700; }
+.ev-modal-close { flex: none; padding: 0.3rem 0.7rem; font-size: var(--fs-xs); color: var(--text); background: rgba(255,255,255,0.08); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; }
+.ev-modal-body { padding: 0.75rem 1rem 1rem; overflow-y: auto; font-size: var(--fs-sm, 0.875rem); color: var(--text-muted); }
+@media (max-width: 640px) {
+  .ev-modal { align-items: flex-end; padding: 0; }
+  .ev-modal-panel { width: 100%; max-height: 80vh; border-radius: 14px 14px 0 0; border-bottom: none; }
+}
+.ev-body { margin-top: 0.25rem; padding: 0.35rem 0.5rem; border-radius: 6px; background: rgba(255,255,255,0.04); display: grid; gap: 0.2rem; white-space: normal; word-break: break-word; }
+.ev-body a { color: #93c5fd; }
+.ev-fact b { color: var(--text); font-weight: 600; }
+.ev-rec { padding-top: 0.15rem; border-top: 1px dashed rgba(255,255,255,0.12); }
+.faa-routine { color: #94a3b8; }
+
+/* T28-B: 보도 기반 국가별 위험 순위 */
+.country-risk-card { border-left-color: #93c5fd; }
+.cr-table-wrap { overflow-x: auto; margin-top: 0.45rem; }
+.cr-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.cr-table th { text-align: left; font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; padding: 0.2rem 0.5rem; border-bottom: 1px solid var(--border-color); white-space: nowrap; }
+.cr-table td { padding: 0.28rem 0.5rem; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: top; }
+.cr-table tr.cr-selected td { background: rgba(147,197,253,0.10); }
+.cr-top { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cr-country, .cr-bucket, .cr-reset { background: transparent; border: 1px solid var(--border-color); color: var(--text); border-radius: 999px; padding: 0.08rem 0.6rem; font-size: var(--fs-sm); cursor: pointer; }
+.cr-bucket, .cr-reset { font-size: var(--fs-xs); color: var(--text-muted); }
+.cr-country:hover, .cr-bucket:hover { border-color: #93c5fd; }
+.cr-sev { font-size: var(--fs-xs); padding: 0.05rem 0.45rem; border-radius: 4px; border: 1px solid currentColor; }
+.cr-sev-critical { color: var(--sev-critical); }
+.cr-sev-high { color: var(--sev-high); }
+.cr-up { color: var(--sev-high); font-weight: 700; }
+.cr-down { color: #6ee7b7; }
+.cr-muted, .cr-empty { color: var(--text-muted); font-size: var(--fs-xs); }
+
+/* T28B: count badge inside dashboard tabs (위치 미상 n / 하이브리드 n). */
+.dash-tab-count {
+  display: inline-block; min-width: 1.35em; padding: 0 0.4em; margin-left: 0.25rem;
+  border-radius: 999px; background: rgba(139, 92, 246, 0.22); color: #ddd6fe;
+  font-size: 0.72em; line-height: 1.5; text-align: center; font-variant-numeric: tabular-nums;
+}
+
+/* T28B: admin console tabs/badges and ops panels */
+.dash-tab-count.admin-badge-crit { background: rgba(239,68,68,0.28); color: #fecaca; }
+.dash-tab-count.admin-badge-warn { background: rgba(245,158,11,0.28); color: #fde68a; }
+.admin-chip { display: inline-flex; gap: 0.35rem; padding: 0.15rem 0.55rem; font-size: 0.75rem; border-radius: 999px; border: 1px solid var(--border-color); color: var(--text-muted); }
+.admin-chip-warn { color: #fde68a; border-color: rgba(245,158,11,0.5); }
+.admin-row-broken { background: rgba(239,68,68,0.08); }
+.admin-state { padding: 0.2rem 0.7rem; border-radius: 999px; font-weight: 700; font-size: 0.8rem; border: 1px solid var(--border-color); }
+.admin-state-ok { color: #6ee7b7; border-color: rgba(16,185,129,0.4); }
+.admin-state-degraded { color: #fde68a; border-color: rgba(245,158,11,0.5); }
+.admin-state-down { color: #fecaca; border-color: rgba(239,68,68,0.5); }
+.admin-kpi { background: var(--surface-card); padding: 0.7rem; border-radius: 6px; border: 1px solid var(--border-color); font-size: 0.8rem; }
+.admin-kpi-label { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.2rem; }

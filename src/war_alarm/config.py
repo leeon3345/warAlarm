@@ -114,7 +114,13 @@ class Settings(BaseSettings):
     discord_disaster_webhook_url: SecretStr | None = Field(default=None)
     discord_hybrid_webhook_url: SecretStr | None = Field(default=None)
     discord_global_webhook_url: SecretStr | None = Field(default=None)
+    # T28B: operator-only ops channel (AI status transitions). Never used for incident alerts.
+    discord_ops_webhook_url: SecretStr | None = Field(default=None)
     slack_webhook_url: SecretStr | None = Field(default=None)
+    public_base_url: str | None = Field(
+        default=None,
+        description="Public https URL of the dashboard, used only for the link in tension-index alerts (WAR_ALARM_PUBLIC_BASE_URL).",
+    )
 
     # Incident Linking & Rule Engine settings (T05)
     incident_link_window_hours: int = Field(default=2, ge=1, le=24)

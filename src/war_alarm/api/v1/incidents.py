@@ -9,9 +9,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
-from war_alarm.api.deps import get_readonly_db_session
+from war_alarm.api.deps import get_readonly_db_session, require_admin
 from war_alarm.api.errors import BadRequestError, NotFoundError
-from war_alarm.api.schemas.incidents import IncidentDetailResponse, IncidentListResponse
+from war_alarm.api.schemas.incidents import (
+    AdminIncidentAssessmentsResponse,
+    IncidentDetailResponse,
+    IncidentListResponse,
+)
 from war_alarm.db.repositories import (
     get_incident_detail_with_provenance,
     list_incidents_paginated,
@@ -133,7 +137,7 @@ def list_incidents(
 @router.get(
     "/{id}",
     response_model=IncidentDetailResponse,
-    summary="Retrieve incident detail with provenance records and 3-axis assessments",
+    summary="Retrieve incident detail with provenance records (3-axis assessments are operator-only)",
 )
 def get_incident(
     id: Annotated[int, Path(ge=1, description="Incident numeric ID")],
@@ -144,4 +148,21 @@ def get_incident(
     if detail is None:
         raise NotFoundError(f"Incident with ID {id} was not found.", code="INCIDENT_NOT_FOUND")
 
+    detail.pop("assessments", None)  # T28B: explainability history is operator-only
     return IncidentDetailResponse(**detail)
+
+
+@router.get(
+    "/{id}/assessments",
+    response_model=AdminIncidentAssessmentsResponse,
+    summary="Operator-only: 3-axis rule-engine assessment history of one incident",
+)
+def get_incident_assessments(
+    id: Annotated[int, Path(ge=1, description="Incident numeric ID")],
+    _operator: str = Depends(require_admin),  # first: authenticate before opening a DB session
+    session: Session = Depends(get_readonly_db_session),
+) -> AdminIncidentAssessmentsResponse:
+    detail = get_incident_detail_with_provenance(session, id)
+    if detail is None:
+        raise NotFoundError(f"Incident with ID {id} was not found.", code="INCIDENT_NOT_FOUND")
+    return AdminIncidentAssessmentsResponse(incident_id=id, assessments=detail["assessments"])

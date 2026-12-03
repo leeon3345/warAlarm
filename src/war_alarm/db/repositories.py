@@ -2384,43 +2384,41 @@ def _matches_domain_filter(
     return domain_meta.get("key") == canonical_key
 
 
-def get_risk_baseline_telemetry(
+def list_scoped_incident_severity_events(
     session: Session,
     *,
-    window_hours: int = 72,
     scope: str = "korea_impact",
-    now: datetime | None = None,
-) -> dict[str, Any]:
-    """Compute full-stream safety score, 7-day rolling baseline comparison, and non-alert ratio."""
+    since: datetime,
+    until: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Active/updated incidents since ``since`` with their effective severity, filtered to a dashboard scope.
+
+    Shared by the safety score (`get_risk_baseline_telemetry`) and the T28 tension index so both count news the same
+    way. ``until`` (optional) bounds both the event time and the first-observed time, for historical replays.
+    """
     from war_alarm.config import get_settings
     from war_alarm.engine.rules import evaluate_record_severity
 
-    now_utc = ensure_utc(now) if now else utc_now()
-    assert now_utc is not None
-
-    cutoff_7d = now_utc - timedelta(days=7)
-    cutoff_win = now_utc - timedelta(hours=max(1, int(window_hours)))
     scope_mode = (scope or "korea_impact").strip().lower()
     eligible_types = frozenset(get_settings().map_eligible_incident_types)
     event_expr = func.coalesce(Incident.event_time, Incident.last_observed_at)
-
+    conds = [
+        Incident.status.in_([IncidentStatus.ACTIVE, IncidentStatus.UPDATED]),
+        event_expr >= since,
+    ]
+    if until is not None:
+        conds.append(event_expr <= until)
+        conds.append(Incident.first_observed_at <= until)
     stmt = (
         select(Incident)
-        .where(
-            and_(
-                Incident.status.in_([IncidentStatus.ACTIVE, IncidentStatus.UPDATED]),
-                event_expr >= cutoff_7d,
-            )
-        )
+        .where(and_(*conds))
         .options(
             selectinload(Incident.source_links).joinedload(IncidentSource.source_record),
         )
     )
     rows = list(session.scalars(stmt).unique().all())
 
-    win_counts = {"critical": 0, "high": 0, "caution": 0, "low": 0, "info": 0}
-    base_counts = {"critical": 0, "high": 0, "caution": 0, "low": 0, "info": 0}
-
+    out: list[dict[str, Any]] = []
     for inc in rows:
         _, stored_theater, _, _ = _extract_incident_ai_fields(inc.source_links)
         source_ids = [
@@ -2462,11 +2460,45 @@ def get_risk_baseline_telemetry(
                 sev_enum = recovered_sev
 
         sev_key = sev_enum.value
+        out.append(
+            {
+                "id": inc.id,
+                "title": inc.representative_title,
+                "summary": inc.summary,
+                "severity": sev_key,
+                "incident_type": inc.incident_type,
+                "region": inc.region,
+                "event_at": ensure_utc(inc.event_time or inc.last_observed_at),
+                "first_observed_at": ensure_utc(inc.first_observed_at),
+            }
+        )
+    return out
+
+
+def get_risk_baseline_telemetry(
+    session: Session,
+    *,
+    window_hours: int = 72,
+    scope: str = "korea_impact",
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Compute full-stream safety score, 7-day rolling baseline comparison, and non-alert ratio."""
+    now_utc = ensure_utc(now) if now else utc_now()
+    assert now_utc is not None
+
+    cutoff_7d = now_utc - timedelta(days=7)
+    cutoff_win = now_utc - timedelta(hours=max(1, int(window_hours)))
+
+    win_counts = {"critical": 0, "high": 0, "caution": 0, "low": 0, "info": 0}
+    base_counts = {"critical": 0, "high": 0, "caution": 0, "low": 0, "info": 0}
+
+    for item in list_scoped_incident_severity_events(session, scope=scope, since=cutoff_7d):
+        sev_key = item["severity"]
         if sev_key not in base_counts:
             sev_key = "info"
         base_counts[sev_key] += 1
 
-        ev_dt = ensure_utc(inc.event_time or inc.last_observed_at)
+        ev_dt = item["event_at"]
         if ev_dt is not None and ev_dt >= cutoff_win:
             win_counts[sev_key] += 1
 

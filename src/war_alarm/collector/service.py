@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime, timedelta
 import time
+import logging
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
@@ -53,6 +54,8 @@ def _resolve_max_response_bytes(config_json: dict[str, Any] | None, default: int
     return max(1024, min(raw, _MAX_RESPONSE_BYTES_CEILING))
 
 
+logger = logging.getLogger(__name__)
+
 class CollectionExecutionResult(BaseModel):
     """Result of an individual source collection execution."""
 
@@ -76,7 +79,9 @@ class SourceCollectionService:
         self,
         adapter: BaseCollector | None = None,
         settings: Settings | None = None,
+        ops_client: Any | None = None,
     ) -> None:
+        self._ops_client = ops_client  # injectable Redis client (tests); default resolves from settings
         self._custom_adapter = adapter
         self._adapter = adapter or RSSCollectorAdapter()
         self._json_adapter = JSONCollectorAdapter()
@@ -88,6 +93,23 @@ class SourceCollectionService:
         if target.parser_type == ParserType.JSON or target.source_type == SourceType.JSON_API:
             return self._json_adapter
         return self._adapter
+
+    def _log_ingest_failure(
+        self, source: Source, failure_type: Any, message: str | None, at: datetime
+    ) -> None:
+        """T28B Step 6: operator-only failure log (Redis, fail-open). Must never affect collection."""
+        try:
+            from war_alarm.monitoring.ops_log import IngestFailureLog, resolve_ops_redis_client
+
+            IngestFailureLog(resolve_ops_redis_client(self._settings, self._ops_client)).record(
+                source_id=source.id,
+                source_name=source.name,
+                failure_type=failure_type,
+                message=message,
+                at=at,
+            )
+        except Exception as exc:
+            logger.debug("ingest failure log skipped: %s", exc)
 
     def execute_collection(
         self,
@@ -204,6 +226,8 @@ class SourceCollectionService:
                 attempted_at=current_time,
             )
             state.locked_until = None
+
+            self._log_ingest_failure(source, fetch_res.failure_type, fetch_res.error_message, current_time)
 
             run_record = CollectionRun(
                 source_id=source.id,

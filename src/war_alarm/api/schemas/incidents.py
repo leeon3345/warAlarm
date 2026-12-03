@@ -103,6 +103,14 @@ class IncidentDetailResponse(BaseModel):
     created_at: str
     updated_at: str
     provenance: list[IncidentProvenanceItem] = Field(default_factory=list)
+
+
+class AdminIncidentAssessmentsResponse(BaseModel):
+    """3-axis assessment history (T28B Step 3): operator-only, never part of the public detail."""
+
+    model_config = ConfigDict(frozen=True)
+
+    incident_id: int
     assessments: list[IncidentAssessmentItem] = Field(default_factory=list)
 
 

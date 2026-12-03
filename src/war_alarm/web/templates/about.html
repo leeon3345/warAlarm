@@ -91,6 +91,49 @@
   </div>
 </section>
 
+<section class="about-section" id="tension" aria-labelledby="about-tension">
+  <h2 id="about-tension" class="about-h2">한반도 긴장도 지수 방법론</h2>
+  <p class="about-tension-note"><strong>{{ tension_doc.disclaimer }}.</strong> 정답 데이터가 없어 보정할 수 없으므로 어떤 사건의 발생 확률 수치도 만들지 않습니다. 이미 수집 중인 신호가 평소보다 튀는지를 규칙으로 교차 확인해 0~4단계와 그 근거만 보여 줍니다. (규칙 버전 {{ tension_doc.method_version }})</p>
+  <table class="about-table">
+    <caption>하위 지표와 판정 규칙</caption>
+    <thead><tr><th>지표</th><th>데이터 출처</th><th>판정 규칙 (정상 / 상승 / 급등 / 기준선 축적 중)</th></tr></thead>
+    <tbody>
+    {% for row in tension_doc.indicators %}
+      <tr><th scope="row">{{ row.name }}</th><td>{{ row.source }}</td><td>{{ row.rule }}{% if row.note %}<br><small>{{ row.note }}</small>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <table class="about-table">
+    <caption>종합 단계 (위에서부터 처음 맞는 규칙)</caption>
+    <thead><tr><th>단계</th><th>조건</th></tr></thead>
+    <tbody>
+    {% for row in tension_doc.levels %}
+      <tr><th scope="row">{{ row.level }}</th><td>{{ row.rule }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h3 class="about-h3">한계</h3>
+  <ul class="about-tension-limits">
+    <li><strong>예측이 아닙니다.</strong> 평소 대비 이상 신호가 겹쳤다는 사실만 알려 주며 발발 확률과 무관합니다.</li>
+    <li><strong>ADS-B 가시성.</strong> 북·중·러 군용기는 ADS-B를 거의 켜지 않아 군용 항공 지표는 미·한 군용기 중심입니다.</li>
+    <li><strong>시장은 비안보 요인으로도 움직입니다.</strong> 환율·코스피 단독 변동은 근거로 쓰지 않으며, 센서 단독 급등은 3단계 이상으로 올리지 않습니다.</li>
+    <li><strong>기준선 축적 기간.</strong> 새로 배포한 직후에는 센서 기준선이 비어 있어 해당 지표를 단계 계산에서 빼고 "기준선 축적 중"으로 표시합니다(보도 3일, 군용기 스냅샷 24개 이상 등).</li>
+    <li><strong>지진 플래그는 확인이 아닙니다.</strong> 풍계리 인근 얕은 지진은 자연지진·채석 발파와 구분되지 않으므로 "핵실험 의심(미확인)"으로만 표시합니다.</li>
+    <li>FAA 공항 폐쇄·우주기상은 한반도 안보와 무관해 표시만 하고 지수 입력에서 제외합니다.</li>
+  </ul>
+</section>
+
+<section class="about-section" id="country-risk" aria-labelledby="about-country-risk">
+  <h2 id="about-country-risk" class="about-h2">보도 기반 국가별 위험 순위</h2>
+  <p>글로벌 범위에서는 한반도 긴장도 대신 이 순위를 보여 줍니다. 선택한 기간의 <strong>심각·경계 사건</strong>을 사건이 놓인 국가별로 묶어 점수(심각×25 + 경계×8, 긴장도의 보도 지표와 같은 가중치)가 큰 상위 10개국을 표로 보여 주고, 각 나라의 직전 7일 평균과 비교한 증감을 함께 적습니다. 점수가 같으면 심각 건수, 사건 수, 최근 사건 시각, 국가 이름 순입니다.</p>
+  <ul class="about-tension-limits">
+    <li><strong>센서는 넣지 않았습니다.</strong> 군용 항공·GPS·해상 지표는 한반도 위주라 글로벌 순위에는 쓰지 않고 보도만으로 계산합니다.</li>
+    <li><strong>국가는 사건의 대표 위치에서 가져옵니다.</strong> 기존 지명 사전(주요 거점 30곳 + 한반도 지명)을 나라로 옮긴 것이며, 나라를 정할 수 없는 사건은 "국가 미상", 호르무즈·홍해 같은 해상 요충지는 나라가 아니므로 "해상 요충지"로 따로 셉니다.</li>
+    <li><strong>한반도 사건은 글로벌 범위에 포함되지 않습니다.</strong> 글로벌 범위가 보여 주는 사건만 집계합니다.</li>
+    <li>수집을 시작한 지 3일이 안 되면 평소 기준선이 없어 증감은 표시하지 않습니다. 보도·분류 오류가 순위에 그대로 반영되며 예측이 아닙니다.</li>
+  </ul>
+</section>
+
 <section class="about-section" aria-label="상황판 미리보기">
   <figure class="about-preview">
     <img src="/static/img/dashboard_preview.png" alt="WAR-ALARM 상황판 화면 (요약 줄, 지도, 사건 피드)" width="1440" height="900" loading="lazy">

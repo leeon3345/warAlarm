@@ -67,7 +67,7 @@ class InMemoryRedisClient:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._store: dict[str, tuple[str, float | None]] = {}
+        self._store: dict[str, tuple[Any, float | None]] = {}
         self.closed = False
 
     def get(self, key: str) -> str | None:
@@ -86,6 +86,62 @@ class InMemoryRedisClient:
         expires_at = (time.monotonic() + max(0, int(ex))) if ex is not None else None
         with self._lock:
             self._store[key] = (value, expires_at)
+
+    # --- list/hash subset used by the operator observability logs (T28B); TTL honours ``expire``. -------------
+    def _live(self, key: str) -> Any | None:
+        entry = self._store.get(key)
+        if entry is None:
+            return None
+        value, expires_at = entry
+        if expires_at is not None and time.monotonic() >= expires_at:
+            self._store.pop(key, None)
+            return None
+        return value
+
+    def lpush(self, key: str, *values: str) -> int:
+        with self._lock:
+            cur = self._live(key)
+            lst: list[str] = cur if isinstance(cur, list) else []
+            for v in values:
+                lst.insert(0, v)
+            self._store[key] = (lst, self._store.get(key, (None, None))[1])
+            return len(lst)
+
+    def ltrim(self, key: str, start: int, stop: int) -> bool:
+        with self._lock:
+            cur = self._live(key)
+            if isinstance(cur, list):
+                end = None if stop == -1 else stop + 1
+                self._store[key] = (cur[start:end], self._store[key][1])
+            return True
+
+    def lrange(self, key: str, start: int, stop: int) -> list[str]:
+        with self._lock:
+            cur = self._live(key)
+            if not isinstance(cur, list):
+                return []
+            end = None if stop == -1 else stop + 1
+            return list(cur[start:end])
+
+    def hincrby(self, key: str, field: str, amount: int = 1) -> int:
+        with self._lock:
+            cur = self._live(key)
+            h: dict[str, str] = cur if isinstance(cur, dict) else {}
+            h[field] = str(int(h.get(field, "0")) + int(amount))
+            self._store[key] = (h, self._store.get(key, (None, None))[1])
+            return int(h[field])
+
+    def hgetall(self, key: str) -> dict[str, str]:
+        with self._lock:
+            cur = self._live(key)
+            return dict(cur) if isinstance(cur, dict) else {}
+
+    def expire(self, key: str, seconds: int) -> bool:
+        with self._lock:
+            if self._live(key) is None:
+                return False
+            self._store[key] = (self._store[key][0], time.monotonic() + max(0, int(seconds)))
+            return True
 
     def close(self) -> None:
         with self._lock:

@@ -66,6 +66,15 @@
   }
 </style>
 
+<nav id="admin-tabs" class="dash-tabs" role="tablist" aria-label="관리자 콘솔 보기">
+  {% set _b = tab_badges|default({}) %}
+  {% for key, label in [('overview','개요'),('maperr','지도 API 실패'),('success','수집 성공 시각'),('freshness','출처 신선도'),('ingest','수집 장애 로그'),('ai','AI 상태')] %}
+  <button type="button" id="admin-tab-{{ key }}" class="dash-tab{% if loop.first %} is-active{% endif %}" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}" aria-controls="admin-panel-{{ key }}" data-admin-tab="{{ key }}"{% if not loop.first %} tabindex="-1"{% endif %}>{{ label }}{% if _b.get(key) %} <span class="dash-tab-count admin-badge-{{ _b[key].level|default('warn') }}" id="admin-badge-{{ key }}">{{ _b[key].text }}</span>{% endif %}</button>
+  {% endfor %}
+</nav>
+
+<div id="admin-panel-overview" class="dash-tabpanel" role="tabpanel" aria-labelledby="admin-tab-overview">
+
 <section class="card" aria-label="AI 분류 파이프라인 및 DB 현황">
   <div class="card-header">
     <h1 class="card-title">운영자 시스템 콘솔 (Admin Operations Console)</h1>
@@ -124,92 +133,9 @@
     </div>
   </div>
 
-  <h3 style="font-size:0.9rem;margin:0.5rem 0;">지도 API 최근 실패 (이 인스턴스, 최대 5건)</h3>
-  {% if data_status.map_failures %}
-  <div class="table-responsive">
-    <table id="data-status-map-failures">
-      <thead><tr><th>HTTP</th><th>시각 (UTC)</th><th>경과</th><th>X-Request-ID</th></tr></thead>
-      <tbody>
-        {% for f in data_status.map_failures %}
-        <tr>
-          <td>{{ f.status_code }}</td>
-          <td>{{ f.occurred_at }}</td>
-          <td>{{ f.age_label }}</td>
-          <td><code>{{ f.request_id }}</code></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <p id="data-status-map-failures-empty" style="font-size:0.8rem;color:var(--text-muted);">기록된 실패가 없습니다 (프로세스 재시작 시 초기화).</p>
-  {% endif %}
-
-  <h3 style="font-size:0.9rem;margin:1rem 0 0.5rem;">출처별 마지막 수집 성공 {% if data_status.stale_source_count %}<small style="color:#fcd34d;">(15분 초과 {{ data_status.stale_source_count }}곳)</small>{% endif %}</h3>
-  <div class="table-responsive">
-    <table id="data-status-sources">
-      <thead><tr><th>출처</th><th>last_success_at</th><th>경과</th></tr></thead>
-      <tbody>
-        {% for r in data_status.source_rows %}
-        <tr>
-          <td>{{ r.name }}</td>
-          <td>{{ r.last_success_at or "-" }}</td>
-          <td style="color:{% if r.warn %}#fcd34d{% else %}#6ee7b7{% endif %};">{{ r.age_label }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
 </section>
 
-<div class="grid-dashboard">
-  <!-- Left Column: Active Sources Freshness Table -->
-  <section class="card">
-    <div class="card-header">
-      <h2 class="card-title">수집 출처 신선도 (Sources Freshness · 활성 출처만 표시)</h2>
-    </div>
-    <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.75rem;">
-      상태 기준 — <strong style="color:#6ee7b7;">FRESH</strong>: 마지막 수집 성공 후 수집 주기(<code>poll_interval</code>) 2배 이내 정상 ·
-      <strong style="color:#fcd34d;">STALE</strong>: 수집 주기 2~5배 경과(<code>--once</code> 1회 실행 후 6~15분 이상 추가 수집이 없으면 정상적으로 표시) ·
-      <strong style="color:#fca5a5;">DOWN</strong>: 수집 주기 5배 초과 또는 연속 실패 누적
-    </p>
-    <div class="table-responsive">
-      <table>
-        <thead>
-          <tr>
-            <th>출처명</th>
-            <th>지연</th>
-            <th>실패</th>
-            <th>상태</th>
-          </tr>
-        </thead>
-        <tbody id="sources-freshness-tbody">
-          {% for src in sources %}
-            <tr>
-              <td>
-                <strong>{{ src.name }}</strong>
-                {% if src.is_official %}<span style="font-size:0.7rem;color:var(--badge-info);">[공식]</span>{% endif %}
-              </td>
-              <td>{{ src.staleness_seconds }}s</td>
-              <td>{{ src.consecutive_failures }}</td>
-              <td>
-                {% if src.health_status.value == 'healthy' %}
-                  <span class="status-dot status-healthy"></span> <small>FRESH</small>
-                {% elif src.health_status.value == 'degraded' %}
-                  <span class="status-dot status-degraded"></span> <small>STALE</small>
-                {% elif src.health_status.value == 'down' %}
-                  <span class="status-dot status-unhealthy"></span> <small>DOWN</small>
-                {% else %}
-                  <small style="color:var(--text-muted);">OFF</small>
-                {% endif %}
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-
+<div class="grid-dashboard" style="grid-template-columns:1fr;">
   <!-- Right Column: Alert Queue Summary -->
   <aside class="card">
     <div class="card-header">
@@ -340,6 +266,107 @@
   </form>
 </section>
 
+</div>
+
+<div id="admin-panel-maperr" class="dash-tabpanel" role="tabpanel" aria-labelledby="admin-tab-maperr" hidden>
+<section class="card">
+  <h3 style="font-size:0.9rem;margin:0.5rem 0;">지도 API 최근 실패 (이 인스턴스, 최대 5건)</h3>
+  {% if data_status.map_failures %}
+  <div class="table-responsive">
+    <table id="data-status-map-failures">
+      <thead><tr><th>HTTP</th><th>시각 (UTC)</th><th>경과</th><th>X-Request-ID</th></tr></thead>
+      <tbody>
+        {% for f in data_status.map_failures %}
+        <tr>
+          <td>{{ f.status_code }}</td>
+          <td>{{ f.occurred_at }}</td>
+          <td>{{ f.age_label }}</td>
+          <td><code>{{ f.request_id }}</code></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p id="data-status-map-failures-empty" style="font-size:0.8rem;color:var(--text-muted);">기록된 실패가 없습니다 (프로세스 재시작 시 초기화).</p>
+  {% endif %}
+
+<p class="admin-instance-note" id="admin-instance" style="font-size:0.75rem;color:var(--text-muted);">응답 인스턴스: <code>{{ instance_name|default('unknown') }}</code> (응답 헤더 <code>X-War-Alarm-Instance</code>). 이 목록은 인스턴스별 메모리라서 web01과 web02가 다를 수 있습니다.</p>
+
+</section>
+</div>
+
+<div id="admin-panel-success" class="dash-tabpanel" role="tabpanel" aria-labelledby="admin-tab-success" hidden>
+<section class="card">
+  <h3 style="font-size:0.9rem;margin:1rem 0 0.5rem;">출처별 마지막 수집 성공 {% if data_status.stale_source_count %}<small style="color:#fcd34d;">(15분 초과 {{ data_status.stale_source_count }}곳)</small>{% endif %}</h3>
+  <div class="table-responsive">
+    <table id="data-status-sources">
+      <thead><tr><th>출처</th><th>last_success_at</th><th>경과</th></tr></thead>
+      <tbody>
+        {% for r in data_status.source_rows %}
+        <tr>
+          <td>{{ r.name }}</td>
+          <td>{{ r.last_success_at or "-" }}</td>
+          <td style="color:{% if r.warn %}#fcd34d{% else %}#6ee7b7{% endif %};">{{ r.age_label }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</section>
+</div>
+
+<div id="admin-panel-freshness" class="dash-tabpanel" role="tabpanel" aria-labelledby="admin-tab-freshness" hidden>
+<section class="card">
+    <div class="card-header">
+      <h2 class="card-title">수집 출처 신선도 (Sources Freshness · 활성 출처만 표시)</h2>
+    </div>
+    <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.75rem;">
+      상태 기준 — <strong style="color:#6ee7b7;">FRESH</strong>: 마지막 수집 성공 후 수집 주기(<code>poll_interval</code>) 2배 이내 정상 ·
+      <strong style="color:#fcd34d;">STALE</strong>: 수집 주기 2~5배 경과(<code>--once</code> 1회 실행 후 6~15분 이상 추가 수집이 없으면 정상적으로 표시) ·
+      <strong style="color:#fca5a5;">DOWN</strong>: 수집 주기 5배 초과 또는 연속 실패 누적
+    </p>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>출처명</th>
+            <th>지연</th>
+            <th>실패</th>
+            <th>상태</th>
+          </tr>
+        </thead>
+        <tbody id="sources-freshness-tbody">
+          {% for src in sources %}
+            <tr>
+              <td>
+                <strong>{{ src.name }}</strong>
+                {% if src.is_official %}<span style="font-size:0.7rem;color:var(--badge-info);">[공식]</span>{% endif %}
+              </td>
+              <td>{{ src.staleness_seconds }}s</td>
+              <td>{{ src.consecutive_failures }}</td>
+              <td>
+                {% if src.health_status.value == 'healthy' %}
+                  <span class="status-dot status-healthy"></span> <small>FRESH</small>
+                {% elif src.health_status.value == 'degraded' %}
+                  <span class="status-dot status-degraded"></span> <small>STALE</small>
+                {% elif src.health_status.value == 'down' %}
+                  <span class="status-dot status-unhealthy"></span> <small>DOWN</small>
+                {% else %}
+                  <small style="color:var(--text-muted);">OFF</small>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+{% include "_admin_ops_tabs.html" %}
+
 <script id="alert-channel-prefs-data" type="application/json">{{ _channel_prefs | tojson }}</script>
 <script>
   (function initAdminAlertPreferences() {
@@ -464,6 +491,43 @@
       } finally {
         if (saveBtn) saveBtn.disabled = false;
       }
+    });
+  })();
+</script>
+
+<script>
+  (function initAdminTabs() {
+    const tabs = Array.from(document.querySelectorAll("#admin-tabs [data-admin-tab]"));
+    if (!tabs.length) return;
+    function activate(name, opts) {
+      const target = tabs.find((t) => t.dataset.adminTab === name) || tabs[0];
+      tabs.forEach((t) => {
+        const on = t === target;
+        t.classList.toggle("is-active", on);
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById("admin-panel-" + t.dataset.adminTab);
+        if (panel) panel.hidden = !on;
+      });
+      if (!(opts && opts.silent)) { try { history.replaceState(null, "", "#" + target.dataset.adminTab); } catch (_) {} }
+      if (opts && opts.focus) target.focus();
+    }
+    tabs.forEach((t, idx) => {
+      t.addEventListener("click", () => activate(t.dataset.adminTab));
+      t.addEventListener("keydown", (ev) => {
+        let next = null;
+        if (ev.key === "ArrowRight") next = tabs[(idx + 1) % tabs.length];
+        else if (ev.key === "ArrowLeft") next = tabs[(idx - 1 + tabs.length) % tabs.length];
+        else if (ev.key === "Home") next = tabs[0];
+        else if (ev.key === "End") next = tabs[tabs.length - 1];
+        if (next) { ev.preventDefault(); activate(next.dataset.adminTab, { focus: true }); }
+      });
+    });
+    const fromHash = (location.hash || "").replace(/^#/, "");
+    if (fromHash && tabs.some((t) => t.dataset.adminTab === fromHash)) activate(fromHash, { silent: true });
+    window.addEventListener("hashchange", () => {
+      const h = (location.hash || "").replace(/^#/, "");
+      if (h && tabs.some((t) => t.dataset.adminTab === h)) activate(h, { silent: true });
     });
   })();
 </script>

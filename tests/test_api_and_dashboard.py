@@ -365,9 +365,12 @@ async def test_incident_detail_provenance_and_explainability(client, session_fac
     assert prov["is_official"] is True
     assert prov["link_reason"] == "official_title_semantic_match_0.92"
 
-    # Assessments
-    assert len(detail["assessments"]) == 1
-    asm = detail["assessments"][0]
+    # Assessments are operator-only since T28B: the public payload must not carry them.
+    assert "assessments" not in detail
+    resp_asm = await client.get(f"/api/v1/incidents/{inc_id}/assessments")
+    assert resp_asm.status_code == 200  # testing env without admin_password leaves operator routes open
+    asm = resp_asm.json()["assessments"][0]
+    assert len(resp_asm.json()["assessments"]) == 1
     assert asm["rule_id"] == "R03_OFFICIAL_CRISIS"
     assert asm["action"] == "urgent_alert"
     assert asm["decision_reason"] == "Official JCS feed confirmed coastal firing near NLL."

@@ -300,7 +300,11 @@ class DiscordWebhookAdapter(_BaseWebhookAdapter):
             "fields": fields,
             "footer": {
                 "text": (
-                    f"Incident #{message.incident_id}"
+                    (
+                        "한반도 긴장도 지수 알림 · 사건 알림과 별개"
+                        if message.action == "tension_index"
+                        else f"Incident #{message.incident_id}"
+                    )
                     + (f" | {message.decision_reason}" if message.decision_reason else "")
                 )[:2048]
             },
@@ -308,7 +312,7 @@ class DiscordWebhookAdapter(_BaseWebhookAdapter):
         if message.url:
             embed["url"] = message.url
         if message.summary:
-            embed["description"] = message.summary
+            embed["description"] = message.summary[:4000]
         return {
             "content": f"[{message.action_label} | {message.verification_label}] {message.title}",
             "embeds": [embed],

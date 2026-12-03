@@ -83,3 +83,122 @@ class MaritimeAnalysisResponse(BaseModel):
     metrics: MaritimeMetrics
     events: list[MaritimeEvent]
     notes: list[str]
+
+
+# ---------------------------------------------------------------------------
+# T28: 한반도 긴장도 지수 (read-only; not a probability or prediction)
+# ---------------------------------------------------------------------------
+TensionState = Literal["normal", "elevated", "spike", "insufficient"]
+
+
+class TensionReason(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    key: str
+    state: Literal["elevated", "spike"]
+    state_label: str
+    text: str
+
+
+class TensionSubindicator(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    key: Literal["news", "military", "gps", "maritime", "market", "seismic"]
+    label: str
+    state: TensionState
+    state_label: str
+    headline: str
+    reason: str
+    evidence: dict[str, Any] = Field(default_factory=dict, description='"근거 보기": source_name/source_url/observed_at/facts/records')
+    metrics: dict[str, Any] = Field(default_factory=dict)
+
+
+class TensionGap(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    key: str
+    label: str
+    why: str
+
+
+class TensionResponse(BaseModel):
+    """Rule-based level 0-4 from cross-checking unusual signals. Explicitly NOT a probability or a prediction."""
+
+    model_config = ConfigDict(frozen=True)
+
+    level: int = Field(ge=0, le=4)
+    label: str
+    reasons: list[TensionReason] = Field(default_factory=list, description="At most 3, strongest first.")
+    subindicators: list[TensionSubindicator]
+    data_gaps: list[TensionGap] = Field(default_factory=list, description="Indicators left out for lack of a baseline.")
+    computed_at: str
+    method_version: str
+    scope: Literal["korea_impact", "global"]
+    rule: str = ""
+    disclaimer: str
+
+
+class TensionHistoryPoint(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    t: str
+    level: int = Field(ge=0, le=4)
+
+
+class TensionHistoryResponse(BaseModel):
+    """Hourly re-computation of the index over the last days (computed on demand, never stored)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    scope: Literal["korea_impact", "global"]
+    hours: int
+    step_hours: int
+    points: list[TensionHistoryPoint]
+    spark: str = Field(description="SVG polyline points on a fixed 0-4 scale (240x40); empty when fewer than 2 points.")
+    max_level: int = Field(ge=0, le=4)
+    note: str
+    method_version: str
+
+
+class CountryRiskTopIncident(BaseModel):
+    incident_id: int | None = None
+    title: str
+    severity: str
+    severity_label: str
+    region: str | None = None
+
+
+class CountryRiskRow(BaseModel):
+    rank: int
+    country: str
+    score: float
+    count: int
+    critical: int
+    high: int
+    top_severity: str
+    top_severity_label: str
+    top_incident: CountryRiskTopIncident | None = None
+    incident_ids: list[int] = Field(default_factory=list)
+    baseline_score: float | None = None
+    delta: float | None = None
+
+
+class CountryRiskUnattributed(BaseModel):
+    unknown_count: int
+    chokepoint_count: int
+    unknown_incident_ids: list[int] = Field(default_factory=list)
+    chokepoint_incident_ids: list[int] = Field(default_factory=list)
+
+
+class CountryRiskResponse(BaseModel):
+    """보도 기반 국가별 위험 순위 (global scope). Public: incident counts and titles only, no diagnostics."""
+
+    method_note: str
+    score_note: str
+    limit_note: str
+    window_hours: int
+    rows: list[CountryRiskRow]
+    total_countries: int
+    unattributed: CountryRiskUnattributed
+    baseline_ready: bool
+    baseline_note: str

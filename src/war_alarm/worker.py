@@ -90,6 +90,7 @@ class UnifiedPipelineWorker:
 
         self._stop_event = threading.Event()
         self._last_telemetry_snapshot_mono: float = 0.0
+        self._last_tension_check_mono: float = 0.0
 
     def _maybe_record_telemetry_snapshots(self, *, now: datetime) -> None:
         if not getattr(self.settings, "telemetry_snapshot_enabled", True):
@@ -129,6 +130,25 @@ class UnifiedPipelineWorker:
                     snap_scope,
                     sanitize_error_message(str(exc)),
                 )
+
+    def _maybe_check_tension_alert(self, *, now: datetime) -> None:
+        """Compute the 한반도 긴장도 지수 and enqueue a Discord alert when it rises to 주의 or higher (T28). Fail-open."""
+        if getattr(self.settings, "environment", "development") == "testing":
+            return
+        interval = max(60, int(getattr(self.settings, "telemetry_snapshot_interval_sec", 600) or 600))
+        now_mono = time.monotonic()
+        if self._last_tension_check_mono > 0.0 and (now_mono - self._last_tension_check_mono) < interval:
+            return
+        self._last_tension_check_mono = now_mono
+        try:
+            from war_alarm.analysis.tension_alert import evaluate_and_alert
+            from war_alarm.analysis.tension_inputs import compute_live_tension
+
+            with session_scope(self.session_factory) as session:
+                result = compute_live_tension(session, settings=self.settings, scope="korea_impact", now=now)
+                evaluate_and_alert(session, self.settings, result, now=now)
+        except Exception as exc:
+            logger.debug("Tension index alert check skipped (fail-open): %s", sanitize_error_message(str(exc)))
 
     def run_tick(
         self,
@@ -187,6 +207,9 @@ class UnifiedPipelineWorker:
 
         # 6. Stage 5: Periodic Quantitative Telemetry Snapshot (for 24h/48h/7d/30d trends)
         self._maybe_record_telemetry_snapshots(now=now)
+
+        # 7. Stage 6: 한반도 긴장도 지수 → Discord (only on a rise to 주의 or higher)
+        self._maybe_check_tension_alert(now=now)
 
         elapsed_ms = int((time.perf_counter() - t_start) * 1000)
         return PipelineTickResult(

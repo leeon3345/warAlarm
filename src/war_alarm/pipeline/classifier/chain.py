@@ -20,6 +20,7 @@ except ImportError:  # pragma: no cover - non-POSIX fallback
     fcntl = None  # type: ignore[assignment]
 
 from war_alarm.domain.keys import ensure_utc, utc_now
+from war_alarm.monitoring.ops_log import classify_ai_error
 from war_alarm.notifier.base import sanitize_error_message
 from war_alarm.pipeline.classifier.base import (
     CLASSIFIER_PROMPT_VERSION,
@@ -71,7 +72,9 @@ class FallbackClassifierChain:
         clock: Callable[[], float] = time.monotonic,
         sleeper: Callable[[float], None] = time.sleep,
         now_fn: Callable[[], datetime] = utc_now,
+        status_recorder: Any | None = None,
     ) -> None:
+        self._status_recorder = status_recorder  # T28B: operator AI-status log (fail-open, optional)
         self._providers = list(providers)
         self._cache = cache
         resolved_state_dir = state_dir if state_dir is not None else (cache.cache_dir if cache is not None else None)
@@ -124,6 +127,37 @@ class FallbackClassifierChain:
                 provider.close()
             except Exception as exc:
                 logger.debug("LLM provider %r close failed: %s", provider.provider_name, exc)
+
+    # ---- T28B: operator AI status (Redis summary written through ``status_recorder``; never raises) ----
+    def status_snapshot(self, *, now: datetime | None = None) -> dict[str, Any]:
+        """Cooldown + daily budget per model, as published to the operator console."""
+        current_time = ensure_utc(now, field_name="now") if now else self._now_fn()
+        assert current_time is not None
+        models: dict[str, Any] = {}
+        for provider in self._providers:
+            qkey = self._quota_key(provider)
+            until = self._cooldown_until.get(qkey)
+            active = until is not None and current_time < until
+            models[qkey] = {
+                "cooldown_until": until.isoformat() if active and until is not None else None,
+                "daily_count": self.daily_request_count(qkey, now=current_time),
+            }
+        return {"models": models, "daily_cap": self._max_daily_requests}
+
+    def _ai_event(self, kind: str, model: str = "", error_class: str = "") -> None:
+        rec = self._status_recorder
+        if rec is None:
+            return
+        try:
+            if kind == "ok":
+                rec.on_success(model)
+            elif kind == "fail":
+                rec.on_failure(model, error_class)
+            elif kind == "fallback":
+                rec.on_rule_fallback()
+            rec.on_snapshot(self.status_snapshot())
+        except Exception as exc:  # observability must never affect classification
+            logger.debug("AI status recording skipped: %s", exc)
 
     def _emit_request_metric(self, *, provider: str, outcome: str) -> None:
         if self._metrics is not None and hasattr(self._metrics, "record_llm_request"):
@@ -343,6 +377,7 @@ class FallbackClassifierChain:
 
         if not self._providers:
             self._emit_fallback_metric(reason="no_provider_configured")
+            self._ai_event("fallback")
             return results
 
         unique_items: list[tuple[str, ArticleClassificationInput]] = [
@@ -371,6 +406,7 @@ class FallbackClassifierChain:
 
             if len(chunk_results) < len(chunk_pairs):
                 self._emit_fallback_metric(reason="deterministic_fallback")
+                self._ai_event("fallback")
 
         return results
 
@@ -399,6 +435,7 @@ class FallbackClassifierChain:
                 continue
             if not self._consume_daily_budget(qkey, current_time, priority=priority):
                 self._emit_fallback_metric(reason="daily_budget_exhausted")
+                self._ai_event("fail", qkey, "quota_exhausted")
                 break
             self._enforce_min_interval(qkey)
             try:
@@ -407,6 +444,7 @@ class FallbackClassifierChain:
                 cd_sec = self._compute_429_backoff_seconds(qkey, exc.retry_after_sec)
                 self._cooldown_until[qkey] = current_time + timedelta(seconds=cd_sec)
                 self._emit_request_metric(provider=pname, outcome="rate_limited")
+                self._ai_event("fail", qkey, "rate_limited_429")
                 self._emit_fallback_metric(reason="rate_limit_429")
                 logger.warning(
                     "LLM provider %r rate-limited during split batch (cooldown %.0fs): %s",
@@ -468,6 +506,7 @@ class FallbackClassifierChain:
                     self._effective_daily_cap(priority=priority),
                 )
                 self._emit_fallback_metric(reason="daily_budget_exhausted")
+                self._ai_event("fail", qkey, "quota_exhausted")
                 continue
 
             self._enforce_min_interval(qkey)
@@ -477,6 +516,7 @@ class FallbackClassifierChain:
                 cd_sec = self._compute_429_backoff_seconds(qkey, exc.retry_after_sec)
                 self._cooldown_until[qkey] = current_time + timedelta(seconds=cd_sec)
                 self._emit_request_metric(provider=pname, outcome="rate_limited")
+                self._ai_event("fail", qkey, "rate_limited_429")
                 self._emit_fallback_metric(reason="rate_limit_429")
                 logger.warning(
                     "LLM provider %r rate-limited (cooldown %.0fs): %s",
@@ -500,15 +540,18 @@ class FallbackClassifierChain:
                 if split_out:
                     outcome = "success" if len(split_out) == len(chunk_inputs) else "partial_success"
                     self._emit_request_metric(provider=pname, outcome=outcome)
+                    self._ai_event("ok", qkey)
                     return split_out
                 if not quota_hit:
                     transient_cd = min(float(self._transient_cooldown_sec), float(self._cooldown_sec))
                     self._cooldown_until[qkey] = current_time + timedelta(seconds=transient_cd)
                     self._emit_request_metric(provider=pname, outcome="transient_error")
+                    self._ai_event("fail", qkey, classify_ai_error(exc))
                     self._emit_fallback_metric(reason="transient_error")
                 continue
             except ClassifierError as exc:
                 self._emit_request_metric(provider=pname, outcome="client_error")
+                self._ai_event("fail", qkey, classify_ai_error(exc))
                 self._emit_fallback_metric(reason="client_error")
                 logger.warning(
                     "LLM provider %r rejected request: %s",
@@ -518,6 +561,7 @@ class FallbackClassifierChain:
                 continue
             except Exception as exc:
                 self._emit_request_metric(provider=pname, outcome="unexpected_error")
+                self._ai_event("fail", qkey, classify_ai_error(exc))
                 self._emit_fallback_metric(reason="unexpected_error")
                 logger.warning(
                     "LLM provider %r unexpected error: %s",
@@ -528,12 +572,14 @@ class FallbackClassifierChain:
 
             if not batch_out:
                 self._emit_request_metric(provider=pname, outcome="empty_result")
+                self._ai_event("fail", qkey, "parse_error")
                 self._emit_fallback_metric(reason="empty_result")
                 continue
 
             self._consecutive_429_counts.pop(qkey, None)
             outcome = "success" if len(batch_out) == len(chunk_inputs) else "partial_success"
             self._emit_request_metric(provider=pname, outcome=outcome)
+            self._ai_event("ok", qkey)
             return batch_out
 
         return {}
@@ -547,6 +593,7 @@ def build_classifier_chain_from_settings(
     clock: Callable[[], float] = time.monotonic,
     sleeper: Callable[[float], None] = time.sleep,
     now_fn: Callable[[], datetime] = utc_now,
+    status_recorder: Any | None = None,
 ) -> FallbackClassifierChain | None:
     """Construct a `FallbackClassifierChain` from `Settings` when `llm_enabled=True` (fail-open).
 
@@ -608,4 +655,5 @@ def build_classifier_chain_from_settings(
         clock=clock,
         sleeper=sleeper,
         now_fn=now_fn,
+        status_recorder=status_recorder,
     )

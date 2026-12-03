@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}[{{ incident.id }}] 3축 평가 이력 (관리자) — WAR-ALARM{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:1rem;display:flex;gap:1rem;flex-wrap:wrap;">
+  <a href="/admin" style="color:var(--badge-info);text-decoration:none;font-size:0.875rem;">← 관리자 콘솔</a>
+  <a href="/incidents/{{ incident.id }}" style="color:var(--badge-info);text-decoration:none;font-size:0.875rem;">공개 사건 상세 보기</a>
+</div>
+<div class="card" style="margin-bottom:1rem;">
+  <h1 style="font-size:1.2rem;font-weight:700;color:#fff;">사건 #{{ incident.id }} — {{ incident.representative_title }}</h1>
+  <p style="font-size:0.8rem;color:var(--text-muted);margin-top:0.35rem;">
+    3축 평가 이력은 판정 규칙의 내부 설명(Explainability)이라 관리자에게만 보입니다. 공개 사건 상세와 공개 API에는 포함되지 않습니다.
+  </p>
+</div>
+  <aside class="card">
+    <div class="card-header">
+      <h2 class="card-title">3축 평가 이력 (Explainability)</h2>
+      <span style="font-size:0.85rem;color:var(--text-muted);">{{ incident.assessments|length }}건</span>
+    </div>
+
+    {% for asm in incident.assessments %}
+      <div style="background:var(--surface-card);border:1px solid var(--border-color);border-radius:6px;padding:1rem;margin-bottom:0.75rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+          <span style="font-size:0.8rem;font-weight:700;color:var(--badge-info);">
+            {{ asm.rule_id }} <small style="color:var(--text-muted);">({{ asm.rule_version }})</small>
+          </span>
+          <span class="badge {% if asm.action.value == 'urgent_alert' %}badge-urgent{% elif asm.action.value == 'standard_alert' %}badge-standard{% elif asm.action.value == 'operator_review' %}badge-review{% else %}badge-log{% endif %}">
+            {{ asm.action.value|upper }}
+          </span>
+        </div>
+
+        <div style="font-size:0.875rem;color:#f1f5f9;margin-bottom:0.5rem;line-height:1.4;">
+          <strong>판정 근거:</strong> {{ asm.decision_reason }}
+        </div>
+
+        {% if asm.matched_conditions %}
+          <div style="font-size:0.75rem;color:var(--text-muted);background:rgba(0,0,0,0.2);padding:0.5rem;border-radius:4px;">
+            <div style="font-weight:600;margin-bottom:0.2rem;">매칭 조건:</div>
+            <pre style="margin:0;white-space:pre-wrap;font-family:monospace;">{{ asm.matched_conditions }}</pre>
+          </div>
+        {% endif %}
+
+        <div style="font-size:0.7rem;color:var(--text-muted);margin-top:0.4rem;text-align:right;">
+          평가 시각: {{ asm.assessed_at|kst_time }}
+        </div>
+      </div>
+    {% endfor %}
+  </aside>
+{% endblock %}
