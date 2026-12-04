@@ -339,3 +339,16 @@ def test_a_failed_refresh_keeps_the_last_drawn_tension(page, dashboard_url) -> N
     page.wait_for_function("window.WarAlarmScopeCache.marks.tension", timeout=15000)
     page.wait_for_timeout(1500)
     assert page.inner_text("#tension-badge").strip() == "주의"  # not replaced by the failure sentence
+
+
+def test_idle_prefetch_never_calls_status_signals_for_the_other_scope(page, dashboard_url) -> None:
+    # /status/signals writes a telemetry snapshot row on every call, so the idle prefetch must leave it out.
+    log: list[str] = []
+    _stub_api(page, log=log)
+    page.goto(f"{dashboard_url}/?window=24h&scope=korea_impact", wait_until="domcontentloaded")
+    _wait_text(page, "#tension-badge", "t.trim() === '주의'")
+    page.wait_for_timeout(4500)  # past the idle prefetch delay (1.5 s + idle callback)
+    assert any("/map/incidents" in u and "scope=global" in u for u in log), log  # the prefetch did run
+    signal_urls = [u for u in log if "/status/signals" in u and "/status/signals/history" not in u]
+    assert signal_urls, "the visible scope's own signals request is still made"
+    assert all("scope=korea_impact" in u for u in signal_urls), signal_urls

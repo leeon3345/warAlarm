@@ -5838,12 +5838,8 @@
         const hours = String(DASHBOARD_FILTERS.window_hours || 168);
         const run = () => {
           SC.prefetch("map", buildMapUrl(other), buildMapUrl(other));
-          SC.prefetch(
-            "signals",
-            other + "|" + (other === "global" ? currentGlobalVesselArea : ""),
-            "/api/v1/status/signals?scope=" + encodeURIComponent(other) +
-              (other === "global" ? "&vessel_area=" + encodeURIComponent(currentGlobalVesselArea) : "")
-          );
+          // Not /api/v1/status/signals: every call writes a telemetry snapshot row to the database, so it is
+          // fetched only for the scope the visitor is actually looking at (T30 decision).
           if (other === "global") {
             SC.prefetch("country-risk", hours, "/api/v1/analysis/country-risk?hours=" + encodeURIComponent(hours));
           } else {
