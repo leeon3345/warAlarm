@@ -47,6 +47,7 @@ wa_mask() {
 # replacement string (so the home path leaked in CI on Linux) while macOS bash 3.2 keeps it literal.
 wa_tilde() {
   local p="$1"
+  # shellcheck disable=SC2088  # a literal "~/" is the point: display only, never used as a path
   if [[ -n "${HOME:-}" && "$p" == "$HOME"/* ]]; then printf '~/%s' "${p#"$HOME"/}"; else printf '%s' "$p"; fi
 }
 log() { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }

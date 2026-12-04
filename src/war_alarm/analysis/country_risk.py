@@ -324,7 +324,9 @@ def compute_live_country_risk(session: Any, *, hours: int = 168, now: datetime |
     ref_start = start - timedelta(days=BASELINE_DAYS)
     events = [
         e
-        for e in list_scoped_incident_severity_events(session, scope="global", since=ref_start)
+        for e in list_scoped_incident_severity_events(
+            session, scope="global", since=ref_start, severities=[SeverityLevel.CRITICAL, SeverityLevel.HIGH]
+        )
         if e["event_at"] is not None and e["event_at"] < start
     ]
     earliest = session.execute(select(func.min(Incident.first_observed_at))).scalar()

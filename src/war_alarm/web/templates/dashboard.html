@@ -1659,6 +1659,7 @@
   <div id="tension-chips" class="tension-chips" aria-label="하위 지표 상태"></div>
   <div id="tension-gaps" class="tension-gaps"></div>
   <svg id="tension-spark" class="tension-spark" width="240" height="48" viewBox="0 0 240 48" role="img" aria-label="최근 7일 긴장도 단계 추이" hidden></svg>
+  <div id="tension-spark-note" class="tension-gaps" hidden></div>
   <div class="tension-disclaimer">평소 대비 이상 신호의 교차 확인이며 예측·확률이 아닙니다 · <a href="/about#tension">방법 보기</a></div>
 </section>
 {% endif %}
@@ -1711,6 +1712,7 @@
       <span class="scope-control-label">대상 범위</span>
       <a href="/?window={{ _filters.window }}&scope=korea_impact&include_info={{ 'true' if _filters.include_info else 'false' }}&include_low={{ 'true' if _filters.include_low else 'false' }}" id="scope-korea-btn" class="scope-pill-btn {% if _filters.scope in ('korea_impact', 'korea') %}is-active{% endif %}">한반도</a>
       <a href="/?window={{ _filters.window }}&scope=global&include_info={{ 'true' if _filters.include_info else 'false' }}&include_low={{ 'true' if _filters.include_low else 'false' }}" id="scope-global-btn" class="scope-pill-btn {% if _filters.scope == 'global' %}is-active{% endif %}">글로벌</a>
+      <span id="scope-refreshing-badge" class="scope-refreshing-badge" role="status" aria-live="polite" hidden>갱신 중…</span>
     </div>
 
     <div class="scope-control-group">
@@ -2405,6 +2407,7 @@
 <script src="{{ static_url('vendor/leaflet/1.9.4/leaflet.js') }}"></script>
 <script src="{{ static_url('js/evidence_modal.js') }}"></script>
 <script src="{{ static_url('js/loading_states.js') }}"></script>
+<script src="{{ static_url('js/scope_cache.js') }}"></script>
 <script src="{{ static_url('js/display_format.js') }}"></script>
 <script>
   WarAlarmDisplay.setNoiseRules({{ DISPLAY_NOISE_RULES|tojson }});
@@ -4450,15 +4453,23 @@
         if (ln) ln.textContent = d.limit_note;
         applyCountryHighlight();
       }
+      // T30: every card below paints its last response for this scope/period at once and revalidates in the background
+      // (scope_cache.js); a failed request shows the shared neutral sentence instead of leaving "계산 중…" on screen.
+      const SC = window.WarAlarmScopeCache;
       async function refreshCountryRisk() {
         if (!document.getElementById("country-risk-card")) return;
-        try {
-          const resp = await fetch("/api/v1/analysis/country-risk?hours=" + encodeURIComponent(String(DASHBOARD_FILTERS.window_hours || 168)));
-          if (!resp.ok) return;
-          renderCountryRisk(await resp.json());
-        } catch (err) {
-          console.warn("Failed to load country risk ranking:", err);
-        }
+        const hours = String(DASHBOARD_FILTERS.window_hours || 168);
+        await SC.swr({
+          kind: "country-risk",
+          key: hours,
+          url: "/api/v1/analysis/country-risk?hours=" + encodeURIComponent(hours),
+          render: renderCountryRisk,
+          onFail: (info) => SC.showFailure(
+            document.getElementById("country-risk-body"),
+            info,
+            { html: '<tr><td colspan="7" class="cr-empty">' + SC.FAILED_TEXT + '</td></tr>' }
+          ),
+        });
       }
       (function bindCountryReset() {
         const btn = document.getElementById("country-risk-reset");
@@ -4469,79 +4480,106 @@
         });
       })();
 
-      async function refreshTensionSpark() {
+      function renderTensionSpark(h) {
         const svg = document.getElementById("tension-spark");
+        const note = document.getElementById("tension-spark-note");
+        if (note) note.setAttribute("hidden", "");
         if (!svg) return;
-        try {
-          const resp = await fetch("/api/v1/analysis/tension/history?scope=" + encodeURIComponent(scopeKey));
-          if (!resp.ok) return;
-          const h = await resp.json();
-          if (!h.spark) { svg.setAttribute("hidden", ""); return; }
-          svg.innerHTML =
-            '<title>최근 7일 단계 추이 (최고 ' + Number(h.max_level) + '단계) — ' + escapeHtml(h.note || "") + '</title>' +
-            '<polyline fill="none" stroke="#93c5fd" stroke-width="1.5" stroke-linejoin="round" points="' + escapeHtml(h.spark) + '"></polyline>';
-          svg.removeAttribute("hidden");
-        } catch (_e) { /* trend is optional */ }
+        if (!h.spark) { svg.setAttribute("hidden", ""); return; }
+        svg.innerHTML =
+          '<title>최근 7일 단계 추이 (최고 ' + Number(h.max_level) + '단계) — ' + escapeHtml(h.note || "") + '</title>' +
+          '<polyline fill="none" stroke="#93c5fd" stroke-width="1.5" stroke-linejoin="round" points="' + escapeHtml(h.spark) + '"></polyline>';
+        svg.removeAttribute("hidden");
+      }
+      async function refreshTensionSpark() {
+        if (!document.getElementById("tension-spark")) return;
+        await SC.swr({
+          kind: "tension-history",
+          key: scopeKey,
+          url: "/api/v1/analysis/tension/history?scope=" + encodeURIComponent(scopeKey),
+          render: renderTensionSpark,
+          onFail: (info) => {
+            if (info.painted) return;  // keep the trend that is already drawn
+            const note = document.getElementById("tension-spark-note");
+            if (note) { note.textContent = SC.FAILED_TEXT; note.removeAttribute("hidden"); }
+          },
+        });
+      }
+      function renderTension(d) {
+        const card = document.getElementById("tension-card");
+        if (!card) return;
+        latestTension = d;
+        card.removeAttribute("data-load-state");
+        card.setAttribute("data-level", String(d.level));
+        const badge = document.getElementById("tension-badge");
+        if (badge) badge.textContent = d.label;
+        const num = document.getElementById("tension-level-num");
+        if (num) num.textContent = "단계 " + d.level + " / 4";
+        const reasonsEl = document.getElementById("tension-reasons");
+        if (reasonsEl) {
+          const rs = Array.isArray(d.reasons) ? d.reasons : [];
+          reasonsEl.innerHTML = rs.length
+            ? rs.map((r) => '<li><button type="button" class="tension-chip" data-state="' + escapeHtml(r.state) + '" data-tension-ev="' + escapeHtml(r.key) + '" style="border:none;padding:0 0.2rem;text-align:left;font-size:inherit;">' + escapeHtml(r.text) + ' <span style="color:#93c5fd;">· 근거 보기</span></button></li>').join("")
+            : '<li style="color:var(--text-muted);">평소 범위를 벗어난 신호가 없습니다</li>';
+        }
+        const chipsEl = document.getElementById("tension-chips");
+        if (chipsEl) {
+          chipsEl.innerHTML = (d.subindicators || []).map((s) =>
+            '<button type="button" class="tension-chip" data-state="' + escapeHtml(s.state) + '" data-tension-ev="' + escapeHtml(s.key) + '" title="' + escapeHtml(s.reason) + '">' + escapeHtml(s.label) + ' ' + escapeHtml(s.state_label) + '</button>').join("");
+        }
+        const gapsEl = document.getElementById("tension-gaps");
+        if (gapsEl) {
+          const gaps = Array.isArray(d.data_gaps) ? d.data_gaps : [];
+          gapsEl.textContent = gaps.length ? ("단계 계산에서 제외된 지표(기준선 축적 중): " + gaps.map((g) => g.label).join(", ")) : "";
+        }
+        registerTensionEvidence();
+        card.querySelectorAll("[data-tension-ev]").forEach((el) => {
+          el.setAttribute("aria-haspopup", "dialog");
+          el.addEventListener("click", () => openEvidence("tension:" + el.getAttribute("data-tension-ev"), el));
+        });
       }
       async function refreshTension() {
         const card = document.getElementById("tension-card");
         if (!card) return;
-        try {
-          const resp = await fetch("/api/v1/analysis/tension?scope=" + encodeURIComponent(scopeKey));
-          if (!resp.ok) return;
-          const d = await resp.json();
-          latestTension = d;
-          card.setAttribute("data-level", String(d.level));
-          const badge = document.getElementById("tension-badge");
-          if (badge) badge.textContent = d.label;
-          const num = document.getElementById("tension-level-num");
-          if (num) num.textContent = "단계 " + d.level + " / 4";
-          const reasonsEl = document.getElementById("tension-reasons");
-          if (reasonsEl) {
-            const rs = Array.isArray(d.reasons) ? d.reasons : [];
-            reasonsEl.innerHTML = rs.length
-              ? rs.map((r) => '<li><button type="button" class="tension-chip" data-state="' + escapeHtml(r.state) + '" data-tension-ev="' + escapeHtml(r.key) + '" style="border:none;padding:0 0.2rem;text-align:left;font-size:inherit;">' + escapeHtml(r.text) + ' <span style="color:#93c5fd;">· 근거 보기</span></button></li>').join("")
-              : '<li style="color:var(--text-muted);">평소 범위를 벗어난 신호가 없습니다</li>';
-          }
-          const chipsEl = document.getElementById("tension-chips");
-          if (chipsEl) {
-            chipsEl.innerHTML = (d.subindicators || []).map((s) =>
-              '<button type="button" class="tension-chip" data-state="' + escapeHtml(s.state) + '" data-tension-ev="' + escapeHtml(s.key) + '" title="' + escapeHtml(s.reason) + '">' + escapeHtml(s.label) + ' ' + escapeHtml(s.state_label) + '</button>').join("");
-          }
-          const gapsEl = document.getElementById("tension-gaps");
-          if (gapsEl) {
-            const gaps = Array.isArray(d.data_gaps) ? d.data_gaps : [];
-            gapsEl.textContent = gaps.length ? ("단계 계산에서 제외된 지표(기준선 축적 중): " + gaps.map((g) => g.label).join(", ")) : "";
-          }
-          registerTensionEvidence();
-          card.querySelectorAll("[data-tension-ev]").forEach((el) => {
-            el.setAttribute("aria-haspopup", "dialog");
-            el.addEventListener("click", () => openEvidence("tension:" + el.getAttribute("data-tension-ev"), el));
-          });
-        } catch (err) {
-          console.warn("Failed to load tension index:", err);
-        }
+        await SC.swr({
+          kind: "tension",
+          key: scopeKey,
+          url: "/api/v1/analysis/tension?scope=" + encodeURIComponent(scopeKey),
+          render: renderTension,
+          onFail: (info) => {
+            if (info.painted) return;  // keep the last drawn level
+            const badge = document.getElementById("tension-badge");
+            if (badge) badge.textContent = SC.FAILED_TEXT;
+            card.setAttribute("data-load-state", "failed");
+          },
+        });
       }
 
+      function buildMapUrl(scopeValue) {
+        const mapDays = encodeURIComponent(String(DASHBOARD_FILTERS.map_days || 3));
+        const mapHours = encodeURIComponent(String(DASHBOARD_FILTERS.window_hours || 24));
+        const mapScope = encodeURIComponent(String(scopeValue || DASHBOARD_FILTERS.scope || "korea_impact"));
+        const mapSevs = ["critical", "high", "caution"];
+        if (DASHBOARD_FILTERS.include_low) mapSevs.push("low");
+        if (DASHBOARD_FILTERS.include_info) mapSevs.push("info");
+        const sevQuery = (DASHBOARD_FILTERS.include_low || DASHBOARD_FILTERS.include_info)
+          ? "&severity=" + encodeURIComponent(mapSevs.join(","))
+          : "";
+        return "/api/v1/map/incidents?days=" + mapDays + "&hours=" + mapHours + "&scope=" + mapScope + sevQuery;
+      }
       async function refreshMapMarkers() {
+        const url = buildMapUrl();
+        await SC.swr({
+          kind: "map",
+          key: url,
+          url: url,
+          render: applyMapPayload,
+          // Keep the previous markers; public text is neutral, diagnostics only in the console / admin console.
+          onFail: () => { if (counterEl) counterEl.textContent = MAP_FETCH_FAILED_TEXT; },
+        });
+      }
+      function applyMapPayload(payload) {
         try {
-          const mapDays = encodeURIComponent(String(DASHBOARD_FILTERS.map_days || 3));
-          const mapHours = encodeURIComponent(String(DASHBOARD_FILTERS.window_hours || 24));
-          const mapScope = encodeURIComponent(String(DASHBOARD_FILTERS.scope || "korea_impact"));
-          const mapSevs = ["critical", "high", "caution"];
-          if (DASHBOARD_FILTERS.include_low) mapSevs.push("low");
-          if (DASHBOARD_FILTERS.include_info) mapSevs.push("info");
-          const sevQuery = (DASHBOARD_FILTERS.include_low || DASHBOARD_FILTERS.include_info)
-            ? "&severity=" + encodeURIComponent(mapSevs.join(","))
-            : "";
-          const resp = await fetch("/api/v1/map/incidents?days=" + mapDays + "&hours=" + mapHours + "&scope=" + mapScope + sevQuery);
-          if (!resp.ok) {
-            // Keep the previous markers; public text is neutral, diagnostics only in the console / admin console.
-            console.warn("Crisis map request failed:", resp.status, resp.headers.get("X-Request-ID") || "-");
-            if (counterEl) counterEl.textContent = MAP_FETCH_FAILED_TEXT;
-            return;
-          }
-          const payload = await resp.json();
           const items = Array.isArray(payload.incidents) ? payload.incidents : [];
           const unlocated = Array.isArray(payload.unlocated_events) ? payload.unlocated_events : [];
 
@@ -4614,15 +4652,22 @@
       }
 
       async function refreshTelemetrySignals(forceRefresh) {
+        if (!document.getElementById("telemetry-signals-grid")) return;
+        const vesselAreaParam = scopeKey === "global" ? ("&vessel_area=" + encodeURIComponent(currentGlobalVesselArea)) : "";
+        await SC.swr({
+          kind: "signals",
+          key: scopeKey + "|" + (scopeKey === "global" ? currentGlobalVesselArea : ""),
+          url: "/api/v1/status/signals?scope=" + encodeURIComponent(scopeKey) + vesselAreaParam + (forceRefresh ? "&refresh=true" : ""),
+          skipCache: !!forceRefresh,  // an operator's manual refresh must show fresh data, not the last stored copy
+          render: applyTelemetrySignals,
+          // Sensor cards keep their "확인 중…" placeholders on failure; loading_states.js turns them into "데이터 없음".
+        });
+      }
+      function applyTelemetrySignals(data, meta) {
         const gridEl = document.getElementById("telemetry-signals-grid");
         const badgeEl = document.getElementById("telemetry-overall-badge");
         if (!gridEl) return;
         try {
-          const vesselAreaParam = scopeKey === "global" ? ("&vessel_area=" + encodeURIComponent(currentGlobalVesselArea)) : "";
-          const url = "/api/v1/status/signals?scope=" + encodeURIComponent(scopeKey) + vesselAreaParam + (forceRefresh ? "&refresh=true" : "");
-          const resp = await fetch(url);
-          if (!resp.ok) return;
-          const data = await resp.json();
           if (badgeEl) {
             const lvl = data.overall_level || "normal";
             if (lvl === "high") {
@@ -5107,6 +5152,7 @@
               renderLiveVesselsOverlay(kt.vessels.live_vessels || []);
               renderGfwHotspotsOverlay(kt.vessels);
               if (
+                !(meta && meta.stale) &&  // a stale cached paint must not start the AIS warm-up retries
                 kt.vessels.aisstream_configured &&
                 Number(kt.vessels.aisstream_sample_count || 0) < 3 &&
                 aisstreamWarmupRetries < 4
@@ -5784,6 +5830,25 @@
 
       await refreshMapMarkers();
       setInterval(refreshMapMarkers, 30000);
+
+      // T30: once this page is up, quietly warm the cache of the *other* scope so the next 한반도 <-> 글로벌 switch
+      // paints at once. One round per page view, results are only stored (nothing is drawn).
+      (function prefetchOtherScope() {
+        const other = scopeKey === "global" ? "korea_impact" : "global";
+        const hours = String(DASHBOARD_FILTERS.window_hours || 168);
+        const run = () => {
+          SC.prefetch("map", buildMapUrl(other), buildMapUrl(other));
+          // Not /api/v1/status/signals: every call writes a telemetry snapshot row to the database, so it is
+          // fetched only for the scope the visitor is actually looking at (T30 decision).
+          if (other === "global") {
+            SC.prefetch("country-risk", hours, "/api/v1/analysis/country-risk?hours=" + encodeURIComponent(hours));
+          } else {
+            SC.prefetch("tension", other, "/api/v1/analysis/tension?scope=" + encodeURIComponent(other));
+            SC.prefetch("tension-history", other, "/api/v1/analysis/tension/history?scope=" + encodeURIComponent(other));
+          }
+        };
+        (window.requestIdleCallback || ((fn) => setTimeout(fn, 1500)))(() => setTimeout(run, 1500));
+      })();
     });
   })();
 </script>

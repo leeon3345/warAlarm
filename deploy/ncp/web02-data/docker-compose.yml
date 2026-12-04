@@ -106,6 +106,8 @@ services:
     environment:
       WAR_ALARM_ENVIRONMENT: production
       WAR_ALARM_REDIS_CACHE_ENABLED: "${WAR_ALARM_REDIS_CACHE_ENABLED:-true}"
+      # T30: process-memory fallback cache follows the Redis switch, so the cache-OFF baseline turns it off too.
+      WAR_ALARM_MEMORY_CACHE_ENABLED: "${WAR_ALARM_MEMORY_CACHE_ENABLED:-${WAR_ALARM_REDIS_CACHE_ENABLED:-true}}"
       WAR_ALARM_MAP_CACHE_TTL_SEC: "30"
       WAR_ALARM_REDIS_SOCKET_CONNECT_TIMEOUT_SEC: "0.5"
       WAR_ALARM_REDIS_SOCKET_TIMEOUT_SEC: "0.5"

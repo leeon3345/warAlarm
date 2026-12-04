@@ -1,0 +1,22 @@
+# T30 scope-switch measurement  base=http://127.0.0.1:8030 window=7d  (ms since navigation start)
+visit                                 html     dcl       tension  country-risk  tension-hist       signals           map
+cold: korea (nothing stored)           669     818   N 6883/6883           n/a   N 1610/1610           n/a   N 1282/1282
+1st switch: korea -> global            710     770           n/a   C  754/ 797           n/a   C  766/ 806   C  769/ 797
+2nd+ switch: global -> korea           608     652   C  646/ 678           n/a   C  646/ 679   C  649/ 679   C  652/ 671
+2nd+ switch: korea -> global           712     756           n/a   C  747/ 775           n/a   C  753/ 783   C  755/ 775
+2nd+ switch: global -> korea           663     708   C  703/ 733           n/a   C  703/ 733   C  704/ 735   C  707/ 727
+2nd+ switch: korea -> global           624     667           n/a   C  658/ 692           n/a   C  664/ 699   C  666/ 686
+2nd+ switch: global -> korea           623     667   C  663/ 686           n/a   C  663/ 687   C  664/ 694   C  667/ 684
+2nd+ switch: korea -> global           631     676           n/a   C  667/ 695           n/a   C  672/ 707   C  675/ 695
+
+# legend: C = first paint from the stored copy of the previous visit, N = from this visit's network answer;
+#         value = first paint / revalidated paint (ms since navigation start)
+
+# first-paint summary (median of the 2nd+ switches), ms since navigation start
+  2nd+ switch: global -> korea     tension          cache first paint median    663 ms (3/3 visits)
+  2nd+ switch: global -> korea     tension-history  cache first paint median    663 ms (3/3 visits)
+  2nd+ switch: global -> korea     signals          cache first paint median    664 ms (3/3 visits)
+  2nd+ switch: global -> korea     map              cache first paint median    667 ms (3/3 visits)
+  2nd+ switch: korea -> global     country-risk     cache first paint median    667 ms (3/3 visits)
+  2nd+ switch: korea -> global     signals          cache first paint median    672 ms (3/3 visits)
+  2nd+ switch: korea -> global     map              cache first paint median    675 ms (3/3 visits)
