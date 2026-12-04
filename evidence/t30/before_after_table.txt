@@ -1,0 +1,16 @@
+# T30 before/after (ms). Local PostgreSQL (9,269 incidents), same data, 5 requests per endpoint in a fresh process.
+# first = very first request of the process (cold lru memo / cold telemetry cache); median = requests 2..5 (cache OFF: warm process, every request recomputes).
+# memory/Redis columns show the median of requests 2..5 = cache HIT; their first request is the miss (= cache-OFF 'first').
+
+endpoint                                 | BEFORE off first BEFORE off med | AFTER off first AFTER off med | memory hit | redis hit | sql# before->after
+--------------------------------------------------------------------------------------------------------------------------------------------
+map/incidents global 168h                |             1780           1702 |             201           110 |          3 |         4 | 2 -> 2
+map/incidents korea_impact 168h          |              203            203 |             194           159 |          3 |         5 | 2 -> 2
+analysis/country-risk 168h               |             4637           4643 |             207           149 |          4 |         6 | 21 -> 5
+analysis/tension korea_impact            |             5642           1766 |            3924            29 |          4 |         5 | 14 -> 5
+analysis/tension global                  |             4630           1722 |            3052            70 |          6 |         6 | 14 -> 5
+analysis/tension/history korea_impact    |             3704           3704 |             633           633 |          4 |         7 | 21 -> 5
+
+# Targets (cache OFF, warm, same data): map <= 800, tension <= 800, country-risk <= 800, history <= 1500.
+# The tension 'first' (cold) is dominated by external HTTPS (telemetry ~2.8 s + market history ~0.9 s), not by the database (SQL ~20 ms);
+# the cache-OFF warm numbers are what the 180 s in-process telemetry cache gives every request after the first.

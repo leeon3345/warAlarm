@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 import base64
 import logging
 import math
@@ -21,7 +22,7 @@ from typing import Any
 from sqlalchemy import and_, case, delete, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, joinedload, load_only, selectinload
 
 logger = logging.getLogger(__name__)
 
@@ -2243,7 +2244,23 @@ def _resolve_effective_incident_theater(
     Corrects legacy overseas records that falsely matched Korean context via timezone strings
     ('한국시간') or foreign defense ministry prefixes ('러시아 국방부', '사우디 국방부'), or unlocated
     international/kr-yonhap-intl articles that defaulted to 'korea_peninsula'.
+
+    Pure function of its arguments and static tables, so it is memoized (T30): the map, tension and country-risk
+    endpoints call it once per stored incident on every request.
     """
+    return _resolve_effective_incident_theater_cached(
+        stored_theater, region, title or "", summary, tuple(source_ids)
+    )
+
+
+@lru_cache(maxsize=16384)
+def _resolve_effective_incident_theater_cached(
+    stored_theater: str | None,
+    region: str | None,
+    title: str,
+    summary: str | None,
+    source_ids: tuple[str, ...],
+) -> str:
     from war_alarm.engine.rules import (
         GLOBAL_NEWS_SOURCE_IDS,
         GLOBAL_STRATEGIC_REGIONS,
@@ -2384,17 +2401,38 @@ def _matches_domain_filter(
     return domain_meta.get("key") == canonical_key
 
 
+def _info_recovery_sql_clause(eligible_types: Sequence[str]) -> Any:
+    """SQL twin of the Python guard that lets an ``info`` incident be re-scored in global scope (T27/T28).
+
+    Only these rows can ever surface above ``info`` there, so a query that needs alert-grade incidents can filter in the
+    database (``severity IN (...) OR <this>``) instead of hydrating every stored ``info`` row (~85 % of the table) just to
+    discard it. Must stay equivalent to the ``report_kind``/``incident_type``/``map_eligible`` checks next to the
+    ``evaluate_record_severity`` calls below.
+    """
+    return and_(
+        Incident.severity == SeverityLevel.INFO,
+        Incident.report_kind == "event",
+        Incident.incident_type.in_(sorted(eligible_types)),
+        or_(Incident.map_eligible.is_(True), Incident.map_exclusion_reason == "location_unknown"),
+    )
+
+
 def list_scoped_incident_severity_events(
     session: Session,
     *,
     scope: str = "korea_impact",
     since: datetime,
     until: datetime | None = None,
+    severities: Sequence[SeverityLevel] | None = None,
 ) -> list[dict[str, Any]]:
     """Active/updated incidents since ``since`` with their effective severity, filtered to a dashboard scope.
 
     Shared by the safety score (`get_risk_baseline_telemetry`) and the T28 tension index so both count news the same
     way. ``until`` (optional) bounds both the event time and the first-observed time, for historical replays.
+
+    ``severities`` (T30) limits the result to those *effective* severities and lets the database drop everything else
+    before it is loaded (plus, in global scope, the ``info`` rows that can still be re-scored upward). ``None`` keeps the
+    historical behaviour of returning every severity.
     """
     from war_alarm.config import get_settings
     from war_alarm.engine.rules import evaluate_record_severity
@@ -2409,11 +2447,21 @@ def list_scoped_incident_severity_events(
     if until is not None:
         conds.append(event_expr <= until)
         conds.append(Incident.first_observed_at <= until)
+    wanted: frozenset[SeverityLevel] | None = None
+    if severities is not None:
+        wanted = frozenset(severities)
+        sev_cond = Incident.severity.in_(sorted(wanted, key=lambda v: v.value))
+        if scope_mode == "global":
+            sev_cond = or_(sev_cond, _info_recovery_sql_clause(sorted(eligible_types)))
+        conds.append(sev_cond)
     stmt = (
         select(Incident)
         .where(and_(*conds))
         .options(
-            selectinload(Incident.source_links).joinedload(IncidentSource.source_record),
+            # theater resolution needs only the source id and the AI classification inside normalized_payload
+            selectinload(Incident.source_links)
+            .joinedload(IncidentSource.source_record)
+            .load_only(SourceRecord.id, SourceRecord.source_id, SourceRecord.normalized_payload),
         )
     )
     rows = list(session.scalars(stmt).unique().all())
@@ -2459,6 +2507,8 @@ def list_scoped_incident_severity_events(
             if recovered_sev != SeverityLevel.INFO:
                 sev_enum = recovered_sev
 
+        if wanted is not None and sev_enum not in wanted:
+            continue
         sev_key = sev_enum.value
         out.append(
             {
@@ -3536,6 +3586,17 @@ def _incident_to_cluster_member(incident: Incident) -> Any:
                 "severity": sev_enum.value,
                 "report_kind": rep_kind,
             })
+    # ``source_links`` has no ORDER BY, so its order follows whatever plan the database picked. Fix the order here (oldest
+    # first, the same key the cluster merge uses, plus source/url as tie-breaks) so a response never reshuffles (T30).
+    member_articles.sort(
+        key=lambda a: (
+            a.get("published_at") is None,
+            a.get("published_at") or "",
+            a.get("title") or "",
+            a.get("source_id") or "",
+            a.get("url") or "",
+        )
+    )
     if not member_articles:
         member_articles.append({
             "source_id": list(source_ids)[0] if source_ids else "unknown",
@@ -3626,16 +3687,17 @@ def query_clustered_map_incidents_and_unlocated(
     include_info_out_of_theater = (
         scope_mode == "global" and SeverityLevel.INFO not in resolved_severities
     )
-    query_severities = (
-        list(dict.fromkeys([*resolved_severities, SeverityLevel.INFO]))
-        if include_info_out_of_theater
-        else resolved_severities
-    )
+    eligible_types_for_query = get_settings().map_eligible_incident_types
 
+    # T30: global scope also needs ``info`` rows, but only the few that can be re-scored upward (see the recovery guard
+    # in the loop below). Filtering them in SQL avoids hydrating ~85 % of the table just to throw it away.
+    severity_cond = Incident.severity.in_(resolved_severities)
+    if include_info_out_of_theater:
+        severity_cond = or_(severity_cond, _info_recovery_sql_clause(sorted(eligible_types_for_query)))
     filters = [
         Incident.event_time.is_not(None),
         Incident.event_time >= cutoff_utc,
-        Incident.severity.in_(query_severities),
+        severity_cond,
     ]
     if not include_resolved:
         filters.append(

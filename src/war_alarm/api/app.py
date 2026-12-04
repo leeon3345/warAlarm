@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from war_alarm.api.cache import close_redis_client, create_redis_client
+from war_alarm.api.cache import build_memory_cache, close_redis_client, create_redis_client
 from war_alarm.api.diagnostics import (
     MAP_INCIDENTS_PATH,
     REQUEST_ID_HEADER,
@@ -152,6 +152,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.metrics = MetricsCollector()
     app.state.map_api_failures = MapApiFailureLog()
     app.state.redis_client = create_redis_client(cfg)
+    app.state.memory_cache = build_memory_cache(cfg)  # T30: Redis-off/failure fallback; None = cache-OFF baseline
 
     @app.middleware("http")
     async def _security_headers_middleware(request: Request, call_next) -> Response:

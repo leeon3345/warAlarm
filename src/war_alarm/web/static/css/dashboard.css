@@ -683,3 +683,8 @@ body .incident-group-fold > summary { color: var(--accent-text); font-weight: 60
 .admin-state-down { color: #fecaca; border-color: rgba(239,68,68,0.5); }
 .admin-kpi { background: var(--surface-card); padding: 0.7rem; border-radius: 6px; border: 1px solid var(--border-color); font-size: 0.8rem; }
 .admin-kpi-label { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.2rem; }
+
+/* T30: shown while the cached scope/period values are being revalidated in the background */
+body .scope-refreshing-badge { margin-left: 0.5rem; padding: 0.1rem 0.5rem; font-size: var(--fs-xs, 0.72rem); color: var(--text-muted, #94a3b8); border: 1px dashed var(--border-color, #334155); border-radius: 999px; }
+body .scope-refreshing-badge[hidden] { display: none; }
+#tension-card[data-load-state="failed"] .tension-badge, #tension-spark-note { color: var(--text-muted, #94a3b8); }

@@ -135,10 +135,12 @@ async def test_public_dashboard_html_has_neutral_text_and_no_diagnostics(sqlite_
 
 
 def _extract_refresh_function(html: str) -> str:
-    start = html.index("async function refreshMapMarkers() {")
+    start = html.index("function buildMapUrl(scopeValue) {")  # T30: refreshMapMarkers builds its URL with it
     end = html.index("async function refreshTelemetrySignals", start)
     return html[start:end]
 
+
+_SCOPE_CACHE_JS = Path(__file__).resolve().parents[1] / "src" / "war_alarm" / "web" / "static" / "js" / "scope_cache.js"
 
 _NODE_HARNESS = r"""
 const results = {};
@@ -157,11 +159,15 @@ async function run(name, fetchImpl) {
   const renderUnlocatedEvents = () => {};
   const console = { warn: (...a) => warnings.push(a.map(String).join(" ")) };
   const fetch = fetchImpl;
+  // The page's own stale-while-revalidate module (T30), loaded against the stubbed fetch/console.
+  const scopeRoot = { fetch: fetchImpl };
+  new Function("console", %(scope_cache)s).call(scopeRoot, console);
+  const SC = scopeRoot.WarAlarmScopeCache;
   const refresh = new Function(
-    "fetch", "console", "counterEl", "DASHBOARD_FILTERS", "markerLayer", "markersByIncidentId", "markersByRegion",
+    "SC", "fetch", "console", "counterEl", "DASHBOARD_FILTERS", "markerLayer", "markersByIncidentId", "markersByRegion",
     "MAP_FETCH_FAILED_TEXT", "CORRECTED_INCIDENT_IDS", "INCIDENT_MARKER_Z_OFFSET", "renderUnlocatedEvents",
     %(body)s + "; return refreshMapMarkers;"
-  )(fetch, console, counterEl, DASHBOARD_FILTERS, markerLayer, markersByIncidentId, markersByRegion,
+  )(SC, fetch, console, counterEl, DASHBOARD_FILTERS, markerLayer, markersByIncidentId, markersByRegion,
     MAP_FETCH_FAILED_TEXT, CORRECTED_INCIDENT_IDS, INCIDENT_MARKER_Z_OFFSET, renderUnlocatedEvents);
   await refresh();
   results[name] = { text: counterEl.textContent, cleared, warnings };
@@ -186,7 +192,13 @@ async def test_map_refresh_public_texts_for_503_network_error_and_empty(sqlite_f
     assert failed_const is not None
     script = tmp_path / "harness.js"
     script.write_text(
-        _NODE_HARNESS % {"failed": failed_const.group(1), "body": json.dumps(body)}, encoding="utf-8"
+        _NODE_HARNESS
+        % {
+            "failed": failed_const.group(1),
+            "body": json.dumps(body),
+            "scope_cache": json.dumps(_SCOPE_CACHE_JS.read_text(encoding="utf-8")),
+        },
+        encoding="utf-8",
     )
     proc = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=30, check=True)
     results = json.loads(proc.stdout.strip().splitlines()[-1])
