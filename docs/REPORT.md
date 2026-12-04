@@ -248,7 +248,7 @@ CPU는 위기 150 req/s에서 API 4 워커(인스턴스당 `--workers 2`)가 나
 
 ## 3. 구축 및 재현성 (IaC · 상태 잠금 · 부트스트랩)
 
-> **배포 대상 커밋**: 태그 `release-2026-12-rc4` (`6c56ccd`, 전체 해시 `6c56ccd11fca966e5781a6e39ec6b0b564590793`). 이 태그의 코드로 한 번만 배포·실측한다. 태그 이력: `rc1`(`6dc8e1b`, T21 UI/브라우저 점검) → `rc2`(`803dd7a`, T24 정정 오탐 #4216 수정) → `rc3`(`82f2bc9`, T26 백업 SFTP 키 자동화·복구 드릴 DB·`measure.sh`) → `rc4`(`6c56ccd`, T27 원커맨드 `go.sh`·Grafana 대시보드 + T28 긴장도 지수·T28B 관측성·패키징 수정). 이전 `rc1`~`rc3` 및 `measure-freeze-2026-11-r2`는 사용하지 않는다.
+> **배포 대상 커밋**: 태그 `release-2026-12-rc4` (`a252f31`, 전체 해시 `a252f312f15cf696ecca667c646a72fa293de358`). 이 태그의 코드로 한 번만 배포·실측한다. 태그 이력: `rc1`(`6dc8e1b`, T21 UI/브라우저 점검) → `rc2`(`803dd7a`, T24 정정 오탐 #4216 수정) → `rc3`(`82f2bc9`, T26 백업 SFTP 키 자동화·복구 드릴 DB·`measure.sh`) → `rc4`(`a252f31`, T27 원커맨드 `go.sh`·Grafana 대시보드 + T28 긴장도 지수·T28B 관측성·T30 성능 최적화/즉시 범위 전환·패키징 수정). 이전 `rc1`~`rc3` 및 `measure-freeze-2026-11-r2`는 사용하지 않는다.
 
 ### 3.1 Terraform 구성 및 Provider 고정
 - **코드 구조 · 변수 분리**: 루트 [`terraform/`](../terraform/main.tf)에서 `required_version >= 1.11.0, < 2.0.0`, `NaverCloudPlatform/ncloud >= 4.0.7, < 5.0.0`(`.terraform.lock.hcl` 고정). [`variables.tf`](../terraform/variables.tf)·[`outputs.tf`](../terraform/outputs.tf)를 분리하고 실제 값 대신 [`terraform.tfvars.example`](../terraform/terraform.tfvars.example)만 커밋했으며, **콘솔 수동 생성 자원 0건(25개 자원 전량 Terraform 선언)** 으로 구성했다.
@@ -348,10 +348,12 @@ CPU는 위기 150 req/s에서 API 4 워커(인스턴스당 `--workers 2`)가 나
 
 ## 5. 정량 성능 검증 (`k6` 부하 테스트 · 캐시 전/후 비교)
 
+### 5.1 클라우드 부하 테스트 (`k6` · 캐시 전/후 비교)
+
 - **측정 스크립트**: [`scripts/deploy/measure.sh`](../scripts/deploy/measure.sh) (`bench`) · [`scripts/loadtest/run_ncp_benchmark.sh`](../scripts/loadtest/run_ncp_benchmark.sh) · [`scripts/loadtest/k6_waralarm_loadtest.js`](../scripts/loadtest/k6_waralarm_loadtest.js)
 - **Grafana 대시보드 (`T27 Step 6`)**: `waralarm-ops.json`("warAlarm 운영")을 Compose 볼륨으로 자동 프로비저닝하며, `worker` `/metrics` 미노출 한계는 `"web02 워커 메트릭 미수집"` 텍스트 패널로 명시했다(실측 화면 캡처 `[실측 대기]`).
 - **혼합 상태 차단 & 양방향 복구**: `baseline`·`cache_on` 3-VM 순차 전환 후 `docker inspect` → 사설 API(`10.30.2.11`/`12:8000`) 직접 헤더 → 외부 `VERIFY_HTTP_PROBES`(12회) 통과 시에만 `k6`를 시작한다(`baseline` 실패 시 `cache_on` 자동 롤백, `cache_on` 실패 시 `cluster_state_diagnostic.json` 진단 출력·자동 강등 차단).
-- **공식 L2 Hit Rate 기준**: Nginx L1 재전송 헤더 왜곡을 배제하기 위해 공식 Redis L2 Hit Rate와 구간 RPS는 Prometheus `war_alarm_map_cache_requests_total` · `war_alarm_http_requests_total` 구간 증분으로 산출한다.
+- **공식 L2 Hit Rate 기준 & 메모리 캐시 연동 (`T30`)**: Nginx L1 재전송 헤더 왜곡을 배제하기 위해 공식 Redis L2 Hit Rate와 구간 RPS는 Prometheus `war_alarm_map_cache_requests_total` · `war_alarm_http_requests_total` 구간 증분으로 산출한다. 또한 `WAR_ALARM_REDIS_CACHE_ENABLED=false` 전환 시 프로세스 메모리 TTL 캐시도 함께 비활성화되어(`X-Redis-Cache: disabled`), `k6 baseline` 측정의 무캐시 무결성을 유지한다.
 
 | 측정 지표 | 캐시 OFF (`baseline`) | Nginx L1 + Redis L2 ON (`cache_on`) | 개선율 / 비고 |
 | :--- | :--- | :--- | :--- |
@@ -368,6 +370,22 @@ CPU는 위기 150 req/s에서 API 4 워커(인스턴스당 `--workers 2`)가 나
 - **부하 시나리오·대상 API**: 기본 `TARGET_VUS=20` · `DURATION=60s` (`MODE=failover`: `10 VUs / 90s`). 대상 API 4종 — ① 캐시 대상 지도 API(`GET /api/v1/map/incidents?days=7&severity=critical,high,caution`), ② 비캐시 PostgreSQL 조회(`GET /api/v1/incidents?limit=20`), ③ 헬스체크(`GET /health/ready`), ④ SSR 상황판(`GET /`).
 - **재현 명령어**: `k6 run -e BASE_URL=https://<LB> -e MODE=baseline|cache_on --summary-export evidence/k6_<mode>.json scripts/loadtest/k6_waralarm_loadtest.js`
 - **캐시 전/후 분석 관점 3축**: ① **지연 개선 검증** — 지도 API p95 `<= 150 ms` SLO 충족 여부와 DB 직접 조회 감소 폭 대조, ② **L1/L2 계층 기여 분리** — Nginx `5s` L1 히트율(`X-Cache-Status`)과 Prometheus 공식 Redis L2 히트율(`war_alarm_map_cache_requests_total`)을 분리 산정해 5초·30초 TTL 실효성 판별, ③ **비캐시 경로·병목 진단** — 비캐시 사건 목록 API(`<= 300 ms` SLO) 지연 변화와 `vm-web02-data` CPU·DB 피크를 비교해 API CPU와 단일 DB 노드 중 실제 병목 지점 도출.
+
+### 5.2 로컬 프로파일링·최적화 및 범위 전환 즉시 표시 (`T30`)
+
+- **병목 진단 및 구조 개선**: 로컬 PostgreSQL(사건 9,269건) 프로파일링에서 지도(글로벌 ~1.7 s)는 요청마다 `normalizer.extract_overseas_region` 정규식 재스캔(~1 s) 및 ~85 % `INFO` 사건의 ORM 전수 적재, 국가 위험 순위(~4.6 s)·긴장도 이력(~3.7 s)은 `list_scoped_incident_severity_events`의 전 심각도·`SourceRecord` 21개 쿼리 반복이 원인이었다(`rc3` `82f2bc9` 대비 회귀 아님 확인: `rc3` 글로벌 지도 ~1.85 s). 이를 ① 정규식 사전 처리(`_OVERSEAS_FLAT_MATCHERS`) + `lru_cache`, ② SQL 심각도 푸시다운(`Incident.severity IN …`, `_info_recovery_sql_clause`) + `load_only`(쿼리 `21 → 5`개), ③ Redis 장애/미사용 시 60 s TTL(최대 256건) 프로세스 메모리 캐시(`X-Redis-Cache: memory-hit|memory-miss`)로 개선했다. `scripts/t30_equivalence.py`로 지도 8조합·국가 순위·긴장도·14일 목록·7일 이력의 출력 동등성을 검증했다(`articles` 정렬만 결정론적으로 고정).
+- **로컬 변경 전/후 실측 (`evidence/t30/before_after_table.txt`, ms, 캐시 OFF 웜 중앙값 기준)**: 목표(캐시 OFF 지도·긴장도·순위 `<= 800 ms`, 이력 `<= 1.5 s`, 캐시 적중 `<= 50 ms`)를 전 항목 충족했다.
+
+| 엔드포인트 (로컬 PG 9,269건) | 전 (첫 / 웜) | 후 (첫 / 웜) | 메모리 / Redis 적중 | SQL 쿼리 | 비고 |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| 지도 글로벌 168h | 1,780 / 1,702 | 201 / **110** | **3 / 4 ms** | 2 → 2 | 정규식 `lru_cache` + SQL 조건 푸시다운 |
+| 지도 한반도 168h | 203 / 203 | 194 / **159** | **3 / 5 ms** | 2 → 2 | SQL 심각도 필터링 |
+| 국가별 위험 순위 168h | 4,637 / 4,643 | 207 / **149** | **4 / 6 ms** | **21 → 5** | 경보급 + `load_only` 열 축소 |
+| 긴장도 한반도 | 5,642 / 1,766 | 3,924* / **29** | **4 / 5 ms** | **14 → 5** | *콜드 첫 요청은 외부 HTTPS(~3.7 s) |
+| 긴장도 글로벌 | 4,630 / 1,722 | 3,052* / **70** | **6 / 6 ms** | **14 → 5** | 프로세스 180 s 텔레메트리 캐시 적용 |
+| 긴장도 이력 한반도 | 3,704 / 3,704 | 633 / **633** | **4 / 7 ms** | **21 → 5** | 시간별 재적재 제거(한 번 적재 후 재사용) |
+
+- **화면 범위 전환 즉시 표시 (`scope_cache.js`, `evidence/t30/scope_switch_browser.txt`)**: 브라우저 `sessionStorage`(`waralarm.scopecache.v1:*`, 30분 만료·개인정보 없음) + 메모리 Map의 stale-while-revalidate(`갱신 중` 배지)·`AbortController` 취소·유휴 프리패치(DB 쓰기 유발 `/status/signals`는 제외)를 구현했다. Chromium 실측 결과 콜드 첫 그림 `1,282~6,883 ms` 대비 재전환 시 HTML 도착(`608~712 ms`) 후 **약 40 ms 내 캐시 카드를 즉시 표시**한다(한반도→글로벌 `658~755 ms`, 글로벌→한반도 `646~707 ms`, HTML 이후 `<= 100 ms` 목표 충족). 긴장도 외부 HTTPS 콜드 지연·SSR `/` ~600 ms 바닥·인스턴스별 메모리 캐시(Redis 장애 시 최대 60 s 차이)는 현행 유지로 결정했다.
 
 ---
 
@@ -720,7 +738,7 @@ REPORT·README·`wiki/OPERATIONS.md`·`scenarios/` 간 숫자·정책을 대조�
 | Alembic 범위 | README: `0001`~`0013` | `migrations/versions/`: `0001`~`0013` | **일치(해소)** | README 전면 동기화 완료 |
 | 테스트 통과 수 및 파일 수 | README: `test_*.py` 51개, PG 포함 `917 passed, 0 skipped` | `tests/test_*.py` 51개, REPORT §4.3 `917 passed, 0 skipped` (`PROJECT_STATUS.md` `469 passed`) | **일치(해소)** | README `23개`·`768/469` 정정, `PROJECT_STATUS.md`는 날짜가 박힌 이력 문서라 미수정 |
 | 배포 경로 | OPERATIONS §4: `/opt/waralarm` | `run_ncp_benchmark.sh`·`go.sh`: `/opt/waralarm` | 일치 | T23에서 통일 완료 |
-| 이미지 배포 대상 | REPORT §3: `release-2026-12-rc4` (`6c56ccd`) | 런북·README·`scenarios/S1·S4`·`go.sh`·`ship_image.sh` | 일치 | rc3 → rc4 변경 및 해시 `6c56ccd` 확정 |
+| 이미지 배포 대상 | REPORT §3: `release-2026-12-rc4` (`a252f31`) | 런북·README·`scenarios/S1·S4`·`go.sh`·`ship_image.sh` | 일치 | rc3 → rc4 변경 및 해시 `a252f31` 확정 |
 | CB1 총 용량 | REPORT §2 표: 30+10+20+40 = 100 GB | `terraform/outputs.tf` `total_cb1_storage_gb` | 일치 | — |
 | 정정 분류 설명 | REPORT §11.1 | `normalizer.py`(T24 이후) | 일치 | — |
 | Python 버전 | README: 기준 Python 3.12 명시(로컬 3.14 호환) | `Dockerfile`·`infra-ci.yml`: Python 3.12 | **일치(해소)** | README 기준 명시 완료 |
@@ -738,3 +756,4 @@ REPORT·README·`wiki/OPERATIONS.md`·`scenarios/` 간 숫자·정책을 대조�
 | `docs/report_inbox/T27.md` | T27 ②③ | **반영 완료** (`2026-12-03`) | §4.4, §5, §10, §11.1 |
 | `docs/report_inbox/T28_tension_index.md` | T28 | **반영 완료** (`2026-12-04`) | §11.1 (그림 12 포함), §10 |
 | `docs/report_inbox/T28B.md` | T28-B | **반영 완료** (`2026-12-04`) | §4.4, §10, §11.1 |
+| `docs/report_inbox/T30.md` | T30 | **반영 완료** (`2026-12-04`) | §5.2, §5.1·§3 (`rc4` `a252f31`) |

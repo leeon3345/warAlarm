@@ -79,10 +79,10 @@
   <circle cx="771" cy="148.8" r="1.8" fill="#0284c7"/>
   <text x="777" y="152" class="sans" fill="#334155" font-size="9.2" font-weight="400" text-anchor="start">pytest 전체 (AIza 스캔)</text>
   <circle cx="771" cy="170.8" r="1.8" fill="#0284c7"/>
-  <text x="777" y="174" class="sans" fill="#334155" font-size="9.2" font-weight="400" text-anchor="start">917 passed, 0 skipped</text>
+  <text x="777" y="174" class="sans" fill="#334155" font-size="9.2" font-weight="400" text-anchor="start">PG 포함 pytest 전수 통과</text>
 <rect x="16" y="236" width="928" height="46" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
-<rect x="28" y="248" width="198" height="22" rx="11.0" fill="#059669" stroke="none" stroke-width="1.0"/><text x="127.0" y="262.06" class="sans" fill="#ffffff" font-size="9.0" font-weight="700" text-anchor="middle">최종 Green CI (Run 46554948018)</text>
-<text x="238" y="263" class="sans" fill="#065f46" font-size="10.0" font-weight="700" text-anchor="start">abeba30 + PG 917 passed → 태그 release-2026-12-rc4 (6c56ccd)</text>
+<rect x="28" y="248" width="198" height="22" rx="11.0" fill="#059669" stroke="none" stroke-width="1.0"/><text x="127.0" y="262.06" class="sans" fill="#ffffff" font-size="9.0" font-weight="700" text-anchor="middle">최종 Green CI (infra-ci.yml)</text>
+<text x="238" y="263" class="sans" fill="#065f46" font-size="10.0" font-weight="700" text-anchor="start">전 Job Green + PG pytest 통과 → 릴리스 태그 발행</text>
 <polyline points="600,259 632,259" fill="none" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-grn)"/>
 <rect x="638" y="247" width="294" height="24" rx="12.0" fill="#ffffff" stroke="#7c3aed" stroke-width="1.0"/><text x="785.0" y="262.196" class="sans" fill="#5b21b6" font-size="9.4" font-weight="700" text-anchor="middle">2단계 실배포: go.sh 8단계 (§3.2 [그림 7])</text>
 </svg>

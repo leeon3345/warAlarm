@@ -13,7 +13,7 @@
   </defs>
 
 <rect x="2" y="2" width="956" height="432" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
-<text x="20" y="26" class="sans" fill="#0f172a" font-size="13.3" font-weight="800" text-anchor="start">2단계 · go.sh 원커맨드 8단계 배포·실측 흐름 (rc4 · 6c56ccd)</text>
+<text x="20" y="26" class="sans" fill="#0f172a" font-size="13.3" font-weight="800" text-anchor="start">2단계 · go.sh 원커맨드 8단계 배포·실측 흐름 (릴리스 태그 기준)</text>
 <rect x="665" y="11" width="125" height="22" rx="11.0" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.0"/><text x="727.5" y="25.128" class="sans" fill="#b45309" font-size="9.2" font-weight="700" text-anchor="middle">사람 확인: yes 필수</text>
 <rect x="798" y="11" width="142" height="22" rx="11.0" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.0"/><text x="869.0" y="25.06" class="sans" fill="#5b21b6" font-size="9.0" font-weight="700" text-anchor="middle">증거 자동 마스킹(lib.sh)</text>
 <rect x="16" y="38" width="928" height="350" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.1" stroke-dasharray="5,3"/>
@@ -25,7 +25,7 @@
   <circle cx="39" cy="112.3" r="1.8" fill="#0284c7"/>
   <text x="45" y="115.5" class="sans" fill="#334155" font-size="9.1" font-weight="400" text-anchor="start">push_env --check-only</text>
   <circle cx="39" cy="128.8" r="1.8" fill="#0284c7"/>
-  <text x="45" y="132.0" class="sans" fill="#334155" font-size="9.1" font-weight="400" text-anchor="start">HEAD == rc4 태그 일치</text>
+  <text x="45" y="132.0" class="sans" fill="#334155" font-size="9.1" font-weight="400" text-anchor="start">HEAD == 배포 태그 일치</text>
   <circle cx="39" cy="145.3" r="1.8" fill="#0284c7"/>
   <text x="45" y="148.5" class="sans" fill="#334155" font-size="9.1" font-weight="400" text-anchor="start">PC IP · backend 검사</text>
 <rect x="36" y="167" width="196" height="21" rx="5" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.0"/>

@@ -445,8 +445,8 @@ def build_diagram_01() -> str:
     parts.append(txt(230, 513, "CI/CD · IaC 원커맨드 자동화 (무결성 검증 · 재현 배포)", fill="#334155", size=9.8, weight=700))
     ci_steps = [
         (232, 118, img_icon("github", 291, 542, 22), "코드 · IaC 개발", "Terraform + 앱 코드"),
-        (370, 122, img_icon("github_actions", 431, 542, 22), "GitHub (main)", "태그 rc4(6c56ccd) 검사"),
-        (512, 142, icon_checkov(583, 542), "GitHub Actions CI", "PaC 4종 · Gitleaks · 917 Test"),
+        (370, 122, img_icon("github_actions", 431, 542, 22), "GitHub (main)", "릴리스 태그 이력 검사"),
+        (512, 142, icon_checkov(583, 542), "GitHub Actions CI", "PaC 4종 · Gitleaks · pytest"),
         (674, 134, img_icon("docker", 741, 542, 22), "go.sh 원커맨드", "amd64 빌드 · k6/S1/S4 실측"),
         (828, 106, img_icon("terraform", 881, 542, 22), "NCP 3-VM 반영", "CB1 100GB · 25자원"),
     ]
@@ -574,7 +574,7 @@ def build_diagram_03() -> str:
             "bash -n · compose -q",
             "ruff check · mypy",
             "pytest 전체 (AIza 스캔)",
-            "917 passed, 0 skipped",
+            "PG 포함 pytest 전수 통과",
         ]),
     ]
     cw, gap, sx = 166, 17, 26
@@ -589,8 +589,8 @@ def build_diagram_03() -> str:
             parts.append(conn([(x + cw + 2, 130), (x + cw + gap - 2, 130)], "#475569", "slate", sw=1.6))
 
     parts.append(rbox(16, 236, 928, 46, "#ecfdf5", stroke="#059669", sw=1.2, rx=8))
-    parts.append(pill(28, 248, 198, 22, "최종 Green CI (Run 46554948018)", "#059669", "#ffffff", size=9.0))
-    parts.append(txt(238, 263, "abeba30 + PG 917 passed → 태그 release-2026-12-rc4 (6c56ccd)", fill="#065f46", size=10.0, weight=700))
+    parts.append(pill(28, 248, 198, 22, "최종 Green CI (infra-ci.yml)", "#059669", "#ffffff", size=9.0))
+    parts.append(txt(238, 263, "전 Job Green + PG pytest 통과 → 릴리스 태그 발행", fill="#065f46", size=10.0, weight=700))
     parts.append(conn([(600, 259), (632, 259)], "#059669", "grn", sw=1.8))
     parts.append(pill(638, 247, 294, 24, "2단계 실배포: go.sh 8단계 (§3.2 [그림 7])", "#ffffff", "#5b21b6", border="#7c3aed", size=9.4))
     parts.append("</svg>")
@@ -876,14 +876,14 @@ def build_diagram_06() -> str:
 
 
 # ==============================================================================
-# [그림 7] 2단계 · go.sh 원커맨드 8단계 배포·실측 흐름 (rc4 6c56ccd)
+# [그림 7] 2단계 · go.sh 원커맨드 8단계 배포·실측 흐름 (릴리스 태그 기준)
 # ==============================================================================
 def build_diagram_07() -> str:
     W, H = 960, 436
     defs = arrow_markers({"slate": "#475569", "grn": "#059669"})
     parts = [svg_header(W, H, defs)]
     parts.append(rbox(2, 2, W - 4, H - 4, "#ffffff", stroke="#cbd5e1", sw=1.1, rx=10))
-    parts.append(txt(20, 26, "2단계 · go.sh 원커맨드 8단계 배포·실측 흐름 (rc4 · 6c56ccd)", fill="#0f172a", size=13.3, weight=800))
+    parts.append(txt(20, 26, "2단계 · go.sh 원커맨드 8단계 배포·실측 흐름 (릴리스 태그 기준)", fill="#0f172a", size=13.3, weight=800))
     parts.append(pill(665, 11, 125, 22, "사람 확인: yes 필수", "#fffbeb", "#b45309", border="#f59e0b", size=9.2))
     parts.append(pill(798, 11, 142, 22, "증거 자동 마스킹(lib.sh)", "#f5f3ff", "#5b21b6", border="#c4b5fd", size=9.0))
 
@@ -894,7 +894,7 @@ def build_diagram_07() -> str:
         ("1", "preflight", "#0284c7", False, "client", [
             "tools · ncp.env 키 수",
             "push_env --check-only",
-            "HEAD == rc4 태그 일치",
+            "HEAD == 배포 태그 일치",
             "PC IP · backend 검사",
         ], "go_preflight.log"),
         ("2", "infra", "#7b42bc", True, "terraform", [
