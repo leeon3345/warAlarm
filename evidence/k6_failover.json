@@ -1,0 +1,165 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "failover uncached incidents status is 200": {
+                "passes": 5150,
+                "fails": 0,
+                "name": "failover uncached incidents status is 200",
+                "path": "::failover uncached incidents status is 200",
+                "id": "ea4c41b68d40ea5cf8496218093760e6"
+            },
+            "failover incidents bypasses Nginx cache": {
+                "path": "::failover incidents bypasses Nginx cache",
+                "id": "7d4c6e02fd8d96c4a326da11188facf8",
+                "passes": 5150,
+                "fails": 0,
+                "name": "failover incidents bypasses Nginx cache"
+            }
+        }
+    },
+    "metrics": {
+        "data_received": {
+            "count": 122829472,
+            "rate": 1021666.7138006698
+        },
+        "checks": {
+            "passes": 10300,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_connecting": {
+            "min": 0,
+            "med": 0,
+            "max": 20.1,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.023544949329846354
+        },
+        "http_req_waiting": {
+            "max": 268.442,
+            "p(90)": 29.9313,
+            "p(95)": 32.011399999999995,
+            "avg": 23.352764955867976,
+            "min": 10.044,
+            "med": 20.69
+        },
+        "data_sent": {
+            "count": 759625,
+            "rate": 6318.382427556424
+        },
+        "http_req_tls_handshaking": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.026566361556064077,
+            "min": 0,
+            "med": 0,
+            "max": 18.537
+        },
+        "iteration_duration": {
+            "min": 221.640917,
+            "med": 230.44435399999998,
+            "max": 469.845375,
+            "p(90)": 242.4830955,
+            "p(95)": 250.6102817,
+            "avg": 234.51615028239132
+        },
+        "vus_max": {
+            "value": 11,
+            "min": 11,
+            "max": 11
+        },
+        "http_req_duration": {
+            "avg": 31.070566361556068,
+            "min": 10.16,
+            "med": 29.5245,
+            "max": 268.742,
+            "p(90)": 39.0827,
+            "p(95)": 41.05705
+        },
+        "waralarm_failover_cached_leak_total": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count==0": false
+            }
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 6118,
+            "value": 0
+        },
+        "waralarm_incidents_list_duration_ms": {
+            "p(90)": 39.3745,
+            "p(95)": 41.333049999999986,
+            "avg": 32.125915867944634,
+            "min": 18.507,
+            "med": 29.622,
+            "max": 268.742,
+            "thresholds": {
+                "p(95)<2000": false
+            }
+        },
+        "http_req_duration{expected_response:true}": {
+            "p(95)": 41.05705,
+            "avg": 31.070566361556068,
+            "min": 10.16,
+            "med": 29.5245,
+            "max": 268.742,
+            "p(90)": 39.0827
+        },
+        "http_req_sending": {
+            "max": 3.891,
+            "p(90)": 0.111,
+            "p(95)": 0.12814999999999974,
+            "avg": 0.07573112128146459,
+            "min": 0.011,
+            "med": 0.069
+        },
+        "vus": {
+            "value": 11,
+            "min": 11,
+            "max": 11
+        },
+        "http_reqs": {
+            "count": 6118,
+            "rate": 50.88808779567576
+        },
+        "waralarm_http_error_rate": {
+            "fails": 6118,
+            "passes": 0,
+            "value": 0
+        },
+        "iterations": {
+            "count": 5634,
+            "rate": 46.8622894149783
+        },
+        "http_req_blocked": {
+            "max": 39.436,
+            "p(90)": 0.001,
+            "p(95)": 0.001,
+            "avg": 0.05246093494604633,
+            "min": 0,
+            "med": 0.001
+        },
+        "http_req_receiving": {
+            "min": 0.014,
+            "med": 8.783,
+            "max": 30.235,
+            "p(90)": 12.282,
+            "p(95)": 13.59715,
+            "avg": 7.642070284406701
+        },
+        "waralarm_health_ready_duration_ms": {
+            "max": 92.044,
+            "p(90)": 20.9599,
+            "p(95)": 22.28735,
+            "avg": 18.78577479338842,
+            "min": 10.16,
+            "med": 18.491
+        }
+    }
+}

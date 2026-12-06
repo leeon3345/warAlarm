@@ -1,0 +1,2808 @@
+[22:03:40] log: evidence/infra/deploy_20261206/go_app.log
+[22:03:40] go.sh app   (release tag: release-2026-12-rc4)
+[22:03:40] ▶ app/rootpw
+[22:03:41] log: evidence/infra/deploy_20261206/get_root_password_lb.log
+NCP API error: HTTP 400 returnCode=140017 returnMessage=PEM file is invalid.
+[22:03:41] ✘ app/rootpw (exit 1, 1 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: app / rootpw  (exit 1)
+!!  런북 §5 참조: `get_root_password.sh`가 `NCP API error ... returnCode=24001`(인증키 오류)
+!!  런북 §5 참조: 같은 API가 `HTTP 401/403`, 서명 오류
+!!  로그: evidence/infra/deploy_20261206/go_app.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh app --from rootpw
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[22:06:08] log: evidence/infra/deploy_20261206/go_app.log
+[22:06:08] go.sh app --from rootpw   (release tag: release-2026-12-rc4)
+[22:06:08] --from rootpw: earlier sub-steps of app are not run again
+[22:06:08] ▶ app/rootpw
+[22:06:09] log: evidence/infra/deploy_20261206/get_root_password_lb.log
+root password stored (not displayed)
+[22:06:09] saved: ~/.waralarm/root_pw/lb (600). Next: scripts/deploy/harden_ssh.sh lb
+[22:06:09] log: evidence/infra/deploy_20261206/get_root_password_web01.log
+root password stored (not displayed)
+[22:06:09] saved: ~/.waralarm/root_pw/web01 (600). Next: scripts/deploy/harden_ssh.sh web01
+[22:06:10] log: evidence/infra/deploy_20261206/get_root_password_web02.log
+root password stored (not displayed)
+[22:06:10] saved: ~/.waralarm/root_pw/web02 (600). Next: scripts/deploy/harden_ssh.sh web02
+[22:06:10] ✔ app/rootpw (2 s)
+[22:06:10] ▶ app/ssh_config
+[22:06:10] log: evidence/infra/deploy_20261206/ssh_config.log
+[22:06:10] wrote ~/.ssh/config.d/waralarm and reset ~/.ssh/known_hosts.waralarm
+[22:06:10] prepended 'Include ~/.ssh/config.d/*' to ~/.ssh/config
+[22:06:10] verify (prints the host name only): ssh wa-lb hostname   # after scripts/deploy/harden_ssh.sh lb
+[22:06:10] ✔ app/ssh_config (0 s)
+[22:06:11] ▶ app/harden
+[22:06:11] log: evidence/infra/deploy_20261206/harden_ssh_lb.log
+[22:06:11] 1/4 creating operator account via administrator password login
+Warning: Permanently added 'x.x.x.x' (ED25519) to the list of known hosts.
+info: Adding user `ubuntu' ...
+info: Selecting UID/GID from range 1000 to 59999 ...
+info: Adding new group `ubuntu' (1001) ...
+info: Adding new user `ubuntu' (1001) with group `ubuntu (1001)' ...
+info: Creating home directory `/home/ubuntu' ...
+info: Copying files from `/etc/skel' ...
+info: Adding new user `ubuntu' to supplemental / extra groups `users' ...
+info: Adding user `ubuntu' to group `users' ...
+[info] sshd values BEFORE hardening (image defaults; record them in docs/DEPLOY_RUNBOOK.md s2):
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+[OK] operator 'ubuntu' ready (key installed, sudo configured).
+[22:06:13] 2/4 verifying key login
+ubuntu@x.x.x.x: Permission denied (publickey,password).
+[22:06:13] ERROR: key login failed - password login was NOT disabled. Check ~/.ssh/config Include and the key path.
+[22:06:13] ✘ app/harden (exit 1, 2 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: app / harden  (exit 1)
+!!  런북 §5 참조: `harden_ssh.sh` 1/4에서 `Permission denied`
+!!  런북 §5 참조: `harden_ssh.sh web01`이 jump 단계에서 실패
+!!  로그: evidence/infra/deploy_20261206/go_app.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh app --from harden
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[22:12:09] log: evidence/infra/deploy_20261206/go_app.log
+[22:12:09] go.sh app --from harden   (release tag: release-2026-12-rc4)
+[22:12:09] --from harden: earlier sub-steps of app are not run again
+[22:12:10] ▶ app/harden
+[22:12:10] log: evidence/infra/deploy_20261206/harden_ssh_lb.log
+[22:12:10] 1/4 creating operator account via administrator password login
+[info] sshd values BEFORE hardening (image defaults; record them in docs/DEPLOY_RUNBOOK.md s2):
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+[OK] operator 'ubuntu' ready (key installed, sudo configured).
+[22:12:11] 2/4 verifying key login
+ubuntu@x.x.x.x: Permission denied (publickey,password).
+[22:12:11] ERROR: key login failed - password login was NOT disabled. Check ~/.ssh/config Include and the key path.
+[22:12:11] ✘ app/harden (exit 1, 1 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: app / harden  (exit 1)
+!!  런북 §5 참조: `harden_ssh.sh` 1/4에서 `Permission denied`
+!!  런북 §5 참조: `harden_ssh.sh web01`이 jump 단계에서 실패
+!!  로그: evidence/infra/deploy_20261206/go_app.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh app --from harden
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[22:15:34] log: evidence/infra/deploy_20261206/go_app.log
+[22:15:34] go.sh app   (release tag: release-2026-12-rc4)
+[22:15:34] ▶ app/rootpw
+[22:15:34] log: evidence/infra/deploy_20261206/get_root_password_lb.log
+NCP API error: HTTP 400 returnCode=140017 returnMessage=PEM file is invalid.
+[22:15:35] ✘ app/rootpw (exit 1, 1 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: app / rootpw  (exit 1)
+!!  런북 §5 참조: `get_root_password.sh`가 `NCP API error ... returnCode=24001`(인증키 오류)
+!!  런북 §5 참조: 같은 API가 `HTTP 401/403`, 서명 오류
+!!  로그: evidence/infra/deploy_20261206/go_app.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh app --from rootpw
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[22:17:16] log: evidence/infra/deploy_20261206/go_app.log
+[22:17:16] go.sh app --from harden   (release tag: release-2026-12-rc4)
+[22:17:16] --from harden: earlier sub-steps of app are not run again
+[22:17:16] ▶ app/harden
+[22:17:16] log: evidence/infra/deploy_20261206/harden_ssh_lb.log
+[22:17:16] 1/4 creating operator account via administrator password login
+[info] sshd values BEFORE hardening (image defaults; record them in docs/DEPLOY_RUNBOOK.md s2):
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+[OK] operator 'ubuntu' ready (key installed, sudo configured).
+[22:17:17] 2/4 verifying key login
+[22:17:18] key login OK
+[22:17:18] 3/4 disabling password and root login
++ ssh wa-lb sudo bash -s < scripts/deploy/remote/harden_sshd.sh
+[OK] sshd reloaded. Effective values:
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+[22:17:18] 4/4 verifying that the administrator password no longer works
+[22:17:18] [OK] lb: key-only SSH (user ubuntu), root/password login refused
+[22:17:18] log: evidence/infra/deploy_20261206/harden_ssh_web01.log
+[22:17:18] 1/4 creating operator account via administrator password login
+Warning: Permanently added '10.30.2.11' (ED25519) to the list of known hosts.
+info: Adding user `ubuntu' ...
+info: Selecting UID/GID from range 1000 to 59999 ...
+info: Adding new group `ubuntu' (1001) ...
+info: Adding new user `ubuntu' (1001) with group `ubuntu (1001)' ...
+info: Creating home directory `/home/ubuntu' ...
+info: Copying files from `/etc/skel' ...
+info: Adding new user `ubuntu' to supplemental / extra groups `users' ...
+info: Adding user `ubuntu' to group `users' ...
+[info] sshd values BEFORE hardening (image defaults; record them in docs/DEPLOY_RUNBOOK.md s2):
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+[OK] operator 'ubuntu' ready (key installed, sudo configured).
+[22:17:20] 2/4 verifying key login
+[22:17:21] key login OK
+[22:17:21] 3/4 disabling password and root login
++ ssh wa-web01 sudo bash -s < scripts/deploy/remote/harden_sshd.sh
+[OK] sshd reloaded. Effective values:
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+[22:17:22] 4/4 verifying that the administrator password no longer works
+[22:17:22] [OK] web01: key-only SSH (user ubuntu), root/password login refused
+[22:17:22] log: evidence/infra/deploy_20261206/harden_ssh_web02.log
+[22:17:22] 1/4 creating operator account via administrator password login
+Warning: Permanently added '10.30.2.12' (ED25519) to the list of known hosts.
+info: Adding user `ubuntu' ...
+info: Selecting UID/GID from range 1000 to 59999 ...
+info: Adding new group `ubuntu' (1001) ...
+info: Adding new user `ubuntu' (1001) with group `ubuntu (1001)' ...
+info: Creating home directory `/home/ubuntu' ...
+info: Copying files from `/etc/skel' ...
+info: Adding new user `ubuntu' to supplemental / extra groups `users' ...
+info: Adding user `ubuntu' to group `users' ...
+[info] sshd values BEFORE hardening (image defaults; record them in docs/DEPLOY_RUNBOOK.md s2):
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+[OK] operator 'ubuntu' ready (key installed, sudo configured).
+[22:17:24] 2/4 verifying key login
+[22:17:25] key login OK
+[22:17:25] 3/4 disabling password and root login
++ ssh wa-web02 sudo bash -s < scripts/deploy/remote/harden_sshd.sh
+[OK] sshd reloaded. Effective values:
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+[22:17:25] 4/4 verifying that the administrator password no longer works
+[22:17:25] [OK] web02: key-only SSH (user ubuntu), root/password login refused
+[22:17:25] ✔ app/harden (9 s)
+[22:17:26] ▶ app/ssh_check
++ ssh wa-lb hostname
+[22:17:26] lb: hostname vm-lb-mon OK
++ ssh wa-web01 hostname
+[22:17:26] web01: hostname vm-web01 OK
++ ssh wa-web02 hostname
+[22:17:27] web02: hostname vm-web02-data OK
+[22:17:27] ✔ app/ssh_check (2 s)
+[22:17:27] ▶ app/sync
+[22:17:27] log: evidence/infra/deploy_20261206/sync_config_lb.log
+[22:17:27] sync deploy/ncp/lb-mon -> lb:/opt/waralarm/deploy/ncp/lb-mon (excluding .env)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo mkdir -p /opt/waralarm/deploy/ncp && sudo chown -R ubuntu:ubuntu /opt/waralarm
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'SCHILY.fflags'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb ls -1 /opt/waralarm/deploy/ncp/lb-mon && test ! -e /opt/waralarm/deploy/ncp/lb-mon/.env.local
+alertmanager
+apt
+docker-compose.yml
+grafana
+nginx
+prometheus
+scripts
+sshd
+systemd
+tinyproxy
+[22:17:28] [OK] lb config synced
+[22:17:28] log: evidence/infra/deploy_20261206/sync_config_web01.log
+[22:17:28] sync deploy/ncp/web01 -> web01:/opt/waralarm/deploy/ncp/web01 (excluding .env)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 sudo mkdir -p /opt/waralarm/deploy/ncp && sudo chown -R ubuntu:ubuntu /opt/waralarm
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'SCHILY.fflags'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 ls -1 /opt/waralarm/deploy/ncp/web01 && test ! -e /opt/waralarm/deploy/ncp/web01/.env.local
+apt
+docker-compose.yml
+redis
+scripts
+[22:17:29] [OK] web01 config synced
+[22:17:29] log: evidence/infra/deploy_20261206/sync_config_web02.log
+[22:17:29] sync deploy/ncp/web02-data -> web02:/opt/waralarm/deploy/ncp/web02-data (excluding .env)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo mkdir -p /opt/waralarm/deploy/ncp && sudo chown -R ubuntu:ubuntu /opt/waralarm
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'SCHILY.fflags'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.macl'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 ls -1 /opt/waralarm/deploy/ncp/web02-data && test ! -e /opt/waralarm/deploy/ncp/web02-data/.env.local
+apt
+docker-compose.yml
+scripts
+[22:17:31] [OK] web02 config synced
+[22:17:31] ✔ app/sync (4 s)
+[22:17:31] ▶ app/env_lb
+[22:17:31] log: evidence/infra/deploy_20261206/push_env_lb.log
+[22:17:31] note: keys not in .env.example (kept as-is): LOADTEST_CIDR 
+[22:17:31] lb: 5 required keys present, no placeholder values
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb mkdir -p /opt/waralarm/deploy/ncp/lb-mon
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb stat -c '%a %U %n' /opt/waralarm/deploy/ncp/lb-mon/.env
+600 ubuntu /opt/waralarm/deploy/ncp/lb-mon/.env
+[22:17:31] [OK] lb: .env installed (600)
+[22:17:31] ✔ app/env_lb (0 s)
+[22:17:31] ▶ app/certs
+[22:17:32] log: evidence/infra/deploy_20261206/make_certs.log
+[22:17:33] generated self-signed certificate (30 days) in ~/.waralarm/certs
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo install -d -m 0755 /etc/waralarm/certs
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo ls -l /etc/waralarm/certs | awk '{print $1, $3, $NF}'
+total  8
+-rw-r--r-- root fullchain.pem
+-rw------- root privkey.pem
+[22:17:34] [OK] certificate installed on the lb
+[22:17:34] ✔ app/certs (3 s)
+[22:17:34] ▶ app/egress
+[22:17:34] log: evidence/infra/deploy_20261206/bring_up_egress.log
+[22:17:34] === egress: lb (Docker, bootstrap, tinyproxy)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb test -f /opt/waralarm/deploy/ncp/lb-mon/.env
++ ssh wa-lb sudo bash -s < scripts/deploy/remote/install_docker.sh
+Get:1 http://repo.ncloud.com/ubuntu noble InRelease [256 kB]
+Get:2 http://repo.ncloud.com/ubuntu noble-updates InRelease [126 kB]
+Get:3 http://repo.ncloud.com/ubuntu noble-backports InRelease [126 kB]
+Get:4 http://repo.ncloud.com/ubuntu noble-security InRelease [126 kB]
+Get:5 http://repo.ncloud.com/ubuntu noble/main amd64 Packages [1,401 kB]
+Get:6 http://repo.ncloud.com/ubuntu noble/main Translation-en [513 kB]
+Get:7 http://repo.ncloud.com/ubuntu noble/main amd64 Components [464 kB]
+Get:8 http://repo.ncloud.com/ubuntu noble/main amd64 c-n-f Metadata [30.5 kB]
+Get:9 http://repo.ncloud.com/ubuntu noble/restricted amd64 Packages [93.9 kB]
+Get:10 http://repo.ncloud.com/ubuntu noble/restricted Translation-en [18.7 kB]
+Get:11 http://repo.ncloud.com/ubuntu noble/restricted amd64 c-n-f Metadata [416 B]
+Get:12 http://repo.ncloud.com/ubuntu noble/universe amd64 Packages [15.0 MB]
+Get:13 http://repo.ncloud.com/ubuntu noble/universe Translation-en [5,982 kB]
+Get:14 http://repo.ncloud.com/ubuntu noble/universe amd64 Components [3,871 kB]
+Get:15 http://repo.ncloud.com/ubuntu noble/universe amd64 c-n-f Metadata [301 kB]
+Get:16 http://repo.ncloud.com/ubuntu noble/multiverse amd64 Packages [269 kB]
+Get:17 http://repo.ncloud.com/ubuntu noble/multiverse Translation-en [118 kB]
+Get:18 http://repo.ncloud.com/ubuntu noble/multiverse amd64 Components [35.0 kB]
+Get:19 http://repo.ncloud.com/ubuntu noble/multiverse amd64 c-n-f Metadata [8,328 B]
+Get:20 http://repo.ncloud.com/ubuntu noble-updates/main amd64 Packages [1,475 kB]
+Get:21 http://repo.ncloud.com/ubuntu noble-updates/main Translation-en [319 kB]
+Get:22 http://repo.ncloud.com/ubuntu noble-updates/main amd64 Components [181 kB]
+Get:23 http://repo.ncloud.com/ubuntu noble-updates/main amd64 c-n-f Metadata [17.7 kB]
+Get:24 http://repo.ncloud.com/ubuntu noble-updates/restricted amd64 Packages [1,922 kB]
+Get:25 http://repo.ncloud.com/ubuntu noble-updates/restricted Translation-en [443 kB]
+Get:26 http://repo.ncloud.com/ubuntu noble-updates/restricted amd64 Components [212 B]
+Get:27 http://repo.ncloud.com/ubuntu noble-updates/restricted amd64 c-n-f Metadata [456 B]
+Get:28 http://repo.ncloud.com/ubuntu noble-updates/universe amd64 Packages [1,716 kB]
+Get:29 http://repo.ncloud.com/ubuntu noble-updates/universe Translation-en [346 kB]
+Get:30 http://repo.ncloud.com/ubuntu noble-updates/universe amd64 Components [388 kB]
+Get:31 http://repo.ncloud.com/ubuntu noble-updates/universe amd64 c-n-f Metadata [34.9 kB]
+Get:32 http://repo.ncloud.com/ubuntu noble-updates/multiverse amd64 Packages [50.7 kB]
+Get:33 http://repo.ncloud.com/ubuntu noble-updates/multiverse Translation-en [14.6 kB]
+Get:34 http://repo.ncloud.com/ubuntu noble-updates/multiverse amd64 Components [940 B]
+Get:35 http://repo.ncloud.com/ubuntu noble-updates/multiverse amd64 c-n-f Metadata [656 B]
+Get:36 http://repo.ncloud.com/ubuntu noble-backports/main amd64 Packages [40.6 kB]
+Get:37 http://repo.ncloud.com/ubuntu noble-backports/main Translation-en [9,172 B]
+Get:38 http://repo.ncloud.com/ubuntu noble-backports/main amd64 Components [5,760 B]
+Get:39 http://repo.ncloud.com/ubuntu noble-backports/main amd64 c-n-f Metadata [368 B]
+Get:40 http://repo.ncloud.com/ubuntu noble-backports/restricted amd64 Components [212 B]
+Get:41 http://repo.ncloud.com/ubuntu noble-backports/restricted amd64 c-n-f Metadata [116 B]
+Get:42 http://repo.ncloud.com/ubuntu noble-backports/universe amd64 Packages [31.0 kB]
+Get:43 http://repo.ncloud.com/ubuntu noble-backports/universe Translation-en [18.6 kB]
+Get:44 http://repo.ncloud.com/ubuntu noble-backports/universe amd64 Components [12.6 kB]
+Get:45 http://repo.ncloud.com/ubuntu noble-backports/universe amd64 c-n-f Metadata [1,588 B]
+Get:46 http://repo.ncloud.com/ubuntu noble-backports/multiverse amd64 Packages [748 B]
+Get:47 http://repo.ncloud.com/ubuntu noble-backports/multiverse Translation-en [340 B]
+Get:48 http://repo.ncloud.com/ubuntu noble-backports/multiverse amd64 Components [212 B]
+Get:49 http://repo.ncloud.com/ubuntu noble-backports/multiverse amd64 c-n-f Metadata [116 B]
+Get:50 http://repo.ncloud.com/ubuntu noble-security/main amd64 Packages [1,198 kB]
+Get:51 http://repo.ncloud.com/ubuntu noble-security/main Translation-en [239 kB]
+Get:52 http://repo.ncloud.com/ubuntu noble-security/main amd64 Components [46.3 kB]
+Get:53 http://repo.ncloud.com/ubuntu noble-security/main amd64 c-n-f Metadata [11.9 kB]
+Get:54 http://repo.ncloud.com/ubuntu noble-security/restricted amd64 Packages [1,792 kB]
+Get:55 http://repo.ncloud.com/ubuntu noble-security/restricted Translation-en [414 kB]
+Get:56 http://repo.ncloud.com/ubuntu noble-security/restricted amd64 Components [212 B]
+Get:57 http://repo.ncloud.com/ubuntu noble-security/restricted amd64 c-n-f Metadata [444 B]
+Get:58 http://repo.ncloud.com/ubuntu noble-security/universe amd64 Packages [1,231 kB]
+Get:59 http://repo.ncloud.com/ubuntu noble-security/universe Translation-en [248 kB]
+Get:60 http://repo.ncloud.com/ubuntu noble-security/universe amd64 Components [76.3 kB]
+Get:61 http://repo.ncloud.com/ubuntu noble-security/universe amd64 c-n-f Metadata [24.2 kB]
+Get:62 http://repo.ncloud.com/ubuntu noble-security/multiverse amd64 Packages [45.4 kB]
+Get:63 http://repo.ncloud.com/ubuntu noble-security/multiverse Translation-en [12.7 kB]
+Get:64 http://repo.ncloud.com/ubuntu noble-security/multiverse amd64 Components [208 B]
+Get:65 http://repo.ncloud.com/ubuntu noble-security/multiverse amd64 c-n-f Metadata [468 B]
+Fetched 41.2 MB in 4s (11.0 MB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages were automatically installed and are no longer required:
+  eatmydata libeatmydata1 linux-headers-6.8.0-48
+  linux-headers-6.8.0-48-generic linux-headers-6.8.0-52
+  linux-headers-6.8.0-52-generic linux-headers-6.8.0-60
+  linux-headers-6.8.0-60-generic linux-image-6.8.0-48-generic
+  linux-image-6.8.0-52-generic linux-image-6.8.0-60-generic
+  linux-modules-6.8.0-52-generic linux-modules-6.8.0-60-generic
+  linux-modules-extra-6.8.0-52-generic linux-modules-extra-6.8.0-60-generic
+  linux-tools-6.8.0-48 linux-tools-6.8.0-48-generic linux-tools-6.8.0-52
+  linux-tools-6.8.0-52-generic linux-tools-6.8.0-60
+  linux-tools-6.8.0-60-generic python-babel-localedata python3-babel
+  python3-jinja2 python3-json-pointer python3-jsonpatch python3-jsonschema
+  python3-markupsafe python3-pyrsistent python3-tz
+Use 'sudo apt autoremove' to remove them.
+The following additional packages will be installed:
+  dirmngr gnupg-l10n gnupg-utils gpg gpg-agent gpg-wks-client gpgconf gpgsm
+  gpgv keyboxd libcurl3t64-gnutls libcurl4t64
+Suggested packages:
+  pinentry-gnome3 tor parcimonie xloadimage gpg-wks-server scdaemon
+The following packages will be upgraded:
+  ca-certificates curl dirmngr gnupg gnupg-l10n gnupg-utils gpg gpg-agent
+  gpg-wks-client gpgconf gpgsm gpgv keyboxd libcurl3t64-gnutls libcurl4t64
+15 upgraded, 0 newly installed, 0 to remove and 354 not upgraded.
+Need to get 3,340 kB of archives.
+After this operation, 48.1 kB disk space will be freed.
+Get:1 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpg-wks-client amd64 2.4.4-2ubuntu17.6 [70.9 kB]
+Get:2 http://repo.ncloud.com/ubuntu noble-updates/main amd64 dirmngr amd64 2.4.4-2ubuntu17.6 [323 kB]
+Get:3 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gnupg-utils amd64 2.4.4-2ubuntu17.6 [109 kB]
+Get:4 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpgsm amd64 2.4.4-2ubuntu17.6 [232 kB]
+Get:5 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpg-agent amd64 2.4.4-2ubuntu17.6 [227 kB]
+Get:6 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpg amd64 2.4.4-2ubuntu17.6 [565 kB]
+Get:7 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpgconf amd64 2.4.4-2ubuntu17.6 [104 kB]
+Get:8 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gnupg all 2.4.4-2ubuntu17.6 [359 kB]
+Get:9 http://repo.ncloud.com/ubuntu noble-updates/main amd64 keyboxd amd64 2.4.4-2ubuntu17.6 [78.3 kB]
+Get:10 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpgv amd64 2.4.4-2ubuntu17.6 [158 kB]
+Get:11 http://repo.ncloud.com/ubuntu noble-updates/main amd64 ca-certificates all 20260816ubuntu0.24.04.2 [140 kB]
+Get:12 http://repo.ncloud.com/ubuntu noble-updates/main amd64 curl amd64 8.5.0-2ubuntu10.16 [226 kB]
+Get:13 http://repo.ncloud.com/ubuntu noble-updates/main amd64 libcurl4t64 amd64 8.5.0-2ubuntu10.16 [344 kB]
+Get:14 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gnupg-l10n all 2.4.4-2ubuntu17.6 [66.5 kB]
+Get:15 http://repo.ncloud.com/ubuntu noble-updates/main amd64 libcurl3t64-gnutls amd64 8.5.0-2ubuntu10.16 [337 kB]
+Preconfiguring packages ...
+Fetched 3,340 kB in 0s (50.6 MB/s)
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 238487 files and directories currently installed.)
+Preparing to unpack .../0-gpg-wks-client_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpg-wks-client (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../1-dirmngr_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking dirmngr (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../2-gnupg-utils_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gnupg-utils (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../3-gpgsm_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpgsm (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../4-gpg-agent_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpg-agent (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../5-gpg_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpg (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../6-gpgconf_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpgconf (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../7-gnupg_2.4.4-2ubuntu17.6_all.deb ...
+Unpacking gnupg (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../8-keyboxd_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking keyboxd (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../9-gpgv_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpgv (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Setting up gpgv (2.4.4-2ubuntu17.6) ...
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 238487 files and directories currently installed.)
+Preparing to unpack .../ca-certificates_20260816ubuntu0.24.04.2_all.deb ...
+Unpacking ca-certificates (20260816ubuntu0.24.04.2) over (20240203) ...
+Preparing to unpack .../curl_8.5.0-2ubuntu10.16_amd64.deb ...
+Unpacking curl (8.5.0-2ubuntu10.16) over (8.5.0-2ubuntu10.6) ...
+Preparing to unpack .../libcurl4t64_8.5.0-2ubuntu10.16_amd64.deb ...
+Unpacking libcurl4t64:amd64 (8.5.0-2ubuntu10.16) over (8.5.0-2ubuntu10.6) ...
+Preparing to unpack .../gnupg-l10n_2.4.4-2ubuntu17.6_all.deb ...
+Unpacking gnupg-l10n (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../libcurl3t64-gnutls_8.5.0-2ubuntu10.16_amd64.deb ...
+Unpacking libcurl3t64-gnutls:amd64 (8.5.0-2ubuntu10.16) over (8.5.0-2ubuntu10.6) ...
+Setting up libcurl4t64:amd64 (8.5.0-2ubuntu10.16) ...
+Setting up libcurl3t64-gnutls:amd64 (8.5.0-2ubuntu10.16) ...
+Setting up ca-certificates (20260816ubuntu0.24.04.2) ...
+Updating certificates in /etc/ssl/certs...
+rehash: warning: skipping ca-certificates.crt,it does not contain exactly one certificate or CRL
+17 added, 43 removed; done.
+Running hooks in /etc/ca-certificates/update.d...
+done.
+Setting up gnupg-l10n (2.4.4-2ubuntu17.6) ...
+Setting up gpgconf (2.4.4-2ubuntu17.6) ...
+Setting up curl (8.5.0-2ubuntu10.16) ...
+Setting up gpg (2.4.4-2ubuntu17.6) ...
+Setting up gnupg-utils (2.4.4-2ubuntu17.6) ...
+Setting up gpg-agent (2.4.4-2ubuntu17.6) ...
+Setting up gpgsm (2.4.4-2ubuntu17.6) ...
+Setting up dirmngr (2.4.4-2ubuntu17.6) ...
+Setting up keyboxd (2.4.4-2ubuntu17.6) ...
+Setting up gnupg (2.4.4-2ubuntu17.6) ...
+Setting up gpg-wks-client (2.4.4-2ubuntu17.6) ...
+Processing triggers for man-db (2.12.0-4build2) ...
+Processing triggers for install-info (7.1-3build2) ...
+Processing triggers for libc-bin (2.39-0ubuntu8.3) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+Hit:1 http://repo.ncloud.com/ubuntu noble InRelease
+Hit:2 http://repo.ncloud.com/ubuntu noble-updates InRelease
+Hit:3 http://repo.ncloud.com/ubuntu noble-backports InRelease
+Hit:4 http://repo.ncloud.com/ubuntu noble-security InRelease
+Get:5 https://download.docker.com/linux/ubuntu noble InRelease [48.5 kB]
+Get:6 https://download.docker.com/linux/ubuntu noble/stable amd64 Packages [76.1 kB]
+Fetched 125 kB in 0s (349 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages were automatically installed and are no longer required:
+  eatmydata libeatmydata1 linux-headers-6.8.0-48
+  linux-headers-6.8.0-48-generic linux-headers-6.8.0-52
+  linux-headers-6.8.0-52-generic linux-headers-6.8.0-60
+  linux-headers-6.8.0-60-generic linux-image-6.8.0-48-generic
+  linux-image-6.8.0-52-generic linux-image-6.8.0-60-generic
+  linux-modules-6.8.0-52-generic linux-modules-6.8.0-60-generic
+  linux-modules-extra-6.8.0-52-generic linux-modules-extra-6.8.0-60-generic
+  linux-tools-6.8.0-48 linux-tools-6.8.0-48-generic linux-tools-6.8.0-52
+  linux-tools-6.8.0-52-generic linux-tools-6.8.0-60
+  linux-tools-6.8.0-60-generic python-babel-localedata python3-babel
+  python3-jinja2 python3-json-pointer python3-jsonpatch python3-jsonschema
+  python3-markupsafe python3-pyrsistent python3-tz
+Use 'sudo apt autoremove' to remove them.
+The following additional packages will be installed:
+  docker-ce-rootless-extras pigz
+Suggested packages:
+  cgroupfs-mount | cgroup-lite docker-model-plugin
+The following NEW packages will be installed:
+  containerd.io docker-buildx-plugin docker-ce docker-ce-cli
+  docker-ce-rootless-extras docker-compose-plugin pigz
+0 upgraded, 7 newly installed, 0 to remove and 354 not upgraded.
+Need to get 94.1 MB of archives.
+After this operation, 379 MB of additional disk space will be used.
+Get:1 http://repo.ncloud.com/ubuntu noble/universe amd64 pigz amd64 2.8-1 [65.6 kB]
+Get:2 https://download.docker.com/linux/ubuntu noble/stable amd64 containerd.io amd64 2.4.2-4~ubuntu.24.04~noble [23.3 MB]
+Get:3 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-ce-cli amd64 5:29.10.1-1~ubuntu.24.04~noble [8,619 kB]
+Get:4 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-ce amd64 5:29.10.1-1~ubuntu.24.04~noble [25.0 MB]
+Get:5 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-buildx-plugin amd64 0.39.1-1~ubuntu.24.04~noble [18.0 MB]
+Get:6 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-ce-rootless-extras amd64 5:29.10.1-1~ubuntu.24.04~noble [10.7 MB]
+Get:7 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-compose-plugin amd64 5.8.1-1~ubuntu.24.04~noble [8,497 kB]
+Fetched 94.1 MB in 1s (169 MB/s)
+Selecting previously unselected package containerd.io.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 238461 files and directories currently installed.)
+Preparing to unpack .../0-containerd.io_2.4.2-4~ubuntu.24.04~noble_amd64.deb ...
+Unpacking containerd.io (2.4.2-4~ubuntu.24.04~noble) ...
+Selecting previously unselected package docker-ce-cli.
+Preparing to unpack .../1-docker-ce-cli_5%3a29.10.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-ce-cli (5:29.10.1-1~ubuntu.24.04~noble) ...
+Selecting previously unselected package docker-ce.
+Preparing to unpack .../2-docker-ce_5%3a29.10.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-ce (5:29.10.1-1~ubuntu.24.04~noble) ...
+Selecting previously unselected package pigz.
+Preparing to unpack .../3-pigz_2.8-1_amd64.deb ...
+Unpacking pigz (2.8-1) ...
+Selecting previously unselected package docker-buildx-plugin.
+Preparing to unpack .../4-docker-buildx-plugin_0.39.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-buildx-plugin (0.39.1-1~ubuntu.24.04~noble) ...
+Selecting previously unselected package docker-ce-rootless-extras.
+Preparing to unpack .../5-docker-ce-rootless-extras_5%3a29.10.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-ce-rootless-extras (5:29.10.1-1~ubuntu.24.04~noble) ...
+Selecting previously unselected package docker-compose-plugin.
+Preparing to unpack .../6-docker-compose-plugin_5.8.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-compose-plugin (5.8.1-1~ubuntu.24.04~noble) ...
+Setting up docker-buildx-plugin (0.39.1-1~ubuntu.24.04~noble) ...
+Setting up containerd.io (2.4.2-4~ubuntu.24.04~noble) ...
+Created symlink /etc/systemd/system/multi-user.target.wants/containerd.service → /usr/lib/systemd/system/containerd.service.
+Setting up docker-compose-plugin (5.8.1-1~ubuntu.24.04~noble) ...
+Setting up docker-ce-cli (5:29.10.1-1~ubuntu.24.04~noble) ...
+Setting up pigz (2.8-1) ...
+Setting up docker-ce-rootless-extras (5:29.10.1-1~ubuntu.24.04~noble) ...
+Setting up docker-ce (5:29.10.1-1~ubuntu.24.04~noble) ...
+Created symlink /etc/systemd/system/multi-user.target.wants/docker.service → /usr/lib/systemd/system/docker.service.
+Created symlink /etc/systemd/system/sockets.target.wants/docker.socket → /usr/lib/systemd/system/docker.socket.
+Processing triggers for man-db (2.12.0-4build2) ...
+
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+Synchronizing state of docker.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.
+Executing: /usr/lib/systemd/systemd-sysv-install enable docker
+Docker version 29.10.1, build c48360f
+Docker Compose version v5.8.1
+[OK] docker ready on vm-lb-mon (lb)
++ ssh wa-lb sudo bash -s < scripts/deploy/remote/run_lb_bootstrap.sh
+Discarding device blocks:       0/2621440Warning: label too long; will be truncated to 'waralarm_incomin'
+
+mke2fs 1.47.0 (5-Feb-2023)
+               done                            
+Creating filesystem with 2621440 4k blocks and 655360 inodes
+Filesystem UUID: 7283b1d1-628b-4fff-970b-f75d9b0b613b
+Superblock backups stored on blocks: 
+	32768, 98304, 163840, 229376, 294912, 819200, 884736, 1605632
+
+Allocating group tables:  0/80     done                            
+Writing inode tables:  0/80     done                            
+Creating journal (16384 blocks): done
+Writing superblocks and filesystem accounting information:  0/80     done
+
+Created symlink /etc/systemd/system/timers.target.wants/waralarm-archive.timer → /etc/systemd/system/waralarm-archive.timer.
+Backing up 'user.rules' to '/etc/ufw/user.rules.20261206_221818'
+Backing up 'before.rules' to '/etc/ufw/before.rules.20261206_221818'
+Backing up 'after.rules' to '/etc/ufw/after.rules.20261206_221818'
+Backing up 'user6.rules' to '/etc/ufw/user6.rules.20261206_221818'
+Backing up 'before6.rules' to '/etc/ufw/before6.rules.20261206_221818'
+Backing up 'after6.rules' to '/etc/ufw/after6.rules.20261206_221818'
+
+Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
+Default outgoing policy changed to 'allow'
+(be sure to update your rules accordingly)
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Firewall is active and enabled on system startup
+[OK] vm-lb-mon bootstrap completed.
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb cd /opt/waralarm/deploy/ncp/lb-mon && sudo docker compose up -d --no-build tinyproxy
+ssh: connect to host x.x.x.x port 22: Operation timed out
+[22:18:48] saved last 100 log lines of tinyproxy -> fail_lb_tinyproxy.log
+[22:18:48] ERROR: lb: step failed (see logs above)
+[22:18:48] ✘ app/egress (exit 1, 74 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: app / egress  (exit 1)
+!!  런북 §5 참조: `bring_up.sh docker`가 `cannot reach download.docker.com through tinyproxy`
+!!  런북 §5 참조: tinyproxy가 막음(403/Filtered)
+!!  로그: evidence/infra/deploy_20261206/go_app.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh app --from egress
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[22:30:07] log: evidence/infra/deploy_20261206/go_app.log
+[22:30:07] go.sh app --from env_lb   (release tag: release-2026-12-rc4)
+[22:30:07] --from env_lb: earlier sub-steps of app are not run again
+[22:30:07] ▶ app/env_lb
+[22:30:07] log: evidence/infra/deploy_20261206/push_env_lb.log
+[22:30:07] note: keys not in .env.example (kept as-is): LOADTEST_CIDR 
+[22:30:07] lb: 5 required keys present, no placeholder values
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb mkdir -p /opt/waralarm/deploy/ncp/lb-mon
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb stat -c '%a %U %n' /opt/waralarm/deploy/ncp/lb-mon/.env
+600 ubuntu /opt/waralarm/deploy/ncp/lb-mon/.env
+[22:30:08] [OK] lb: .env installed (600)
+[22:30:08] ✔ app/env_lb (1 s)
+[22:30:08] ▶ app/certs
+[22:30:08] log: evidence/infra/deploy_20261206/make_certs.log
+[22:30:09] reusing existing certificate (SAN matches the current lb IP, valid > 1 day)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo install -d -m 0755 /etc/waralarm/certs
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo ls -l /etc/waralarm/certs | awk '{print $1, $3, $NF}'
+total  16
+-rw-r--r-- root admin_allow.conf
+-rw-r--r-- root fullchain.pem
+-rw------- root privkey.pem
+-rw-r--r-- root rate_limit_exempt.conf
+[22:30:10] [OK] certificate installed on the lb
+[22:30:10] ✔ app/certs (2 s)
+[22:30:10] ▶ app/egress
+[22:30:10] log: evidence/infra/deploy_20261206/bring_up_egress.log
+[22:30:10] === egress: lb (Docker, bootstrap, tinyproxy)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb test -f /opt/waralarm/deploy/ncp/lb-mon/.env
++ ssh wa-lb sudo bash -s < scripts/deploy/remote/install_docker.sh
+[skip] docker already installed: Docker version 29.10.1, build c48360f
+Synchronizing state of docker.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.
+Executing: /usr/lib/systemd/systemd-sysv-install enable docker
+Docker version 29.10.1, build c48360f
+Docker Compose version v5.8.1
+[OK] docker ready on vm-lb-mon (lb)
++ ssh wa-lb sudo bash -s < scripts/deploy/remote/run_lb_bootstrap.sh
+Backing up 'user.rules' to '/etc/ufw/user.rules.20261206_223013'
+Backing up 'before.rules' to '/etc/ufw/before.rules.20261206_223013'
+Backing up 'after.rules' to '/etc/ufw/after.rules.20261206_223013'
+Backing up 'user6.rules' to '/etc/ufw/user6.rules.20261206_223013'
+Backing up 'before6.rules' to '/etc/ufw/before6.rules.20261206_223013'
+Backing up 'after6.rules' to '/etc/ufw/after6.rules.20261206_223013'
+
+Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
+Default outgoing policy changed to 'allow'
+(be sure to update your rules accordingly)
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Firewall is active and enabled on system startup
+[OK] vm-lb-mon bootstrap completed.
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb cd /opt/waralarm/deploy/ncp/lb-mon && sudo docker compose up -d --no-build tinyproxy
+ Image vimagick/tinyproxy@sha256:72b441b95ee1e641af948f68f09492f9f795ead72b73954414e339168c98ad8c Pulling 
+ b351547d7b1c Pulling fs layer 0B
+ 5843afab3874 Pulling fs layer 0B
+ 5843afab3874 Download complete 0B
+ 5843afab3874 Pull complete 0B
+ b351547d7b1c Download complete 0B
+ b351547d7b1c Pull complete 0B
+ Image vimagick/tinyproxy@sha256:72b441b95ee1e641af948f68f09492f9f795ead72b73954414e339168c98ad8c Pulled 
+ Network lb-mon_tinyproxy_egress Creating 
+ Network lb-mon_tinyproxy_egress Created 
+ Container waralarm_tinyproxy Creating 
+ Container waralarm_tinyproxy Created 
+ Container waralarm_tinyproxy Starting 
+ Container waralarm_tinyproxy Started 
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb for i in $(seq 1 20); do curl -fsS --max-time 8 -x http://10.30.1.10:8888 -o /dev/null https://download.docker.com/linux/ubuntu/gpg && { echo 'tinyproxy forwards allowlisted HTTPS'; exit 0; }; sleep 3; done; exit 1
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 10.30.1.10 port 8888 after 0 ms: Couldn't connect to server
+[22:31:18] saved last 100 log lines of tinyproxy -> fail_lb_tinyproxy.log
+[22:31:18] ERROR: lb: step failed (see logs above)
+[22:31:18] ✘ app/egress (exit 1, 68 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: app / egress  (exit 1)
+!!  런북 §5 참조: `bring_up.sh docker`가 `cannot reach download.docker.com through tinyproxy`
+!!  런북 §5 참조: tinyproxy가 막음(403/Filtered)
+!!  로그: evidence/infra/deploy_20261206/go_app.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh app --from egress
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[22:33:49] log: evidence/infra/deploy_20261206/go_app.log
+[22:33:49] go.sh app --from egress   (release tag: release-2026-12-rc4)
+[22:33:49] --from egress: earlier sub-steps of app are not run again
+[22:33:49] ▶ app/egress
+[22:33:49] log: evidence/infra/deploy_20261206/bring_up_egress.log
+[22:33:49] === egress: lb (Docker, bootstrap, tinyproxy)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb test -f /opt/waralarm/deploy/ncp/lb-mon/.env
++ ssh wa-lb sudo bash -s < scripts/deploy/remote/install_docker.sh
+[skip] docker already installed: Docker version 29.10.1, build c48360f
+Synchronizing state of docker.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.
+Executing: /usr/lib/systemd/systemd-sysv-install enable docker
+Docker version 29.10.1, build c48360f
+Docker Compose version v5.8.1
+[OK] docker ready on vm-lb-mon (lb)
++ ssh wa-lb sudo bash -s < scripts/deploy/remote/run_lb_bootstrap.sh
+Backing up 'user.rules' to '/etc/ufw/user.rules.20261206_223352'
+Backing up 'before.rules' to '/etc/ufw/before.rules.20261206_223352'
+Backing up 'after.rules' to '/etc/ufw/after.rules.20261206_223352'
+Backing up 'user6.rules' to '/etc/ufw/user6.rules.20261206_223352'
+Backing up 'before6.rules' to '/etc/ufw/before6.rules.20261206_223352'
+Backing up 'after6.rules' to '/etc/ufw/after6.rules.20261206_223352'
+
+Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
+Default outgoing policy changed to 'allow'
+(be sure to update your rules accordingly)
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Firewall is active and enabled on system startup
+[OK] vm-lb-mon bootstrap completed.
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb cd /opt/waralarm/deploy/ncp/lb-mon && sudo docker compose up -d --no-build tinyproxy
+ Container waralarm_tinyproxy Running 
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb for i in $(seq 1 20); do curl -fsS --max-time 8 -x http://10.30.1.10:8888 -o /dev/null https://download.docker.com/linux/ubuntu/gpg && { echo 'tinyproxy forwards allowlisted HTTPS'; exit 0; }; sleep 3; done; exit 1
+tinyproxy forwards allowlisted HTTPS
+NAME                 IMAGE                                                                                        COMMAND          SERVICE     CREATED         STATUS          PORTS
+waralarm_tinyproxy   vimagick/tinyproxy@sha256:72b441b95ee1e641af948f68f09492f9f795ead72b73954414e339168c98ad8c   "tinyproxy -d"   tinyproxy   3 minutes ago   Up 28 seconds   10.30.1.10:8888->8888/tcp
+[22:33:54] [OK] phases done: egress
+[22:33:54] ✔ app/egress (5 s)
+[22:33:54] ▶ app/uid
++ ssh wa-lb id -u waralarm-backup
+[22:33:54] WAR_ALARM_BACKUP_SFTP_EXPECTED_UID written to web02.env (value not printed; 600)
+[22:33:54] ✔ app/uid (0 s)
+[22:33:54] ▶ app/env_web
+[22:33:54] log: evidence/infra/deploy_20261206/push_env_web01.log
+[22:33:54] note: keys not in .env.example (kept as-is): WAR_ALARM_AISSTREAM_API_KEY WAR_ALARM_INSTANCE_NAME 
+[22:33:54] web01: 21 required keys present, no placeholder values
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 mkdir -p /opt/waralarm/deploy/ncp/web01
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 stat -c '%a %U %n' /opt/waralarm/deploy/ncp/web01/.env
+600 ubuntu /opt/waralarm/deploy/ncp/web01/.env
+[22:33:56] [OK] web01: .env installed (600)
+[22:33:56] log: evidence/infra/deploy_20261206/push_env_web02.log
+[22:33:56] note: keys not in .env.example (kept as-is): WAR_ALARM_DISCORD_DISASTER_WEBHOOK_URL WAR_ALARM_DISCORD_GLOBAL_WEBHOOK_URL WAR_ALARM_DISCORD_HYBRID_WEBHOOK_URL WAR_ALARM_DISCORD_KOREA_SECURITY_WEBHOOK_URL WAR_ALARM_DISCORD_WEBHOOK_URL WAR_ALARM_GEMINI_API_KEY WAR_ALARM_GFW_API_TOKEN WAR_ALARM_INSTANCE_NAME WAR_ALARM_KODIS_API_KEY 
+[22:33:56] web02: 43 required keys present, no placeholder values
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 mkdir -p /opt/waralarm/deploy/ncp/web02-data
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 stat -c '%a %U %n' /opt/waralarm/deploy/ncp/web02-data/.env
+600 ubuntu /opt/waralarm/deploy/ncp/web02-data/.env
+[22:33:58] [OK] web02: .env installed (600)
+[22:33:58] ✔ app/env_web (4 s)
+[22:33:58] ▶ app/sftp
+[22:33:58] log: evidence/infra/deploy_20261206/setup_backup_sftp.log
+[22:33:58] 1/5 backup key pair (~/.waralarm/sftp/id_ed25519_backup)
+[22:33:58] created a new key pair
+[22:33:58] key fingerprint: 256 SHA256:iDLRpz0ARKHm6hqphapL/Aa640EKDR67cu4OtbmiMSE waralarm-backup@web02-data (ED25519)
+[22:33:58] 2/5 lb: install authorized key for waralarm-backup
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo stat -c '%U:%G %a %n' /etc/ssh/waralarm_authorized_keys /etc/ssh/waralarm_authorized_keys/waralarm-backup
+root:root 755 /etc/ssh/waralarm_authorized_keys
+root:root 644 /etc/ssh/waralarm_authorized_keys/waralarm-backup
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo stat -c '%U:%G %a %n' /var/backups/waralarm_jail /var/backups/waralarm_jail/incoming
+root:root 755 /var/backups/waralarm_jail
+waralarm-backup:waralarm-backup 700 /var/backups/waralarm_jail/incoming
+[22:33:59] 3/5 web02: install private key and known_hosts into /etc/waralarm/sftp (owner UID 10001)
+[22:33:59] lb host key fingerprint: 256 SHA256:Zm5aAv5DJ/EnKiObKSadOxA5nKuXgToCGhNiyhVhAjY root@localhost (ED25519)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo install -d -m 0700 -o 10001 -g 10001 /etc/waralarm/sftp
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo stat -c '%u:%g %a %n' /etc/waralarm/sftp /etc/waralarm/sftp/id_ed25519_backup /etc/waralarm/sftp/known_hosts
+10001:10001 700 /etc/waralarm/sftp
+10001:10001 600 /etc/waralarm/sftp/id_ed25519_backup
+10001:10001 600 /etc/waralarm/sftp/known_hosts
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo setpriv --reuid=10001 --regid=10001 --clear-groups head -c 0 /etc/waralarm/sftp/id_ed25519_backup && echo 'UID 10001 can read the key'
+UID 10001 can read the key
+[22:34:02] 4/5 check: UID of waralarm-backup on the lb vs WAR_ALARM_BACKUP_SFTP_EXPECTED_UID in the web02 .env
+[22:34:02] lb UID of waralarm-backup = 999; web02 .env WAR_ALARM_BACKUP_SFTP_EXPECTED_UID = 999
+[22:34:02] 5/5 check: web02 -> lb sftp put / ls / rm on /incoming with the installed key
+sftp> put /etc/hostname /incoming/.waralarm_probe_20261206223358
+sftp> ls -ln /incoming/.waralarm_probe_20261206223358
+-rw-------    ? 999      987            14 Dec  6 22:34 /incoming/.waralarm_probe_20261206223358
+sftp> rm /incoming/.waralarm_probe_20261206223358
+sftp> ls -ln /incoming
+drwx------    ? root     root        16384 Dec  6 22:18 /incoming/lost+found
+[22:34:03] [OK] backup SFTP ready: web02 can write to and delete from /incoming; next: scripts/deploy/bring_up.sh data app edge
+[22:34:03] ✔ app/sftp (5 s)
+[22:34:03] ▶ app/docker
+[22:34:03] log: evidence/infra/deploy_20261206/bring_up_docker.log
+[22:34:03] === docker: web02, web01 (via tinyproxy)
++ ssh wa-web02 sudo bash -s < scripts/deploy/remote/install_docker.sh
+Get:1 http://repo.ncloud.com/ubuntu noble InRelease [256 kB]
+Get:2 http://repo.ncloud.com/ubuntu noble-updates InRelease [126 kB]
+Get:3 http://repo.ncloud.com/ubuntu noble-backports InRelease [126 kB]
+Get:4 http://repo.ncloud.com/ubuntu noble-security InRelease [126 kB]
+Get:5 http://repo.ncloud.com/ubuntu noble/main amd64 Packages [1,401 kB]
+Get:6 http://repo.ncloud.com/ubuntu noble/main Translation-en [513 kB]
+Get:7 http://repo.ncloud.com/ubuntu noble/main amd64 Components [464 kB]
+Get:8 http://repo.ncloud.com/ubuntu noble/main amd64 c-n-f Metadata [30.5 kB]
+Get:9 http://repo.ncloud.com/ubuntu noble/restricted amd64 Packages [93.9 kB]
+Get:10 http://repo.ncloud.com/ubuntu noble/restricted Translation-en [18.7 kB]
+Get:11 http://repo.ncloud.com/ubuntu noble/restricted amd64 c-n-f Metadata [416 B]
+Get:12 http://repo.ncloud.com/ubuntu noble/universe amd64 Packages [15.0 MB]
+Get:13 http://repo.ncloud.com/ubuntu noble/universe Translation-en [5,982 kB]
+Get:14 http://repo.ncloud.com/ubuntu noble/universe amd64 Components [3,871 kB]
+Get:15 http://repo.ncloud.com/ubuntu noble/universe amd64 c-n-f Metadata [301 kB]
+Get:16 http://repo.ncloud.com/ubuntu noble/multiverse amd64 Packages [269 kB]
+Get:17 http://repo.ncloud.com/ubuntu noble/multiverse Translation-en [118 kB]
+Get:18 http://repo.ncloud.com/ubuntu noble/multiverse amd64 Components [35.0 kB]
+Get:19 http://repo.ncloud.com/ubuntu noble/multiverse amd64 c-n-f Metadata [8,328 B]
+Get:20 http://repo.ncloud.com/ubuntu noble-updates/main amd64 Packages [1,475 kB]
+Get:21 http://repo.ncloud.com/ubuntu noble-updates/main Translation-en [319 kB]
+Get:22 http://repo.ncloud.com/ubuntu noble-updates/main amd64 Components [181 kB]
+Get:23 http://repo.ncloud.com/ubuntu noble-updates/main amd64 c-n-f Metadata [17.7 kB]
+Get:24 http://repo.ncloud.com/ubuntu noble-updates/restricted amd64 Packages [1,922 kB]
+Get:25 http://repo.ncloud.com/ubuntu noble-updates/restricted Translation-en [443 kB]
+Get:26 http://repo.ncloud.com/ubuntu noble-updates/restricted amd64 Components [212 B]
+Get:27 http://repo.ncloud.com/ubuntu noble-updates/restricted amd64 c-n-f Metadata [456 B]
+Get:28 http://repo.ncloud.com/ubuntu noble-updates/universe amd64 Packages [1,716 kB]
+Get:29 http://repo.ncloud.com/ubuntu noble-updates/universe Translation-en [346 kB]
+Get:30 http://repo.ncloud.com/ubuntu noble-updates/universe amd64 Components [388 kB]
+Get:31 http://repo.ncloud.com/ubuntu noble-updates/universe amd64 c-n-f Metadata [34.9 kB]
+Get:32 http://repo.ncloud.com/ubuntu noble-updates/multiverse amd64 Packages [50.7 kB]
+Get:33 http://repo.ncloud.com/ubuntu noble-updates/multiverse Translation-en [14.6 kB]
+Get:34 http://repo.ncloud.com/ubuntu noble-updates/multiverse amd64 Components [940 B]
+Get:35 http://repo.ncloud.com/ubuntu noble-updates/multiverse amd64 c-n-f Metadata [656 B]
+Get:36 http://repo.ncloud.com/ubuntu noble-backports/main amd64 Packages [40.6 kB]
+Get:37 http://repo.ncloud.com/ubuntu noble-backports/main Translation-en [9,172 B]
+Get:38 http://repo.ncloud.com/ubuntu noble-backports/main amd64 Components [5,760 B]
+Get:39 http://repo.ncloud.com/ubuntu noble-backports/main amd64 c-n-f Metadata [368 B]
+Get:40 http://repo.ncloud.com/ubuntu noble-backports/restricted amd64 Components [212 B]
+Get:41 http://repo.ncloud.com/ubuntu noble-backports/restricted amd64 c-n-f Metadata [116 B]
+Get:42 http://repo.ncloud.com/ubuntu noble-backports/universe amd64 Packages [31.0 kB]
+Get:43 http://repo.ncloud.com/ubuntu noble-backports/universe Translation-en [18.6 kB]
+Get:44 http://repo.ncloud.com/ubuntu noble-backports/universe amd64 Components [12.6 kB]
+Get:45 http://repo.ncloud.com/ubuntu noble-backports/universe amd64 c-n-f Metadata [1,588 B]
+Get:46 http://repo.ncloud.com/ubuntu noble-backports/multiverse amd64 Packages [748 B]
+Get:47 http://repo.ncloud.com/ubuntu noble-backports/multiverse Translation-en [340 B]
+Get:48 http://repo.ncloud.com/ubuntu noble-backports/multiverse amd64 Components [212 B]
+Get:49 http://repo.ncloud.com/ubuntu noble-backports/multiverse amd64 c-n-f Metadata [116 B]
+Get:50 http://repo.ncloud.com/ubuntu noble-security/main amd64 Packages [1,198 kB]
+Get:51 http://repo.ncloud.com/ubuntu noble-security/main Translation-en [239 kB]
+Get:52 http://repo.ncloud.com/ubuntu noble-security/main amd64 Components [46.3 kB]
+Get:53 http://repo.ncloud.com/ubuntu noble-security/main amd64 c-n-f Metadata [11.9 kB]
+Get:54 http://repo.ncloud.com/ubuntu noble-security/restricted amd64 Packages [1,792 kB]
+Get:55 http://repo.ncloud.com/ubuntu noble-security/restricted Translation-en [414 kB]
+Get:56 http://repo.ncloud.com/ubuntu noble-security/restricted amd64 Components [212 B]
+Get:57 http://repo.ncloud.com/ubuntu noble-security/restricted amd64 c-n-f Metadata [444 B]
+Get:58 http://repo.ncloud.com/ubuntu noble-security/universe amd64 Packages [1,231 kB]
+Get:59 http://repo.ncloud.com/ubuntu noble-security/universe Translation-en [248 kB]
+Get:60 http://repo.ncloud.com/ubuntu noble-security/universe amd64 Components [76.3 kB]
+Get:61 http://repo.ncloud.com/ubuntu noble-security/universe amd64 c-n-f Metadata [24.2 kB]
+Get:62 http://repo.ncloud.com/ubuntu noble-security/multiverse amd64 Packages [45.4 kB]
+Get:63 http://repo.ncloud.com/ubuntu noble-security/multiverse Translation-en [12.7 kB]
+Get:64 http://repo.ncloud.com/ubuntu noble-security/multiverse amd64 Components [208 B]
+Get:65 http://repo.ncloud.com/ubuntu noble-security/multiverse amd64 c-n-f Metadata [468 B]
+Fetched 41.2 MB in 4s (11.3 MB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages were automatically installed and are no longer required:
+  eatmydata libeatmydata1 linux-headers-6.8.0-48
+  linux-headers-6.8.0-48-generic linux-headers-6.8.0-52
+  linux-headers-6.8.0-52-generic linux-headers-6.8.0-60
+  linux-headers-6.8.0-60-generic linux-image-6.8.0-48-generic
+  linux-image-6.8.0-52-generic linux-image-6.8.0-60-generic
+  linux-modules-6.8.0-52-generic linux-modules-6.8.0-60-generic
+  linux-modules-extra-6.8.0-52-generic linux-modules-extra-6.8.0-60-generic
+  linux-tools-6.8.0-48 linux-tools-6.8.0-48-generic linux-tools-6.8.0-52
+  linux-tools-6.8.0-52-generic linux-tools-6.8.0-60
+  linux-tools-6.8.0-60-generic python-babel-localedata python3-babel
+  python3-jinja2 python3-json-pointer python3-jsonpatch python3-jsonschema
+  python3-markupsafe python3-pyrsistent python3-tz
+Use 'sudo apt autoremove' to remove them.
+The following additional packages will be installed:
+  dirmngr gnupg-l10n gnupg-utils gpg gpg-agent gpg-wks-client gpgconf gpgsm
+  gpgv keyboxd libcurl3t64-gnutls libcurl4t64
+Suggested packages:
+  pinentry-gnome3 tor parcimonie xloadimage gpg-wks-server scdaemon
+The following packages will be upgraded:
+  ca-certificates curl dirmngr gnupg gnupg-l10n gnupg-utils gpg gpg-agent
+  gpg-wks-client gpgconf gpgsm gpgv keyboxd libcurl3t64-gnutls libcurl4t64
+15 upgraded, 0 newly installed, 0 to remove and 354 not upgraded.
+Need to get 3,340 kB of archives.
+After this operation, 48.1 kB disk space will be freed.
+Get:1 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpg-wks-client amd64 2.4.4-2ubuntu17.6 [70.9 kB]
+Get:2 http://repo.ncloud.com/ubuntu noble-updates/main amd64 dirmngr amd64 2.4.4-2ubuntu17.6 [323 kB]
+Get:3 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gnupg-utils amd64 2.4.4-2ubuntu17.6 [109 kB]
+Get:4 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpgsm amd64 2.4.4-2ubuntu17.6 [232 kB]
+Get:5 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpg-agent amd64 2.4.4-2ubuntu17.6 [227 kB]
+Get:6 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpg amd64 2.4.4-2ubuntu17.6 [565 kB]
+Get:7 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpgconf amd64 2.4.4-2ubuntu17.6 [104 kB]
+Get:8 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gnupg all 2.4.4-2ubuntu17.6 [359 kB]
+Get:9 http://repo.ncloud.com/ubuntu noble-updates/main amd64 keyboxd amd64 2.4.4-2ubuntu17.6 [78.3 kB]
+Get:10 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpgv amd64 2.4.4-2ubuntu17.6 [158 kB]
+Get:11 http://repo.ncloud.com/ubuntu noble-updates/main amd64 ca-certificates all 20260816ubuntu0.24.04.2 [140 kB]
+Get:12 http://repo.ncloud.com/ubuntu noble-updates/main amd64 curl amd64 8.5.0-2ubuntu10.16 [226 kB]
+Get:13 http://repo.ncloud.com/ubuntu noble-updates/main amd64 libcurl4t64 amd64 8.5.0-2ubuntu10.16 [344 kB]
+Get:14 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gnupg-l10n all 2.4.4-2ubuntu17.6 [66.5 kB]
+Get:15 http://repo.ncloud.com/ubuntu noble-updates/main amd64 libcurl3t64-gnutls amd64 8.5.0-2ubuntu10.16 [337 kB]
+Preconfiguring packages ...
+Fetched 3,340 kB in 0s (29.4 MB/s)
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 238487 files and directories currently installed.)
+Preparing to unpack .../0-gpg-wks-client_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpg-wks-client (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../1-dirmngr_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking dirmngr (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../2-gnupg-utils_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gnupg-utils (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../3-gpgsm_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpgsm (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../4-gpg-agent_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpg-agent (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../5-gpg_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpg (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../6-gpgconf_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpgconf (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../7-gnupg_2.4.4-2ubuntu17.6_all.deb ...
+Unpacking gnupg (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../8-keyboxd_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking keyboxd (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../9-gpgv_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpgv (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Setting up gpgv (2.4.4-2ubuntu17.6) ...
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 238487 files and directories currently installed.)
+Preparing to unpack .../ca-certificates_20260816ubuntu0.24.04.2_all.deb ...
+Unpacking ca-certificates (20260816ubuntu0.24.04.2) over (20240203) ...
+Preparing to unpack .../curl_8.5.0-2ubuntu10.16_amd64.deb ...
+Unpacking curl (8.5.0-2ubuntu10.16) over (8.5.0-2ubuntu10.6) ...
+Preparing to unpack .../libcurl4t64_8.5.0-2ubuntu10.16_amd64.deb ...
+Unpacking libcurl4t64:amd64 (8.5.0-2ubuntu10.16) over (8.5.0-2ubuntu10.6) ...
+Preparing to unpack .../gnupg-l10n_2.4.4-2ubuntu17.6_all.deb ...
+Unpacking gnupg-l10n (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../libcurl3t64-gnutls_8.5.0-2ubuntu10.16_amd64.deb ...
+Unpacking libcurl3t64-gnutls:amd64 (8.5.0-2ubuntu10.16) over (8.5.0-2ubuntu10.6) ...
+Setting up libcurl4t64:amd64 (8.5.0-2ubuntu10.16) ...
+Setting up libcurl3t64-gnutls:amd64 (8.5.0-2ubuntu10.16) ...
+Setting up ca-certificates (20260816ubuntu0.24.04.2) ...
+Updating certificates in /etc/ssl/certs...
+rehash: warning: skipping ca-certificates.crt,it does not contain exactly one certificate or CRL
+17 added, 43 removed; done.
+Running hooks in /etc/ca-certificates/update.d...
+done.
+Setting up gnupg-l10n (2.4.4-2ubuntu17.6) ...
+Setting up gpgconf (2.4.4-2ubuntu17.6) ...
+Setting up curl (8.5.0-2ubuntu10.16) ...
+Setting up gpg (2.4.4-2ubuntu17.6) ...
+Setting up gnupg-utils (2.4.4-2ubuntu17.6) ...
+Setting up gpg-agent (2.4.4-2ubuntu17.6) ...
+Setting up gpgsm (2.4.4-2ubuntu17.6) ...
+Setting up dirmngr (2.4.4-2ubuntu17.6) ...
+Setting up keyboxd (2.4.4-2ubuntu17.6) ...
+Setting up gnupg (2.4.4-2ubuntu17.6) ...
+Setting up gpg-wks-client (2.4.4-2ubuntu17.6) ...
+Processing triggers for man-db (2.12.0-4build2) ...
+Processing triggers for install-info (7.1-3build2) ...
+Processing triggers for libc-bin (2.39-0ubuntu8.3) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+Hit:1 http://repo.ncloud.com/ubuntu noble InRelease
+Hit:2 http://repo.ncloud.com/ubuntu noble-updates InRelease
+Hit:3 http://repo.ncloud.com/ubuntu noble-backports InRelease
+Hit:4 http://repo.ncloud.com/ubuntu noble-security InRelease
+Get:5 https://download.docker.com/linux/ubuntu noble InRelease [48.5 kB]
+Get:6 https://download.docker.com/linux/ubuntu noble/stable amd64 Packages [76.1 kB]
+Fetched 125 kB in 0s (324 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages were automatically installed and are no longer required:
+  eatmydata libeatmydata1 linux-headers-6.8.0-48
+  linux-headers-6.8.0-48-generic linux-headers-6.8.0-52
+  linux-headers-6.8.0-52-generic linux-headers-6.8.0-60
+  linux-headers-6.8.0-60-generic linux-image-6.8.0-48-generic
+  linux-image-6.8.0-52-generic linux-image-6.8.0-60-generic
+  linux-modules-6.8.0-52-generic linux-modules-6.8.0-60-generic
+  linux-modules-extra-6.8.0-52-generic linux-modules-extra-6.8.0-60-generic
+  linux-tools-6.8.0-48 linux-tools-6.8.0-48-generic linux-tools-6.8.0-52
+  linux-tools-6.8.0-52-generic linux-tools-6.8.0-60
+  linux-tools-6.8.0-60-generic python-babel-localedata python3-babel
+  python3-jinja2 python3-json-pointer python3-jsonpatch python3-jsonschema
+  python3-markupsafe python3-pyrsistent python3-tz
+Use 'sudo apt autoremove' to remove them.
+The following additional packages will be installed:
+  docker-ce-rootless-extras pigz
+Suggested packages:
+  cgroupfs-mount | cgroup-lite docker-model-plugin
+The following NEW packages will be installed:
+  containerd.io docker-buildx-plugin docker-ce docker-ce-cli
+  docker-ce-rootless-extras docker-compose-plugin pigz
+0 upgraded, 7 newly installed, 0 to remove and 354 not upgraded.
+Need to get 94.1 MB of archives.
+After this operation, 379 MB of additional disk space will be used.
+Get:1 http://repo.ncloud.com/ubuntu noble/universe amd64 pigz amd64 2.8-1 [65.6 kB]
+Get:2 https://download.docker.com/linux/ubuntu noble/stable amd64 containerd.io amd64 2.4.2-4~ubuntu.24.04~noble [23.3 MB]
+Get:3 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-ce-cli amd64 5:29.10.1-1~ubuntu.24.04~noble [8,619 kB]
+Get:4 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-ce amd64 5:29.10.1-1~ubuntu.24.04~noble [25.0 MB]
+Get:5 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-buildx-plugin amd64 0.39.1-1~ubuntu.24.04~noble [18.0 MB]
+Get:6 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-ce-rootless-extras amd64 5:29.10.1-1~ubuntu.24.04~noble [10.7 MB]
+Get:7 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-compose-plugin amd64 5.8.1-1~ubuntu.24.04~noble [8,497 kB]
+Fetched 94.1 MB in 2s (62.4 MB/s)
+Selecting previously unselected package containerd.io.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 238461 files and directories currently installed.)
+Preparing to unpack .../0-containerd.io_2.4.2-4~ubuntu.24.04~noble_amd64.deb ...
+Unpacking containerd.io (2.4.2-4~ubuntu.24.04~noble) ...
+Selecting previously unselected package docker-ce-cli.
+Preparing to unpack .../1-docker-ce-cli_5%3a29.10.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-ce-cli (5:29.10.1-1~ubuntu.24.04~noble) ...
+Selecting previously unselected package docker-ce.
+Preparing to unpack .../2-docker-ce_5%3a29.10.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-ce (5:29.10.1-1~ubuntu.24.04~noble) ...
+Selecting previously unselected package pigz.
+Preparing to unpack .../3-pigz_2.8-1_amd64.deb ...
+Unpacking pigz (2.8-1) ...
+Selecting previously unselected package docker-buildx-plugin.
+Preparing to unpack .../4-docker-buildx-plugin_0.39.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-buildx-plugin (0.39.1-1~ubuntu.24.04~noble) ...
+Selecting previously unselected package docker-ce-rootless-extras.
+Preparing to unpack .../5-docker-ce-rootless-extras_5%3a29.10.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-ce-rootless-extras (5:29.10.1-1~ubuntu.24.04~noble) ...
+Selecting previously unselected package docker-compose-plugin.
+Preparing to unpack .../6-docker-compose-plugin_5.8.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-compose-plugin (5.8.1-1~ubuntu.24.04~noble) ...
+Setting up docker-buildx-plugin (0.39.1-1~ubuntu.24.04~noble) ...
+Setting up containerd.io (2.4.2-4~ubuntu.24.04~noble) ...
+Created symlink /etc/systemd/system/multi-user.target.wants/containerd.service → /usr/lib/systemd/system/containerd.service.
+Setting up docker-compose-plugin (5.8.1-1~ubuntu.24.04~noble) ...
+Setting up docker-ce-cli (5:29.10.1-1~ubuntu.24.04~noble) ...
+Setting up pigz (2.8-1) ...
+Setting up docker-ce-rootless-extras (5:29.10.1-1~ubuntu.24.04~noble) ...
+Setting up docker-ce (5:29.10.1-1~ubuntu.24.04~noble) ...
+Created symlink /etc/systemd/system/multi-user.target.wants/docker.service → /usr/lib/systemd/system/docker.service.
+Created symlink /etc/systemd/system/sockets.target.wants/docker.socket → /usr/lib/systemd/system/docker.socket.
+Processing triggers for man-db (2.12.0-4build2) ...
+
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+Synchronizing state of docker.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.
+Executing: /usr/lib/systemd/systemd-sysv-install enable docker
+Docker version 29.10.1, build c48360f
+Docker Compose version v5.8.1
+[OK] docker ready on vm-web02-data (web)
++ ssh wa-web01 sudo bash -s < scripts/deploy/remote/install_docker.sh
+Get:1 http://repo.ncloud.com/ubuntu noble InRelease [256 kB]
+Get:2 http://repo.ncloud.com/ubuntu noble-updates InRelease [126 kB]
+Get:3 http://repo.ncloud.com/ubuntu noble-backports InRelease [126 kB]
+Get:4 http://repo.ncloud.com/ubuntu noble-security InRelease [126 kB]
+Get:5 http://repo.ncloud.com/ubuntu noble/main amd64 Packages [1,401 kB]
+Get:6 http://repo.ncloud.com/ubuntu noble/main Translation-en [513 kB]
+Get:7 http://repo.ncloud.com/ubuntu noble/main amd64 Components [464 kB]
+Get:8 http://repo.ncloud.com/ubuntu noble/main amd64 c-n-f Metadata [30.5 kB]
+Get:9 http://repo.ncloud.com/ubuntu noble/restricted amd64 Packages [93.9 kB]
+Get:10 http://repo.ncloud.com/ubuntu noble/restricted Translation-en [18.7 kB]
+Get:11 http://repo.ncloud.com/ubuntu noble/restricted amd64 c-n-f Metadata [416 B]
+Get:12 http://repo.ncloud.com/ubuntu noble/universe amd64 Packages [15.0 MB]
+Get:13 http://repo.ncloud.com/ubuntu noble/universe Translation-en [5,982 kB]
+Get:14 http://repo.ncloud.com/ubuntu noble/universe amd64 Components [3,871 kB]
+Get:15 http://repo.ncloud.com/ubuntu noble/universe amd64 c-n-f Metadata [301 kB]
+Get:16 http://repo.ncloud.com/ubuntu noble/multiverse amd64 Packages [269 kB]
+Get:17 http://repo.ncloud.com/ubuntu noble/multiverse Translation-en [118 kB]
+Get:18 http://repo.ncloud.com/ubuntu noble/multiverse amd64 Components [35.0 kB]
+Get:19 http://repo.ncloud.com/ubuntu noble/multiverse amd64 c-n-f Metadata [8,328 B]
+Get:20 http://repo.ncloud.com/ubuntu noble-updates/main amd64 Packages [1,475 kB]
+Get:21 http://repo.ncloud.com/ubuntu noble-updates/main Translation-en [319 kB]
+Get:22 http://repo.ncloud.com/ubuntu noble-updates/main amd64 Components [181 kB]
+Get:23 http://repo.ncloud.com/ubuntu noble-updates/main amd64 c-n-f Metadata [17.7 kB]
+Get:24 http://repo.ncloud.com/ubuntu noble-updates/restricted amd64 Packages [1,922 kB]
+Get:25 http://repo.ncloud.com/ubuntu noble-updates/restricted Translation-en [443 kB]
+Get:26 http://repo.ncloud.com/ubuntu noble-updates/restricted amd64 Components [212 B]
+Get:27 http://repo.ncloud.com/ubuntu noble-updates/restricted amd64 c-n-f Metadata [456 B]
+Get:28 http://repo.ncloud.com/ubuntu noble-updates/universe amd64 Packages [1,716 kB]
+Get:29 http://repo.ncloud.com/ubuntu noble-updates/universe Translation-en [346 kB]
+Get:30 http://repo.ncloud.com/ubuntu noble-updates/universe amd64 Components [388 kB]
+Get:31 http://repo.ncloud.com/ubuntu noble-updates/universe amd64 c-n-f Metadata [34.9 kB]
+Get:32 http://repo.ncloud.com/ubuntu noble-updates/multiverse amd64 Packages [50.7 kB]
+Get:33 http://repo.ncloud.com/ubuntu noble-updates/multiverse Translation-en [14.6 kB]
+Get:34 http://repo.ncloud.com/ubuntu noble-updates/multiverse amd64 Components [940 B]
+Get:35 http://repo.ncloud.com/ubuntu noble-updates/multiverse amd64 c-n-f Metadata [656 B]
+Get:36 http://repo.ncloud.com/ubuntu noble-backports/main amd64 Packages [40.6 kB]
+Get:37 http://repo.ncloud.com/ubuntu noble-backports/main Translation-en [9,172 B]
+Get:38 http://repo.ncloud.com/ubuntu noble-backports/main amd64 Components [5,760 B]
+Get:39 http://repo.ncloud.com/ubuntu noble-backports/main amd64 c-n-f Metadata [368 B]
+Get:40 http://repo.ncloud.com/ubuntu noble-backports/restricted amd64 Components [212 B]
+Get:41 http://repo.ncloud.com/ubuntu noble-backports/restricted amd64 c-n-f Metadata [116 B]
+Get:42 http://repo.ncloud.com/ubuntu noble-backports/universe amd64 Packages [31.0 kB]
+Get:43 http://repo.ncloud.com/ubuntu noble-backports/universe Translation-en [18.6 kB]
+Get:44 http://repo.ncloud.com/ubuntu noble-backports/universe amd64 Components [12.6 kB]
+Get:45 http://repo.ncloud.com/ubuntu noble-backports/universe amd64 c-n-f Metadata [1,588 B]
+Get:46 http://repo.ncloud.com/ubuntu noble-backports/multiverse amd64 Packages [748 B]
+Get:47 http://repo.ncloud.com/ubuntu noble-backports/multiverse Translation-en [340 B]
+Get:48 http://repo.ncloud.com/ubuntu noble-backports/multiverse amd64 Components [212 B]
+Get:49 http://repo.ncloud.com/ubuntu noble-backports/multiverse amd64 c-n-f Metadata [116 B]
+Get:50 http://repo.ncloud.com/ubuntu noble-security/main amd64 Packages [1,198 kB]
+Get:51 http://repo.ncloud.com/ubuntu noble-security/main Translation-en [239 kB]
+Get:52 http://repo.ncloud.com/ubuntu noble-security/main amd64 Components [46.3 kB]
+Get:53 http://repo.ncloud.com/ubuntu noble-security/main amd64 c-n-f Metadata [11.9 kB]
+Get:54 http://repo.ncloud.com/ubuntu noble-security/restricted amd64 Packages [1,792 kB]
+Get:55 http://repo.ncloud.com/ubuntu noble-security/restricted Translation-en [414 kB]
+Get:56 http://repo.ncloud.com/ubuntu noble-security/restricted amd64 Components [212 B]
+Get:57 http://repo.ncloud.com/ubuntu noble-security/restricted amd64 c-n-f Metadata [444 B]
+Get:58 http://repo.ncloud.com/ubuntu noble-security/universe amd64 Packages [1,231 kB]
+Get:59 http://repo.ncloud.com/ubuntu noble-security/universe Translation-en [248 kB]
+Get:60 http://repo.ncloud.com/ubuntu noble-security/universe amd64 Components [76.3 kB]
+Get:61 http://repo.ncloud.com/ubuntu noble-security/universe amd64 c-n-f Metadata [24.2 kB]
+Get:62 http://repo.ncloud.com/ubuntu noble-security/multiverse amd64 Packages [45.4 kB]
+Get:63 http://repo.ncloud.com/ubuntu noble-security/multiverse Translation-en [12.7 kB]
+Get:64 http://repo.ncloud.com/ubuntu noble-security/multiverse amd64 Components [208 B]
+Get:65 http://repo.ncloud.com/ubuntu noble-security/multiverse amd64 c-n-f Metadata [468 B]
+Fetched 41.2 MB in 4s (11.6 MB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages were automatically installed and are no longer required:
+  eatmydata libeatmydata1 linux-headers-6.8.0-48
+  linux-headers-6.8.0-48-generic linux-headers-6.8.0-52
+  linux-headers-6.8.0-52-generic linux-headers-6.8.0-60
+  linux-headers-6.8.0-60-generic linux-image-6.8.0-48-generic
+  linux-image-6.8.0-52-generic linux-image-6.8.0-60-generic
+  linux-modules-6.8.0-52-generic linux-modules-6.8.0-60-generic
+  linux-modules-extra-6.8.0-52-generic linux-modules-extra-6.8.0-60-generic
+  linux-tools-6.8.0-48 linux-tools-6.8.0-48-generic linux-tools-6.8.0-52
+  linux-tools-6.8.0-52-generic linux-tools-6.8.0-60
+  linux-tools-6.8.0-60-generic python-babel-localedata python3-babel
+  python3-jinja2 python3-json-pointer python3-jsonpatch python3-jsonschema
+  python3-markupsafe python3-pyrsistent python3-tz
+Use 'sudo apt autoremove' to remove them.
+The following additional packages will be installed:
+  dirmngr gnupg-l10n gnupg-utils gpg gpg-agent gpg-wks-client gpgconf gpgsm
+  gpgv keyboxd libcurl3t64-gnutls libcurl4t64
+Suggested packages:
+  pinentry-gnome3 tor parcimonie xloadimage gpg-wks-server scdaemon
+The following packages will be upgraded:
+  ca-certificates curl dirmngr gnupg gnupg-l10n gnupg-utils gpg gpg-agent
+  gpg-wks-client gpgconf gpgsm gpgv keyboxd libcurl3t64-gnutls libcurl4t64
+15 upgraded, 0 newly installed, 0 to remove and 354 not upgraded.
+Need to get 3,340 kB of archives.
+After this operation, 48.1 kB disk space will be freed.
+Get:1 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpg-wks-client amd64 2.4.4-2ubuntu17.6 [70.9 kB]
+Get:2 http://repo.ncloud.com/ubuntu noble-updates/main amd64 dirmngr amd64 2.4.4-2ubuntu17.6 [323 kB]
+Get:3 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gnupg-utils amd64 2.4.4-2ubuntu17.6 [109 kB]
+Get:4 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpgsm amd64 2.4.4-2ubuntu17.6 [232 kB]
+Get:5 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpg-agent amd64 2.4.4-2ubuntu17.6 [227 kB]
+Get:6 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpg amd64 2.4.4-2ubuntu17.6 [565 kB]
+Get:7 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpgconf amd64 2.4.4-2ubuntu17.6 [104 kB]
+Get:8 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gnupg all 2.4.4-2ubuntu17.6 [359 kB]
+Get:9 http://repo.ncloud.com/ubuntu noble-updates/main amd64 keyboxd amd64 2.4.4-2ubuntu17.6 [78.3 kB]
+Get:10 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gpgv amd64 2.4.4-2ubuntu17.6 [158 kB]
+Get:11 http://repo.ncloud.com/ubuntu noble-updates/main amd64 ca-certificates all 20260816ubuntu0.24.04.2 [140 kB]
+Get:12 http://repo.ncloud.com/ubuntu noble-updates/main amd64 curl amd64 8.5.0-2ubuntu10.16 [226 kB]
+Get:13 http://repo.ncloud.com/ubuntu noble-updates/main amd64 libcurl4t64 amd64 8.5.0-2ubuntu10.16 [344 kB]
+Get:14 http://repo.ncloud.com/ubuntu noble-updates/main amd64 gnupg-l10n all 2.4.4-2ubuntu17.6 [66.5 kB]
+Get:15 http://repo.ncloud.com/ubuntu noble-updates/main amd64 libcurl3t64-gnutls amd64 8.5.0-2ubuntu10.16 [337 kB]
+Preconfiguring packages ...
+Fetched 3,340 kB in 0s (31.9 MB/s)
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 238487 files and directories currently installed.)
+Preparing to unpack .../0-gpg-wks-client_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpg-wks-client (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../1-dirmngr_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking dirmngr (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../2-gnupg-utils_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gnupg-utils (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../3-gpgsm_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpgsm (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../4-gpg-agent_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpg-agent (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../5-gpg_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpg (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../6-gpgconf_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpgconf (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../7-gnupg_2.4.4-2ubuntu17.6_all.deb ...
+Unpacking gnupg (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../8-keyboxd_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking keyboxd (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../9-gpgv_2.4.4-2ubuntu17.6_amd64.deb ...
+Unpacking gpgv (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Setting up gpgv (2.4.4-2ubuntu17.6) ...
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 238487 files and directories currently installed.)
+Preparing to unpack .../ca-certificates_20260816ubuntu0.24.04.2_all.deb ...
+Unpacking ca-certificates (20260816ubuntu0.24.04.2) over (20240203) ...
+Preparing to unpack .../curl_8.5.0-2ubuntu10.16_amd64.deb ...
+Unpacking curl (8.5.0-2ubuntu10.16) over (8.5.0-2ubuntu10.6) ...
+Preparing to unpack .../libcurl4t64_8.5.0-2ubuntu10.16_amd64.deb ...
+Unpacking libcurl4t64:amd64 (8.5.0-2ubuntu10.16) over (8.5.0-2ubuntu10.6) ...
+Preparing to unpack .../gnupg-l10n_2.4.4-2ubuntu17.6_all.deb ...
+Unpacking gnupg-l10n (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17) ...
+Preparing to unpack .../libcurl3t64-gnutls_8.5.0-2ubuntu10.16_amd64.deb ...
+Unpacking libcurl3t64-gnutls:amd64 (8.5.0-2ubuntu10.16) over (8.5.0-2ubuntu10.6) ...
+Setting up libcurl4t64:amd64 (8.5.0-2ubuntu10.16) ...
+Setting up libcurl3t64-gnutls:amd64 (8.5.0-2ubuntu10.16) ...
+Setting up ca-certificates (20260816ubuntu0.24.04.2) ...
+Updating certificates in /etc/ssl/certs...
+rehash: warning: skipping ca-certificates.crt,it does not contain exactly one certificate or CRL
+17 added, 43 removed; done.
+Running hooks in /etc/ca-certificates/update.d...
+done.
+Setting up gnupg-l10n (2.4.4-2ubuntu17.6) ...
+Setting up gpgconf (2.4.4-2ubuntu17.6) ...
+Setting up curl (8.5.0-2ubuntu10.16) ...
+Setting up gpg (2.4.4-2ubuntu17.6) ...
+Setting up gnupg-utils (2.4.4-2ubuntu17.6) ...
+Setting up gpg-agent (2.4.4-2ubuntu17.6) ...
+Setting up gpgsm (2.4.4-2ubuntu17.6) ...
+Setting up dirmngr (2.4.4-2ubuntu17.6) ...
+Setting up keyboxd (2.4.4-2ubuntu17.6) ...
+Setting up gnupg (2.4.4-2ubuntu17.6) ...
+Setting up gpg-wks-client (2.4.4-2ubuntu17.6) ...
+Processing triggers for man-db (2.12.0-4build2) ...
+Processing triggers for install-info (7.1-3build2) ...
+Processing triggers for libc-bin (2.39-0ubuntu8.3) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart fwupd.service packagekit.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+Hit:1 http://repo.ncloud.com/ubuntu noble InRelease
+Hit:2 http://repo.ncloud.com/ubuntu noble-updates InRelease
+Hit:3 http://repo.ncloud.com/ubuntu noble-backports InRelease
+Hit:4 http://repo.ncloud.com/ubuntu noble-security InRelease
+Get:5 https://download.docker.com/linux/ubuntu noble InRelease [48.5 kB]
+Get:6 https://download.docker.com/linux/ubuntu noble/stable amd64 Packages [76.1 kB]
+Fetched 125 kB in 0s (350 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages were automatically installed and are no longer required:
+  eatmydata libeatmydata1 linux-headers-6.8.0-48
+  linux-headers-6.8.0-48-generic linux-headers-6.8.0-52
+  linux-headers-6.8.0-52-generic linux-headers-6.8.0-60
+  linux-headers-6.8.0-60-generic linux-image-6.8.0-48-generic
+  linux-image-6.8.0-52-generic linux-image-6.8.0-60-generic
+  linux-modules-6.8.0-52-generic linux-modules-6.8.0-60-generic
+  linux-modules-extra-6.8.0-52-generic linux-modules-extra-6.8.0-60-generic
+  linux-tools-6.8.0-48 linux-tools-6.8.0-48-generic linux-tools-6.8.0-52
+  linux-tools-6.8.0-52-generic linux-tools-6.8.0-60
+  linux-tools-6.8.0-60-generic python-babel-localedata python3-babel
+  python3-jinja2 python3-json-pointer python3-jsonpatch python3-jsonschema
+  python3-markupsafe python3-pyrsistent python3-tz
+Use 'sudo apt autoremove' to remove them.
+The following additional packages will be installed:
+  docker-ce-rootless-extras pigz
+Suggested packages:
+  cgroupfs-mount | cgroup-lite docker-model-plugin
+The following NEW packages will be installed:
+  containerd.io docker-buildx-plugin docker-ce docker-ce-cli
+  docker-ce-rootless-extras docker-compose-plugin pigz
+0 upgraded, 7 newly installed, 0 to remove and 354 not upgraded.
+Need to get 94.1 MB of archives.
+After this operation, 379 MB of additional disk space will be used.
+Get:1 http://repo.ncloud.com/ubuntu noble/universe amd64 pigz amd64 2.8-1 [65.6 kB]
+Get:2 https://download.docker.com/linux/ubuntu noble/stable amd64 containerd.io amd64 2.4.2-4~ubuntu.24.04~noble [23.3 MB]
+Get:3 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-ce-cli amd64 5:29.10.1-1~ubuntu.24.04~noble [8,619 kB]
+Get:4 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-ce amd64 5:29.10.1-1~ubuntu.24.04~noble [25.0 MB]
+Get:5 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-buildx-plugin amd64 0.39.1-1~ubuntu.24.04~noble [18.0 MB]
+Get:6 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-ce-rootless-extras amd64 5:29.10.1-1~ubuntu.24.04~noble [10.7 MB]
+Get:7 https://download.docker.com/linux/ubuntu noble/stable amd64 docker-compose-plugin amd64 5.8.1-1~ubuntu.24.04~noble [8,497 kB]
+Fetched 94.1 MB in 1s (113 MB/s)
+Selecting previously unselected package containerd.io.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 238461 files and directories currently installed.)
+Preparing to unpack .../0-containerd.io_2.4.2-4~ubuntu.24.04~noble_amd64.deb ...
+Unpacking containerd.io (2.4.2-4~ubuntu.24.04~noble) ...
+Selecting previously unselected package docker-ce-cli.
+Preparing to unpack .../1-docker-ce-cli_5%3a29.10.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-ce-cli (5:29.10.1-1~ubuntu.24.04~noble) ...
+Selecting previously unselected package docker-ce.
+Preparing to unpack .../2-docker-ce_5%3a29.10.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-ce (5:29.10.1-1~ubuntu.24.04~noble) ...
+Selecting previously unselected package pigz.
+Preparing to unpack .../3-pigz_2.8-1_amd64.deb ...
+Unpacking pigz (2.8-1) ...
+Selecting previously unselected package docker-buildx-plugin.
+Preparing to unpack .../4-docker-buildx-plugin_0.39.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-buildx-plugin (0.39.1-1~ubuntu.24.04~noble) ...
+Selecting previously unselected package docker-ce-rootless-extras.
+Preparing to unpack .../5-docker-ce-rootless-extras_5%3a29.10.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-ce-rootless-extras (5:29.10.1-1~ubuntu.24.04~noble) ...
+Selecting previously unselected package docker-compose-plugin.
+Preparing to unpack .../6-docker-compose-plugin_5.8.1-1~ubuntu.24.04~noble_amd64.deb ...
+Unpacking docker-compose-plugin (5.8.1-1~ubuntu.24.04~noble) ...
+Setting up docker-buildx-plugin (0.39.1-1~ubuntu.24.04~noble) ...
+Setting up containerd.io (2.4.2-4~ubuntu.24.04~noble) ...
+Created symlink /etc/systemd/system/multi-user.target.wants/containerd.service → /usr/lib/systemd/system/containerd.service.
+Setting up docker-compose-plugin (5.8.1-1~ubuntu.24.04~noble) ...
+Setting up docker-ce-cli (5:29.10.1-1~ubuntu.24.04~noble) ...
+Setting up pigz (2.8-1) ...
+Setting up docker-ce-rootless-extras (5:29.10.1-1~ubuntu.24.04~noble) ...
+Setting up docker-ce (5:29.10.1-1~ubuntu.24.04~noble) ...
+Created symlink /etc/systemd/system/multi-user.target.wants/docker.service → /usr/lib/systemd/system/docker.service.
+Created symlink /etc/systemd/system/sockets.target.wants/docker.socket → /usr/lib/systemd/system/docker.socket.
+Processing triggers for man-db (2.12.0-4build2) ...
+
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+Synchronizing state of docker.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.
+Executing: /usr/lib/systemd/systemd-sysv-install enable docker
+Docker version 29.10.1, build c48360f
+Docker Compose version v5.8.1
+[OK] docker ready on vm-web01 (web)
+[22:35:26] next: scripts/deploy/ship_image.sh <git-tag>   (loads the amd64 image on web01 and web02)
+[22:35:26] [OK] phases done: docker
+[22:35:26] ✔ app/docker (83 s)
+[22:35:26] ▶ app/image
+[22:35:27] log: evidence/infra/deploy_20261206/ship_image_release-2026-12-rc4.log
++ mkdir -p ~/Desktop/warAlarm/dist
++ docker buildx build --platform linux/amd64 -t war-alarm:release-2026-12-rc4 -t war-alarm:latest --load .
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 2.90kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [internal] load build context
+#4 DONE 0.0s
+
+#5 [builder 1/6] FROM docker.io/library/python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+#5 resolve docker.io/library/python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b done
+#5 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 3.59MB 0.1s done
+#4 DONE 0.1s
+
+#6 [builder 2/6] WORKDIR /build
+#6 CACHED
+
+#7 [builder 3/6] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential     libpq-dev     && rm -rf /var/lib/apt/lists/*
+#7 CACHED
+
+#8 [builder 4/6] COPY pyproject.toml README.md LICENSE ./
+#8 DONE 0.1s
+
+#9 [builder 5/6] COPY src ./src
+#9 DONE 0.3s
+
+#10 [builder 6/6] RUN pip install --no-cache-dir --upgrade pip build wheel setuptools     && pip wheel --no-cache-dir --wheel-dir /build/wheels -e .
+#10 3.233 Requirement already satisfied: pip in /usr/local/lib/python3.12/site-packages (25.0.1)
+#10 3.405 Collecting pip
+#10 3.495   Downloading pip-26.3-py3-none-any.whl.metadata (4.6 kB)
+#10 3.529 Collecting build
+#10 3.541   Downloading build-1.6.1-py3-none-any.whl.metadata (5.6 kB)
+#10 3.576 Collecting wheel
+#10 3.593   Downloading wheel-0.48.0-py3-none-any.whl.metadata (2.3 kB)
+#10 3.734 Collecting setuptools
+#10 3.749   Downloading setuptools-84.2.1-py3-none-any.whl.metadata (6.6 kB)
+#10 3.782 Collecting packaging>=24.0 (from build)
+#10 3.803   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+#10 3.824 Collecting pyproject_hooks (from build)
+#10 3.842   Downloading pyproject_hooks-1.3.3-py3-none-any.whl.metadata (1.3 kB)
+#10 3.858 Downloading pip-26.3-py3-none-any.whl (2.0 MB)
+#10 4.036    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 11.6 MB/s eta 0:00:00
+#10 4.049 Downloading build-1.6.1-py3-none-any.whl (31 kB)
+#10 4.064 Downloading wheel-0.48.0-py3-none-any.whl (33 kB)
+#10 4.086 Downloading setuptools-84.2.1-py3-none-any.whl (876 kB)
+#10 4.193    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 876.3/876.3 kB 10.3 MB/s eta 0:00:00
+#10 4.204 Downloading packaging-26.4-py3-none-any.whl (140 kB)
+#10 4.247 Downloading pyproject_hooks-1.3.3-py3-none-any.whl (10 kB)
+#10 4.299 Installing collected packages: setuptools, pyproject_hooks, pip, packaging, wheel, build
+#10 4.978   Attempting uninstall: pip
+#10 4.982     Found existing installation: pip 25.0.1
+#10 5.052     Uninstalling pip-25.0.1:
+#10 5.561       Successfully uninstalled pip-25.0.1
+#10 7.067 Successfully installed build-1.6.1 packaging-26.4 pip-26.3 pyproject_hooks-1.3.3 setuptools-84.2.1 wheel-0.48.0
+#10 7.068 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#10 8.110 Obtaining file:///build
+#10 8.115   Installing build dependencies: started
+#10 10.03   Installing build dependencies: finished with status 'done'
+#10 10.04   Checking if build backend supports build_editable: started
+#10 10.58   Checking if build backend supports build_editable: finished with status 'done'
+#10 10.58   Getting requirements to build wheel: started
+#10 11.16   Getting requirements to build wheel: finished with status 'done'
+#10 11.17   /tmp/pip-build-env-u2fikehy/overlay/lib/python3.12/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+#10 11.17   !!
+#10 11.17   
+#10 11.17           ********************************************************************************
+#10 11.17           Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+#10 11.17   
+#10 11.17           By 2027-Feb-18, you need to update your project and remove deprecated calls
+#10 11.17           or your builds will no longer be supported.
+#10 11.17   
+#10 11.17           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+#10 11.17           ********************************************************************************
+#10 11.17   
+#10 11.17   !!
+#10 11.17     corresp(dist, value, root_dir)
+#10 11.17   Preparing metadata (pyproject.toml): started
+#10 11.57   Preparing metadata (pyproject.toml): finished with status 'done'
+#10 11.57   /tmp/pip-build-env-u2fikehy/overlay/lib/python3.12/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+#10 11.57   !!
+#10 11.57   
+#10 11.57           ********************************************************************************
+#10 11.57           Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+#10 11.57   
+#10 11.57           By 2027-Feb-18, you need to update your project and remove deprecated calls
+#10 11.57           or your builds will no longer be supported.
+#10 11.57   
+#10 11.57           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+#10 11.57           ********************************************************************************
+#10 11.57   
+#10 11.57   !!
+#10 11.57     corresp(dist, value, root_dir)
+#10 12.12 Collecting sqlalchemy<2.1.0,>=2.0.30 (from war-alarm==0.1.0)
+#10 12.19   Downloading sqlalchemy-2.0.59-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (9.6 kB)
+#10 12.24 Collecting psycopg<4.0.0,>=3.1.18 (from psycopg[binary]<4.0.0,>=3.1.18->war-alarm==0.1.0)
+#10 12.25   Downloading psycopg-3.3.9-py3-none-any.whl.metadata (4.4 kB)
+#10 12.29 Collecting alembic<2.0.0,>=1.13.1 (from war-alarm==0.1.0)
+#10 12.31   Downloading alembic-1.20.1-py3-none-any.whl.metadata (7.3 kB)
+#10 12.44 Collecting pydantic<3.0.0,>=2.7.0 (from war-alarm==0.1.0)
+#10 12.45   Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+#10 12.50 Collecting pydantic-settings<3.0.0,>=2.2.1 (from war-alarm==0.1.0)
+#10 12.52   Downloading pydantic_settings-2.16.4-py3-none-any.whl.metadata (4.0 kB)
+#10 12.55 Collecting httpx<1.0.0,>=0.27.0 (from war-alarm==0.1.0)
+#10 12.56   Downloading httpx-0.29.0-py3-none-any.whl.metadata (7.1 kB)
+#10 12.60 Collecting feedparser<7.0.0,>=6.0.11 (from war-alarm==0.1.0)
+#10 12.61   Downloading feedparser-6.0.14-py3-none-any.whl.metadata (2.7 kB)
+#10 12.67 Collecting fastapi<1.0.0,>=0.111.0 (from war-alarm==0.1.0)
+#10 12.68   Downloading fastapi-0.165.2-py3-none-any.whl.metadata (27 kB)
+#10 12.72 Collecting uvicorn<1.0.0,>=0.30.0 (from war-alarm==0.1.0)
+#10 12.73   Downloading uvicorn-0.55.0-py3-none-any.whl.metadata (6.8 kB)
+#10 12.75 Collecting jinja2<4.0.0,>=3.1.4 (from war-alarm==0.1.0)
+#10 12.77   Downloading jinja2-3.1.6-py3-none-any.whl.metadata (2.9 kB)
+#10 12.98 Collecting cryptography<45.0.0,>=42.0.0 (from war-alarm==0.1.0)
+#10 13.00   Downloading cryptography-44.0.3-cp39-abi3-manylinux_2_34_x86_64.whl.metadata (5.7 kB)
+#10 13.05 Collecting keyring>=25.0.0 (from war-alarm==0.1.0)
+#10 13.06   Downloading keyring-25.7.0-py3-none-any.whl.metadata (21 kB)
+#10 13.10 Collecting trafilatura<3.0.0,>=1.8.0 (from war-alarm==0.1.0)
+#10 13.12   Downloading trafilatura-2.4.0-py3-none-any.whl.metadata (13 kB)
+#10 13.16 Collecting redis<6.0.0,>=5.0.0 (from war-alarm==0.1.0)
+#10 13.17   Downloading redis-5.3.1-py3-none-any.whl.metadata (9.2 kB)
+#10 13.20 Collecting prometheus-client<1.0.0,>=0.20.0 (from war-alarm==0.1.0)
+#10 13.21   Downloading prometheus_client-0.26.0-py3-none-any.whl.metadata (2.1 kB)
+#10 13.25 Collecting paramiko<4.0.0,>=3.4.0 (from war-alarm==0.1.0)
+#10 13.27   Downloading paramiko-3.5.1-py3-none-any.whl.metadata (4.6 kB)
+#10 13.30 Collecting Mako (from alembic<2.0.0,>=1.13.1->war-alarm==0.1.0)
+#10 13.31   Downloading mako-1.4.3-py3-none-any.whl.metadata (2.9 kB)
+#10 13.34 Collecting typing-extensions>=4.12 (from alembic<2.0.0,>=1.13.1->war-alarm==0.1.0)
+#10 13.35   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+#10 13.48 Collecting cffi>=1.12 (from cryptography<45.0.0,>=42.0.0->war-alarm==0.1.0)
+#10 13.49   Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.5 kB)
+#10 13.53 Collecting starlette>=1.6.0 (from fastapi<1.0.0,>=0.111.0->war-alarm==0.1.0)
+#10 13.54   Downloading starlette-1.10.0-py3-none-any.whl.metadata (6.6 kB)
+#10 13.57 Collecting anyio>=4.1.0 (from fastapi<1.0.0,>=0.111.0->war-alarm==0.1.0)
+#10 13.59   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+#10 13.62 Collecting typing-inspection>=0.4.2 (from fastapi<1.0.0,>=0.111.0->war-alarm==0.1.0)
+#10 13.63   Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+#10 13.66 Collecting annotated-doc>=0.0.2 (from fastapi<1.0.0,>=0.111.0->war-alarm==0.1.0)
+#10 13.67   Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+#10 13.69 Collecting opentelemetry-api>=1.44.0 (from fastapi<1.0.0,>=0.111.0->war-alarm==0.1.0)
+#10 13.71   Downloading opentelemetry_api-1.46.1-py3-none-any.whl.metadata (1.5 kB)
+#10 13.74 Collecting feedparser-sgmllib<3,>=2 (from feedparser<7.0.0,>=6.0.11->war-alarm==0.1.0)
+#10 13.75   Downloading feedparser_sgmllib-2.1.0-py3-none-any.whl.metadata (926 bytes)
+#10 13.78 Collecting certifi (from httpx<1.0.0,>=0.27.0->war-alarm==0.1.0)
+#10 13.80   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+#10 13.83 Collecting httpcore==1.* (from httpx<1.0.0,>=0.27.0->war-alarm==0.1.0)
+#10 13.84   Downloading httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+#10 13.87 Collecting idna (from httpx<1.0.0,>=0.27.0->war-alarm==0.1.0)
+#10 13.88   Downloading idna-3.21-py3-none-any.whl.metadata (7.2 kB)
+#10 13.91 Collecting h11>=0.16 (from httpcore==1.*->httpx<1.0.0,>=0.27.0->war-alarm==0.1.0)
+#10 13.92   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+#10 13.99 Collecting MarkupSafe>=2.0 (from jinja2<4.0.0,>=3.1.4->war-alarm==0.1.0)
+#10 14.00   Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.7 kB)
+#10 14.05 Collecting bcrypt>=3.2 (from paramiko<4.0.0,>=3.4.0->war-alarm==0.1.0)
+#10 14.07   Downloading bcrypt-5.1.0-cp39-abi3-manylinux_2_34_x86_64.whl.metadata (6.2 kB)
+#10 14.11 Collecting pynacl>=1.5 (from paramiko<4.0.0,>=3.4.0->war-alarm==0.1.0)
+#10 14.12   Downloading pynacl-1.6.2-cp38-abi3-manylinux_2_34_x86_64.whl.metadata (10.0 kB)
+#10 14.36 Collecting psycopg-binary==3.3.9 (from psycopg[binary]<4.0.0,>=3.1.18->war-alarm==0.1.0)
+#10 14.37   Downloading psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.7 kB)
+#10 14.40 Collecting annotated-types>=0.6.0 (from pydantic<3.0.0,>=2.7.0->war-alarm==0.1.0)
+#10 14.41   Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+#10 15.66 Collecting pydantic-core==2.50.5 (from pydantic<3.0.0,>=2.7.0->war-alarm==0.1.0)
+#10 15.68   Downloading pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.6 kB)
+#10 15.71 Collecting python-dotenv>=1.2.2 (from pydantic-settings<3.0.0,>=2.2.1->war-alarm==0.1.0)
+#10 15.72   Downloading python_dotenv-1.2.4-py3-none-any.whl.metadata (29 kB)
+#10 15.75 Collecting PyJWT>=2.9.0 (from redis<6.0.0,>=5.0.0->war-alarm==0.1.0)
+#10 15.76   Downloading pyjwt-2.15.1-py3-none-any.whl.metadata (3.5 kB)
+#10 16.00 Collecting greenlet>=1 (from sqlalchemy<2.1.0,>=2.0.30->war-alarm==0.1.0)
+#10 16.01   Downloading greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl.metadata (3.8 kB)
+#10 16.19 Collecting charset_normalizer>=3.5.3 (from trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.20   Downloading charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (43 kB)
+#10 16.23 Collecting courlan>=1.5.0 (from trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.24   Downloading courlan-1.5.0-py3-none-any.whl.metadata (10 kB)
+#10 16.27 Collecting htmldate>=1.11.0 (from trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.28   Downloading htmldate-1.11.0-py3-none-any.whl.metadata (9.8 kB)
+#10 16.58 Collecting lxml>=6.1.3 (from trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.60   Downloading lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl.metadata (4.6 kB)
+#10 16.63 Collecting urllib3<3,>=2.8.0 (from trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.65   Downloading urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+#10 16.68 Collecting click>=7.0 (from uvicorn<1.0.0,>=0.30.0->war-alarm==0.1.0)
+#10 16.70   Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+#10 16.74 Collecting pycparser (from cffi>=1.12->cryptography<45.0.0,>=42.0.0->war-alarm==0.1.0)
+#10 16.75   Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+#10 16.78 Collecting dateparser>=1.4.3 (from htmldate>=1.11.0->trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.79   Downloading dateparser-1.5.1-py3-none-any.whl.metadata (58 kB)
+#10 16.82 Collecting python-dateutil>=2.9.0.post0 (from htmldate>=1.11.0->trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.83   Downloading python_dateutil-4.0.0-py3-none-any.whl.metadata (7.3 kB)
+#10 16.88 Collecting pytz>=2024.2 (from dateparser>=1.4.3->htmldate>=1.11.0->trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.89   Downloading pytz-2026.6-py2.py3-none-any.whl.metadata (22 kB)
+#10 17.49 Collecting regex>=2024.9.11 (from dateparser>=1.4.3->htmldate>=1.11.0->trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 17.51   Downloading regex-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (40 kB)
+#10 17.54 Collecting tzlocal>=0.2 (from dateparser>=1.4.3->htmldate>=1.11.0->trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 17.55   Downloading tzlocal-5.4.5-py3-none-any.whl.metadata (7.7 kB)
+#10 17.58 Collecting SecretStorage>=3.2 (from keyring>=25.0.0->war-alarm==0.1.0)
+#10 17.60   Downloading secretstorage-3.5.0-py3-none-any.whl.metadata (4.0 kB)
+#10 17.62 Collecting jeepney>=0.4.2 (from keyring>=25.0.0->war-alarm==0.1.0)
+#10 17.63   Downloading jeepney-0.9.0-py3-none-any.whl.metadata (1.2 kB)
+#10 17.66 Collecting jaraco.classes (from keyring>=25.0.0->war-alarm==0.1.0)
+#10 17.67   Downloading jaraco.classes-3.4.0-py3-none-any.whl.metadata (2.6 kB)
+#10 17.70 Collecting jaraco.functools (from keyring>=25.0.0->war-alarm==0.1.0)
+#10 17.71   Downloading jaraco_functools-4.6.0-py3-none-any.whl.metadata (2.9 kB)
+#10 17.74 Collecting jaraco.context (from keyring>=25.0.0->war-alarm==0.1.0)
+#10 17.75   Downloading jaraco_context-6.1.2-py3-none-any.whl.metadata (4.2 kB)
+#10 17.78 Collecting tzdata (from python-dateutil>=2.9.0.post0->htmldate>=1.11.0->trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 17.79   Downloading tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+#10 17.83 Collecting more-itertools (from jaraco.classes->keyring>=25.0.0->war-alarm==0.1.0)
+#10 17.84   Downloading more_itertools-11.2.1-py3-none-any.whl.metadata (42 kB)
+#10 17.87 Downloading alembic-1.20.1-py3-none-any.whl (270 kB)
+#10 17.91 Downloading cryptography-44.0.3-cp39-abi3-manylinux_2_34_x86_64.whl (4.2 MB)
+#10 18.27    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.2/4.2 MB 11.6 MB/s  0:00:00
+#10 18.29 Downloading fastapi-0.165.2-py3-none-any.whl (160 kB)
+#10 18.32 Downloading feedparser-6.0.14-py3-none-any.whl (80 kB)
+#10 18.35 Downloading feedparser_sgmllib-2.1.0-py3-none-any.whl (11 kB)
+#10 18.36 Downloading httpx-0.29.0-py3-none-any.whl (73 kB)
+#10 18.38 Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+#10 18.39 Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)
+#10 18.42 Downloading paramiko-3.5.1-py3-none-any.whl (227 kB)
+#10 18.46 Downloading prometheus_client-0.26.0-py3-none-any.whl (64 kB)
+#10 18.48 Downloading psycopg-3.3.9-py3-none-any.whl (219 kB)
+#10 18.51 Downloading psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (3.9 MB)
+#10 18.86    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.9/3.9 MB 10.9 MB/s  0:00:00
+#10 18.88 Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+#10 18.93 Downloading pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+#10 19.13    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 11.4 MB/s  0:00:00
+#10 19.14 Downloading pydantic_settings-2.16.4-py3-none-any.whl (85 kB)
+#10 19.16 Downloading redis-5.3.1-py3-none-any.whl (272 kB)
+#10 19.20 Downloading sqlalchemy-2.0.59-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (3.5 MB)
+#10 19.50    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.5/3.5 MB 11.6 MB/s  0:00:00
+#10 19.52 Downloading trafilatura-2.4.0-py3-none-any.whl (183 kB)
+#10 19.56 Downloading urllib3-2.8.0-py3-none-any.whl (135 kB)
+#10 19.58 Downloading uvicorn-0.55.0-py3-none-any.whl (87 kB)
+#10 19.61 Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+#10 19.62 Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+#10 19.63 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+#10 19.66 Downloading bcrypt-5.1.0-cp39-abi3-manylinux_2_34_x86_64.whl (265 kB)
+#10 19.70 Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)
+#10 19.73 Downloading charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (257 kB)
+#10 19.77 Downloading click-8.5.1-py3-none-any.whl (126 kB)
+#10 19.80 Downloading courlan-1.5.0-py3-none-any.whl (64 kB)
+#10 19.82 Downloading greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (621 kB)
+#10 19.88    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 621.4/621.4 kB 10.0 MB/s  0:00:00
+#10 19.89 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+#10 19.91 Downloading htmldate-1.11.0-py3-none-any.whl (33 kB)
+#10 19.93 Downloading dateparser-1.5.1-py3-none-any.whl (376 kB)
+#10 19.98 Downloading idna-3.21-py3-none-any.whl (69 kB)
+#10 20.00 Downloading keyring-25.7.0-py3-none-any.whl (39 kB)
+#10 20.02 Downloading jeepney-0.9.0-py3-none-any.whl (49 kB)
+#10 20.04 Downloading lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl (5.3 MB)
+#10 20.48    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.3/5.3 MB 11.8 MB/s  0:00:00
+#10 20.50 Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+#10 20.51 Downloading opentelemetry_api-1.46.1-py3-none-any.whl (65 kB)
+#10 20.53 Downloading pyjwt-2.15.1-py3-none-any.whl (33 kB)
+#10 20.55 Downloading pynacl-1.6.2-cp38-abi3-manylinux_2_34_x86_64.whl (1.4 MB)
+#10 20.68    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.4/1.4 MB 10.7 MB/s  0:00:00
+#10 20.69 Downloading python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+#10 20.72 Downloading python_dotenv-1.2.4-py3-none-any.whl (23 kB)
+#10 20.74 Downloading pytz-2026.6-py2.py3-none-any.whl (506 kB)
+#10 20.79 Downloading regex-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (821 kB)
+#10 20.85    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 821.9/821.9 kB 12.5 MB/s  0:00:00
+#10 20.87 Downloading secretstorage-3.5.0-py3-none-any.whl (15 kB)
+#10 20.88 Downloading starlette-1.10.0-py3-none-any.whl (80 kB)
+#10 20.91 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#10 20.93 Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+#10 20.95 Downloading tzlocal-5.4.5-py3-none-any.whl (18 kB)
+#10 20.97 Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+#10 20.99 Downloading jaraco.classes-3.4.0-py3-none-any.whl (6.8 kB)
+#10 21.01 Downloading jaraco_context-6.1.2-py3-none-any.whl (7.9 kB)
+#10 21.03 Downloading jaraco_functools-4.6.0-py3-none-any.whl (11 kB)
+#10 21.05 Downloading mako-1.4.3-py3-none-any.whl (80 kB)
+#10 21.07 Downloading more_itertools-11.2.1-py3-none-any.whl (74 kB)
+#10 21.09 Downloading pycparser-3.12-py3-none-any.whl (62 kB)
+#10 21.11 Downloading tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+#10 21.40 Saved ./wheels/alembic-1.20.1-py3-none-any.whl
+#10 21.40 Saved ./wheels/cryptography-44.0.3-cp39-abi3-manylinux_2_34_x86_64.whl
+#10 21.40 Saved ./wheels/fastapi-0.165.2-py3-none-any.whl
+#10 21.40 Saved ./wheels/feedparser-6.0.14-py3-none-any.whl
+#10 21.40 Saved ./wheels/feedparser_sgmllib-2.1.0-py3-none-any.whl
+#10 21.40 Saved ./wheels/httpx-0.29.0-py3-none-any.whl
+#10 21.40 Saved ./wheels/httpcore-1.0.9-py3-none-any.whl
+#10 21.40 Saved ./wheels/jinja2-3.1.6-py3-none-any.whl
+#10 21.41 Saved ./wheels/paramiko-3.5.1-py3-none-any.whl
+#10 21.41 Saved ./wheels/prometheus_client-0.26.0-py3-none-any.whl
+#10 21.41 Saved ./wheels/psycopg-3.3.9-py3-none-any.whl
+#10 21.41 Saved ./wheels/psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+#10 21.41 Saved ./wheels/pydantic-2.14.4-py3-none-any.whl
+#10 21.42 Saved ./wheels/pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+#10 21.42 Saved ./wheels/pydantic_settings-2.16.4-py3-none-any.whl
+#10 21.42 Saved ./wheels/redis-5.3.1-py3-none-any.whl
+#10 21.44 Saved ./wheels/sqlalchemy-2.0.59-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+#10 21.44 Saved ./wheels/trafilatura-2.4.0-py3-none-any.whl
+#10 21.44 Saved ./wheels/urllib3-2.8.0-py3-none-any.whl
+#10 21.44 Saved ./wheels/uvicorn-0.55.0-py3-none-any.whl
+#10 21.44 Saved ./wheels/annotated_doc-0.0.7-py3-none-any.whl
+#10 21.44 Saved ./wheels/annotated_types-0.8.0-py3-none-any.whl
+#10 21.44 Saved ./wheels/anyio-4.16.0-py3-none-any.whl
+#10 21.44 Saved ./wheels/bcrypt-5.1.0-cp39-abi3-manylinux_2_34_x86_64.whl
+#10 21.45 Saved ./wheels/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+#10 21.45 Saved ./wheels/charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
+#10 21.45 Saved ./wheels/click-8.5.1-py3-none-any.whl
+#10 21.45 Saved ./wheels/courlan-1.5.0-py3-none-any.whl
+#10 21.46 Saved ./wheels/greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
+#10 21.46 Saved ./wheels/h11-0.16.0-py3-none-any.whl
+#10 21.46 Saved ./wheels/htmldate-1.11.0-py3-none-any.whl
+#10 21.46 Saved ./wheels/dateparser-1.5.1-py3-none-any.whl
+#10 21.46 Saved ./wheels/idna-3.21-py3-none-any.whl
+#10 21.46 Saved ./wheels/keyring-25.7.0-py3-none-any.whl
+#10 21.46 Saved ./wheels/jeepney-0.9.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
+#10 21.49 Saved ./wheels/markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+#10 21.49 Saved ./wheels/opentelemetry_api-1.46.1-py3-none-any.whl
+#10 21.49 Saved ./wheels/pyjwt-2.15.1-py3-none-any.whl
+#10 21.49 Saved ./wheels/pynacl-1.6.2-cp38-abi3-manylinux_2_34_x86_64.whl
+#10 21.49 Saved ./wheels/python_dateutil-4.0.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/python_dotenv-1.2.4-py3-none-any.whl
+#10 21.49 Saved ./wheels/pytz-2026.6-py2.py3-none-any.whl
+#10 21.49 Saved ./wheels/regex-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+#10 21.49 Saved ./wheels/secretstorage-3.5.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/starlette-1.10.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/typing_extensions-4.16.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/typing_inspection-0.4.5-py3-none-any.whl
+#10 21.49 Saved ./wheels/tzlocal-5.4.5-py3-none-any.whl
+#10 21.49 Saved ./wheels/certifi-2026.11.20-py3-none-any.whl
+#10 21.49 Saved ./wheels/jaraco.classes-3.4.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/jaraco_context-6.1.2-py3-none-any.whl
+#10 21.49 Saved ./wheels/jaraco_functools-4.6.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/mako-1.4.3-py3-none-any.whl
+#10 21.50 Saved ./wheels/more_itertools-11.2.1-py3-none-any.whl
+#10 21.50 Saved ./wheels/pycparser-3.12-py3-none-any.whl
+#10 21.50 Saved ./wheels/tzdata-2026.6-py2.py3-none-any.whl
+#10 21.50 Building wheels for collected packages: war-alarm
+#10 21.50   Building wheel for war-alarm (pyproject.toml): started
+#10 22.34   Building wheel for war-alarm (pyproject.toml): finished with status 'done'
+#10 22.34   /tmp/pip-build-env-u2fikehy/overlay/lib/python3.12/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+#10 22.34   !!
+#10 22.34   
+#10 22.34           ********************************************************************************
+#10 22.34           Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+#10 22.34   
+#10 22.34           By 2027-Feb-18, you need to update your project and remove deprecated calls
+#10 22.34           or your builds will no longer be supported.
+#10 22.34   
+#10 22.34           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+#10 22.34           ********************************************************************************
+#10 22.34   
+#10 22.34   !!
+#10 22.34     corresp(dist, value, root_dir)
+#10 22.35   Created wheel for war-alarm: filename=war_alarm-0.1.0-py3-none-any.whl size=1118940 sha256=7bbd02bd0726f8d9c2b67134e7305d7ccb0428e80d8ff6439261c98a2af4a379
+#10 22.35   Stored in directory: /tmp/pip-ephem-wheel-cache-0xmp_qht/wheels/7f/5c/67/61a4ca28ccbc7df61f55a044560f100aa81c66ef20585de495
+#10 22.35 Successfully built war-alarm
+#10 DONE 22.7s
+
+#11 [runner  2/11] WORKDIR /app
+#11 CACHED
+
+#12 [runner  3/11] RUN set -eu;     apt-get update;     apt-get install -y --no-install-recommends ca-certificates curl gnupg;     . /etc/os-release;     curl -fsSL --proto '=https' --tlsv1.2         https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /tmp/pgdg.asc;     gpg --batch --dearmor -o /usr/share/keyrings/postgresql.gpg /tmp/pgdg.asc;     rm -f /tmp/pgdg.asc;     echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main"         > /etc/apt/sources.list.d/pgdg.list;     apt-get update;     apt-get install -y --no-install-recommends postgresql-client-16;     apt-get purge -y --auto-remove gnupg;     rm -rf /var/lib/apt/lists/*
+#12 CACHED
+
+#13 [runner  4/11] RUN groupadd -g 10001 appuser     && useradd -u 10001 -g appuser -m -s /bin/bash appuser
+#13 CACHED
+
+#14 [runner  5/11] COPY --from=builder /build/wheels /tmp/wheels
+#14 DONE 0.1s
+
+#15 [runner  6/11] COPY pyproject.toml alembic.ini ./
+#15 DONE 0.0s
+
+#16 [runner  7/11] RUN pip install --no-cache-dir /tmp/wheels/* && rm -rf /tmp/wheels
+#16 2.481 Processing /tmp/wheels/alembic-1.20.1-py3-none-any.whl
+#16 2.497 Processing /tmp/wheels/annotated_doc-0.0.7-py3-none-any.whl
+#16 2.499 Processing /tmp/wheels/annotated_types-0.8.0-py3-none-any.whl
+#16 2.502 Processing /tmp/wheels/anyio-4.16.0-py3-none-any.whl
+#16 2.505 Processing /tmp/wheels/bcrypt-5.1.0-cp39-abi3-manylinux_2_34_x86_64.whl
+#16 2.508 Processing /tmp/wheels/certifi-2026.11.20-py3-none-any.whl
+#16 2.510 Processing /tmp/wheels/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+#16 2.513 Processing /tmp/wheels/charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
+#16 2.518 Processing /tmp/wheels/click-8.5.1-py3-none-any.whl
+#16 2.520 Processing /tmp/wheels/courlan-1.5.0-py3-none-any.whl
+#16 2.524 Processing /tmp/wheels/cryptography-44.0.3-cp39-abi3-manylinux_2_34_x86_64.whl
+#16 2.553 Processing /tmp/wheels/dateparser-1.5.1-py3-none-any.whl
+#16 2.561 Processing /tmp/wheels/fastapi-0.165.2-py3-none-any.whl
+#16 2.575 Processing /tmp/wheels/feedparser-6.0.14-py3-none-any.whl
+#16 2.580 Processing /tmp/wheels/feedparser_sgmllib-2.1.0-py3-none-any.whl
+#16 2.585 Processing /tmp/wheels/greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
+#16 2.591 Processing /tmp/wheels/h11-0.16.0-py3-none-any.whl
+#16 2.593 Processing /tmp/wheels/htmldate-1.11.0-py3-none-any.whl
+#16 2.599 Processing /tmp/wheels/httpcore-1.0.9-py3-none-any.whl
+#16 2.603 Processing /tmp/wheels/httpx-0.29.0-py3-none-any.whl
+#16 2.607 Processing /tmp/wheels/idna-3.21-py3-none-any.whl
+#16 2.611 Processing /tmp/wheels/jaraco.classes-3.4.0-py3-none-any.whl
+#16 2.614 Processing /tmp/wheels/jaraco_context-6.1.2-py3-none-any.whl
+#16 2.620 Processing /tmp/wheels/jaraco_functools-4.6.0-py3-none-any.whl
+#16 2.622 Processing /tmp/wheels/jeepney-0.9.0-py3-none-any.whl
+#16 2.626 Processing /tmp/wheels/jinja2-3.1.6-py3-none-any.whl
+#16 2.629 Processing /tmp/wheels/keyring-25.7.0-py3-none-any.whl
+#16 2.635 Processing /tmp/wheels/lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
+#16 2.658 Processing /tmp/wheels/mako-1.4.3-py3-none-any.whl
+#16 2.661 Processing /tmp/wheels/markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+#16 2.662 Processing /tmp/wheels/more_itertools-11.2.1-py3-none-any.whl
+#16 2.665 Processing /tmp/wheels/opentelemetry_api-1.46.1-py3-none-any.whl
+#16 2.667 Processing /tmp/wheels/paramiko-3.5.1-py3-none-any.whl
+#16 2.672 Processing /tmp/wheels/prometheus_client-0.26.0-py3-none-any.whl
+#16 2.674 Processing /tmp/wheels/psycopg-3.3.9-py3-none-any.whl
+#16 2.683 Processing /tmp/wheels/psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+#16 2.698 Processing /tmp/wheels/pycparser-3.12-py3-none-any.whl
+#16 2.700 Processing /tmp/wheels/pydantic-2.14.4-py3-none-any.whl
+#16 2.709 Processing /tmp/wheels/pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+#16 2.718 Processing /tmp/wheels/pydantic_settings-2.16.4-py3-none-any.whl
+#16 2.722 Processing /tmp/wheels/pyjwt-2.15.1-py3-none-any.whl
+#16 2.724 Processing /tmp/wheels/pynacl-1.6.2-cp38-abi3-manylinux_2_34_x86_64.whl
+#16 2.732 Processing /tmp/wheels/python_dateutil-4.0.0-py3-none-any.whl
+#16 2.734 Processing /tmp/wheels/python_dotenv-1.2.4-py3-none-any.whl
+#16 2.737 Processing /tmp/wheels/pytz-2026.6-py2.py3-none-any.whl
+#16 2.747 Processing /tmp/wheels/redis-5.3.1-py3-none-any.whl
+#16 2.751 Processing /tmp/wheels/regex-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+#16 2.757 Processing /tmp/wheels/secretstorage-3.5.0-py3-none-any.whl
+#16 2.759 Processing /tmp/wheels/sqlalchemy-2.0.59-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+#16 2.781 Processing /tmp/wheels/starlette-1.10.0-py3-none-any.whl
+#16 2.784 Processing /tmp/wheels/trafilatura-2.4.0-py3-none-any.whl
+#16 2.793 Processing /tmp/wheels/typing_extensions-4.16.0-py3-none-any.whl
+#16 2.796 Processing /tmp/wheels/typing_inspection-0.4.5-py3-none-any.whl
+#16 2.797 Processing /tmp/wheels/tzdata-2026.6-py2.py3-none-any.whl
+#16 2.803 Processing /tmp/wheels/tzlocal-5.4.5-py3-none-any.whl
+#16 2.806 Processing /tmp/wheels/urllib3-2.8.0-py3-none-any.whl
+#16 2.809 Processing /tmp/wheels/uvicorn-0.55.0-py3-none-any.whl
+#16 2.813 Processing /tmp/wheels/war_alarm-0.1.0-py3-none-any.whl
+#16 3.049 Installing collected packages: pytz, urllib3, tzlocal, tzdata, typing-extensions, regex, python-dotenv, pyjwt, pycparser, psycopg-binary, prometheus-client, more-itertools, markupsafe, lxml, jeepney, jaraco-context, idna, h11, greenlet, feedparser-sgmllib, click, charset-normalizer, certifi, bcrypt, annotated-types, annotated-doc, uvicorn, typing-inspection, sqlalchemy, redis, python-dateutil, pydantic-core, psycopg, opentelemetry-api, mako, jinja2, jaraco-functools, jaraco.classes, httpcore, feedparser, courlan, cffi, anyio, starlette, pynacl, pydantic, httpx, dateparser, cryptography, alembic, secretstorage, pydantic-settings, paramiko, htmldate, fastapi, trafilatura, keyring, war-alarm
+#16 9.518 Successfully installed alembic-1.20.1 annotated-doc-0.0.7 annotated-types-0.8.0 anyio-4.16.0 bcrypt-5.1.0 certifi-2026.11.20 cffi-2.1.1 charset-normalizer-3.5.3 click-8.5.1 courlan-1.5.0 cryptography-44.0.3 dateparser-1.5.1 fastapi-0.165.2 feedparser-6.0.14 feedparser-sgmllib-2.1.0 greenlet-3.5.6 h11-0.16.0 htmldate-1.11.0 httpcore-1.0.9 httpx-0.29.0 idna-3.21 jaraco-context-6.1.2 jaraco-functools-4.6.0 jaraco.classes-3.4.0 jeepney-0.9.0 jinja2-3.1.6 keyring-25.7.0 lxml-6.2.1 mako-1.4.3 markupsafe-3.0.4 more-itertools-11.2.1 opentelemetry-api-1.46.1 paramiko-3.5.1 prometheus-client-0.26.0 psycopg-3.3.9 psycopg-binary-3.3.9 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pydantic-settings-2.16.4 pyjwt-2.15.1 pynacl-1.6.2 python-dateutil-4.0.0 python-dotenv-1.2.4 pytz-2026.6 redis-5.3.1 regex-2026.12.2 secretstorage-3.5.0 sqlalchemy-2.0.59 starlette-1.10.0 trafilatura-2.4.0 typing-extensions-4.16.0 typing-inspection-0.4.5 tzdata-2026.6 tzlocal-5.4.5 urllib3-2.8.0 uvicorn-0.55.0 war-alarm-0.1.0
+#16 9.518 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#16 9.752 
+#16 9.752 [notice] A new release of pip is available: 25.0.1 -> 26.3
+#16 9.752 [notice] To update, run: pip install --upgrade pip
+#16 DONE 10.1s
+
+#17 [runner  8/11] COPY src ./src
+#17 DONE 0.1s
+
+#18 [runner  9/11] COPY migrations ./migrations
+#18 DONE 0.0s
+
+#19 [runner 10/11] RUN pip install --no-cache-dir --no-deps -e .
+#19 0.791 Obtaining file:///app
+#19 0.798   Installing build dependencies: started
+#19 2.934   Installing build dependencies: finished with status 'done'
+#19 2.937   Checking if build backend supports build_editable: started
+#19 3.317   Checking if build backend supports build_editable: finished with status 'done'
+#19 3.321   Getting requirements to build editable: started
+#19 3.741   Getting requirements to build editable: finished with status 'done'
+#19 3.743   Preparing editable metadata (pyproject.toml): started
+#19 4.144   Preparing editable metadata (pyproject.toml): finished with status 'done'
+#19 4.158 Building wheels for collected packages: war-alarm
+#19 4.160   Building editable for war-alarm (pyproject.toml): started
+#19 4.615   Building editable for war-alarm (pyproject.toml): finished with status 'done'
+#19 4.617   Created wheel for war-alarm: filename=war_alarm-0.1.0-0.editable-py3-none-any.whl size=1827 sha256=c422f05b3b4dd17a60bd5ce52d6de81ccf33649c51096bce19a26e5473ba1165
+#19 4.618   Stored in directory: /tmp/pip-ephem-wheel-cache-ug30i_ww/wheels/54/1b/b7/aa63e25c8f14f4f2ae7b04e6097bdecb770e455c5c1ee0a600
+#19 4.627 Successfully built war-alarm
+#19 4.628 Installing collected packages: war-alarm
+#19 4.628   Attempting uninstall: war-alarm
+#19 4.635     Found existing installation: war-alarm 0.1.0
+#19 4.656     Uninstalling war-alarm-0.1.0:
+#19 4.739       Successfully uninstalled war-alarm-0.1.0
+#19 4.761 Successfully installed war-alarm-0.1.0
+#19 4.761 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#19 4.931 
+#19 4.931 [notice] A new release of pip is available: 25.0.1 -> 26.3
+#19 4.931 [notice] To update, run: pip install --upgrade pip
+#19 DONE 5.0s
+
+#20 [runner 11/11] RUN mkdir -p /app/backups /app/data     && chown -R appuser:appuser /app
+#20 DONE 0.6s
+
+#21 exporting to image
+#21 exporting layers
+#21 exporting layers 4.7s done
+#21 exporting manifest sha256:5320c5b1531affc58b4b669664127cce09f39e5c4c675672c82fee461d24c648 done
+#21 exporting config sha256:4c1b36c4382547d94ea6874f4c5fa71281ed3bce2b196ffc322b5de514c0e52d done
+#21 exporting attestation manifest sha256:276ae37a6053a998398a4e53e1ba4bac7138638b738d48b5d1eb51c6d151c1d1 0.0s done
+#21 exporting manifest list sha256:99c02e12d29328c8e2067c142d7f6f12d1e3c28704b8ad96ec2c709bbbc4ba12 done
+#21 naming to docker.io/library/war-alarm:release-2026-12-rc4 done
+#21 naming to docker.io/library/war-alarm:latest done
+#21 DONE 4.8s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/nq6ffomw89l7ciqdd9296hxcj
+[22:36:11] local image platform: linux/amd64
+[22:36:16] saved dist/war-alarm_release-2026-12-rc4_amd64.tar.gz (145M), sha256 ba080b7929490fb6a593b506a3a940c48357529cbf896241230275121d71b9d9
+[22:36:16] == web01
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 sudo mkdir -p /opt/waralarm/images && sudo chown ubuntu:ubuntu /opt/waralarm/images
++ scp -q ~/Desktop/warAlarm/dist/war-alarm_release-2026-12-rc4_amd64.tar.gz ~/Desktop/warAlarm/dist/war-alarm_release-2026-12-rc4_amd64.tar.gz.sha256 wa-web01:/opt/waralarm/images/
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 cd /opt/waralarm/images && sha256sum -c war-alarm_release-2026-12-rc4_amd64.tar.gz.sha256
+war-alarm_release-2026-12-rc4_amd64.tar.gz: OK
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 gunzip -c /opt/waralarm/images/war-alarm_release-2026-12-rc4_amd64.tar.gz | sudo docker load
+Loaded image: war-alarm:release-2026-12-rc4
+[22:36:47] web01: image war-alarm:release-2026-12-rc4 loaded, architecture amd64
+[22:36:47] == web02
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo mkdir -p /opt/waralarm/images && sudo chown ubuntu:ubuntu /opt/waralarm/images
++ scp -q ~/Desktop/warAlarm/dist/war-alarm_release-2026-12-rc4_amd64.tar.gz ~/Desktop/warAlarm/dist/war-alarm_release-2026-12-rc4_amd64.tar.gz.sha256 wa-web02:/opt/waralarm/images/
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 cd /opt/waralarm/images && sha256sum -c war-alarm_release-2026-12-rc4_amd64.tar.gz.sha256
+war-alarm_release-2026-12-rc4_amd64.tar.gz: OK
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 gunzip -c /opt/waralarm/images/war-alarm_release-2026-12-rc4_amd64.tar.gz | sudo docker load
+Loaded image: war-alarm:release-2026-12-rc4
+[22:37:15] web02: image war-alarm:release-2026-12-rc4 loaded, architecture amd64
+[22:37:15] Set in ~/.waralarm/env/web01.env and web02.env (then push_env.sh): WAR_ALARM_IMAGE=war-alarm:release-2026-12-rc4
+[22:37:15] (the image is also tagged war-alarm:latest, which is the .env.example default)
+[22:37:15] ✔ app/image (109 s)
+[22:37:15] ▶ app/up
+[22:37:15] log: evidence/infra/deploy_20261206/bring_up_data_app_edge.log
+[22:37:15] === data: web02 (postgres, migrate, api, worker, orchestrator)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 test -f /opt/waralarm/deploy/ncp/web02-data/.env
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo docker image inspect + ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sed -nE 's/^WAR_ALARM_IMAGE=(.*)$/\1/p' /opt/waralarm/deploy/ncp/web02-data/.env | tail -1
+war-alarm:release-2026-12-rc4 >/dev/null
+unknown shorthand flag: 'o' in -o
+
+Usage:  docker image inspect [OPTIONS] IMAGE [IMAGE...]
+
+Run 'docker image inspect --help' for more information
+bash: line 2: war-alarm:release-2026-12-rc4: command not found
+[22:37:17] ERROR: web02: image '+ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sed -nE 's/^WAR_ALARM_IMAGE=(.*)$/\1/p' /opt/waralarm/deploy/ncp/web02-data/.env | tail -1
+war-alarm:release-2026-12-rc4' not loaded - run scripts/deploy/ship_image.sh <tag> and set WAR_ALARM_IMAGE in the host env
+[22:37:17] ✘ app/up (exit 1, 2 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: app / up  (exit 1)
+!!  런북 §5 참조: migrate 실패(`migrate`가 0이 아님)
+!!  런북 §5 참조: api가 `/health/ready` 503
+!!  런북 §5 참조: web01 api가 DB에 못 붙음
+!!  런북 §5 참조: nginx 기동 실패 / `bring_up.sh edge`가 `admin_allow.conf` 없음을 보고
+!!  런북 §5 참조: nginx가 인증서 오류
+!!  로그: evidence/infra/deploy_20261206/go_app.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh app --from up
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[22:41:38] log: evidence/infra/deploy_20261206/go_app.log
+[22:41:38] go.sh app --from up   (release tag: release-2026-12-rc4)
+[22:41:38] --from up: earlier sub-steps of app are not run again
+[22:41:38] ▶ app/up
+[22:41:38] log: evidence/infra/deploy_20261206/bring_up_data_app_edge.log
+[22:41:38] === data: web02 (postgres, migrate, api, worker, orchestrator)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 test -f /opt/waralarm/deploy/ncp/web02-data/.env
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo docker image inspect war-alarm:release-2026-12-rc4 >/dev/null
+[22:41:40] web02: image war-alarm:release-2026-12-rc4 present
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 cd /opt/waralarm/deploy/ncp/web02-data && sudo env  bash scripts/bootstrap-web02-data.sh
+Backing up 'user.rules' to '/etc/ufw/user.rules.20261206_224141'
+Backing up 'before.rules' to '/etc/ufw/before.rules.20261206_224141'
+Backing up 'after.rules' to '/etc/ufw/after.rules.20261206_224141'
+Backing up 'user6.rules' to '/etc/ufw/user6.rules.20261206_224141'
+Backing up 'before6.rules' to '/etc/ufw/before6.rules.20261206_224141'
+Backing up 'after6.rules' to '/etc/ufw/after6.rules.20261206_224141'
+
+Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
+Default outgoing policy changed to 'allow'
+(be sure to update your rules accordingly)
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Firewall is active and enabled on system startup
+[OK] vm-web02-data bootstrap completed.
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 cd /opt/waralarm/deploy/ncp/web02-data && sudo docker compose up -d --no-build db
+ Image postgres:16-alpine Pulling 
+ 98e9a0326760 Pulling fs layer 0B
+ cc382d912eb7 Pulling fs layer 0B
+ 881fc932939e Pulling fs layer 0B
+ 6cedc56424d1 Pulling fs layer 0B
+ 59b353deb50e Pulling fs layer 0B
+ 7a36a4ed4172 Pulling fs layer 0B
+ 576cb8ef4643 Pulling fs layer 0B
+ 47714f1b82c2 Pulling fs layer 0B
+ 8e5860b895ab Pulling fs layer 0B
+ b9f6a8f632b2 Pulling fs layer 0B
+ 98e9a0326760 Download complete 0B
+ 6cedc56424d1 Download complete 0B
+ cc382d912eb7 Download complete 0B
+ 881fc932939e Download complete 0B
+ 881fc932939e Extracting 1B
+ 881fc932939e Extracting 1B
+ 59b353deb50e Download complete 0B
+ 881fc932939e Extracting 1B
+ b9f6a8f632b2 Download complete 0B
+ 881fc932939e Extracting 1B
+ 576cb8ef4643 Downloading 5.243MB
+ 881fc932939e Extracting 1B
+ 7a36a4ed4172 Download complete 0B
+ 576cb8ef4643 Downloading 12.58MB
+ 881fc932939e Extracting 1B
+ 576cb8ef4643 Downloading 20.97MB
+ 47714f1b82c2 Download complete 0B
+ 881fc932939e Extracting 1B
+ 576cb8ef4643 Downloading 29.36MB
+ 8e5860b895ab Download complete 0B
+ 881fc932939e Extracting 1B
+ 576cb8ef4643 Downloading 37.75MB
+ 881fc932939e Extracting 1B
+ 576cb8ef4643 Downloading 46.14MB
+ 881fc932939e Extracting 1B
+ 576cb8ef4643 Downloading 53.48MB
+ 881fc932939e Extracting 2B
+ 576cb8ef4643 Downloading 66.06MB
+ 881fc932939e Pull complete 0B
+ 576cb8ef4643 Downloading 77.59MB
+ 6cedc56424d1 Pull complete 0B
+ cc382d912eb7 Pull complete 0B
+ 59b353deb50e Pull complete 0B
+ 7a36a4ed4172 Pull complete 0B
+ 576cb8ef4643 Downloading 89.13MB
+ 576cb8ef4643 Downloading 100.7MB
+ 02682a6b40e8 Downloading 42.3kB
+ dada3b93fb98 Download complete 0B
+ 576cb8ef4643 Downloading 111.5MB
+ 02682a6b40e8 Download complete 0B
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Download complete 0B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 2B
+ 576cb8ef4643 Extracting 2B
+ 576cb8ef4643 Extracting 2B
+ 576cb8ef4643 Extracting 2B
+ 98e9a0326760 Pull complete 0B
+ b9f6a8f632b2 Pull complete 0B
+ 47714f1b82c2 Pull complete 0B
+ 8e5860b895ab Pull complete 0B
+ 576cb8ef4643 Pull complete 0B
+ Image postgres:16-alpine Pulled 
+ Volume web02-data_pg_data Creating 
+ Network web02-data_web02_internal Creating 
+ Volume web02-data_pg_data Created 
+ Network web02-data_web02_internal Created 
+ Container waralarm_web02_db Creating 
+ Container waralarm_web02_db Created 
+ Container waralarm_web02_db Starting 
+ Container waralarm_web02_db Started 
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 for i in $(seq 1 30); do [ "$(cd /opt/waralarm/deploy/ncp/web02-data && sudo docker compose ps --format '{{.Health}}' db)" = healthy ] && { echo 'db healthy'; exit 0; }; sleep 5; done; exit 1
+db healthy
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 cd /opt/waralarm/deploy/ncp/web02-data && sudo docker compose run --rm --no-deps migrate
+ Container web02-data-migrate-run-ac3dd08ca3bc Creating 
+ Container web02-data-migrate-run-ac3dd08ca3bc Created 
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial_schema, Initial OSINT crisis collection and alerting schema (9 core tables).
+INFO  [alembic.runtime.migration] Running upgrade 0001_initial_schema -> 0002_t03_source_state_fields, Add T03 source state tracking and concurrency fields.
+INFO  [alembic.runtime.migration] Running upgrade 0002_t03_source_state_fields -> 0003_t04_record_normalization, Add T04 source records normalization payload and retry queue fields.
+INFO  [alembic.runtime.migration] Running upgrade 0003_t04_record_normalization -> 0004_t05_incident_linking_state, Add T05 incident linking queue, fencing token, and state fields.
+INFO  [alembic.runtime.migration] Running upgrade 0004_t05_incident_linking_state -> 0005_t06_alert_outbox_fencing, Add T06 alert_outbox fencing token and alert_deliveries telemetry fields.
+INFO  [alembic.runtime.migration] Running upgrade 0005_t06_alert_outbox_fencing -> 0006_t08_stage_heartbeats, Add T08 pipeline stage heartbeats table for cross-process watchdog monitoring.
+INFO  [alembic.runtime.migration] Running upgrade 0006_t08_stage_heartbeats -> 0007_t13_map_eligibility, Add B-3 crisis map eligibility gate fields to incidents table.
+INFO  [alembic.runtime.migration] Running upgrade 0007_t13_map_eligibility -> 0008_t13_report_kind, Add B'-5 report_kind field to incidents table.
+INFO  [alembic.runtime.migration] Running upgrade 0008_t13_report_kind -> 0009_t13_incident_event_time, Add ix_incidents_event_time index for map query filtering (T13).
+INFO  [alembic.runtime.migration] Running upgrade 0009_t13_incident_event_time -> 0010_t16_alert_prefs, Add notification_preferences table for outbound Discord/channel filtering.
+INFO  [alembic.runtime.migration] Running upgrade 0010_t16_alert_prefs -> 0011_t17_telemetry_snapshots, Add telemetry_snapshots time-series table for 24h/48h/7d/30d trend and anomaly analysis.
+INFO  [alembic.runtime.migration] Running upgrade 0011_t17_telemetry_snapshots -> 0012_t19_incident_correction, Add correction_note / corrected_at to incidents (T19 Step 4: correction & false-alarm reports).
+INFO  [alembic.runtime.migration] Running upgrade 0012_t19_incident_correction -> 0013_t21_correction_kind, Add correction_kind to incidents (T21 Step 0: alert-text correction vs. incident denial).
+[22:42:07] web02: migrate exited 0
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 cd /opt/waralarm/deploy/ncp/web02-data && sudo docker compose up -d --no-build api worker orchestrator node_exporter
+ Image prom/node-exporter:v1.8.2 Pulling 
+ a7193bcb1fb2 Pulling fs layer 0B
+ 9fa9226be034 Pulling fs layer 0B
+ 1617e25568b2 Pulling fs layer 0B
+ 1617e25568b2 Download complete 0B
+ a7193bcb1fb2 Downloading 2.097MB
+ a7193bcb1fb2 Download complete 0B
+ 9fa9226be034 Download complete 0B
+ 9fa9226be034 Extracting 1B
+ 1617e25568b2 Extracting 1B
+ 9fa9226be034 Pull complete 0B
+ 1617e25568b2 Pull complete 0B
+ a7193bcb1fb2 Extracting 1B
+ a7193bcb1fb2 Pull complete 0B
+ Image prom/node-exporter:v1.8.2 Pulled 
+ Container waralarm_web02_db Running 
+ Volume web02-data_backup_data Creating 
+ Volume web02-data_fulltext_cache Creating 
+ Container waralarm_web02_migrate Creating 
+ Container waralarm_web02_node_exporter Creating 
+ Volume web02-data_backup_data Created 
+ Volume web02-data_fulltext_cache Created 
+ Container waralarm_web02_node_exporter Created 
+ Container waralarm_web02_migrate Created 
+ Container waralarm_web02_api Creating 
+ Container waralarm_web02_worker Creating 
+ Container waralarm_web02_orchestrator Creating 
+ Container waralarm_web02_api Created 
+ Container waralarm_web02_orchestrator Created 
+ Container waralarm_web02_worker Created 
+ Container waralarm_web02_db Waiting 
+ Container waralarm_web02_node_exporter Starting 
+ Container waralarm_web02_db Healthy 
+ Container waralarm_web02_migrate Starting 
+ Container waralarm_web02_node_exporter Started 
+ Container waralarm_web02_migrate Started 
+ Container waralarm_web02_migrate Waiting 
+ Container waralarm_web02_migrate Exited 
+ Container waralarm_web02_worker Starting 
+ Container waralarm_web02_api Starting 
+ Container waralarm_web02_orchestrator Starting 
+ Container waralarm_web02_worker Started 
+ Container waralarm_web02_api Started 
+ Container waralarm_web02_orchestrator Started 
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 for i in $(seq 1 40); do curl -fsS  --max-time 5 http://10.30.2.12:8000/health/ready >/dev/null 2>&1 && { echo 'healthy: http://10.30.2.12:8000/health/ready'; exit 0; }; sleep 5; done; echo 'NOT healthy: http://10.30.2.12:8000/health/ready'; exit 1
+healthy: http://10.30.2.12:8000/health/ready
+NAME                           IMAGE                           COMMAND                  SERVICE         CREATED          STATUS                    PORTS
+waralarm_web02_api             war-alarm:release-2026-12-rc4   "uvicorn war_alarm.a…"   api             9 seconds ago    Up 6 seconds (healthy)    10.30.2.12:8000->8000/tcp
+waralarm_web02_db              postgres:16-alpine              "docker-entrypoint.s…"   db              30 seconds ago   Up 25 seconds (healthy)   10.30.2.12:5432->5432/tcp
+waralarm_web02_node_exporter   prom/node-exporter:v1.8.2       "/bin/node_exporter …"   node_exporter   9 seconds ago    Up 8 seconds              10.30.2.12:9100->9100/tcp
+waralarm_web02_orchestrator    war-alarm:release-2026-12-rc4   "python -m war_alarm…"   orchestrator    9 seconds ago    Up 6 seconds              8000/tcp
+waralarm_web02_worker          war-alarm:release-2026-12-rc4   "python -m war_alarm…"   worker          9 seconds ago    Up 6 seconds              8000/tcp
+[22:42:21] === app: web01 (redis, api)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 test -f /opt/waralarm/deploy/ncp/web01/.env
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 sudo docker image inspect war-alarm:release-2026-12-rc4 >/dev/null
+[22:42:22] web01: image war-alarm:release-2026-12-rc4 present
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 cd /opt/waralarm/deploy/ncp/web01 && sudo env  bash scripts/bootstrap-web01.sh
+Backing up 'user.rules' to '/etc/ufw/user.rules.20261206_224223'
+Backing up 'before.rules' to '/etc/ufw/before.rules.20261206_224223'
+Backing up 'after.rules' to '/etc/ufw/after.rules.20261206_224223'
+Backing up 'user6.rules' to '/etc/ufw/user6.rules.20261206_224223'
+Backing up 'before6.rules' to '/etc/ufw/before6.rules.20261206_224223'
+Backing up 'after6.rules' to '/etc/ufw/after6.rules.20261206_224223'
+
+Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
+Default outgoing policy changed to 'allow'
+(be sure to update your rules accordingly)
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Firewall is active and enabled on system startup
+[OK] vm-web01 bootstrap completed.
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 cd /opt/waralarm/deploy/ncp/web01 && sudo docker compose up -d --no-build redis api node_exporter
+ Image redis:7.4-alpine Pulling 
+ Image prom/node-exporter:v1.8.2 Pulling 
+ 710f3da1112f Pulling fs layer 0B
+ 4a603bc2424c Pulling fs layer 0B
+ 6c0bde7286d0 Pulling fs layer 0B
+ ad83137ff0b2 Pulling fs layer 0B
+ f55179448640 Pulling fs layer 0B
+ 0e50696bc150 Pulling fs layer 0B
+ 4f4fb700ef54 Pulling fs layer 0B
+ a7193bcb1fb2 Pulling fs layer 0B
+ 1617e25568b2 Pulling fs layer 0B
+ 9fa9226be034 Pulling fs layer 0B
+ 4f4fb700ef54 Download complete 0B
+ 710f3da1112f Download complete 0B
+ 4a603bc2424c Download complete 0B
+ 6c0bde7286d0 Download complete 0B
+ 710f3da1112f Extracting 1B
+ 710f3da1112f Extracting 1B
+ 710f3da1112f Extracting 1B
+ 0e50696bc150 Download complete 0B
+ 710f3da1112f Extracting 1B
+ ad83137ff0b2 Download complete 0B
+ f55179448640 Downloading 1.2MB
+ 710f3da1112f Extracting 1B
+ f55179448640 Downloading 9.437MB
+ 710f3da1112f Extracting 1B
+ f55179448640 Download complete 0B
+ 710f3da1112f Extracting 1B
+ 9fa9226be034 Download complete 0B
+ 9fa9226be034 Extracting 1B
+ 710f3da1112f Extracting 1B
+ 9fa9226be034 Pull complete 0B
+ 710f3da1112f Extracting 1B
+ 710f3da1112f Extracting 1B
+ a7193bcb1fb2 Downloading 3.146MB
+ 710f3da1112f Extracting 2B
+ 710f3da1112f Pull complete 0B
+ a7193bcb1fb2 Download complete 0B
+ 1617e25568b2 Download complete 0B
+ 6c0bde7286d0 Pull complete 0B
+ 1617e25568b2 Extracting 1B
+ ad83137ff0b2 Pull complete 0B
+ dfed3a5d50b9 Download complete 0B
+ 1617e25568b2 Extracting 1B
+ f55179448640 Extracting 1B
+ a7193bcb1fb2 Extracting 1B
+ 1617e25568b2 Pull complete 0B
+ a7193bcb1fb2 Pull complete 0B
+ Image prom/node-exporter:v1.8.2 Pulled 
+ 5864e364268f Download complete 0B
+ 4f4fb700ef54 Pull complete 0B
+ 4a603bc2424c Pull complete 0B
+ 0e50696bc150 Pull complete 0B
+ f55179448640 Pull complete 0B
+ Image redis:7.4-alpine Pulled 
+ Network web01_web01_internal Creating 
+ Network web01_web01_internal Created 
+ Container waralarm_web01_redis Creating 
+ Container waralarm_web01_node_exporter Creating 
+ Container waralarm_web01_node_exporter Created 
+ Container waralarm_web01_redis Created 
+ Container waralarm_web01_api Creating 
+ Container waralarm_web01_api Created 
+ Container waralarm_web01_node_exporter Starting 
+ Container waralarm_web01_redis Starting 
+ Container waralarm_web01_node_exporter Started 
+ Container waralarm_web01_redis Started 
+ Container waralarm_web01_redis Waiting 
+ Container waralarm_web01_redis Healthy 
+ Container waralarm_web01_api Starting 
+ Container waralarm_web01_api Started 
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 for i in $(seq 1 40); do curl -fsS  --max-time 5 http://10.30.2.11:8000/health/ready >/dev/null 2>&1 && { echo 'healthy: http://10.30.2.11:8000/health/ready'; exit 0; }; sleep 5; done; echo 'NOT healthy: http://10.30.2.11:8000/health/ready'; exit 1
+healthy: http://10.30.2.11:8000/health/ready
+NAME                           IMAGE                           COMMAND                  SERVICE         CREATED          STATUS                    PORTS
+waralarm_web01_api             war-alarm:release-2026-12-rc4   "uvicorn war_alarm.a…"   api             17 seconds ago   Up 6 seconds (healthy)    10.30.2.11:8000->8000/tcp
+waralarm_web01_node_exporter   prom/node-exporter:v1.8.2       "/bin/node_exporter …"   node_exporter   18 seconds ago   Up 17 seconds             10.30.2.11:9100->9100/tcp
+waralarm_web01_redis           redis:7.4-alpine                "docker-entrypoint.s…"   redis           18 seconds ago   Up 17 seconds (healthy)   10.30.2.11:6379->6379/tcp
+[22:42:48] === edge: lb (nginx + monitoring)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb test -f /etc/waralarm/certs/fullchain.pem
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb test -f /etc/waralarm/certs/admin_allow.conf
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb cd /opt/waralarm/deploy/ncp/lb-mon && sudo docker compose up -d --no-build
+ Image prom/alertmanager:v0.27.0 Pulling 
+ Image grafana/grafana:11.3.1 Pulling 
+ Image nginx:1.27-alpine Pulling 
+ Image prom/node-exporter:v1.8.2 Pulling 
+ Image prom/prometheus:v2.55.1 Pulling 
+ 61ca4f733c80 Pulling fs layer 0B
+ f18232174bc9 Pulling fs layer 0B
+ 39c2ddfd6010 Pulling fs layer 0B
+ b464cfdf2a63 Pulling fs layer 0B
+ d7e507024086 Pulling fs layer 0B
+ 81bd8ed7ec67 Pulling fs layer 0B
+ 34a64644b756 Pulling fs layer 0B
+ 197eb75867ef Pulling fs layer 0B
+ 4f4fb700ef54 Pulling fs layer 0B
+ 697c2f9afe54 Pulling fs layer 0B
+ 5c5751833485 Pulling fs layer 0B
+ 27aac892fbe9 Pulling fs layer 0B
+ e769c9462d1b Pulling fs layer 0B
+ 9fa9226be034 Pulling fs layer 0B
+ 1617e25568b2 Pulling fs layer 0B
+ 915f3104e60f Pulling fs layer 0B
+ 5d14cfaa511e Pulling fs layer 0B
+ 16819baaa32d Pulling fs layer 0B
+ 557cb0193fc4 Pulling fs layer 0B
+ dfa49a55d740 Pulling fs layer 0B
+ c05f5007886b Pulling fs layer 0B
+ 8821fea706d0 Pulling fs layer 0B
+ da9db072f522 Pulling fs layer 0B
+ eb724a2c4954 Pulling fs layer 0B
+ 082ff8086b23 Pulling fs layer 0B
+ 23133967bfe3 Pulling fs layer 0B
+ f925e29e3973 Pulling fs layer 0B
+ 9fa9226be034 Pulling fs layer 0B
+ 1617e25568b2 Pulling fs layer 0B
+ 25011dfbfdeb Pulling fs layer 0B
+ f6c7e1c85066 Pulling fs layer 0B
+ 67c7af41f1ac Pulling fs layer 0B
+ e2015cdcb081 Pulling fs layer 0B
+ ba920d0bcda2 Pulling fs layer 0B
+ 04d7bae2d3ad Pulling fs layer 0B
+ 8b2021cd7028 Pulling fs layer 0B
+ d0079b8baf74 Pulling fs layer 0B
+ 5c5751833485 Download complete 0B
+ 197eb75867ef Download complete 0B
+ 39c2ddfd6010 Downloading 15.52MB
+ 39c2ddfd6010 Download complete 0B
+ b464cfdf2a63 Download complete 0B
+ d7e507024086 Download complete 0B
+ 81bd8ed7ec67 Download complete 0B
+ 34a64644b756 Download complete 0B
+ 61ca4f733c80 Download complete 0B
+ f18232174bc9 Download complete 0B
+ f18232174bc9 Extracting 1B
+ 4f4fb700ef54 Download complete 0B
+ f18232174bc9 Extracting 1B
+ f18232174bc9 Extracting 1B
+ 697c2f9afe54 Downloading 17.5MB
+ f18232174bc9 Extracting 1B
+ 697c2f9afe54 Downloading 17.5MB
+ f18232174bc9 Extracting 1B
+ 1617e25568b2 Download complete 0B
+ 697c2f9afe54 Download complete 0B
+ f18232174bc9 Extracting 1B
+ 1617e25568b2 Download complete 0B
+ 27aac892fbe9 Download complete 0B
+ e769c9462d1b Downloading 8.389MB
+ f18232174bc9 Extracting 1B
+ e769c9462d1b Download complete 0B
+ 9fa9226be034 Download complete 0B
+ 9fa9226be034 Extracting 1B
+ f18232174bc9 Extracting 1B
+ 9fa9226be034 Download complete 0B
+ 9fa9226be034 Extracting 1B
+ 9fa9226be034 Extracting 1B
+ 1617e25568b2 Extracting 1B
+ 9fa9226be034 Pull complete 0B
+ f18232174bc9 Extracting 1B
+ 1617e25568b2 Extracting 1B
+ 082ff8086b23 Download complete 0B
+ f18232174bc9 Pull complete 0B
+ 9fa9226be034 Extracting 1B
+ 1617e25568b2 Pull complete 0B
+ e769c9462d1b Extracting 1B
+ 9fa9226be034 Extracting 1B
+ 197eb75867ef Pull complete 0B
+ e769c9462d1b Extracting 1B
+ b464cfdf2a63 Pull complete 0B
+ 915f3104e60f Download complete 0B
+ d7e507024086 Pull complete 0B
+ 81bd8ed7ec67 Pull complete 0B
+ 61ca4f733c80 Pull complete 0B
+ 9fa9226be034 Extracting 1B
+ 697c2f9afe54 Extracting 1B
+ 39c2ddfd6010 Extracting 1B
+ 34a64644b756 Pull complete 0B
+ e769c9462d1b Pull complete 0B
+ 9fa9226be034 Extracting 1B
+ 39c2ddfd6010 Extracting 1B
+ 697c2f9afe54 Extracting 1B
+ 16819baaa32d Download complete 0B
+ 5d14cfaa511e Download complete 0B
+ 9fa9226be034 Extracting 1B
+ 39c2ddfd6010 Extracting 1B
+ 697c2f9afe54 Extracting 1B
+ 557cb0193fc4 Downloading 9.437MB
+ 9fa9226be034 Extracting 1B
+ 557cb0193fc4 Downloading 23.56MB
+ c05f5007886b Download complete 0B
+ 39c2ddfd6010 Extracting 1B
+ dfa49a55d740 Download complete 0B
+ 9fa9226be034 Extracting 1B
+ 697c2f9afe54 Extracting 1B
+ 557cb0193fc4 Downloading 40.38MB
+ 697c2f9afe54 Pull complete 0B
+ 39c2ddfd6010 Extracting 1B
+ 9fa9226be034 Extracting 1B
+ 557cb0193fc4 Downloading 56.62MB
+ 8821fea706d0 Downloading 2.097MB
+ 5c5751833485 Pull complete 0B
+ 39c2ddfd6010 Extracting 1B
+ 4f4fb700ef54 Pull complete 0B
+ 9fa9226be034 Extracting 2B
+ 27aac892fbe9 Pull complete 0B
+ 39c2ddfd6010 Pull complete 0B
+ da9db072f522 Download complete 0B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 14.45MB
+ 9fa9226be034 Extracting 2B
+ da9db072f522 Extracting 1B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 33.55MB
+ 9fa9226be034 Extracting 2B
+ da9db072f522 Extracting 1B
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ da9db072f522 Extracting 1B
+ 9fa9226be034 Extracting 2B
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ da9db072f522 Extracting 1B
+ 9fa9226be034 Extracting 2B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ da9db072f522 Extracting 1B
+ f6c7e1c85066 Downloading 2.097MB
+ 9fa9226be034 Extracting 2B
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ f6c7e1c85066 Downloading 29.36MB
+ 9fa9226be034 Extracting 2B
+ da9db072f522 Extracting 1B
+ Image prom/alertmanager:v0.27.0 Pulled 
+ f6c7e1c85066 Downloading 53.89MB
+ f925e29e3973 Downloading 604B
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 9fa9226be034 Extracting 2B
+ da9db072f522 Extracting 1B
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ da9db072f522 Extracting 1B
+ f925e29e3973 Downloading 604B
+ f6c7e1c85066 Downloading 53.89MB
+ 9fa9226be034 Extracting 2B
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ da9db072f522 Extracting 1B
+ f925e29e3973 Downloading 604B
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ d0079b8baf74 Downloading 4.023kB
+ 9fa9226be034 Extracting 2B
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ da9db072f522 Extracting 1B
+ d0079b8baf74 Downloading 4.023kB
+ f925e29e3973 Downloading 604B
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 04d7bae2d3ad Downloading 135.4kB
+ 9fa9226be034 Extracting 3B
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 8.389MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ da9db072f522 Extracting 1B
+ 9fa9226be034 Extracting 3B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ da9db072f522 Extracting 2B
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 33.55MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 04d7bae2d3ad Downloading 135.4kB
+ 9fa9226be034 Extracting 3B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ da9db072f522 Extracting 2B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 9fa9226be034 Extracting 3B
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ da9db072f522 Extracting 2B
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ 9fa9226be034 Extracting 3B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ da9db072f522 Extracting 2B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 9fa9226be034 Extracting 3B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ da9db072f522 Extracting 2B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ 9fa9226be034 Extracting 3B
+ 9261b9aff737 Downloading 872.8kB
+ 2a84448aca9c Downloading 21.14kB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ da9db072f522 Extracting 2B
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 9fa9226be034 Extracting 3B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ da9db072f522 Extracting 2B
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 9fa9226be034 Extracting 3B
+ 9261b9aff737 Downloading 872.8kB
+ 2a84448aca9c Downloading 21.14kB
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ da9db072f522 Extracting 2B
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 9fa9226be034 Extracting 3B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ da9db072f522 Extracting 2B
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 9fa9226be034 Extracting 3B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ da9db072f522 Extracting 2B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ 9fa9226be034 Extracting 4B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ 9261b9aff737 Downloading 872.8kB
+ 2a84448aca9c Downloading 21.14kB
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ 9261b9aff737 Downloading 872.8kB
+ 2a84448aca9c Downloading 21.14kB
+ 9fa9226be034 Extracting 4B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 9fa9226be034 Extracting 4B
+ da9db072f522 Pull complete 0B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Download complete 0B
+ 8821fea706d0 Downloading 55.51MB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Download complete 0B
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ 9fa9226be034 Extracting 4B
+ 2a84448aca9c Download complete 0B
+ 9261b9aff737 Download complete 0B
+ 8821fea706d0 Download complete 0B
+ eb724a2c4954 Download complete 0B
+ 25011dfbfdeb Download complete 0B
+ e2015cdcb081 Download complete 0B
+ f6c7e1c85066 Download complete 0B
+ 67c7af41f1ac Download complete 0B
+ ba920d0bcda2 Download complete 0B
+ 8b2021cd7028 Download complete 0B
+ d0079b8baf74 Download complete 0B
+ 23133967bfe3 Download complete 0B
+ f925e29e3973 Download complete 0B
+ 9fa9226be034 Extracting 4B
+ a7193bcb1fb2 Pulling fs layer 0B
+ 9fa9226be034 Pulling fs layer 0B
+ 1617e25568b2 Pulling fs layer 0B
+ Image nginx:1.27-alpine Pulled 
+ 082ff8086b23 Extracting 1B
+ 9fa9226be034 Download complete 0B
+ 1617e25568b2 Download complete 0B
+ 25011dfbfdeb Extracting 1B
+ eb724a2c4954 Pull complete 0B
+ 082ff8086b23 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ a7193bcb1fb2 Downloading 9.437MB
+ 082ff8086b23 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 082ff8086b23 Pull complete 0B
+ 5d14cfaa511e Extracting 1B
+ a7193bcb1fb2 Download complete 0B
+ a7193bcb1fb2 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 5d14cfaa511e Pull complete 0B
+ a7193bcb1fb2 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ a7193bcb1fb2 Pull complete 0B
+ Image prom/node-exporter:v1.8.2 Pulled 
+ 16819baaa32d Pull complete 0B
+ c05f5007886b Pull complete 0B
+ 557cb0193fc4 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ 25011dfbfdeb Pull complete 0B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 2B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 2B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 2B
+ e2015cdcb081 Pull complete 0B
+ f6c7e1c85066 Pull complete 0B
+ 67c7af41f1ac Pull complete 0B
+ ba920d0bcda2 Pull complete 0B
+ d0079b8baf74 Pull complete 0B
+ f925e29e3973 Pull complete 0B
+ 04d7bae2d3ad Pull complete 0B
+ 8b2021cd7028 Pull complete 0B
+ 23133967bfe3 Pull complete 0B
+ Image prom/prometheus:v2.55.1 Pulled 
+ 557cb0193fc4 Pull complete 0B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Pull complete 0B
+ dfa49a55d740 Extracting 1B
+ dfa49a55d740 Extracting 1B
+ dfa49a55d740 Extracting 1B
+ dfa49a55d740 Extracting 1B
+ 915f3104e60f Extracting 1B
+ dfa49a55d740 Pull complete 0B
+ 915f3104e60f Pull complete 0B
+ Image grafana/grafana:11.3.1 Pulled 
+ Container waralarm_tinyproxy Running 
+ Volume lb-mon_prometheus_data Creating 
+ Network lb-mon_lb_mon_internal Creating 
+ Volume lb-mon_alertmanager_data Creating 
+ Volume lb-mon_grafana_data Creating 
+ Volume lb-mon_nginx_cache Creating 
+ Volume lb-mon_prometheus_data Created 
+ Volume lb-mon_nginx_cache Created 
+ Volume lb-mon_alertmanager_data Created 
+ Volume lb-mon_grafana_data Created 
+ Network lb-mon_lb_mon_internal Created 
+ Container waralarm_lb_nginx Creating 
+ Container waralarm_lb_node_exporter Creating 
+ Container waralarm_alertmanager Creating 
+ Container waralarm_lb_node_exporter Created 
+ Container waralarm_alertmanager Created 
+ Container waralarm_prometheus Creating 
+ Container waralarm_lb_nginx Created 
+ Container waralarm_prometheus Created 
+ Container waralarm_grafana Creating 
+ Container waralarm_grafana Created 
+ Container waralarm_alertmanager Starting 
+ Container waralarm_lb_nginx Starting 
+ Container waralarm_lb_node_exporter Starting 
+ Container waralarm_alertmanager Started 
+ Container waralarm_lb_nginx Started 
+ Container waralarm_lb_node_exporter Started 
+ Container waralarm_prometheus Starting 
+ Container waralarm_prometheus Started 
+ Container waralarm_grafana Starting 
+ Container waralarm_grafana Started 
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo docker exec waralarm_lb_nginx nginx -t
+2026/12/06 13:43:12 [warn] 24#24: duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+nginx: [warn] duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+2026/12/06 13:43:12 [warn] 24#24: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb for i in $(seq 1 40); do curl -fsS -k --max-time 5 https://x.x.x.x/health/live >/dev/null 2>&1 && { echo 'healthy: https://x.x.x.x/health/live'; exit 0; }; sleep 5; done; echo 'NOT healthy: https://x.x.x.x/health/live'; exit 1
+healthy: https://x.x.x.x/health/live
+NAME                        IMAGE                                                                                        COMMAND                  SERVICE         CREATED          STATUS         PORTS
+waralarm_alertmanager       prom/alertmanager:v0.27.0                                                                    "/bin/alertmanager -…"   alertmanager    11 seconds ago   Up 1 second    x.x.x.x:9093->9093/tcp
+waralarm_grafana            grafana/grafana:11.3.1                                                                       "/run.sh"                grafana         2 seconds ago    Up 1 second    x.x.x.x:3000->3000/tcp
+waralarm_lb_nginx           nginx:1.27-alpine                                                                            "/docker-entrypoint.…"   nginx           11 seconds ago   Up 1 second    x.x.x.x:80->80/tcp, x.x.x.x:443->443/tcp
+waralarm_lb_node_exporter   prom/node-exporter:v1.8.2                                                                    "/bin/node_exporter …"   node_exporter   11 seconds ago   Up 1 second    x.x.x.x:9100->9100/tcp
+waralarm_prometheus         prom/prometheus:v2.55.1                                                                      "/bin/prometheus --c…"   prometheus      2 seconds ago    Up 1 second    x.x.x.x:9090->9090/tcp
+waralarm_tinyproxy          vimagick/tinyproxy@sha256:72b441b95ee1e641af948f68f09492f9f795ead72b73954414e339168c98ad8c   "tinyproxy -d"           tinyproxy       12 minutes ago   Up 9 minutes   10.30.1.10:8888->8888/tcp
+[22:43:13] [OK] phases done: data app edge
+[22:43:13] ✔ app/up (95 s)
+
+################################################################
+##
+##   🎥 지금 녹화 시작: 01_서비스소개      (런북 🎥 [1/8])
+##
+################################################################
+
+[22:43:13] ▶ app/smoke
+[22:43:14] TLS certificate is self-signed: --insecure
+# WarAlarm NCP smoke test - 2026-12-06 22:43:15 KST - target https://x.x.x.x
+| Check                                    | Expected                           | Actual                             | Res. |
+|------------------------------------------|------------------------------------|------------------------------------|------|
+| GET /health/live                         | 200                                | 200                                | PASS |
+| GET /health/ready                        | 200                                | 200                                | PASS |
+| GET /api/v1/incidents?limit=1            | 200                                | 200                                | PASS |
+| GET /api/v1/map/incidents                | 200                                | 200                                | PASS |
+| GET /about                               | 200                                | 200                                | PASS |
+| Referrer-Policy header (/about)          | strict-origin-when-cross-origin    | strict-origin-when-cross-origin    | PASS |
+
+## evidence_admin_lockdown.sh
+Target: https://x.x.x.x
+| Request                                              | Expected                             | Status |
+|------------------------------------------------------|--------------------------------------|--------|
+| GET /admin (anonymous)                               | 401 app / 403 nginx / 503 prod-unset | 401    |
+| GET /docs (anonymous)                                | 404 prod / 200 dev                   | 404    |
+| GET /openapi.json (anonymous)                        | 404 prod / 200 dev                   | 404    |
+| PUT /api/v1/alerts/preferences (anonymous)           | 401 app / 403 nginx / 503 prod-unset | 401    |
+| GET /api/v1/status/signals?refresh=true (anon)       | 200 (cached, no refresh)             | 200    |
+| GET /api/v1/map/incidents (public contract)          | 200                                  | 200    |
+| GET /health/ready (public contract)                  | 200                                  | 200    |
+(ADMIN_PASSWORD not set: authenticated rows skipped)
+[22:43:19] [OK] all smoke checks passed -> evidence/infra/smoke_20261206.txt
+
+👀 사람이 할 일: 브라우저로 상황판(지도 타일이 실제 지도인지, KPI)과 /about 을 확인하세요. 캡처에서 공인 IP는 가립니다.
+
+[22:43:19] ✔ app/smoke (6 s)
+[22:43:19] ▶ app/post
+[22:43:19] log: evidence/infra/deploy_20261206/post_deploy.log
+[22:43:19] 1/2 recheck-corrections dry-run (no --apply)
+[DRY-RUN] scanned 0 incidents, correction incidents 0, newly corrected [], already corrected [], relabeled [], mixed 0, unmatched [].
+  kinds: alert_misfire (alerts NOT suppressed) [], incident_denial (alerts suppressed) []
+Nothing was changed. Run with '--apply' to persist these correction links.
+[22:43:21] saved evidence/infra/deploy_20261206/recheck_corrections_dryrun_168h.txt - to apply: run the same command with --apply (human decision)
+[22:43:21] 2/2 source seed check
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo docker exec waralarm_web02_db sh -c 'psql -U "$POSTGRES_USER" -d "${POSTGRES_DB:-war_alarm}" -At -c "select count(*) as sources, count(*) filter (where is_enabled) as enabled from sources"'
+0|0
+[22:43:21] expect: sources > 0 (the worker seeds them at start-up); 0 means the worker has not started - check 'docker compose logs worker' on web02
+[22:43:21] ✔ app/post (2 s)
+
+✅ app 완료. 다음: scripts/deploy/go.sh measure

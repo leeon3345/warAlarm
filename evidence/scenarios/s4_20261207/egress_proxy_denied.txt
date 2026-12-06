@@ -1,0 +1,10 @@
+# S4 3.2: curl from waralarm_web02_api (proxy 10.30.1.10:8888 enforced)
+curl: (56) CONNECT tunnel failed, response 403
+proxy 000 connect=403
+direct 000
+curl: (28) Connection timed out after 10002 milliseconds
+allowed 200
+
+proxy   (expect 403)               : PASS
+direct  (expect failure/timeout)   : PASS
+allowed (expect 2xx/3xx, control)  : PASS

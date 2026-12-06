@@ -1,0 +1,18 @@
+[22:17:28] log: evidence/infra/deploy_20261206/sync_config_web01.log
+[22:17:28] sync deploy/ncp/web01 -> web01:/opt/waralarm/deploy/ncp/web01 (excluding .env)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 sudo mkdir -p /opt/waralarm/deploy/ncp && sudo chown -R ubuntu:ubuntu /opt/waralarm
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'SCHILY.fflags'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 ls -1 /opt/waralarm/deploy/ncp/web01 && test ! -e /opt/waralarm/deploy/ncp/web01/.env.local
+apt
+docker-compose.yml
+redis
+scripts
+[22:17:29] [OK] web01 config synced

@@ -1,0 +1,22 @@
+# WarAlarm NCP smoke test - 2026-12-06 22:43:15 KST - target https://x.x.x.x
+| Check                                    | Expected                           | Actual                             | Res. |
+|------------------------------------------|------------------------------------|------------------------------------|------|
+| GET /health/live                         | 200                                | 200                                | PASS |
+| GET /health/ready                        | 200                                | 200                                | PASS |
+| GET /api/v1/incidents?limit=1            | 200                                | 200                                | PASS |
+| GET /api/v1/map/incidents                | 200                                | 200                                | PASS |
+| GET /about                               | 200                                | 200                                | PASS |
+| Referrer-Policy header (/about)          | strict-origin-when-cross-origin    | strict-origin-when-cross-origin    | PASS |
+
+## evidence_admin_lockdown.sh
+Target: https://x.x.x.x
+| Request                                              | Expected                             | Status |
+|------------------------------------------------------|--------------------------------------|--------|
+| GET /admin (anonymous)                               | 401 app / 403 nginx / 503 prod-unset | 401    |
+| GET /docs (anonymous)                                | 404 prod / 200 dev                   | 404    |
+| GET /openapi.json (anonymous)                        | 404 prod / 200 dev                   | 404    |
+| PUT /api/v1/alerts/preferences (anonymous)           | 401 app / 403 nginx / 503 prod-unset | 401    |
+| GET /api/v1/status/signals?refresh=true (anon)       | 200 (cached, no refresh)             | 200    |
+| GET /api/v1/map/incidents (public contract)          | 200                                  | 200    |
+| GET /health/ready (public contract)                  | 200                                  | 200    |
+(ADMIN_PASSWORD not set: authenticated rows skipped)

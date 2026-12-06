@@ -1,0 +1,514 @@
+[22:35:27] log: evidence/infra/deploy_20261206/ship_image_release-2026-12-rc4.log
++ mkdir -p ~/Desktop/warAlarm/dist
++ docker buildx build --platform linux/amd64 -t war-alarm:release-2026-12-rc4 -t war-alarm:latest --load .
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 2.90kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [internal] load build context
+#4 DONE 0.0s
+
+#5 [builder 1/6] FROM docker.io/library/python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+#5 resolve docker.io/library/python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b done
+#5 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 3.59MB 0.1s done
+#4 DONE 0.1s
+
+#6 [builder 2/6] WORKDIR /build
+#6 CACHED
+
+#7 [builder 3/6] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential     libpq-dev     && rm -rf /var/lib/apt/lists/*
+#7 CACHED
+
+#8 [builder 4/6] COPY pyproject.toml README.md LICENSE ./
+#8 DONE 0.1s
+
+#9 [builder 5/6] COPY src ./src
+#9 DONE 0.3s
+
+#10 [builder 6/6] RUN pip install --no-cache-dir --upgrade pip build wheel setuptools     && pip wheel --no-cache-dir --wheel-dir /build/wheels -e .
+#10 3.233 Requirement already satisfied: pip in /usr/local/lib/python3.12/site-packages (25.0.1)
+#10 3.405 Collecting pip
+#10 3.495   Downloading pip-26.3-py3-none-any.whl.metadata (4.6 kB)
+#10 3.529 Collecting build
+#10 3.541   Downloading build-1.6.1-py3-none-any.whl.metadata (5.6 kB)
+#10 3.576 Collecting wheel
+#10 3.593   Downloading wheel-0.48.0-py3-none-any.whl.metadata (2.3 kB)
+#10 3.734 Collecting setuptools
+#10 3.749   Downloading setuptools-84.2.1-py3-none-any.whl.metadata (6.6 kB)
+#10 3.782 Collecting packaging>=24.0 (from build)
+#10 3.803   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+#10 3.824 Collecting pyproject_hooks (from build)
+#10 3.842   Downloading pyproject_hooks-1.3.3-py3-none-any.whl.metadata (1.3 kB)
+#10 3.858 Downloading pip-26.3-py3-none-any.whl (2.0 MB)
+#10 4.036    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 11.6 MB/s eta 0:00:00
+#10 4.049 Downloading build-1.6.1-py3-none-any.whl (31 kB)
+#10 4.064 Downloading wheel-0.48.0-py3-none-any.whl (33 kB)
+#10 4.086 Downloading setuptools-84.2.1-py3-none-any.whl (876 kB)
+#10 4.193    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 876.3/876.3 kB 10.3 MB/s eta 0:00:00
+#10 4.204 Downloading packaging-26.4-py3-none-any.whl (140 kB)
+#10 4.247 Downloading pyproject_hooks-1.3.3-py3-none-any.whl (10 kB)
+#10 4.299 Installing collected packages: setuptools, pyproject_hooks, pip, packaging, wheel, build
+#10 4.978   Attempting uninstall: pip
+#10 4.982     Found existing installation: pip 25.0.1
+#10 5.052     Uninstalling pip-25.0.1:
+#10 5.561       Successfully uninstalled pip-25.0.1
+#10 7.067 Successfully installed build-1.6.1 packaging-26.4 pip-26.3 pyproject_hooks-1.3.3 setuptools-84.2.1 wheel-0.48.0
+#10 7.068 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#10 8.110 Obtaining file:///build
+#10 8.115   Installing build dependencies: started
+#10 10.03   Installing build dependencies: finished with status 'done'
+#10 10.04   Checking if build backend supports build_editable: started
+#10 10.58   Checking if build backend supports build_editable: finished with status 'done'
+#10 10.58   Getting requirements to build wheel: started
+#10 11.16   Getting requirements to build wheel: finished with status 'done'
+#10 11.17   /tmp/pip-build-env-u2fikehy/overlay/lib/python3.12/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+#10 11.17   !!
+#10 11.17   
+#10 11.17           ********************************************************************************
+#10 11.17           Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+#10 11.17   
+#10 11.17           By 2027-Feb-18, you need to update your project and remove deprecated calls
+#10 11.17           or your builds will no longer be supported.
+#10 11.17   
+#10 11.17           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+#10 11.17           ********************************************************************************
+#10 11.17   
+#10 11.17   !!
+#10 11.17     corresp(dist, value, root_dir)
+#10 11.17   Preparing metadata (pyproject.toml): started
+#10 11.57   Preparing metadata (pyproject.toml): finished with status 'done'
+#10 11.57   /tmp/pip-build-env-u2fikehy/overlay/lib/python3.12/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+#10 11.57   !!
+#10 11.57   
+#10 11.57           ********************************************************************************
+#10 11.57           Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+#10 11.57   
+#10 11.57           By 2027-Feb-18, you need to update your project and remove deprecated calls
+#10 11.57           or your builds will no longer be supported.
+#10 11.57   
+#10 11.57           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+#10 11.57           ********************************************************************************
+#10 11.57   
+#10 11.57   !!
+#10 11.57     corresp(dist, value, root_dir)
+#10 12.12 Collecting sqlalchemy<2.1.0,>=2.0.30 (from war-alarm==0.1.0)
+#10 12.19   Downloading sqlalchemy-2.0.59-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (9.6 kB)
+#10 12.24 Collecting psycopg<4.0.0,>=3.1.18 (from psycopg[binary]<4.0.0,>=3.1.18->war-alarm==0.1.0)
+#10 12.25   Downloading psycopg-3.3.9-py3-none-any.whl.metadata (4.4 kB)
+#10 12.29 Collecting alembic<2.0.0,>=1.13.1 (from war-alarm==0.1.0)
+#10 12.31   Downloading alembic-1.20.1-py3-none-any.whl.metadata (7.3 kB)
+#10 12.44 Collecting pydantic<3.0.0,>=2.7.0 (from war-alarm==0.1.0)
+#10 12.45   Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+#10 12.50 Collecting pydantic-settings<3.0.0,>=2.2.1 (from war-alarm==0.1.0)
+#10 12.52   Downloading pydantic_settings-2.16.4-py3-none-any.whl.metadata (4.0 kB)
+#10 12.55 Collecting httpx<1.0.0,>=0.27.0 (from war-alarm==0.1.0)
+#10 12.56   Downloading httpx-0.29.0-py3-none-any.whl.metadata (7.1 kB)
+#10 12.60 Collecting feedparser<7.0.0,>=6.0.11 (from war-alarm==0.1.0)
+#10 12.61   Downloading feedparser-6.0.14-py3-none-any.whl.metadata (2.7 kB)
+#10 12.67 Collecting fastapi<1.0.0,>=0.111.0 (from war-alarm==0.1.0)
+#10 12.68   Downloading fastapi-0.165.2-py3-none-any.whl.metadata (27 kB)
+#10 12.72 Collecting uvicorn<1.0.0,>=0.30.0 (from war-alarm==0.1.0)
+#10 12.73   Downloading uvicorn-0.55.0-py3-none-any.whl.metadata (6.8 kB)
+#10 12.75 Collecting jinja2<4.0.0,>=3.1.4 (from war-alarm==0.1.0)
+#10 12.77   Downloading jinja2-3.1.6-py3-none-any.whl.metadata (2.9 kB)
+#10 12.98 Collecting cryptography<45.0.0,>=42.0.0 (from war-alarm==0.1.0)
+#10 13.00   Downloading cryptography-44.0.3-cp39-abi3-manylinux_2_34_x86_64.whl.metadata (5.7 kB)
+#10 13.05 Collecting keyring>=25.0.0 (from war-alarm==0.1.0)
+#10 13.06   Downloading keyring-25.7.0-py3-none-any.whl.metadata (21 kB)
+#10 13.10 Collecting trafilatura<3.0.0,>=1.8.0 (from war-alarm==0.1.0)
+#10 13.12   Downloading trafilatura-2.4.0-py3-none-any.whl.metadata (13 kB)
+#10 13.16 Collecting redis<6.0.0,>=5.0.0 (from war-alarm==0.1.0)
+#10 13.17   Downloading redis-5.3.1-py3-none-any.whl.metadata (9.2 kB)
+#10 13.20 Collecting prometheus-client<1.0.0,>=0.20.0 (from war-alarm==0.1.0)
+#10 13.21   Downloading prometheus_client-0.26.0-py3-none-any.whl.metadata (2.1 kB)
+#10 13.25 Collecting paramiko<4.0.0,>=3.4.0 (from war-alarm==0.1.0)
+#10 13.27   Downloading paramiko-3.5.1-py3-none-any.whl.metadata (4.6 kB)
+#10 13.30 Collecting Mako (from alembic<2.0.0,>=1.13.1->war-alarm==0.1.0)
+#10 13.31   Downloading mako-1.4.3-py3-none-any.whl.metadata (2.9 kB)
+#10 13.34 Collecting typing-extensions>=4.12 (from alembic<2.0.0,>=1.13.1->war-alarm==0.1.0)
+#10 13.35   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+#10 13.48 Collecting cffi>=1.12 (from cryptography<45.0.0,>=42.0.0->war-alarm==0.1.0)
+#10 13.49   Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.5 kB)
+#10 13.53 Collecting starlette>=1.6.0 (from fastapi<1.0.0,>=0.111.0->war-alarm==0.1.0)
+#10 13.54   Downloading starlette-1.10.0-py3-none-any.whl.metadata (6.6 kB)
+#10 13.57 Collecting anyio>=4.1.0 (from fastapi<1.0.0,>=0.111.0->war-alarm==0.1.0)
+#10 13.59   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+#10 13.62 Collecting typing-inspection>=0.4.2 (from fastapi<1.0.0,>=0.111.0->war-alarm==0.1.0)
+#10 13.63   Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+#10 13.66 Collecting annotated-doc>=0.0.2 (from fastapi<1.0.0,>=0.111.0->war-alarm==0.1.0)
+#10 13.67   Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+#10 13.69 Collecting opentelemetry-api>=1.44.0 (from fastapi<1.0.0,>=0.111.0->war-alarm==0.1.0)
+#10 13.71   Downloading opentelemetry_api-1.46.1-py3-none-any.whl.metadata (1.5 kB)
+#10 13.74 Collecting feedparser-sgmllib<3,>=2 (from feedparser<7.0.0,>=6.0.11->war-alarm==0.1.0)
+#10 13.75   Downloading feedparser_sgmllib-2.1.0-py3-none-any.whl.metadata (926 bytes)
+#10 13.78 Collecting certifi (from httpx<1.0.0,>=0.27.0->war-alarm==0.1.0)
+#10 13.80   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+#10 13.83 Collecting httpcore==1.* (from httpx<1.0.0,>=0.27.0->war-alarm==0.1.0)
+#10 13.84   Downloading httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+#10 13.87 Collecting idna (from httpx<1.0.0,>=0.27.0->war-alarm==0.1.0)
+#10 13.88   Downloading idna-3.21-py3-none-any.whl.metadata (7.2 kB)
+#10 13.91 Collecting h11>=0.16 (from httpcore==1.*->httpx<1.0.0,>=0.27.0->war-alarm==0.1.0)
+#10 13.92   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+#10 13.99 Collecting MarkupSafe>=2.0 (from jinja2<4.0.0,>=3.1.4->war-alarm==0.1.0)
+#10 14.00   Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.7 kB)
+#10 14.05 Collecting bcrypt>=3.2 (from paramiko<4.0.0,>=3.4.0->war-alarm==0.1.0)
+#10 14.07   Downloading bcrypt-5.1.0-cp39-abi3-manylinux_2_34_x86_64.whl.metadata (6.2 kB)
+#10 14.11 Collecting pynacl>=1.5 (from paramiko<4.0.0,>=3.4.0->war-alarm==0.1.0)
+#10 14.12   Downloading pynacl-1.6.2-cp38-abi3-manylinux_2_34_x86_64.whl.metadata (10.0 kB)
+#10 14.36 Collecting psycopg-binary==3.3.9 (from psycopg[binary]<4.0.0,>=3.1.18->war-alarm==0.1.0)
+#10 14.37   Downloading psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.7 kB)
+#10 14.40 Collecting annotated-types>=0.6.0 (from pydantic<3.0.0,>=2.7.0->war-alarm==0.1.0)
+#10 14.41   Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+#10 15.66 Collecting pydantic-core==2.50.5 (from pydantic<3.0.0,>=2.7.0->war-alarm==0.1.0)
+#10 15.68   Downloading pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.6 kB)
+#10 15.71 Collecting python-dotenv>=1.2.2 (from pydantic-settings<3.0.0,>=2.2.1->war-alarm==0.1.0)
+#10 15.72   Downloading python_dotenv-1.2.4-py3-none-any.whl.metadata (29 kB)
+#10 15.75 Collecting PyJWT>=2.9.0 (from redis<6.0.0,>=5.0.0->war-alarm==0.1.0)
+#10 15.76   Downloading pyjwt-2.15.1-py3-none-any.whl.metadata (3.5 kB)
+#10 16.00 Collecting greenlet>=1 (from sqlalchemy<2.1.0,>=2.0.30->war-alarm==0.1.0)
+#10 16.01   Downloading greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl.metadata (3.8 kB)
+#10 16.19 Collecting charset_normalizer>=3.5.3 (from trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.20   Downloading charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (43 kB)
+#10 16.23 Collecting courlan>=1.5.0 (from trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.24   Downloading courlan-1.5.0-py3-none-any.whl.metadata (10 kB)
+#10 16.27 Collecting htmldate>=1.11.0 (from trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.28   Downloading htmldate-1.11.0-py3-none-any.whl.metadata (9.8 kB)
+#10 16.58 Collecting lxml>=6.1.3 (from trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.60   Downloading lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl.metadata (4.6 kB)
+#10 16.63 Collecting urllib3<3,>=2.8.0 (from trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.65   Downloading urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+#10 16.68 Collecting click>=7.0 (from uvicorn<1.0.0,>=0.30.0->war-alarm==0.1.0)
+#10 16.70   Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+#10 16.74 Collecting pycparser (from cffi>=1.12->cryptography<45.0.0,>=42.0.0->war-alarm==0.1.0)
+#10 16.75   Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+#10 16.78 Collecting dateparser>=1.4.3 (from htmldate>=1.11.0->trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.79   Downloading dateparser-1.5.1-py3-none-any.whl.metadata (58 kB)
+#10 16.82 Collecting python-dateutil>=2.9.0.post0 (from htmldate>=1.11.0->trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.83   Downloading python_dateutil-4.0.0-py3-none-any.whl.metadata (7.3 kB)
+#10 16.88 Collecting pytz>=2024.2 (from dateparser>=1.4.3->htmldate>=1.11.0->trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 16.89   Downloading pytz-2026.6-py2.py3-none-any.whl.metadata (22 kB)
+#10 17.49 Collecting regex>=2024.9.11 (from dateparser>=1.4.3->htmldate>=1.11.0->trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 17.51   Downloading regex-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (40 kB)
+#10 17.54 Collecting tzlocal>=0.2 (from dateparser>=1.4.3->htmldate>=1.11.0->trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 17.55   Downloading tzlocal-5.4.5-py3-none-any.whl.metadata (7.7 kB)
+#10 17.58 Collecting SecretStorage>=3.2 (from keyring>=25.0.0->war-alarm==0.1.0)
+#10 17.60   Downloading secretstorage-3.5.0-py3-none-any.whl.metadata (4.0 kB)
+#10 17.62 Collecting jeepney>=0.4.2 (from keyring>=25.0.0->war-alarm==0.1.0)
+#10 17.63   Downloading jeepney-0.9.0-py3-none-any.whl.metadata (1.2 kB)
+#10 17.66 Collecting jaraco.classes (from keyring>=25.0.0->war-alarm==0.1.0)
+#10 17.67   Downloading jaraco.classes-3.4.0-py3-none-any.whl.metadata (2.6 kB)
+#10 17.70 Collecting jaraco.functools (from keyring>=25.0.0->war-alarm==0.1.0)
+#10 17.71   Downloading jaraco_functools-4.6.0-py3-none-any.whl.metadata (2.9 kB)
+#10 17.74 Collecting jaraco.context (from keyring>=25.0.0->war-alarm==0.1.0)
+#10 17.75   Downloading jaraco_context-6.1.2-py3-none-any.whl.metadata (4.2 kB)
+#10 17.78 Collecting tzdata (from python-dateutil>=2.9.0.post0->htmldate>=1.11.0->trafilatura<3.0.0,>=1.8.0->war-alarm==0.1.0)
+#10 17.79   Downloading tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+#10 17.83 Collecting more-itertools (from jaraco.classes->keyring>=25.0.0->war-alarm==0.1.0)
+#10 17.84   Downloading more_itertools-11.2.1-py3-none-any.whl.metadata (42 kB)
+#10 17.87 Downloading alembic-1.20.1-py3-none-any.whl (270 kB)
+#10 17.91 Downloading cryptography-44.0.3-cp39-abi3-manylinux_2_34_x86_64.whl (4.2 MB)
+#10 18.27    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.2/4.2 MB 11.6 MB/s  0:00:00
+#10 18.29 Downloading fastapi-0.165.2-py3-none-any.whl (160 kB)
+#10 18.32 Downloading feedparser-6.0.14-py3-none-any.whl (80 kB)
+#10 18.35 Downloading feedparser_sgmllib-2.1.0-py3-none-any.whl (11 kB)
+#10 18.36 Downloading httpx-0.29.0-py3-none-any.whl (73 kB)
+#10 18.38 Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+#10 18.39 Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)
+#10 18.42 Downloading paramiko-3.5.1-py3-none-any.whl (227 kB)
+#10 18.46 Downloading prometheus_client-0.26.0-py3-none-any.whl (64 kB)
+#10 18.48 Downloading psycopg-3.3.9-py3-none-any.whl (219 kB)
+#10 18.51 Downloading psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (3.9 MB)
+#10 18.86    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.9/3.9 MB 10.9 MB/s  0:00:00
+#10 18.88 Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+#10 18.93 Downloading pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+#10 19.13    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 11.4 MB/s  0:00:00
+#10 19.14 Downloading pydantic_settings-2.16.4-py3-none-any.whl (85 kB)
+#10 19.16 Downloading redis-5.3.1-py3-none-any.whl (272 kB)
+#10 19.20 Downloading sqlalchemy-2.0.59-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (3.5 MB)
+#10 19.50    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.5/3.5 MB 11.6 MB/s  0:00:00
+#10 19.52 Downloading trafilatura-2.4.0-py3-none-any.whl (183 kB)
+#10 19.56 Downloading urllib3-2.8.0-py3-none-any.whl (135 kB)
+#10 19.58 Downloading uvicorn-0.55.0-py3-none-any.whl (87 kB)
+#10 19.61 Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+#10 19.62 Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+#10 19.63 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+#10 19.66 Downloading bcrypt-5.1.0-cp39-abi3-manylinux_2_34_x86_64.whl (265 kB)
+#10 19.70 Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)
+#10 19.73 Downloading charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (257 kB)
+#10 19.77 Downloading click-8.5.1-py3-none-any.whl (126 kB)
+#10 19.80 Downloading courlan-1.5.0-py3-none-any.whl (64 kB)
+#10 19.82 Downloading greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (621 kB)
+#10 19.88    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 621.4/621.4 kB 10.0 MB/s  0:00:00
+#10 19.89 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+#10 19.91 Downloading htmldate-1.11.0-py3-none-any.whl (33 kB)
+#10 19.93 Downloading dateparser-1.5.1-py3-none-any.whl (376 kB)
+#10 19.98 Downloading idna-3.21-py3-none-any.whl (69 kB)
+#10 20.00 Downloading keyring-25.7.0-py3-none-any.whl (39 kB)
+#10 20.02 Downloading jeepney-0.9.0-py3-none-any.whl (49 kB)
+#10 20.04 Downloading lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl (5.3 MB)
+#10 20.48    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.3/5.3 MB 11.8 MB/s  0:00:00
+#10 20.50 Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+#10 20.51 Downloading opentelemetry_api-1.46.1-py3-none-any.whl (65 kB)
+#10 20.53 Downloading pyjwt-2.15.1-py3-none-any.whl (33 kB)
+#10 20.55 Downloading pynacl-1.6.2-cp38-abi3-manylinux_2_34_x86_64.whl (1.4 MB)
+#10 20.68    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.4/1.4 MB 10.7 MB/s  0:00:00
+#10 20.69 Downloading python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+#10 20.72 Downloading python_dotenv-1.2.4-py3-none-any.whl (23 kB)
+#10 20.74 Downloading pytz-2026.6-py2.py3-none-any.whl (506 kB)
+#10 20.79 Downloading regex-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (821 kB)
+#10 20.85    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 821.9/821.9 kB 12.5 MB/s  0:00:00
+#10 20.87 Downloading secretstorage-3.5.0-py3-none-any.whl (15 kB)
+#10 20.88 Downloading starlette-1.10.0-py3-none-any.whl (80 kB)
+#10 20.91 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#10 20.93 Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+#10 20.95 Downloading tzlocal-5.4.5-py3-none-any.whl (18 kB)
+#10 20.97 Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+#10 20.99 Downloading jaraco.classes-3.4.0-py3-none-any.whl (6.8 kB)
+#10 21.01 Downloading jaraco_context-6.1.2-py3-none-any.whl (7.9 kB)
+#10 21.03 Downloading jaraco_functools-4.6.0-py3-none-any.whl (11 kB)
+#10 21.05 Downloading mako-1.4.3-py3-none-any.whl (80 kB)
+#10 21.07 Downloading more_itertools-11.2.1-py3-none-any.whl (74 kB)
+#10 21.09 Downloading pycparser-3.12-py3-none-any.whl (62 kB)
+#10 21.11 Downloading tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+#10 21.40 Saved ./wheels/alembic-1.20.1-py3-none-any.whl
+#10 21.40 Saved ./wheels/cryptography-44.0.3-cp39-abi3-manylinux_2_34_x86_64.whl
+#10 21.40 Saved ./wheels/fastapi-0.165.2-py3-none-any.whl
+#10 21.40 Saved ./wheels/feedparser-6.0.14-py3-none-any.whl
+#10 21.40 Saved ./wheels/feedparser_sgmllib-2.1.0-py3-none-any.whl
+#10 21.40 Saved ./wheels/httpx-0.29.0-py3-none-any.whl
+#10 21.40 Saved ./wheels/httpcore-1.0.9-py3-none-any.whl
+#10 21.40 Saved ./wheels/jinja2-3.1.6-py3-none-any.whl
+#10 21.41 Saved ./wheels/paramiko-3.5.1-py3-none-any.whl
+#10 21.41 Saved ./wheels/prometheus_client-0.26.0-py3-none-any.whl
+#10 21.41 Saved ./wheels/psycopg-3.3.9-py3-none-any.whl
+#10 21.41 Saved ./wheels/psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+#10 21.41 Saved ./wheels/pydantic-2.14.4-py3-none-any.whl
+#10 21.42 Saved ./wheels/pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+#10 21.42 Saved ./wheels/pydantic_settings-2.16.4-py3-none-any.whl
+#10 21.42 Saved ./wheels/redis-5.3.1-py3-none-any.whl
+#10 21.44 Saved ./wheels/sqlalchemy-2.0.59-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+#10 21.44 Saved ./wheels/trafilatura-2.4.0-py3-none-any.whl
+#10 21.44 Saved ./wheels/urllib3-2.8.0-py3-none-any.whl
+#10 21.44 Saved ./wheels/uvicorn-0.55.0-py3-none-any.whl
+#10 21.44 Saved ./wheels/annotated_doc-0.0.7-py3-none-any.whl
+#10 21.44 Saved ./wheels/annotated_types-0.8.0-py3-none-any.whl
+#10 21.44 Saved ./wheels/anyio-4.16.0-py3-none-any.whl
+#10 21.44 Saved ./wheels/bcrypt-5.1.0-cp39-abi3-manylinux_2_34_x86_64.whl
+#10 21.45 Saved ./wheels/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+#10 21.45 Saved ./wheels/charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
+#10 21.45 Saved ./wheels/click-8.5.1-py3-none-any.whl
+#10 21.45 Saved ./wheels/courlan-1.5.0-py3-none-any.whl
+#10 21.46 Saved ./wheels/greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
+#10 21.46 Saved ./wheels/h11-0.16.0-py3-none-any.whl
+#10 21.46 Saved ./wheels/htmldate-1.11.0-py3-none-any.whl
+#10 21.46 Saved ./wheels/dateparser-1.5.1-py3-none-any.whl
+#10 21.46 Saved ./wheels/idna-3.21-py3-none-any.whl
+#10 21.46 Saved ./wheels/keyring-25.7.0-py3-none-any.whl
+#10 21.46 Saved ./wheels/jeepney-0.9.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
+#10 21.49 Saved ./wheels/markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+#10 21.49 Saved ./wheels/opentelemetry_api-1.46.1-py3-none-any.whl
+#10 21.49 Saved ./wheels/pyjwt-2.15.1-py3-none-any.whl
+#10 21.49 Saved ./wheels/pynacl-1.6.2-cp38-abi3-manylinux_2_34_x86_64.whl
+#10 21.49 Saved ./wheels/python_dateutil-4.0.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/python_dotenv-1.2.4-py3-none-any.whl
+#10 21.49 Saved ./wheels/pytz-2026.6-py2.py3-none-any.whl
+#10 21.49 Saved ./wheels/regex-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+#10 21.49 Saved ./wheels/secretstorage-3.5.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/starlette-1.10.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/typing_extensions-4.16.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/typing_inspection-0.4.5-py3-none-any.whl
+#10 21.49 Saved ./wheels/tzlocal-5.4.5-py3-none-any.whl
+#10 21.49 Saved ./wheels/certifi-2026.11.20-py3-none-any.whl
+#10 21.49 Saved ./wheels/jaraco.classes-3.4.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/jaraco_context-6.1.2-py3-none-any.whl
+#10 21.49 Saved ./wheels/jaraco_functools-4.6.0-py3-none-any.whl
+#10 21.49 Saved ./wheels/mako-1.4.3-py3-none-any.whl
+#10 21.50 Saved ./wheels/more_itertools-11.2.1-py3-none-any.whl
+#10 21.50 Saved ./wheels/pycparser-3.12-py3-none-any.whl
+#10 21.50 Saved ./wheels/tzdata-2026.6-py2.py3-none-any.whl
+#10 21.50 Building wheels for collected packages: war-alarm
+#10 21.50   Building wheel for war-alarm (pyproject.toml): started
+#10 22.34   Building wheel for war-alarm (pyproject.toml): finished with status 'done'
+#10 22.34   /tmp/pip-build-env-u2fikehy/overlay/lib/python3.12/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+#10 22.34   !!
+#10 22.34   
+#10 22.34           ********************************************************************************
+#10 22.34           Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+#10 22.34   
+#10 22.34           By 2027-Feb-18, you need to update your project and remove deprecated calls
+#10 22.34           or your builds will no longer be supported.
+#10 22.34   
+#10 22.34           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+#10 22.34           ********************************************************************************
+#10 22.34   
+#10 22.34   !!
+#10 22.34     corresp(dist, value, root_dir)
+#10 22.35   Created wheel for war-alarm: filename=war_alarm-0.1.0-py3-none-any.whl size=1118940 sha256=7bbd02bd0726f8d9c2b67134e7305d7ccb0428e80d8ff6439261c98a2af4a379
+#10 22.35   Stored in directory: /tmp/pip-ephem-wheel-cache-0xmp_qht/wheels/7f/5c/67/61a4ca28ccbc7df61f55a044560f100aa81c66ef20585de495
+#10 22.35 Successfully built war-alarm
+#10 DONE 22.7s
+
+#11 [runner  2/11] WORKDIR /app
+#11 CACHED
+
+#12 [runner  3/11] RUN set -eu;     apt-get update;     apt-get install -y --no-install-recommends ca-certificates curl gnupg;     . /etc/os-release;     curl -fsSL --proto '=https' --tlsv1.2         https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /tmp/pgdg.asc;     gpg --batch --dearmor -o /usr/share/keyrings/postgresql.gpg /tmp/pgdg.asc;     rm -f /tmp/pgdg.asc;     echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main"         > /etc/apt/sources.list.d/pgdg.list;     apt-get update;     apt-get install -y --no-install-recommends postgresql-client-16;     apt-get purge -y --auto-remove gnupg;     rm -rf /var/lib/apt/lists/*
+#12 CACHED
+
+#13 [runner  4/11] RUN groupadd -g 10001 appuser     && useradd -u 10001 -g appuser -m -s /bin/bash appuser
+#13 CACHED
+
+#14 [runner  5/11] COPY --from=builder /build/wheels /tmp/wheels
+#14 DONE 0.1s
+
+#15 [runner  6/11] COPY pyproject.toml alembic.ini ./
+#15 DONE 0.0s
+
+#16 [runner  7/11] RUN pip install --no-cache-dir /tmp/wheels/* && rm -rf /tmp/wheels
+#16 2.481 Processing /tmp/wheels/alembic-1.20.1-py3-none-any.whl
+#16 2.497 Processing /tmp/wheels/annotated_doc-0.0.7-py3-none-any.whl
+#16 2.499 Processing /tmp/wheels/annotated_types-0.8.0-py3-none-any.whl
+#16 2.502 Processing /tmp/wheels/anyio-4.16.0-py3-none-any.whl
+#16 2.505 Processing /tmp/wheels/bcrypt-5.1.0-cp39-abi3-manylinux_2_34_x86_64.whl
+#16 2.508 Processing /tmp/wheels/certifi-2026.11.20-py3-none-any.whl
+#16 2.510 Processing /tmp/wheels/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+#16 2.513 Processing /tmp/wheels/charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
+#16 2.518 Processing /tmp/wheels/click-8.5.1-py3-none-any.whl
+#16 2.520 Processing /tmp/wheels/courlan-1.5.0-py3-none-any.whl
+#16 2.524 Processing /tmp/wheels/cryptography-44.0.3-cp39-abi3-manylinux_2_34_x86_64.whl
+#16 2.553 Processing /tmp/wheels/dateparser-1.5.1-py3-none-any.whl
+#16 2.561 Processing /tmp/wheels/fastapi-0.165.2-py3-none-any.whl
+#16 2.575 Processing /tmp/wheels/feedparser-6.0.14-py3-none-any.whl
+#16 2.580 Processing /tmp/wheels/feedparser_sgmllib-2.1.0-py3-none-any.whl
+#16 2.585 Processing /tmp/wheels/greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
+#16 2.591 Processing /tmp/wheels/h11-0.16.0-py3-none-any.whl
+#16 2.593 Processing /tmp/wheels/htmldate-1.11.0-py3-none-any.whl
+#16 2.599 Processing /tmp/wheels/httpcore-1.0.9-py3-none-any.whl
+#16 2.603 Processing /tmp/wheels/httpx-0.29.0-py3-none-any.whl
+#16 2.607 Processing /tmp/wheels/idna-3.21-py3-none-any.whl
+#16 2.611 Processing /tmp/wheels/jaraco.classes-3.4.0-py3-none-any.whl
+#16 2.614 Processing /tmp/wheels/jaraco_context-6.1.2-py3-none-any.whl
+#16 2.620 Processing /tmp/wheels/jaraco_functools-4.6.0-py3-none-any.whl
+#16 2.622 Processing /tmp/wheels/jeepney-0.9.0-py3-none-any.whl
+#16 2.626 Processing /tmp/wheels/jinja2-3.1.6-py3-none-any.whl
+#16 2.629 Processing /tmp/wheels/keyring-25.7.0-py3-none-any.whl
+#16 2.635 Processing /tmp/wheels/lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
+#16 2.658 Processing /tmp/wheels/mako-1.4.3-py3-none-any.whl
+#16 2.661 Processing /tmp/wheels/markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+#16 2.662 Processing /tmp/wheels/more_itertools-11.2.1-py3-none-any.whl
+#16 2.665 Processing /tmp/wheels/opentelemetry_api-1.46.1-py3-none-any.whl
+#16 2.667 Processing /tmp/wheels/paramiko-3.5.1-py3-none-any.whl
+#16 2.672 Processing /tmp/wheels/prometheus_client-0.26.0-py3-none-any.whl
+#16 2.674 Processing /tmp/wheels/psycopg-3.3.9-py3-none-any.whl
+#16 2.683 Processing /tmp/wheels/psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+#16 2.698 Processing /tmp/wheels/pycparser-3.12-py3-none-any.whl
+#16 2.700 Processing /tmp/wheels/pydantic-2.14.4-py3-none-any.whl
+#16 2.709 Processing /tmp/wheels/pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+#16 2.718 Processing /tmp/wheels/pydantic_settings-2.16.4-py3-none-any.whl
+#16 2.722 Processing /tmp/wheels/pyjwt-2.15.1-py3-none-any.whl
+#16 2.724 Processing /tmp/wheels/pynacl-1.6.2-cp38-abi3-manylinux_2_34_x86_64.whl
+#16 2.732 Processing /tmp/wheels/python_dateutil-4.0.0-py3-none-any.whl
+#16 2.734 Processing /tmp/wheels/python_dotenv-1.2.4-py3-none-any.whl
+#16 2.737 Processing /tmp/wheels/pytz-2026.6-py2.py3-none-any.whl
+#16 2.747 Processing /tmp/wheels/redis-5.3.1-py3-none-any.whl
+#16 2.751 Processing /tmp/wheels/regex-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+#16 2.757 Processing /tmp/wheels/secretstorage-3.5.0-py3-none-any.whl
+#16 2.759 Processing /tmp/wheels/sqlalchemy-2.0.59-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+#16 2.781 Processing /tmp/wheels/starlette-1.10.0-py3-none-any.whl
+#16 2.784 Processing /tmp/wheels/trafilatura-2.4.0-py3-none-any.whl
+#16 2.793 Processing /tmp/wheels/typing_extensions-4.16.0-py3-none-any.whl
+#16 2.796 Processing /tmp/wheels/typing_inspection-0.4.5-py3-none-any.whl
+#16 2.797 Processing /tmp/wheels/tzdata-2026.6-py2.py3-none-any.whl
+#16 2.803 Processing /tmp/wheels/tzlocal-5.4.5-py3-none-any.whl
+#16 2.806 Processing /tmp/wheels/urllib3-2.8.0-py3-none-any.whl
+#16 2.809 Processing /tmp/wheels/uvicorn-0.55.0-py3-none-any.whl
+#16 2.813 Processing /tmp/wheels/war_alarm-0.1.0-py3-none-any.whl
+#16 3.049 Installing collected packages: pytz, urllib3, tzlocal, tzdata, typing-extensions, regex, python-dotenv, pyjwt, pycparser, psycopg-binary, prometheus-client, more-itertools, markupsafe, lxml, jeepney, jaraco-context, idna, h11, greenlet, feedparser-sgmllib, click, charset-normalizer, certifi, bcrypt, annotated-types, annotated-doc, uvicorn, typing-inspection, sqlalchemy, redis, python-dateutil, pydantic-core, psycopg, opentelemetry-api, mako, jinja2, jaraco-functools, jaraco.classes, httpcore, feedparser, courlan, cffi, anyio, starlette, pynacl, pydantic, httpx, dateparser, cryptography, alembic, secretstorage, pydantic-settings, paramiko, htmldate, fastapi, trafilatura, keyring, war-alarm
+#16 9.518 Successfully installed alembic-1.20.1 annotated-doc-0.0.7 annotated-types-0.8.0 anyio-4.16.0 bcrypt-5.1.0 certifi-2026.11.20 cffi-2.1.1 charset-normalizer-3.5.3 click-8.5.1 courlan-1.5.0 cryptography-44.0.3 dateparser-1.5.1 fastapi-0.165.2 feedparser-6.0.14 feedparser-sgmllib-2.1.0 greenlet-3.5.6 h11-0.16.0 htmldate-1.11.0 httpcore-1.0.9 httpx-0.29.0 idna-3.21 jaraco-context-6.1.2 jaraco-functools-4.6.0 jaraco.classes-3.4.0 jeepney-0.9.0 jinja2-3.1.6 keyring-25.7.0 lxml-6.2.1 mako-1.4.3 markupsafe-3.0.4 more-itertools-11.2.1 opentelemetry-api-1.46.1 paramiko-3.5.1 prometheus-client-0.26.0 psycopg-3.3.9 psycopg-binary-3.3.9 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pydantic-settings-2.16.4 pyjwt-2.15.1 pynacl-1.6.2 python-dateutil-4.0.0 python-dotenv-1.2.4 pytz-2026.6 redis-5.3.1 regex-2026.12.2 secretstorage-3.5.0 sqlalchemy-2.0.59 starlette-1.10.0 trafilatura-2.4.0 typing-extensions-4.16.0 typing-inspection-0.4.5 tzdata-2026.6 tzlocal-5.4.5 urllib3-2.8.0 uvicorn-0.55.0 war-alarm-0.1.0
+#16 9.518 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#16 9.752 
+#16 9.752 [notice] A new release of pip is available: 25.0.1 -> 26.3
+#16 9.752 [notice] To update, run: pip install --upgrade pip
+#16 DONE 10.1s
+
+#17 [runner  8/11] COPY src ./src
+#17 DONE 0.1s
+
+#18 [runner  9/11] COPY migrations ./migrations
+#18 DONE 0.0s
+
+#19 [runner 10/11] RUN pip install --no-cache-dir --no-deps -e .
+#19 0.791 Obtaining file:///app
+#19 0.798   Installing build dependencies: started
+#19 2.934   Installing build dependencies: finished with status 'done'
+#19 2.937   Checking if build backend supports build_editable: started
+#19 3.317   Checking if build backend supports build_editable: finished with status 'done'
+#19 3.321   Getting requirements to build editable: started
+#19 3.741   Getting requirements to build editable: finished with status 'done'
+#19 3.743   Preparing editable metadata (pyproject.toml): started
+#19 4.144   Preparing editable metadata (pyproject.toml): finished with status 'done'
+#19 4.158 Building wheels for collected packages: war-alarm
+#19 4.160   Building editable for war-alarm (pyproject.toml): started
+#19 4.615   Building editable for war-alarm (pyproject.toml): finished with status 'done'
+#19 4.617   Created wheel for war-alarm: filename=war_alarm-0.1.0-0.editable-py3-none-any.whl size=1827 sha256=c422f05b3b4dd17a60bd5ce52d6de81ccf33649c51096bce19a26e5473ba1165
+#19 4.618   Stored in directory: /tmp/pip-ephem-wheel-cache-ug30i_ww/wheels/54/1b/b7/aa63e25c8f14f4f2ae7b04e6097bdecb770e455c5c1ee0a600
+#19 4.627 Successfully built war-alarm
+#19 4.628 Installing collected packages: war-alarm
+#19 4.628   Attempting uninstall: war-alarm
+#19 4.635     Found existing installation: war-alarm 0.1.0
+#19 4.656     Uninstalling war-alarm-0.1.0:
+#19 4.739       Successfully uninstalled war-alarm-0.1.0
+#19 4.761 Successfully installed war-alarm-0.1.0
+#19 4.761 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#19 4.931 
+#19 4.931 [notice] A new release of pip is available: 25.0.1 -> 26.3
+#19 4.931 [notice] To update, run: pip install --upgrade pip
+#19 DONE 5.0s
+
+#20 [runner 11/11] RUN mkdir -p /app/backups /app/data     && chown -R appuser:appuser /app
+#20 DONE 0.6s
+
+#21 exporting to image
+#21 exporting layers
+#21 exporting layers 4.7s done
+#21 exporting manifest sha256:5320c5b1531affc58b4b669664127cce09f39e5c4c675672c82fee461d24c648 done
+#21 exporting config sha256:4c1b36c4382547d94ea6874f4c5fa71281ed3bce2b196ffc322b5de514c0e52d done
+#21 exporting attestation manifest sha256:276ae37a6053a998398a4e53e1ba4bac7138638b738d48b5d1eb51c6d151c1d1 0.0s done
+#21 exporting manifest list sha256:99c02e12d29328c8e2067c142d7f6f12d1e3c28704b8ad96ec2c709bbbc4ba12 done
+#21 naming to docker.io/library/war-alarm:release-2026-12-rc4 done
+#21 naming to docker.io/library/war-alarm:latest done
+#21 DONE 4.8s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/nq6ffomw89l7ciqdd9296hxcj
+[22:36:11] local image platform: linux/amd64
+[22:36:16] saved dist/war-alarm_release-2026-12-rc4_amd64.tar.gz (145M), sha256 ba080b7929490fb6a593b506a3a940c48357529cbf896241230275121d71b9d9
+[22:36:16] == web01
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 sudo mkdir -p /opt/waralarm/images && sudo chown ubuntu:ubuntu /opt/waralarm/images
++ scp -q ~/Desktop/warAlarm/dist/war-alarm_release-2026-12-rc4_amd64.tar.gz ~/Desktop/warAlarm/dist/war-alarm_release-2026-12-rc4_amd64.tar.gz.sha256 wa-web01:/opt/waralarm/images/
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 cd /opt/waralarm/images && sha256sum -c war-alarm_release-2026-12-rc4_amd64.tar.gz.sha256
+war-alarm_release-2026-12-rc4_amd64.tar.gz: OK
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 gunzip -c /opt/waralarm/images/war-alarm_release-2026-12-rc4_amd64.tar.gz | sudo docker load
+Loaded image: war-alarm:release-2026-12-rc4
+[22:36:47] web01: image war-alarm:release-2026-12-rc4 loaded, architecture amd64
+[22:36:47] == web02
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo mkdir -p /opt/waralarm/images && sudo chown ubuntu:ubuntu /opt/waralarm/images
++ scp -q ~/Desktop/warAlarm/dist/war-alarm_release-2026-12-rc4_amd64.tar.gz ~/Desktop/warAlarm/dist/war-alarm_release-2026-12-rc4_amd64.tar.gz.sha256 wa-web02:/opt/waralarm/images/
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 cd /opt/waralarm/images && sha256sum -c war-alarm_release-2026-12-rc4_amd64.tar.gz.sha256
+war-alarm_release-2026-12-rc4_amd64.tar.gz: OK
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 gunzip -c /opt/waralarm/images/war-alarm_release-2026-12-rc4_amd64.tar.gz | sudo docker load
+Loaded image: war-alarm:release-2026-12-rc4
+[22:37:15] web02: image war-alarm:release-2026-12-rc4 loaded, architecture amd64
+[22:37:15] Set in ~/.waralarm/env/web01.env and web02.env (then push_env.sh): WAR_ALARM_IMAGE=war-alarm:release-2026-12-rc4
+[22:37:15] (the image is also tagged war-alarm:latest, which is the .env.example default)

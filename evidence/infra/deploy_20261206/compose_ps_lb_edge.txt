@@ -1,0 +1,7 @@
+NAME                        IMAGE                                                                                        COMMAND                  SERVICE         CREATED          STATUS         PORTS
+waralarm_alertmanager       prom/alertmanager:v0.27.0                                                                    "/bin/alertmanager -…"   alertmanager    11 seconds ago   Up 1 second    x.x.x.x:9093->9093/tcp
+waralarm_grafana            grafana/grafana:11.3.1                                                                       "/run.sh"                grafana         2 seconds ago    Up 1 second    x.x.x.x:3000->3000/tcp
+waralarm_lb_nginx           nginx:1.27-alpine                                                                            "/docker-entrypoint.…"   nginx           11 seconds ago   Up 1 second    x.x.x.x:80->80/tcp, x.x.x.x:443->443/tcp
+waralarm_lb_node_exporter   prom/node-exporter:v1.8.2                                                                    "/bin/node_exporter …"   node_exporter   11 seconds ago   Up 1 second    x.x.x.x:9100->9100/tcp
+waralarm_prometheus         prom/prometheus:v2.55.1                                                                      "/bin/prometheus --c…"   prometheus      2 seconds ago    Up 1 second    x.x.x.x:9090->9090/tcp
+waralarm_tinyproxy          vimagick/tinyproxy@sha256:72b441b95ee1e641af948f68f09492f9f795ead72b73954414e339168c98ad8c   "tinyproxy -d"           tinyproxy       12 minutes ago   Up 9 minutes   10.30.1.10:8888->8888/tcp

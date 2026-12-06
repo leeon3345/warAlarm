@@ -1,0 +1,10 @@
+[22:43:19] log: evidence/infra/deploy_20261206/post_deploy.log
+[22:43:19] 1/2 recheck-corrections dry-run (no --apply)
+[DRY-RUN] scanned 0 incidents, correction incidents 0, newly corrected [], already corrected [], relabeled [], mixed 0, unmatched [].
+  kinds: alert_misfire (alerts NOT suppressed) [], incident_denial (alerts suppressed) []
+Nothing was changed. Run with '--apply' to persist these correction links.
+[22:43:21] saved evidence/infra/deploy_20261206/recheck_corrections_dryrun_168h.txt - to apply: run the same command with --apply (human decision)
+[22:43:21] 2/2 source seed check
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo docker exec waralarm_web02_db sh -c 'psql -U "$POSTGRES_USER" -d "${POSTGRES_DB:-war_alarm}" -At -c "select count(*) as sources, count(*) filter (where is_enabled) as enabled from sources"'
+0|0
+[22:43:21] expect: sources > 0 (the worker seeds them at start-up); 0 means the worker has not started - check 'docker compose logs worker' on web02

@@ -1,0 +1,1251 @@
+data.ncloud_login_key.main: Reading...
+data.ncloud_server_specs.web01: Reading...
+data.ncloud_server_specs.web02_data: Reading...
+data.ncloud_server_specs.lb_mon: Reading...
+data.ncloud_server_image_numbers.ubuntu_kvm: Reading...
+ncloud_vpc.main: Refreshing state... [id=154787]
+data.ncloud_login_key.main: Read complete after 0s
+data.ncloud_server_specs.web02_data: Read complete after 4s
+data.ncloud_server_specs.web01: Read complete after 4s
+data.ncloud_server_image_numbers.ubuntu_kvm: Read complete after 4s
+data.ncloud_server_specs.lb_mon: Read complete after 4s
+ncloud_access_control_group.lb_mon: Refreshing state... [id=427922]
+ncloud_access_control_group.web01: Refreshing state... [id=427924]
+ncloud_network_acl.private: Refreshing state... [id=208312]
+ncloud_route_table.public: Refreshing state... [id=327581]
+ncloud_network_acl.public: Refreshing state... [id=208313]
+ncloud_route_table.private: Refreshing state... [id=327582]
+ncloud_access_control_group.web02_data: Refreshing state... [id=427923]
+ncloud_subnet.public: Refreshing state... [id=338745]
+ncloud_subnet.private: Refreshing state... [id=338744]
+ncloud_access_control_group_rule.web01: Refreshing state... [id=427924]
+ncloud_access_control_group_rule.web02_data: Refreshing state... [id=427923]
+ncloud_access_control_group_rule.lb_mon: Refreshing state... [id=427922]
+ncloud_network_acl_rule.public: Refreshing state... [id=208313]
+ncloud_network_acl_rule.private: Refreshing state... [id=208312]
+ncloud_route_table_association.public: Refreshing state... [id=327581:338745]
+ncloud_network_interface.lb_mon: Refreshing state... [id=6219967]
+ncloud_route_table_association.private: Refreshing state... [id=327582:338744]
+ncloud_network_interface.web02_data: Refreshing state... [id=6219965]
+ncloud_network_interface.web01: Refreshing state... [id=6219966]
+ncloud_server.web01: Refreshing state... [id=147399663]
+ncloud_server.web02_data: Refreshing state... [id=147399660]
+ncloud_server.lb_mon: Refreshing state... [id=147399666]
+ncloud_public_ip.lb_mon: Refreshing state... [id=147399799]
+ncloud_block_storage.lb_mon_incoming: Refreshing state... [id=147399800]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+Terraform will perform the following actions:
+
+  # ncloud_access_control_group.lb_mon will be destroyed
+  - resource "ncloud_access_control_group" "lb_mon" {
+      - access_control_group_no = "427922" -> null
+      - description             = "Stateful ACG for vm-lb-mon (Nginx, tinyproxy, monitoring, SFTP jail)" -> null
+      - id                      = "427922" -> null
+      - is_default              = false -> null
+      - name                    = "acg-lb-mon" -> null
+      - vpc_no                  = "154787" -> null
+    }
+
+  # ncloud_access_control_group.web01 will be destroyed
+  - resource "ncloud_access_control_group" "web01" {
+      - access_control_group_no = "427924" -> null
+      - description             = "Stateful ACG for vm-web01 (FastAPI api #1 and Redis 7)" -> null
+      - id                      = "427924" -> null
+      - is_default              = false -> null
+      - name                    = "acg-web01" -> null
+      - vpc_no                  = "154787" -> null
+    }
+
+  # ncloud_access_control_group.web02_data will be destroyed
+  - resource "ncloud_access_control_group" "web02_data" {
+      - access_control_group_no = "427923" -> null
+      - description             = "Stateful ACG for vm-web02-data (PostgreSQL 16, FastAPI api #2, worker, orchestrator)" -> null
+      - id                      = "427923" -> null
+      - is_default              = false -> null
+      - name                    = "acg-web02-data" -> null
+      - vpc_no                  = "154787" -> null
+    }
+
+  # ncloud_access_control_group_rule.lb_mon will be destroyed
+  - resource "ncloud_access_control_group_rule" "lb_mon" {
+      - access_control_group_no = "427922" -> null
+      - id                      = "427922" -> null
+      - inbound                 = (sensitive value) -> null
+      - outbound                = [
+          - {
+              - description                    = "Bastion SSH to web01"
+              - ip_block                       = "10.30.2.11/32"
+              - port_range                     = "22"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "Bastion SSH to web02-data"
+              - ip_block                       = "10.30.2.12/32"
+              - port_range                     = "22"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "HTTP outbound via tinyproxy / proxy-routed updates"
+              - ip_block                       = "x.x.x.x/0"
+              - port_range                     = "80"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "HTTPS outbound via tinyproxy / OSINT feeds / webhooks"
+              - ip_block                       = "x.x.x.x/0"
+              - port_range                     = "443"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP IMDS"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "80"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP VPC primary DNS"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "53"
+              - protocol                       = "UDP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP VPC secondary DNS"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "53"
+              - protocol                       = "UDP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP repo.ncloud.com direct mirror"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "80"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP repo.ncloud.com direct mirror"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "80"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NTP outbound"
+              - ip_block                       = "x.x.x.x/0"
+              - port_range                     = "123"
+              - protocol                       = "UDP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "Nginx LB & Prometheus scrape to web01 API"
+              - ip_block                       = "10.30.2.11/32"
+              - port_range                     = "8000"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "Nginx LB & Prometheus scrape to web02-data API"
+              - ip_block                       = "10.30.2.12/32"
+              - port_range                     = "8000"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "Prometheus scrape to web01 node_exporter"
+              - ip_block                       = "10.30.2.11/32"
+              - port_range                     = "9100"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "Prometheus scrape to web02-data node_exporter"
+              - ip_block                       = "10.30.2.12/32"
+              - port_range                     = "9100"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+        ] -> null
+    }
+
+  # ncloud_access_control_group_rule.web01 will be destroyed
+  - resource "ncloud_access_control_group_rule" "web01" {
+      - access_control_group_no = "427924" -> null
+      - id                      = "427924" -> null
+      - inbound                 = [
+          - {
+              - description                    = "FastAPI #1 HTTP and /metrics from lb-mon"
+              - ip_block                       = "10.30.1.10/32"
+              - port_range                     = "8000"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "Redis 7 cache access from web02-data API #2"
+              - ip_block                       = "10.30.2.12/32"
+              - port_range                     = "6379"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "SSH from lb-mon bastion"
+              - ip_block                       = "10.30.1.10/32"
+              - port_range                     = "22"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "node_exporter scrape from lb-mon"
+              - ip_block                       = "10.30.1.10/32"
+              - port_range                     = "9100"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+        ] -> null
+      - outbound                = [
+          - {
+              - description                    = "HTTP/HTTPS egress strictly via lb-mon tinyproxy"
+              - ip_block                       = "10.30.1.10/32"
+              - port_range                     = "8888"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP IMDS"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "80"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP VPC primary DNS"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "53"
+              - protocol                       = "UDP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP VPC secondary DNS"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "53"
+              - protocol                       = "UDP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP repo.ncloud.com direct mirror"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "80"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP repo.ncloud.com direct mirror"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "80"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "PostgreSQL 16 queries to web02-data"
+              - ip_block                       = "10.30.2.12/32"
+              - port_range                     = "5432"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+        ] -> null
+    }
+
+  # ncloud_access_control_group_rule.web02_data will be destroyed
+  - resource "ncloud_access_control_group_rule" "web02_data" {
+      - access_control_group_no = "427923" -> null
+      - id                      = "427923" -> null
+      - inbound                 = [
+          - {
+              - description                    = "FastAPI #2 HTTP and /metrics from lb-mon"
+              - ip_block                       = "10.30.1.10/32"
+              - port_range                     = "8000"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "PostgreSQL 16 access from web01 API #1"
+              - ip_block                       = "10.30.2.11/32"
+              - port_range                     = "5432"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "SSH from lb-mon bastion"
+              - ip_block                       = "10.30.1.10/32"
+              - port_range                     = "22"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "node_exporter scrape from lb-mon"
+              - ip_block                       = "10.30.1.10/32"
+              - port_range                     = "9100"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+        ] -> null
+      - outbound                = [
+          - {
+              - description                    = "HTTP/HTTPS egress strictly via lb-mon tinyproxy"
+              - ip_block                       = "10.30.1.10/32"
+              - port_range                     = "8888"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP IMDS"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "80"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP VPC primary DNS"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "53"
+              - protocol                       = "UDP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP VPC secondary DNS"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "53"
+              - protocol                       = "UDP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP repo.ncloud.com direct mirror"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "80"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "NCP repo.ncloud.com direct mirror"
+              - ip_block                       = "x.x.x.x/32"
+              - port_range                     = "80"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "Redis 7 cache access on web01"
+              - ip_block                       = "10.30.2.11/32"
+              - port_range                     = "6379"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description                    = "SFTP backup upload and /restore fetch to lb-mon"
+              - ip_block                       = "10.30.1.10/32"
+              - port_range                     = "22"
+              - protocol                       = "TCP"
+                # (1 unchanged attribute hidden)
+            },
+        ] -> null
+    }
+
+  # ncloud_block_storage.lb_mon_incoming will be destroyed
+  - resource "ncloud_block_storage" "lb_mon_incoming" {
+      - block_storage_no               = "147399800" -> null
+      - description                    = "Dedicated 10 GB CB1 volume for /var/backups/waralarm_jail/incoming" -> null
+      - device_name                    = "/dev/vdb" -> null
+      - disk_detail_type               = "SSD" -> null
+      - disk_type                      = "NET" -> null
+      - encrypted_volume               = false -> null
+      - hypervisor_type                = "KVM" -> null
+      - id                             = "147399800" -> null
+      - max_iops                       = 100 -> null
+      - name                           = "waralarm-sftp-incoming" -> null
+      - product_code                   = "BST.CB.CB1.V001" -> null
+      - return_protection              = false -> null
+      - server_instance_no             = "147399666" -> null
+      - size                           = 10 -> null
+      - status                         = "ATTAC" -> null
+      - stop_instance_before_detaching = false -> null
+      - type                           = "SVRBS" -> null
+      - volume_type                    = "CB1" -> null
+      - zone                           = "KR-2" -> null
+    }
+
+  # ncloud_network_acl.private will be destroyed
+  - resource "ncloud_network_acl" "private" {
+      - description    = "Stateless NACL for isolated private subnet (vm-web01 and vm-web02-data)" -> null
+      - id             = "208312" -> null
+      - is_default     = false -> null
+      - name           = "waralarm-nacl-private" -> null
+      - network_acl_no = "208312" -> null
+      - vpc_no         = "154787" -> null
+    }
+
+  # ncloud_network_acl.public will be destroyed
+  - resource "ncloud_network_acl" "public" {
+      - description    = "Stateless NACL for public subnet (vm-lb-mon only)" -> null
+      - id             = "208313" -> null
+      - is_default     = false -> null
+      - name           = "waralarm-nacl-public" -> null
+      - network_acl_no = "208313" -> null
+      - vpc_no         = "154787" -> null
+    }
+
+  # ncloud_network_acl_rule.private will be destroyed
+  - resource "ncloud_network_acl_rule" "private" {
+      - id             = "208312" -> null
+      - inbound        = [
+          - {
+              - description         = "Explicit default DROP ICMP inbound"
+              - ip_block            = "x.x.x.x/0"
+              - priority            = 199
+              - protocol            = "ICMP"
+              - rule_action         = "DROP"
+                # (2 unchanged attributes hidden)
+            },
+          - {
+              - description         = "Explicit default DROP TCP inbound"
+              - ip_block            = "x.x.x.x/0"
+              - port_range          = "1-65535"
+              - priority            = 197
+              - protocol            = "TCP"
+              - rule_action         = "DROP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "Explicit default DROP UDP inbound"
+              - ip_block            = "x.x.x.x/0"
+              - port_range          = "1-65535"
+              - priority            = 198
+              - protocol            = "UDP"
+              - rule_action         = "DROP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "FastAPI HTTP and /metrics scrape from lb-mon"
+              - ip_block            = "10.30.1.10/32"
+              - port_range          = "8000"
+              - priority            = 20
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "NCP IMDS response"
+              - ip_block            = "x.x.x.x/32"
+              - port_range          = "32768-65535"
+              - priority            = 110
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "NCP VPC primary DNS response"
+              - ip_block            = "x.x.x.x/32"
+              - port_range          = "32768-65535"
+              - priority            = 90
+              - protocol            = "UDP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "NCP VPC secondary DNS response"
+              - ip_block            = "x.x.x.x/32"
+              - port_range          = "32768-65535"
+              - priority            = 100
+              - protocol            = "UDP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "NCP internal repo.ncloud.com response"
+              - ip_block            = "x.x.x.x/32"
+              - port_range          = "32768-65535"
+              - priority            = 120
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "NCP internal repo.ncloud.com response"
+              - ip_block            = "x.x.x.x/32"
+              - port_range          = "32768-65535"
+              - priority            = 121
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "PostgreSQL 16 inbound from web01"
+              - ip_block            = "10.30.2.11/32"
+              - port_range          = "5432"
+              - priority            = 50
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "PostgreSQL return traffic from web02-data to web01"
+              - ip_block            = "10.30.2.12/32"
+              - port_range          = "32768-65535"
+              - priority            = 70
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "Prometheus node_exporter scrape from lb-mon"
+              - ip_block            = "10.30.1.10/32"
+              - port_range          = "9100"
+              - priority            = 30
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "Redis 7 inbound from web02-data"
+              - ip_block            = "10.30.2.12/32"
+              - port_range          = "6379"
+              - priority            = 60
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "Redis return traffic from web01 to web02-data"
+              - ip_block            = "10.30.2.11/32"
+              - port_range          = "32768-65535"
+              - priority            = 80
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "Return traffic from lb-mon tinyproxy and SFTP"
+              - ip_block            = "10.30.1.10/32"
+              - port_range          = "32768-65535"
+              - priority            = 40
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "SSH inbound from lb-mon bastion"
+              - ip_block            = "10.30.1.10/32"
+              - port_range          = "22"
+              - priority            = 10
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+        ] -> null
+      - network_acl_no = "208312" -> null
+      - outbound       = [
+          - {
+              - description         = "Explicit default DROP ICMP outbound"
+              - ip_block            = "x.x.x.x/0"
+              - priority            = 199
+              - protocol            = "ICMP"
+              - rule_action         = "DROP"
+                # (2 unchanged attributes hidden)
+            },
+          - {
+              - description         = "Explicit default DROP TCP outbound"
+              - ip_block            = "x.x.x.x/0"
+              - port_range          = "1-65535"
+              - priority            = 197
+              - protocol            = "TCP"
+              - rule_action         = "DROP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "Explicit default DROP UDP outbound"
+              - ip_block            = "x.x.x.x/0"
+              - port_range          = "1-65535"
+              - priority            = 198
+              - protocol            = "UDP"
+              - rule_action         = "DROP"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "HTTP/HTTPS egress proxy traffic to lb-mon tinyproxy"
+              - ip_block            = "10.30.1.10/32"
+              - port_range          = "8888"
+              - priority            = 20
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "NCP IMDS outbound"
+              - ip_block            = "x.x.x.x/32"
+              - port_range          = "80"
+              - priority            = 100
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "NCP VPC primary DNS outbound"
+              - ip_block            = "x.x.x.x/32"
+              - port_range          = "53"
+              - priority            = 80
+              - protocol            = "UDP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "NCP VPC secondary DNS outbound"
+              - ip_block            = "x.x.x.x/32"
+              - port_range          = "53"
+              - priority            = 90
+              - protocol            = "UDP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "NCP internal repo.ncloud.com direct access"
+              - ip_block            = "x.x.x.x/32"
+              - port_range          = "80"
+              - priority            = 110
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "NCP internal repo.ncloud.com direct access"
+              - ip_block            = "x.x.x.x/32"
+              - port_range          = "80"
+              - priority            = 111
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "PostgreSQL 16 outbound from web01 to web02-data"
+              - ip_block            = "10.30.2.12/32"
+              - port_range          = "5432"
+              - priority            = 40
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "PostgreSQL return traffic from web02-data to web01"
+              - ip_block            = "10.30.2.11/32"
+              - port_range          = "32768-65535"
+              - priority            = 60
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "Redis 7 outbound from web02-data to web01"
+              - ip_block            = "10.30.2.11/32"
+              - port_range          = "6379"
+              - priority            = 50
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "Redis return traffic from web01 to web02-data"
+              - ip_block            = "10.30.2.12/32"
+              - port_range          = "32768-65535"
+              - priority            = 70
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "Return traffic to lb-mon SSH/API/node_exporter requests"
+              - ip_block            = "10.30.1.10/32"
+              - port_range          = "32768-65535"
+              - priority            = 30
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - description         = "SFTP backup/restore outbound to lb-mon"
+              - ip_block            = "10.30.1.10/32"
+              - port_range          = "22"
+              - priority            = 10
+              - protocol            = "TCP"
+              - rule_action         = "ALLOW"
+                # (1 unchanged attribute hidden)
+            },
+        ] -> null
+    }
+
+  # ncloud_network_acl_rule.public will be destroyed
+  - resource "ncloud_network_acl_rule" "public" {
+      - id             = "208313" -> null
+      - inbound        = (sensitive value) -> null
+      - network_acl_no = "208313" -> null
+      - outbound       = (sensitive value) -> null
+    }
+
+  # ncloud_network_interface.lb_mon will be destroyed
+  - resource "ncloud_network_interface" "lb_mon" {
+      - access_control_groups = [
+          - "427922",
+        ] -> null
+      - description           = "Fixed primary NIC for vm-lb-mon" -> null
+      - id                    = "6219967" -> null
+      - instance_type         = "VSVR" -> null
+      - is_default            = true -> null
+      - name                  = "waralarm-nic-lb-mon" -> null
+      - network_interface_no  = "6219967" -> null
+      - private_ip            = "10.30.1.10" -> null
+      - server_instance_no    = "147399666" -> null
+      - status                = "USED" -> null
+      - subnet_no             = "338745" -> null
+    }
+
+  # ncloud_network_interface.web01 will be destroyed
+  - resource "ncloud_network_interface" "web01" {
+      - access_control_groups = [
+          - "427924",
+        ] -> null
+      - description           = "Fixed primary NIC for vm-web01" -> null
+      - id                    = "6219966" -> null
+      - instance_type         = "VSVR" -> null
+      - is_default            = true -> null
+      - name                  = "waralarm-nic-web01" -> null
+      - network_interface_no  = "6219966" -> null
+      - private_ip            = "10.30.2.11" -> null
+      - server_instance_no    = "147399663" -> null
+      - status                = "USED" -> null
+      - subnet_no             = "338744" -> null
+    }
+
+  # ncloud_network_interface.web02_data will be destroyed
+  - resource "ncloud_network_interface" "web02_data" {
+      - access_control_groups = [
+          - "427923",
+        ] -> null
+      - description           = "Fixed primary NIC for vm-web02-data" -> null
+      - id                    = "6219965" -> null
+      - instance_type         = "VSVR" -> null
+      - is_default            = true -> null
+      - name                  = "waralarm-nic-web02-data" -> null
+      - network_interface_no  = "6219965" -> null
+      - private_ip            = "10.30.2.12" -> null
+      - server_instance_no    = "147399660" -> null
+      - status                = "USED" -> null
+      - subnet_no             = "338744" -> null
+    }
+
+  # ncloud_public_ip.lb_mon will be destroyed
+  - resource "ncloud_public_ip" "lb_mon" {
+      - description        = "Single public IP bound strictly to vm-lb-mon" -> null
+      - id                 = "147399799" -> null
+      - instance_no        = "147399799" -> null
+      - public_ip          = "x.x.x.x" -> null
+      - public_ip_no       = "147399799" -> null
+      - server_instance_no = "147399666" -> null
+    }
+
+  # ncloud_route_table.private will be destroyed
+  - resource "ncloud_route_table" "private" {
+      - description           = "Private route table with LOCAL-only routing (no IGW, no NATGW)" -> null
+      - id                    = "327582" -> null
+      - is_default            = false -> null
+      - name                  = "waralarm-rt-private" -> null
+      - route_table_no        = "327582" -> null
+      - supported_subnet_type = "PRIVATE" -> null
+      - vpc_no                = "154787" -> null
+    }
+
+  # ncloud_route_table.public will be destroyed
+  - resource "ncloud_route_table" "public" {
+      - description           = "Public route table with default NCP IGW route" -> null
+      - id                    = "327581" -> null
+      - is_default            = false -> null
+      - name                  = "waralarm-rt-public" -> null
+      - route_table_no        = "327581" -> null
+      - supported_subnet_type = "PUBLIC" -> null
+      - vpc_no                = "154787" -> null
+    }
+
+  # ncloud_route_table_association.private will be destroyed
+  - resource "ncloud_route_table_association" "private" {
+      - id             = "327582:338744" -> null
+      - route_table_no = "327582" -> null
+      - subnet_no      = "338744" -> null
+    }
+
+  # ncloud_route_table_association.public will be destroyed
+  - resource "ncloud_route_table_association" "public" {
+      - id             = "327581:338745" -> null
+      - route_table_no = "327581" -> null
+      - subnet_no      = "338745" -> null
+    }
+
+  # ncloud_server.lb_mon will be destroyed
+  - resource "ncloud_server" "lb_mon" {
+      - base_block_storage_disk_detail_type = "SSD" -> null
+      - base_block_storage_disk_type        = "NET" -> null
+      - base_block_storage_size             = 30 -> null
+      - base_block_storage_volume_type      = "CB1" -> null
+      - cpu_count                           = 2 -> null
+      - description                         = "Edge Nginx LB, tinyproxy, Prometheus/Alertmanager/Grafana, SFTP chroot host" -> null
+      - hypervisor_type                     = "KVM" -> null
+      - id                                  = "147399666" -> null
+      - instance_no                         = "147399666" -> null
+      - is_protect_server_termination       = false -> null
+      - login_key_name                      = "waralarm-login-2612" -> null
+      - memory_size                         = 8589934592 -> null
+      - name                                = "vm-lb-mon" -> null
+      - platform_type                       = "UBD64" -> null
+      - public_ip                           = "x.x.x.x" -> null
+      - server_image_number                 = "104630229" -> null
+      - server_image_product_code           = "SW.VSVR.OS.LNX64.UBNTU.SVR24.G003" -> null
+      - server_product_code                 = "SVR.VSVR.AMD.STAND.C002.M008.G003" -> null
+      - server_spec_code                    = "s2-g3a" -> null
+      - subnet_no                           = "338745" -> null
+      - vpc_no                              = "154787" -> null
+      - zone                                = "KR-2" -> null
+
+      - network_interface {
+          - network_interface_no = "6219967" -> null
+          - order                = 0 -> null
+          - private_ip           = "10.30.1.10" -> null
+          - subnet_no            = "338745" -> null
+        }
+    }
+
+  # ncloud_server.web01 will be destroyed
+  - resource "ncloud_server" "web01" {
+      - base_block_storage_disk_detail_type = "SSD" -> null
+      - base_block_storage_disk_type        = "NET" -> null
+      - base_block_storage_size             = 20 -> null
+      - base_block_storage_volume_type      = "CB1" -> null
+      - cpu_count                           = 2 -> null
+      - description                         = "Private compute VM hosting FastAPI api #1, Redis 7, node_exporter" -> null
+      - hypervisor_type                     = "KVM" -> null
+      - id                                  = "147399663" -> null
+      - instance_no                         = "147399663" -> null
+      - is_protect_server_termination       = false -> null
+      - login_key_name                      = "waralarm-login-2612" -> null
+      - memory_size                         = 8589934592 -> null
+      - name                                = "vm-web01" -> null
+      - platform_type                       = "UBD64" -> null
+      - server_image_number                 = "104630229" -> null
+      - server_image_product_code           = "SW.VSVR.OS.LNX64.UBNTU.SVR24.G003" -> null
+      - server_product_code                 = "SVR.VSVR.AMD.STAND.C002.M008.G003" -> null
+      - server_spec_code                    = "s2-g3a" -> null
+      - subnet_no                           = "338744" -> null
+      - vpc_no                              = "154787" -> null
+      - zone                                = "KR-2" -> null
+
+      - network_interface {
+          - network_interface_no = "6219966" -> null
+          - order                = 0 -> null
+          - private_ip           = "10.30.2.11" -> null
+          - subnet_no            = "338744" -> null
+        }
+    }
+
+  # ncloud_server.web02_data will be destroyed
+  - resource "ncloud_server" "web02_data" {
+      - base_block_storage_disk_detail_type = "SSD" -> null
+      - base_block_storage_disk_type        = "NET" -> null
+      - base_block_storage_size             = 40 -> null
+      - base_block_storage_volume_type      = "CB1" -> null
+      - cpu_count                           = 2 -> null
+      - description                         = "Private data & worker VM hosting PG16, FastAPI api #2, worker, orchestrator, node_exporter" -> null
+      - hypervisor_type                     = "KVM" -> null
+      - id                                  = "147399660" -> null
+      - instance_no                         = "147399660" -> null
+      - is_protect_server_termination       = false -> null
+      - login_key_name                      = "waralarm-login-2612" -> null
+      - memory_size                         = 8589934592 -> null
+      - name                                = "vm-web02-data" -> null
+      - platform_type                       = "UBD64" -> null
+      - server_image_number                 = "104630229" -> null
+      - server_image_product_code           = "SW.VSVR.OS.LNX64.UBNTU.SVR24.G003" -> null
+      - server_product_code                 = "SVR.VSVR.AMD.STAND.C002.M008.G003" -> null
+      - server_spec_code                    = "s2-g3a" -> null
+      - subnet_no                           = "338744" -> null
+      - vpc_no                              = "154787" -> null
+      - zone                                = "KR-2" -> null
+
+      - network_interface {
+          - network_interface_no = "6219965" -> null
+          - order                = 0 -> null
+          - private_ip           = "10.30.2.12" -> null
+          - subnet_no            = "338744" -> null
+        }
+    }
+
+  # ncloud_subnet.private will be destroyed
+  - resource "ncloud_subnet" "private" {
+      - id             = "338744" -> null
+      - name           = "waralarm-subnet-private" -> null
+      - network_acl_no = "208312" -> null
+      - subnet         = "10.30.2.0/24" -> null
+      - subnet_no      = "338744" -> null
+      - subnet_type    = "PRIVATE" -> null
+      - usage_type     = "GEN" -> null
+      - vpc_no         = "154787" -> null
+      - zone           = "KR-2" -> null
+    }
+
+  # ncloud_subnet.public will be destroyed
+  - resource "ncloud_subnet" "public" {
+      - id             = "338745" -> null
+      - name           = "waralarm-subnet-public" -> null
+      - network_acl_no = "208313" -> null
+      - subnet         = "10.30.1.0/24" -> null
+      - subnet_no      = "338745" -> null
+      - subnet_type    = "PUBLIC" -> null
+      - usage_type     = "GEN" -> null
+      - vpc_no         = "154787" -> null
+      - zone           = "KR-2" -> null
+    }
+
+  # ncloud_vpc.main will be destroyed
+  - resource "ncloud_vpc" "main" {
+      - default_access_control_group_no = "427921" -> null
+      - default_network_acl_no          = "208311" -> null
+      - default_private_route_table_no  = "327579" -> null
+      - default_public_route_table_no   = "327580" -> null
+      - id                              = "154787" -> null
+      - ipv4_cidr_block                 = "10.30.0.0/16" -> null
+      - name                            = "waralarm-vpc" -> null
+      - vpc_no                          = "154787" -> null
+    }
+
+Plan: 0 to add, 0 to change, 25 to destroy.
+
+Changes to Outputs:
+  - lb_mon_incoming_volume_no = "147399800" -> null
+  - lb_mon_instance_no        = "147399666" -> null
+  - lb_mon_public_ip          = "x.x.x.x" -> null
+  - login_key_name            = "waralarm-login-2612" -> null
+  - private_subnet_id         = "338744" -> null
+  - public_subnet_id          = "338745" -> null
+  - total_cb1_storage_gb      = 100 -> null
+  - vpc_id                    = "154787" -> null
+  - web01_instance_no         = "147399663" -> null
+  - web02_data_instance_no    = "147399660" -> null
+
+Do you really want to destroy all resources?
+  Terraform will destroy all your managed infrastructure, as shown above.
+  There is no undo. Only 'yes' will be accepted to confirm.
+
+  Enter a value: 
+ncloud_public_ip.lb_mon: Destroying... [id=147399799]
+ncloud_route_table_association.private: Destroying... [id=327582:338744]
+ncloud_route_table_association.public: Destroying... [id=327581:338745]
+ncloud_access_control_group_rule.web01: Destroying... [id=427924]
+ncloud_server.web01: Destroying... [id=147399663]
+ncloud_server.web02_data: Destroying... [id=147399660]
+ncloud_access_control_group_rule.web02_data: Destroying... [id=427923]
+ncloud_access_control_group_rule.lb_mon: Destroying... [id=427922]
+ncloud_network_acl_rule.public: Destroying... [id=208313]
+ncloud_network_acl_rule.private: Destroying... [id=208312]
+ncloud_route_table_association.public: Destruction complete after 6s
+ncloud_route_table_association.private: Destruction complete after 6s
+ncloud_route_table.public: Destroying... [id=327581]
+ncloud_block_storage.lb_mon_incoming: Destroying... [id=147399800]
+ncloud_route_table.private: Destroying... [id=327582]
+ncloud_public_ip.lb_mon: Still destroying... [id=147399799, 00m10s elapsed]
+ncloud_access_control_group_rule.web01: Still destroying... [id=427924, 00m10s elapsed]
+ncloud_server.web02_data: Still destroying... [id=147399660, 00m10s elapsed]
+ncloud_server.web01: Still destroying... [id=147399663, 00m10s elapsed]
+ncloud_access_control_group_rule.web02_data: Still destroying... [id=427923, 00m10s elapsed]
+ncloud_access_control_group_rule.lb_mon: Still destroying... [id=427922, 00m10s elapsed]
+ncloud_network_acl_rule.public: Still destroying... [id=208313, 00m10s elapsed]
+ncloud_network_acl_rule.private: Still destroying... [id=208312, 00m10s elapsed]
+ncloud_route_table.public: Destruction complete after 5s
+ncloud_route_table.private: Destruction complete after 7s
+ncloud_public_ip.lb_mon: Destruction complete after 15s
+ncloud_access_control_group_rule.web02_data: Still destroying... [id=427923, 00m20s elapsed]
+ncloud_server.web02_data: Still destroying... [id=147399660, 00m20s elapsed]
+ncloud_access_control_group_rule.web01: Still destroying... [id=427924, 00m20s elapsed]
+ncloud_server.web01: Still destroying... [id=147399663, 00m20s elapsed]
+ncloud_access_control_group_rule.lb_mon: Still destroying... [id=427922, 00m20s elapsed]
+ncloud_network_acl_rule.public: Still destroying... [id=208313, 00m20s elapsed]
+ncloud_network_acl_rule.private: Still destroying... [id=208312, 00m20s elapsed]
+ncloud_access_control_group_rule.lb_mon: Still destroying... [id=427922, 00m30s elapsed]
+ncloud_server.web02_data: Still destroying... [id=147399660, 00m30s elapsed]
+ncloud_access_control_group_rule.web01: Still destroying... [id=427924, 00m30s elapsed]
+ncloud_access_control_group_rule.web02_data: Still destroying... [id=427923, 00m30s elapsed]
+ncloud_server.web01: Still destroying... [id=147399663, 00m30s elapsed]
+ncloud_network_acl_rule.public: Still destroying... [id=208313, 00m30s elapsed]
+ncloud_network_acl_rule.private: Still destroying... [id=208312, 00m30s elapsed]
+ncloud_access_control_group_rule.web01: Destruction complete after 31s
+ncloud_access_control_group_rule.web02_data: Destruction complete after 31s
+ncloud_access_control_group_rule.lb_mon: Destruction complete after 33s
+ncloud_network_acl_rule.private: Destruction complete after 33s
+ncloud_network_acl_rule.public: Destruction complete after 33s
+ncloud_server.web02_data: Still destroying... [id=147399660, 00m40s elapsed]
+ncloud_server.web01: Still destroying... [id=147399663, 00m40s elapsed]
+ncloud_server.web02_data: Destruction complete after 43s
+ncloud_network_interface.web02_data: Destroying... [id=6219965]
+ncloud_server.web01: Destruction complete after 43s
+ncloud_network_interface.web01: Destroying... [id=6219966]
+ncloud_network_interface.web02_data: Destruction complete after 2s
+ncloud_access_control_group.web02_data: Destroying... [id=427923]
+ncloud_network_interface.web01: Destruction complete after 4s
+ncloud_access_control_group.web01: Destroying... [id=427924]
+ncloud_subnet.private: Destroying... [id=338744]
+ncloud_access_control_group.web02_data: Destruction complete after 3s
+ncloud_access_control_group.web01: Destruction complete after 4s
+ncloud_subnet.private: Still destroying... [id=338744, 00m10s elapsed]
+ncloud_subnet.private: Destruction complete after 12s
+ncloud_network_acl.private: Destroying... [id=208312]
+ncloud_network_acl.private: Still destroying... [id=208312, 00m10s elapsed]
+ncloud_network_acl.private: Destruction complete after 13s
+
+Error: Status: 400 Bad Request, Body: {
+  "responseError": {
+    "returnCode": "3001008",
+    "returnMessage": "1 storage returns failed. waralarm-sftp-incoming(147399800) : The storage is mounted on the server. Please unmount the storage and try again. Please refer to the guide ."
+  }
+}
+
+Releasing state lock. This may take a few moments...
+[01:01:53] log: evidence/infra/deploy_20261207/go_down.log
+[01:01:53] go.sh down   (release tag: release-2026-12-rc4)
+
+################################################################
+##
+##   🎥 지금 녹화 시작: 08_정리      (런북 🎥 [8/8])
+##
+################################################################
+
+[01:01:53] ▶ down/destroy
+[01:01:53] terraform asks for its own confirmation next - answer yes there (the timer includes that wait)
++ terraform destroy -no-color -var-file=terraform.tfvars
+[01:03:35] ✘ down/destroy (exit 1, 102 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: down / destroy  (exit 1)
+!!  런북 §5에 이 단계와 직접 맞는 행이 없습니다 (로그와 위 출력을 확인).
+!!  로그: evidence/infra/deploy_20261207/go_down.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh down --from destroy
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+Acquiring state lock. This may take a few moments...
+data.ncloud_server_image_numbers.ubuntu_kvm: Reading...
+data.ncloud_login_key.main: Reading...
+data.ncloud_server_specs.web01: Reading...
+data.ncloud_server_specs.lb_mon: Reading...
+data.ncloud_server_specs.web02_data: Reading...
+ncloud_vpc.main: Refreshing state... [id=154787]
+data.ncloud_login_key.main: Read complete after 0s
+data.ncloud_server_specs.lb_mon: Read complete after 1s
+data.ncloud_server_specs.web02_data: Read complete after 1s
+data.ncloud_server_image_numbers.ubuntu_kvm: Read complete after 1s
+data.ncloud_server_specs.web01: Read complete after 1s
+ncloud_access_control_group.lb_mon: Refreshing state... [id=427922]
+ncloud_network_acl.public: Refreshing state... [id=208313]
+ncloud_subnet.public: Refreshing state... [id=338745]
+ncloud_network_interface.lb_mon: Refreshing state... [id=6219967]
+ncloud_server.lb_mon: Refreshing state... [id=147399666]
+ncloud_block_storage.lb_mon_incoming: Refreshing state... [id=147399800]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+Terraform will perform the following actions:
+
+  # ncloud_access_control_group.lb_mon will be destroyed
+  - resource "ncloud_access_control_group" "lb_mon" {
+      - access_control_group_no = "427922" -> null
+      - description             = "Stateful ACG for vm-lb-mon (Nginx, tinyproxy, monitoring, SFTP jail)" -> null
+      - id                      = "427922" -> null
+      - is_default              = false -> null
+      - name                    = "acg-lb-mon" -> null
+      - vpc_no                  = "154787" -> null
+    }
+
+  # ncloud_block_storage.lb_mon_incoming will be destroyed
+  - resource "ncloud_block_storage" "lb_mon_incoming" {
+      - block_storage_no               = "147399800" -> null
+      - description                    = "Dedicated 10 GB CB1 volume for /var/backups/waralarm_jail/incoming" -> null
+      - device_name                    = "/dev/vdb" -> null
+      - disk_detail_type               = "SSD" -> null
+      - disk_type                      = "NET" -> null
+      - encrypted_volume               = false -> null
+      - hypervisor_type                = "KVM" -> null
+      - id                             = "147399800" -> null
+      - max_iops                       = 100 -> null
+      - name                           = "waralarm-sftp-incoming" -> null
+      - product_code                   = "BST.CB.CB1.V001" -> null
+      - return_protection              = false -> null
+      - server_instance_no             = "147399666" -> null
+      - size                           = 10 -> null
+      - status                         = "ATTAC" -> null
+      - stop_instance_before_detaching = false -> null
+      - type                           = "SVRBS" -> null
+      - volume_type                    = "CB1" -> null
+      - zone                           = "KR-2" -> null
+    }
+
+  # ncloud_network_acl.public will be destroyed
+  - resource "ncloud_network_acl" "public" {
+      - description    = "Stateless NACL for public subnet (vm-lb-mon only)" -> null
+      - id             = "208313" -> null
+      - is_default     = false -> null
+      - name           = "waralarm-nacl-public" -> null
+      - network_acl_no = "208313" -> null
+      - vpc_no         = "154787" -> null
+    }
+
+  # ncloud_network_interface.lb_mon will be destroyed
+  - resource "ncloud_network_interface" "lb_mon" {
+      - access_control_groups = [
+          - "427922",
+        ] -> null
+      - description           = "Fixed primary NIC for vm-lb-mon" -> null
+      - id                    = "6219967" -> null
+      - instance_type         = "VSVR" -> null
+      - is_default            = true -> null
+      - name                  = "waralarm-nic-lb-mon" -> null
+      - network_interface_no  = "6219967" -> null
+      - private_ip            = "10.30.1.10" -> null
+      - server_instance_no    = "147399666" -> null
+      - status                = "USED" -> null
+      - subnet_no             = "338745" -> null
+    }
+
+  # ncloud_server.lb_mon will be destroyed
+  - resource "ncloud_server" "lb_mon" {
+      - base_block_storage_disk_detail_type = "SSD" -> null
+      - base_block_storage_disk_type        = "NET" -> null
+      - base_block_storage_size             = 30 -> null
+      - base_block_storage_volume_type      = "CB1" -> null
+      - cpu_count                           = 2 -> null
+      - description                         = "Edge Nginx LB, tinyproxy, Prometheus/Alertmanager/Grafana, SFTP chroot host" -> null
+      - hypervisor_type                     = "KVM" -> null
+      - id                                  = "147399666" -> null
+      - instance_no                         = "147399666" -> null
+      - is_protect_server_termination       = false -> null
+      - login_key_name                      = "waralarm-login-2612" -> null
+      - memory_size                         = 8589934592 -> null
+      - name                                = "vm-lb-mon" -> null
+      - platform_type                       = "UBD64" -> null
+      - public_ip                           = "x.x.x.x" -> null
+      - server_image_number                 = "104630229" -> null
+      - server_image_product_code           = "SW.VSVR.OS.LNX64.UBNTU.SVR24.G003" -> null
+      - server_product_code                 = "SVR.VSVR.AMD.STAND.C002.M008.G003" -> null
+      - server_spec_code                    = "s2-g3a" -> null
+      - subnet_no                           = "338745" -> null
+      - vpc_no                              = "154787" -> null
+      - zone                                = "KR-2" -> null
+
+      - network_interface {
+          - network_interface_no = "6219967" -> null
+          - order                = 0 -> null
+          - private_ip           = "10.30.1.10" -> null
+          - subnet_no            = "338745" -> null
+        }
+    }
+
+  # ncloud_subnet.public will be destroyed
+  - resource "ncloud_subnet" "public" {
+      - id             = "338745" -> null
+      - name           = "waralarm-subnet-public" -> null
+      - network_acl_no = "208313" -> null
+      - subnet         = "10.30.1.0/24" -> null
+      - subnet_no      = "338745" -> null
+      - subnet_type    = "PUBLIC" -> null
+      - usage_type     = "GEN" -> null
+      - vpc_no         = "154787" -> null
+      - zone           = "KR-2" -> null
+    }
+
+  # ncloud_vpc.main will be destroyed
+  - resource "ncloud_vpc" "main" {
+      - default_access_control_group_no = "427921" -> null
+      - default_network_acl_no          = "208311" -> null
+      - default_private_route_table_no  = "327579" -> null
+      - default_public_route_table_no   = "327580" -> null
+      - id                              = "154787" -> null
+      - ipv4_cidr_block                 = "10.30.0.0/16" -> null
+      - name                            = "waralarm-vpc" -> null
+      - vpc_no                          = "154787" -> null
+    }
+
+Plan: 0 to add, 0 to change, 7 to destroy.
+
+Changes to Outputs:
+  - lb_mon_incoming_volume_no = "147399800" -> null
+  - lb_mon_instance_no        = "147399666" -> null
+  - login_key_name            = "waralarm-login-2612" -> null
+  - public_subnet_id          = "338745" -> null
+  - total_cb1_storage_gb      = 100 -> null
+  - vpc_id                    = "154787" -> null
+
+Do you really want to destroy all resources?
+  Terraform will destroy all your managed infrastructure, as shown above.
+  There is no undo. Only 'yes' will be accepted to confirm.
+
+  Enter a value: 
+ncloud_block_storage.lb_mon_incoming: Destroying... [id=147399800]
+ncloud_block_storage.lb_mon_incoming: Still destroying... [id=147399800, 00m10s elapsed]
+ncloud_block_storage.lb_mon_incoming: Destruction complete after 14s
+ncloud_server.lb_mon: Destroying... [id=147399666]
+ncloud_server.lb_mon: Still destroying... [id=147399666, 00m10s elapsed]
+ncloud_server.lb_mon: Still destroying... [id=147399666, 00m20s elapsed]
+ncloud_server.lb_mon: Destruction complete after 22s
+ncloud_network_interface.lb_mon: Destroying... [id=6219967]
+ncloud_network_interface.lb_mon: Destruction complete after 2s
+ncloud_access_control_group.lb_mon: Destroying... [id=427922]
+ncloud_subnet.public: Destroying... [id=338745]
+ncloud_access_control_group.lb_mon: Destruction complete after 2s
+ncloud_subnet.public: Still destroying... [id=338745, 00m10s elapsed]
+ncloud_subnet.public: Destruction complete after 11s
+ncloud_network_acl.public: Destroying... [id=208313]
+ncloud_network_acl.public: Still destroying... [id=208313, 00m10s elapsed]
+ncloud_network_acl.public: Destruction complete after 12s
+ncloud_vpc.main: Destroying... [id=154787]
+ncloud_vpc.main: Still destroying... [id=154787, 00m10s elapsed]
+ncloud_vpc.main: Destruction complete after 13s
+
+Destroy complete! Resources: 7 destroyed.
+[01:06:23] log: evidence/infra/deploy_20261207/go_down.log
+[01:06:23] go.sh down --from destroy   (release tag: release-2026-12-rc4)
+[01:06:23] --from destroy: earlier sub-steps of down are not run again
+
+################################################################
+##
+##   🎥 지금 녹화 시작: 08_정리      (런북 🎥 [8/8])
+##
+################################################################
+
+[01:06:23] ▶ down/destroy
+[01:06:23] terraform asks for its own confirmation next - answer yes there (the timer includes that wait)
++ terraform destroy -no-color -var-file=terraform.tfvars
+[01:08:00] ✔ down/destroy (97 s)
+[01:08:00] ▶ down/checklist
+
+================ 종료 체크리스트 (사람) ================
+  destroy 소요: 97 s  (timing.tsv)
+  [ ] NCP 콘솔에서 확인: 서버 0대, 공인 IP 0개, 블록 스토리지 0개, 로그인 키(필요 없으면 삭제)
+  [ ] 이용 요금 화면 캡처 → docs/REPORT.md §8 (clip 8 화면에는 공인 IP·계정 이메일·서브 계정 키가 나오지 않게)
+  [ ] 서브 계정 키 사용 중지 또는 삭제 계획 수립
+  정리 명령 (직접 실행, go.sh는 지우지 않는다):
+      rm -P ~/.waralarm/root_pw/*          # macOS (Linux: shred -u)
+      : > ~/.ssh/known_hosts.waralarm      # 호스트 키 초기화
+  그다음: git checkout main → evidence 커밋
+=========================================================
+
+[01:08:00] ✔ down/checklist (0 s)
+
+✅ down 완료. 콘솔에서 잔존 리소스가 없는지 확인한 뒤 git checkout main → evidence 커밋

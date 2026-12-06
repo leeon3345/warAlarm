@@ -1,0 +1,25 @@
+# Backup job on vm-web02-data and offload to the lb
+# measured: 2026-12-06T15:15:08Z (UTC)   host: operator PC -> NCP
+# Backup = orchestrator --job backup: pg_dump, AES-256-GCM, manifest, local retention, SFTP offload to the lb chroot (/incoming).
+# BACKUP_JOB_SECONDS = job wall clock including docker exec start-up; the lb copy is looked up in incoming/ and the archive.
+
+BACKUP_SFTP_ENABLED=True
+BACKUP_SCHEDULE_INTERVAL_SEC=21600
+BACKUP_START_UTC=2026-12-06T15:15:10Z
+BACKUP_END_UTC=2026-12-06T15:15:11Z
+2026-12-06 15:15:11,478 [INFO] war_alarm.backup.sftp: Uploading war_alarm_20261206T151510Z_a6844e08.enc to SFTP offsite (attempt 1/4)
+2026-12-06 15:15:11,512 [INFO] war_alarm.backup.sftp: Verifying remote checksum for /incoming/war_alarm_20261206T151510Z_a6844e08.enc via streaming download fallback
+2026-12-06 15:15:11,794 [INFO] war_alarm.backup.sftp: Uploading war_alarm_20261206T151510Z_a6844e08.meta.json to SFTP offsite
+2026-12-06 15:15:11,799 [INFO] war_alarm.backup.sftp: Verifying remote checksum for /incoming/war_alarm_20261206T151510Z_a6844e08.meta.json via streaming download fallback
+2026-12-06 15:15:11,802 [INFO] war_alarm.backup.sftp: Successfully uploaded and verified backup set war_alarm_20261206T151510Z_a6844e08 to SFTP
+2026-12-06 15:15:11,802 [INFO] paramiko.transport.sftp: [chan 0] sftp session closed.
+2026-12-06 15:15:11,802 [INFO] war_alarm.orchestrator.job: Job 'backup' completed successfully in 0.898s (total successes: 1)
+2026-12-06 15:15:11,818 [INFO] war_alarm.orchestrator: Job result: JobExecutionResult(job_name='backup', status=<JobStatus.SUCCESS: 'success'>, started_at=datetime.datetime(2026, 12, 6, 15, 15, 10, 904820, tzinfo=datetime.timezone.utc), finished_at=datetime.datetime(2026, 12, 6, 15, 15, 11, 802454, tzinfo=datetime.timezone.utc), duration_seconds=0.897634, error_message=None, skip_reason=None)
+BACKUP_JOB_EXIT=0
+BACKUP_JOB_SECONDS=1.708
+BACKUP_LATEST_JSON={  "backup_id": "war_alarm_20261206T151510Z_a6844e08",  "created_at_utc": "2026-12-06T15:15:10.905063+00:00",  "status": "verified",  "source_database": "war_alarm",  "ciphertext_sha256": "a3537ce12e77859d1677645037855c52dad28874a134ed20f9ee8231af9881c2",  "key_id_hex": "b27197b595c628a8"}
+BACKUP_ID=war_alarm_20261206T151510Z_a6844e08
+BACKUP_FILE=1385276 bytes /app/backups/war_alarm_20261206T151510Z_a6844e08.enc
+BACKUP_FILE=552 bytes /app/backups/war_alarm_20261206T151510Z_a6844e08.meta.json
+LB_COPY: -rw------- 1 waralarm-backup waralarm-backup 1385276 Dec  7 00:15 war_alarm_20261206T151510Z_a6844e08.enc
+LB_COPY: -rw------- 1 waralarm-backup waralarm-backup     552 Dec  7 00:15 war_alarm_20261206T151510Z_a6844e08.meta.json

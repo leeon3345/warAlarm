@@ -1,0 +1,51 @@
+[00:45:32] log: evidence/infra/deploy_20261207/go_s4.log
+[00:45:32] go.sh s4   (release tag: release-2026-12-rc4)
+
+################################################################
+##
+##   🎥 지금 녹화 시작: 06_S4      (런북 🎥 [6/8])
+##
+################################################################
+
+[00:45:32] ▶ s4/gitleaks
+Note: switching to 'a252f312f15cf696ecca667c646a72fa293de358'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+[00:45:34] control run on the clean clone (no leak expected)
+[00:45:37] control: no leaks on the clean clone
+[00:45:38] dummy key committed on scenario/s4-dummy-secret (value not shown)
+[00:45:41] gitleaks detected the dummy key (exit 1); value redacted
+[00:45:41] throw-away clone and branch deleted (nothing was pushed or merged)
+[00:45:42] ✔ s4/gitleaks (9 s)
+[00:45:42] ▶ s4/egress
+# S4 3.2: curl from waralarm_web02_api (proxy 10.30.1.10:8888 enforced)
+curl: (56) CONNECT tunnel failed, response 403
+proxy 000 connect=403
+direct 000
+curl: (28) Connection timed out after 10002 milliseconds
+allowed 200
+
+proxy   (expect 403)               : PASS
+direct  (expect failure/timeout)   : PASS
+allowed (expect 2xx/3xx, control)  : PASS
+[00:46:28] egress: unauthorised domain blocked by tinyproxy, direct access impossible, allow-listed domain reachable
+[00:46:28] ✔ s4/egress (46 s)
+[00:46:28] ▶ s4/timeline
+[00:46:28] wrote evidence/scenarios/s4_20261207/rotation_timeline.md
+[00:46:28] ✔ s4/timeline (0 s)
+
+✅ s4 완료: evidence/scenarios/s4_20261207

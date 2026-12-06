@@ -1,0 +1,47 @@
+[22:06:11] log: evidence/infra/deploy_20261206/harden_ssh_lb.log
+[22:06:11] 1/4 creating operator account via administrator password login
+Warning: Permanently added 'x.x.x.x' (ED25519) to the list of known hosts.
+info: Adding user `ubuntu' ...
+info: Selecting UID/GID from range 1000 to 59999 ...
+info: Adding new group `ubuntu' (1001) ...
+info: Adding new user `ubuntu' (1001) with group `ubuntu (1001)' ...
+info: Creating home directory `/home/ubuntu' ...
+info: Copying files from `/etc/skel' ...
+info: Adding new user `ubuntu' to supplemental / extra groups `users' ...
+info: Adding user `ubuntu' to group `users' ...
+[info] sshd values BEFORE hardening (image defaults; record them in docs/DEPLOY_RUNBOOK.md s2):
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+[OK] operator 'ubuntu' ready (key installed, sudo configured).
+[22:06:13] 2/4 verifying key login
+ubuntu@x.x.x.x: Permission denied (publickey,password).
+[22:06:13] ERROR: key login failed - password login was NOT disabled. Check ~/.ssh/config Include and the key path.
+[22:12:10] log: evidence/infra/deploy_20261206/harden_ssh_lb.log
+[22:12:10] 1/4 creating operator account via administrator password login
+[info] sshd values BEFORE hardening (image defaults; record them in docs/DEPLOY_RUNBOOK.md s2):
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+[OK] operator 'ubuntu' ready (key installed, sudo configured).
+[22:12:11] 2/4 verifying key login
+ubuntu@x.x.x.x: Permission denied (publickey,password).
+[22:12:11] ERROR: key login failed - password login was NOT disabled. Check ~/.ssh/config Include and the key path.
+[22:17:16] log: evidence/infra/deploy_20261206/harden_ssh_lb.log
+[22:17:16] 1/4 creating operator account via administrator password login
+[info] sshd values BEFORE hardening (image defaults; record them in docs/DEPLOY_RUNBOOK.md s2):
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+[OK] operator 'ubuntu' ready (key installed, sudo configured).
+[22:17:17] 2/4 verifying key login
+[22:17:18] key login OK
+[22:17:18] 3/4 disabling password and root login
++ ssh wa-lb sudo bash -s < scripts/deploy/remote/harden_sshd.sh
+[OK] sshd reloaded. Effective values:
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+[22:17:18] 4/4 verifying that the administrator password no longer works
+[22:17:18] [OK] lb: key-only SSH (user ubuntu), root/password login refused

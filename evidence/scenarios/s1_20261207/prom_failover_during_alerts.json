@@ -1,0 +1,1 @@
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{"__name__":"ALERTS","alertname":"WarAlarmApiDown","alertstate":"pending","instance":"10.30.2.11:8000","job":"waralarm-api","service":"waralarm-api","severity":"critical"},"value":[1796570732.001,"1"]}]}}

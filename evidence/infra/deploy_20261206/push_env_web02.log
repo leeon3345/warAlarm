@@ -1,0 +1,12 @@
+[21:01:12] log: evidence/infra/deploy_20261206/push_env_web02.log
+[21:01:12] PLACEHOLDER / empty values for keys (fill in real values):
+    - WAR_ALARM_BACKUP_SFTP_EXPECTED_UID
+[21:01:12] note: keys not in .env.example (kept as-is): WAR_ALARM_DISCORD_DISASTER_WEBHOOK_URL WAR_ALARM_DISCORD_GLOBAL_WEBHOOK_URL WAR_ALARM_DISCORD_HYBRID_WEBHOOK_URL WAR_ALARM_DISCORD_KOREA_SECURITY_WEBHOOK_URL WAR_ALARM_DISCORD_WEBHOOK_URL WAR_ALARM_GEMINI_API_KEY WAR_ALARM_GFW_API_TOKEN WAR_ALARM_INSTANCE_NAME WAR_ALARM_KODIS_API_KEY 
+[21:01:12] ERROR: web02: env validation failed, nothing copied
+[22:33:56] log: evidence/infra/deploy_20261206/push_env_web02.log
+[22:33:56] note: keys not in .env.example (kept as-is): WAR_ALARM_DISCORD_DISASTER_WEBHOOK_URL WAR_ALARM_DISCORD_GLOBAL_WEBHOOK_URL WAR_ALARM_DISCORD_HYBRID_WEBHOOK_URL WAR_ALARM_DISCORD_KOREA_SECURITY_WEBHOOK_URL WAR_ALARM_DISCORD_WEBHOOK_URL WAR_ALARM_GEMINI_API_KEY WAR_ALARM_GFW_API_TOKEN WAR_ALARM_INSTANCE_NAME WAR_ALARM_KODIS_API_KEY 
+[22:33:56] web02: 43 required keys present, no placeholder values
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 mkdir -p /opt/waralarm/deploy/ncp/web02-data
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 stat -c '%a %U %n' /opt/waralarm/deploy/ncp/web02-data/.env
+600 ubuntu /opt/waralarm/deploy/ncp/web02-data/.env
+[22:33:58] [OK] web02: .env installed (600)

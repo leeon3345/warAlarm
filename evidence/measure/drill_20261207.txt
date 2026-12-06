@@ -1,0 +1,56 @@
+# Restore drill (RTO / RPO / row counts)
+# measured: 2026-12-06T15:15:12Z (UTC)   host: operator PC -> NCP
+# RTO = duration of 'orchestrator --job restore_drill' (restore start -> verification passed -> drill DB dropped); DB start-up is separate.
+# RPO (data) = drill start - newest backup created_at.   RPO (bound) = max(backup schedule interval, RPO data).
+# Restored from the local copy in the orchestrator backup volume (the lb copy is proven by 'measure.sh backup'). The drill cluster is removed afterwards.
+
+HOST_UTC_NOW=2026-12-06T15:15:13Z
+BACKUP_LATEST_JSON={  "backup_id": "war_alarm_20261206T151510Z_a6844e08",  "created_at_utc": "2026-12-06T15:15:10.905063+00:00",  "status": "verified",  "source_database": "war_alarm",  "ciphertext_sha256": "a3537ce12e77859d1677645037855c52dad28874a134ed20f9ee8231af9881c2",  "key_id_hex": "b27197b595c628a8"}
+BACKUP_SCHEDULE_INTERVAL_SEC=21600
+DRILL_DB_START_SECONDS=6.747
+OPERATIONAL_CLUSTER_ID=7716185838318108705
+DRILL_CLUSTER_ID=7716209885477511201
+=== restore_drill job
+2026-12-06 15:15:21,388 [INFO] war_alarm.orchestrator.scheduler: Executing scheduled disaster recovery drill...
+2026-12-06 15:15:21,389 [INFO] war_alarm.backup.service: Starting DR drill validation for backup war_alarm_20261206T151510Z_a6844e08
+2026-12-06 15:15:21,459 [INFO] war_alarm.backup.restorer: Created ephemeral drill database war_alarm_drill_test with ownership token
+2026-12-06 15:15:22,235 [INFO] war_alarm.backup.restorer: Successfully dropped verified ephemeral drill database war_alarm_drill_test
+2026-12-06 15:15:22,236 [INFO] war_alarm.backup.service: DR drill finished for war_alarm_20261206T151510Z_a6844e08 with status=success
+2026-12-06 15:15:22,236 [INFO] war_alarm.orchestrator.job: Job 'restore_drill' completed successfully in 0.847s (total successes: 1)
+2026-12-06 15:15:22,236 [INFO] war_alarm.orchestrator.scheduler: Scheduled disaster recovery drill completed successfully (tables=True)
+2026-12-06 15:15:22,236 [INFO] war_alarm.orchestrator: Job result: JobExecutionResult(job_name='restore_drill', status=<JobStatus.SUCCESS: 'success'>, started_at=datetime.datetime(2026, 12, 6, 15, 15, 21, 388728, tzinfo=datetime.timezone.utc), finished_at=datetime.datetime(2026, 12, 6, 15, 15, 22, 236174, tzinfo=datetime.timezone.utc), duration_seconds=0.847446, error_message=None, skip_reason=None)
+DRILL_JOB_EXIT=0
+DRILL_JOB_START_EPOCH=1796570120.715206213
+DRILL_JOB_SECONDS=1.608
+=== row-count check (second restore, drill DB dropped afterwards)
+RESTORED_BACKUP_ID=war_alarm_20261206T151510Z_a6844e08
+BACKUP_CREATED_AT_UTC=2026-12-06T15:15:10.905063+00:00
+DRILL_STARTED_AT_UTC=2026-12-06T15:15:22.946598+00:00
+DRILL_FINISHED_AT_UTC=2026-12-06T15:15:23.666233+00:00
+RESTORE_SECONDS=0.720
+DRILL_STATUS=success (ciphertext=True, plaintext=True, schema=True, tables=True, sequences=True, alembic=0013_t21_correction_kind)
+ROWCOUNT_RESULT=PASS
+
+| table | restored | live (after) | written since backup | verdict |
+| :--- | ---: | ---: | ---: | :--- |
+| alembic_version | 1 | 1 | 0 | OK |
+| alert_deliveries | 7 | 7 | 0 | OK |
+| alert_outbox | 7 | 7 | 0 | OK |
+| collection_runs | 497 | 498 | 1 | OK |
+| event_assessments | 1234 | 1234 | 0 | OK |
+| incident_sources | 1234 | 1234 | 0 | OK |
+| incidents | 1168 | 1168 | 0 | OK |
+| notification_preferences | 0 | 0 | 0 | OK |
+| pipeline_stage_heartbeats | 1 | 1 | 0 | OK |
+| source_records | 1234 | 1234 | 0 | OK |
+| source_state | 30 | 30 | 0 | OK |
+| sources | 30 | 30 | 0 | OK |
+| telemetry_snapshots | 16 | 16 | 0 | OK |
+ROWCOUNT_EXIT=0
+CLEANUP=OK (drill container and volume removed)
+
+SUMMARY (definitions in the header)
+RTO_SECONDS=1.6  (drill DB start-up 6.747 s, reported separately)
+RPO_DATA_SECONDS=10  (newest backup 2026-12-06T15:15:10.905063+00:00 -> drill start)
+RPO_BOUND_SECONDS=21600  (backup schedule interval 21600 s)
+DRILL_JOB_EXIT=0  ROWCOUNT_RESULT=PASS  CLEANUP=OK (drill container and volume removed)

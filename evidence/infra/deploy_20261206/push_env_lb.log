@@ -1,0 +1,18 @@
+[21:01:12] log: evidence/infra/deploy_20261206/push_env_lb.log
+[21:01:12] note: keys not in .env.example (kept as-is): LOADTEST_CIDR 
+[21:01:12] lb: 5 required keys present, no placeholder values
+[21:01:12] --check-only: not copying
+[22:17:31] log: evidence/infra/deploy_20261206/push_env_lb.log
+[22:17:31] note: keys not in .env.example (kept as-is): LOADTEST_CIDR 
+[22:17:31] lb: 5 required keys present, no placeholder values
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb mkdir -p /opt/waralarm/deploy/ncp/lb-mon
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb stat -c '%a %U %n' /opt/waralarm/deploy/ncp/lb-mon/.env
+600 ubuntu /opt/waralarm/deploy/ncp/lb-mon/.env
+[22:17:31] [OK] lb: .env installed (600)
+[22:30:07] log: evidence/infra/deploy_20261206/push_env_lb.log
+[22:30:07] note: keys not in .env.example (kept as-is): LOADTEST_CIDR 
+[22:30:07] lb: 5 required keys present, no placeholder values
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb mkdir -p /opt/waralarm/deploy/ncp/lb-mon
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb stat -c '%a %U %n' /opt/waralarm/deploy/ncp/lb-mon/.env
+600 ubuntu /opt/waralarm/deploy/ncp/lb-mon/.env
+[22:30:08] [OK] lb: .env installed (600)

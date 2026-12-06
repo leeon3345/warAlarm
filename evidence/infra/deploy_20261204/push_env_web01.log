@@ -1,0 +1,8 @@
+[14:52:54] log: evidence/infra/deploy_20261204/push_env_web01.log
+[14:52:54] note: keys not in .env.example (kept as-is): WAR_ALARM_AISSTREAM_API_KEY WAR_ALARM_INSTANCE_NAME 
+[14:52:54] web01: 21 required keys present, no placeholder values
+[14:52:54] --check-only: not copying
+[14:56:24] log: evidence/infra/deploy_20261204/push_env_web01.log
+[14:56:24] note: keys not in .env.example (kept as-is): WAR_ALARM_AISSTREAM_API_KEY WAR_ALARM_INSTANCE_NAME 
+[14:56:24] web01: 21 required keys present, no placeholder values
+[14:56:24] --check-only: not copying

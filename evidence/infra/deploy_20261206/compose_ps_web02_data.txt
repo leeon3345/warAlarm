@@ -1,0 +1,6 @@
+NAME                           IMAGE                           COMMAND                  SERVICE         CREATED          STATUS                    PORTS
+waralarm_web02_api             war-alarm:release-2026-12-rc4   "uvicorn war_alarm.a…"   api             9 seconds ago    Up 6 seconds (healthy)    10.30.2.12:8000->8000/tcp
+waralarm_web02_db              postgres:16-alpine              "docker-entrypoint.s…"   db              30 seconds ago   Up 25 seconds (healthy)   10.30.2.12:5432->5432/tcp
+waralarm_web02_node_exporter   prom/node-exporter:v1.8.2       "/bin/node_exporter …"   node_exporter   9 seconds ago    Up 8 seconds              10.30.2.12:9100->9100/tcp
+waralarm_web02_orchestrator    war-alarm:release-2026-12-rc4   "python -m war_alarm…"   orchestrator    9 seconds ago    Up 6 seconds              8000/tcp
+waralarm_web02_worker          war-alarm:release-2026-12-rc4   "python -m war_alarm…"   worker          9 seconds ago    Up 6 seconds              8000/tcp

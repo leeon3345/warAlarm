@@ -1,0 +1,8 @@
+# S4 3.1: zricethezav/gitleaks:v8.21.2 detect --source <clone> --redact --no-banner
+# run: 2026-12-06T15:45:41Z (UTC)
+
+[90m3:45PM[0m [32mINF[0m 138 commits scanned.
+[90m3:45PM[0m [32mINF[0m scan completed in 3.25s
+[90m3:45PM[0m [31mWRN[0m leaks found: 1
+
+exit=1

@@ -1,0 +1,388 @@
+{
+  "classification": "무중단 전환 (장애 구간 HTTP 실패 0건)",
+  "zero_downtime_transition": true,
+  "fault_injection": {
+    "fault_start_epoch_ms": 1796570654466,
+    "fault_start_iso": "2026-12-06T15:24:14Z",
+    "fault_done_epoch_ms": 1796570655954,
+    "fault_done_iso": "2026-12-06T15:24:15Z",
+    "recover_cmd_epoch_ms": 1796570732039,
+    "recover_cmd_iso": "2026-12-06T15:25:32Z",
+    "recover_done_epoch_ms": 1796570736536,
+    "recover_done_iso": "2026-12-06T15:25:36Z"
+  },
+  "failure_breakdown": {
+    "attribution_mode": "per_request_timestamp",
+    "total_failed_requests_k6": 0,
+    "pre_fault_failed_requests": 0,
+    "fault_window_failed_requests": 0,
+    "during_stop_failed_requests": 0,
+    "post_stop_failed_requests": 0,
+    "fault_window_outage_rto_ms": [],
+    "fault_done_to_recover_ms": []
+  },
+  "post_stop_stabilization": {
+    "anchor": "fault_done_epoch_ms (only probes with probe_start_epoch_ms >= fault_done_epoch_ms)",
+    "post_stop_probe_count": 397,
+    "recovery_streak_target": 5,
+    "stabilized": true,
+    "stabilized_streak_first_ok_epoch_ms": 1796570656108,
+    "stabilized_streak_first_ok_iso": "2026-12-06T15:24:16Z",
+    "fault_done_to_first_ok_ms": 154,
+    "stabilized_confirmed_epoch_ms": 1796570657147,
+    "stabilized_confirmed_iso": "2026-12-06T15:24:17Z",
+    "fault_done_to_stabilized_confirmed_ms": 1193,
+    "post_stop_degraded_probe_count": 0,
+    "during_stop_degraded_probe_count": 0,
+    "pre_fault_degraded_probe_count": 0
+  },
+  "k6_metrics": {
+    "failed_requests_total_run": 0,
+    "degraded_probes_total_run": 0,
+    "rto_ms_total_run": {},
+    "fault_done_to_recover_ms": [],
+    "incidents_duration_ms": {},
+    "health_ready_duration_ms": {}
+  },
+  "failover_events": [],
+  "prometheus": {
+    "measurement_resolution": {
+      "scrape_interval_sec": 15,
+      "evaluation_interval_sec": 15,
+      "query_range_step_sec": 5,
+      "poll_interval_sec": 10,
+      "observation_lag_bound_sec": "0~15",
+      "waralarm_api_down_for_sec": 60,
+      "note": "Prometheus scrapes every 15s and evaluates alert rules every 15s; query_range step=5s and 10s polling resample cached TSDB state and have a 0~15s quantization lag."
+    },
+    "interval_deltas": {
+      "before_to_during": {
+        "window_sec": 97.58,
+        "requests_delta_by_instance": {
+          "10.30.2.11:8000": 0.0,
+          "10.30.2.12:8000": 0.0
+        },
+        "mean_rps_by_instance": {
+          "10.30.2.11:8000": 0.0,
+          "10.30.2.12:8000": 0.0
+        }
+      },
+      "during_to_after": {
+        "window_sec": 24.71,
+        "requests_delta_by_instance": {
+          "10.30.2.11:8000": 55.0,
+          "10.30.2.12:8000": 146.0
+        },
+        "mean_rps_by_instance": {
+          "10.30.2.11:8000": 2.226,
+          "10.30.2.12:8000": 5.908
+        }
+      }
+    },
+    "up_range_transitions": {
+      "10.30.2.11:8000": {
+        "first_down_ts_iso": "2026-12-06T15:24:33Z",
+        "first_recovered_ts_iso": "2026-12-06T15:25:48Z"
+      },
+      "10.30.2.12:8000": {
+        "first_down_ts_iso": null,
+        "first_recovered_ts_iso": null
+      }
+    },
+    "alert_range_timeline": {
+      "10.30.2.11:8000": {
+        "firing": {
+          "first_seen_iso": "2026-12-06T15:25:43Z",
+          "last_seen_iso": "2026-12-06T15:25:53Z",
+          "samples": 3
+        },
+        "pending": {
+          "first_seen_iso": "2026-12-06T15:24:43Z",
+          "last_seen_iso": "2026-12-06T15:25:38Z",
+          "samples": 12
+        }
+      }
+    },
+    "poll_timeline": [
+      {
+        "poll_epoch_ms": 1796570655989,
+        "poll_iso": "2026-12-06T15:24:15Z",
+        "up": {
+          "10.30.2.12:8000": "1",
+          "10.30.2.11:8000": "1"
+        },
+        "alerts": []
+      },
+      {
+        "poll_epoch_ms": 1796570666581,
+        "poll_iso": "2026-12-06T15:24:26Z",
+        "up": {
+          "10.30.2.12:8000": "1",
+          "10.30.2.11:8000": "1"
+        },
+        "alerts": []
+      },
+      {
+        "poll_epoch_ms": 1796570677177,
+        "poll_iso": "2026-12-06T15:24:37Z",
+        "up": {
+          "10.30.2.12:8000": "1",
+          "10.30.2.11:8000": "0"
+        },
+        "alerts": []
+      },
+      {
+        "poll_epoch_ms": 1796570687775,
+        "poll_iso": "2026-12-06T15:24:47Z",
+        "up": {
+          "10.30.2.12:8000": "1",
+          "10.30.2.11:8000": "0"
+        },
+        "alerts": [
+          {
+            "instance": "10.30.2.11:8000",
+            "alertstate": "pending",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "poll_epoch_ms": 1796570698368,
+        "poll_iso": "2026-12-06T15:24:58Z",
+        "up": {
+          "10.30.2.12:8000": "1",
+          "10.30.2.11:8000": "0"
+        },
+        "alerts": [
+          {
+            "instance": "10.30.2.11:8000",
+            "alertstate": "pending",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "poll_epoch_ms": 1796570708951,
+        "poll_iso": "2026-12-06T15:25:08Z",
+        "up": {
+          "10.30.2.12:8000": "1",
+          "10.30.2.11:8000": "0"
+        },
+        "alerts": [
+          {
+            "instance": "10.30.2.11:8000",
+            "alertstate": "pending",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "poll_epoch_ms": 1796570719557,
+        "poll_iso": "2026-12-06T15:25:19Z",
+        "up": {
+          "10.30.2.12:8000": "1",
+          "10.30.2.11:8000": "0"
+        },
+        "alerts": [
+          {
+            "instance": "10.30.2.11:8000",
+            "alertstate": "pending",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "poll_epoch_ms": 1796570730322,
+        "poll_iso": "2026-12-06T15:25:30Z",
+        "up": {
+          "10.30.2.12:8000": "1",
+          "10.30.2.11:8000": "0"
+        },
+        "alerts": [
+          {
+            "instance": "10.30.2.11:8000",
+            "alertstate": "pending",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "poll_epoch_ms": 1796570755076,
+        "poll_iso": "2026-12-06T15:25:55Z",
+        "up": {
+          "10.30.2.12:8000": "1",
+          "10.30.2.11:8000": "1"
+        },
+        "alerts": []
+      }
+    ],
+    "range_http_rps_series": [
+      {
+        "metric": {
+          "instance": "10.30.2.11:8000"
+        },
+        "values": [
+          [
+            1796570623,
+            "5.133333333333333"
+          ],
+          [
+            1796570628,
+            "2.1333333333333333"
+          ],
+          [
+            1796570633,
+            "2.1333333333333333"
+          ],
+          [
+            1796570638,
+            "2.1333333333333333"
+          ],
+          [
+            1796570643,
+            "10.016526666666667"
+          ],
+          [
+            1796570648,
+            "10.116526666666667"
+          ],
+          [
+            1796570653,
+            "10.133333333333333"
+          ],
+          [
+            1796570658,
+            "21.182479999999998"
+          ],
+          [
+            1796570663,
+            "25.760257777777777"
+          ],
+          [
+            1796570668,
+            "27.466666666666665"
+          ]
+        ]
+      },
+      {
+        "metric": {
+          "instance": "10.30.2.12:8000"
+        },
+        "values": [
+          [
+            1796570623,
+            "80.06666666666666"
+          ],
+          [
+            1796570628,
+            "150.95407333333333"
+          ],
+          [
+            1796570633,
+            "151.68009333333333"
+          ],
+          [
+            1796570638,
+            "152.26666666666668"
+          ],
+          [
+            1796570643,
+            "0.26666666666666666"
+          ],
+          [
+            1796570648,
+            "0.26666666666666666"
+          ],
+          [
+            1796570653,
+            "0.26666666666666666"
+          ],
+          [
+            1796570658,
+            "0"
+          ],
+          [
+            1796570663,
+            "0"
+          ],
+          [
+            1796570668,
+            "0"
+          ],
+          [
+            1796570673,
+            "19.472160000000002"
+          ],
+          [
+            1796570678,
+            "24.627715555555557"
+          ],
+          [
+            1796570683,
+            "29.78327111111111"
+          ],
+          [
+            1796570688,
+            "43.82610666666666"
+          ],
+          [
+            1796570693,
+            "45.2"
+          ],
+          [
+            1796570698,
+            "45.2"
+          ],
+          [
+            1796570703,
+            "69.8"
+          ],
+          [
+            1796570708,
+            "69.8"
+          ],
+          [
+            1796570713,
+            "69.8"
+          ],
+          [
+            1796570718,
+            "18.2"
+          ],
+          [
+            1796570723,
+            "18.2"
+          ],
+          [
+            1796570728,
+            "18.2"
+          ],
+          [
+            1796570733,
+            "61.55815333333333"
+          ],
+          [
+            1796570738,
+            "61.59148666666666"
+          ],
+          [
+            1796570743,
+            "61.599999999999994"
+          ],
+          [
+            1796570748,
+            "9.733333333333333"
+          ],
+          [
+            1796570753,
+            "9.733333333333333"
+          ],
+          [
+            1796570758,
+            "9.733333333333333"
+          ]
+        ]
+      }
+    ]
+  }
+}

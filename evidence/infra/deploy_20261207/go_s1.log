@@ -1,0 +1,128 @@
+[00:23:38] log: evidence/infra/deploy_20261207/go_s1.log
+[00:23:38] go.sh s1   (release tag: release-2026-12-rc4)
+
+################################################################
+##
+##   🎥 지금 녹화 시작: 05_S1      (런북 🎥 [5/8])
+##
+################################################################
+
+[00:23:38] ▶ s1/pre_smoke
+[00:23:39] TLS certificate is self-signed: --insecure
+# WarAlarm NCP smoke test - 2026-12-07 00:23:40 KST - target https://x.x.x.x
+| Check                                    | Expected                           | Actual                             | Res. |
+|------------------------------------------|------------------------------------|------------------------------------|------|
+| GET /health/live                         | 200                                | 200                                | PASS |
+| GET /health/ready                        | 200                                | 200                                | PASS |
+| GET /api/v1/incidents?limit=1            | 200                                | 200                                | PASS |
+| GET /api/v1/map/incidents                | 200                                | 200                                | PASS |
+| GET /about                               | 200                                | 200                                | PASS |
+| Referrer-Policy header (/about)          | strict-origin-when-cross-origin    | strict-origin-when-cross-origin    | PASS |
+
+## evidence_admin_lockdown.sh
+Target: https://x.x.x.x
+| Request                                              | Expected                             | Status |
+|------------------------------------------------------|--------------------------------------|--------|
+| GET /admin (anonymous)                               | 401 app / 403 nginx / 503 prod-unset | 401    |
+| GET /docs (anonymous)                                | 404 prod / 200 dev                   | 404    |
+| GET /openapi.json (anonymous)                        | 404 prod / 200 dev                   | 404    |
+| PUT /api/v1/alerts/preferences (anonymous)           | 401 app / 403 nginx / 503 prod-unset | 401    |
+| GET /api/v1/status/signals?refresh=true (anon)       | 200 (cached, no refresh)             | 200    |
+| GET /api/v1/map/incidents (public contract)          | 200                                  | 200    |
+| GET /health/ready (public contract)                  | 200                                  | 200    |
+(ADMIN_PASSWORD not set: authenticated rows skipped)
+[00:23:40] [OK] all smoke checks passed -> evidence/infra/smoke_20261207.txt
+[00:23:40] saved evidence/scenarios/s1_20261207/smoke_before.txt
+[00:23:40] ✔ s1/pre_smoke (2 s)
+[00:23:40] ▶ s1/failover
+[00:23:40] --fresh: injecting the failure again
+[00:23:41] TLS certificate is self-signed: --insecure
+[00:23:41] this PC is rate-limit exempt on the lb: OK
+[2026-12-06T15:23:41Z] Verifying 3-VM container configuration for mode=cache_on...
+2026/12/06 15:23:42 [warn] 87#87: duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+nginx: [warn] duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+2026/12/06 15:23:42 [warn] 87#87: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+[2026-12-06T15:23:44Z] Container & direct backend verification passed on all 3 hosts (Nginx=/opt/waralarm/deploy/ncp/lb-mon/nginx/nginx.conf, Redis=true, verified 10.30.2.11 & 10.30.2.12 directly).
+[2026-12-06T15:23:44Z] Sending 12 public Nginx entrypoint probes to https://x.x.x.x/api/v1/map/incidents (per-backend state verified in verify_container_state)...
+Pre-flight HTTP check passed (12/12 probes consistent with mode=cache_on; log=~/Desktop/warAlarm/evidence/preflight_cache_on_20261206T152344Z.log).
+[2026-12-06T15:23:45Z] Sequentially applying mode=cache_on across vm-web01, vm-web02-data, and vm-lb-mon (traffic will fail gate until all 3 VMs verify)...
+ Container waralarm_web01_api Recreate 
+ Container waralarm_web01_api Recreated 
+ Container waralarm_web01_api Starting 
+ Container waralarm_web01_api Started 
+ Container waralarm_web02_api Recreate 
+ Container waralarm_web02_api Recreated 
+ Container waralarm_web02_api Starting 
+ Container waralarm_web02_api Started 
+ Container waralarm_lb_nginx Recreate 
+ Container waralarm_lb_nginx Recreated 
+ Container waralarm_lb_nginx Starting 
+ Container waralarm_lb_nginx Started 
+[2026-12-06T15:23:50Z] Verifying 3-VM container configuration for mode=cache_on...
+2026/12/06 15:23:50 [warn] 24#24: duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+nginx: [warn] duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+2026/12/06 15:23:50 [warn] 24#24: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+[2026-12-06T15:23:52Z] Container & direct backend verification passed on all 3 hosts (Nginx=/opt/waralarm/deploy/ncp/lb-mon/nginx/nginx.conf, Redis=true, verified 10.30.2.11 & 10.30.2.12 directly).
+[2026-12-06T15:23:52Z] Sending 12 public Nginx entrypoint probes to https://x.x.x.x/api/v1/map/incidents (per-backend state verified in verify_container_state)...
+Pre-flight HTTP check passed (12/12 probes consistent with mode=cache_on; log=~/Desktop/warAlarm/evidence/preflight_cache_on_20261206T152352Z.log).
+[2026-12-06T15:23:54Z] Starting k6 MODE=failover (DURATION=120s, FAILOVER_VUS=10, RECOVERY_STREAK=5)...
+[2026-12-06T15:23:54Z] Waiting 20s pre-fault warm-up before stopping waralarm_web01_api...
+[2026-12-06T15:24:14Z] Injecting fault on wa-web01: docker stop waralarm_web01_api (fault_start_epoch_ms=1796570654466)...
+waralarm_web01_api
+[2026-12-06T15:24:15Z] Fault stop completed on wa-web01 (fault_done_epoch_ms=1796570655954).
+[2026-12-06T15:24:15Z] Holding fault for 75s and polling Prometheus every 10s...
+[2026-12-06T15:25:32Z] Restoring waralarm_web01_api on wa-web01...
+waralarm_web01_api
+Failover drill summary written to ~/Desktop/warAlarm/evidence/failover_drill_summary.json (무중단 전환 (장애 구간 HTTP 실패 0건))
+[00:25:57] copied the failover evidence to evidence/scenarios/s1_20261207/
+[00:25:57] ✔ s1/failover (137 s)
+[00:25:57] ▶ s1/upstream_log
++ ssh wa-lb sudo docker logs --since 1796570594 waralarm_lb_nginx | grep -i upstream
+[00:25:57] nginx_upstream_log.txt: 18 line(s)
+[00:25:58] ✔ s1/upstream_log (0 s)
+[00:25:58] ▶ s1/prom
+[00:25:58] copied 15 Prometheus snapshot file(s)
+
+📸 사람이 할 일: Prometheus 캡처 3장 — ① up{job="waralarm-api"} ② increase(war_alarm_http_requests_total[1m]) ③ ALERTS{alertname="WarAlarmApiDown"}
+
+[00:25:58] ✔ s1/prom (0 s)
+[00:25:58] ▶ s1/timeline
+timeline.md and checklist.md written
+[00:25:58] wrote evidence/scenarios/s1_20261207/timeline.md and checklist.md
+[00:25:58] ✔ s1/timeline (0 s)
+[00:25:58] ▶ s1/post_smoke
+[00:25:59] TLS certificate is self-signed: --insecure
+# WarAlarm NCP smoke test - 2026-12-07 00:25:59 KST - target https://x.x.x.x
+| Check                                    | Expected                           | Actual                             | Res. |
+|------------------------------------------|------------------------------------|------------------------------------|------|
+| GET /health/live                         | 200                                | 200                                | PASS |
+| GET /health/ready                        | 200                                | 200                                | PASS |
+| GET /api/v1/incidents?limit=1            | 200                                | 200                                | PASS |
+| GET /api/v1/map/incidents                | 200                                | 200                                | PASS |
+| GET /about                               | 200                                | 200                                | PASS |
+| Referrer-Policy header (/about)          | strict-origin-when-cross-origin    | strict-origin-when-cross-origin    | PASS |
+
+## evidence_admin_lockdown.sh
+Target: https://x.x.x.x
+| Request                                              | Expected                             | Status |
+|------------------------------------------------------|--------------------------------------|--------|
+| GET /admin (anonymous)                               | 401 app / 403 nginx / 503 prod-unset | 401    |
+| GET /docs (anonymous)                                | 404 prod / 200 dev                   | 404    |
+| GET /openapi.json (anonymous)                        | 404 prod / 200 dev                   | 404    |
+| PUT /api/v1/alerts/preferences (anonymous)           | 401 app / 403 nginx / 503 prod-unset | 401    |
+| GET /api/v1/status/signals?refresh=true (anon)       | 200 (cached, no refresh)             | 200    |
+| GET /api/v1/map/incidents (public contract)          | 200                                  | 200    |
+| GET /health/ready (public contract)                  | 200                                  | 200    |
+(ADMIN_PASSWORD not set: authenticated rows skipped)
+[00:26:00] [OK] all smoke checks passed -> evidence/infra/smoke_20261207.txt
+[00:26:00] saved evidence/scenarios/s1_20261207/smoke_after.txt
+[00:26:00] ✔ s1/post_smoke (2 s)
+
+✅ s1 완료: evidence/scenarios/s1_20261207
+   사람: Prometheus 캡처 3장 → 같은 폴더에 저장

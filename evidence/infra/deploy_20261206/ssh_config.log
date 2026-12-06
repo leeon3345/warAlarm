@@ -1,0 +1,4 @@
+[22:06:10] log: evidence/infra/deploy_20261206/ssh_config.log
+[22:06:10] wrote ~/.ssh/config.d/waralarm and reset ~/.ssh/known_hosts.waralarm
+[22:06:10] prepended 'Include ~/.ssh/config.d/*' to ~/.ssh/config
+[22:06:10] verify (prints the host name only): ssh wa-lb hostname   # after scripts/deploy/harden_ssh.sh lb

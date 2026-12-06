@@ -1,0 +1,25 @@
+{
+  "source_metric": "war_alarm_map_cache_requests_total",
+  "scrape_interval_sec": 15,
+  "window_wall_sec": 89,
+  "prometheus_sample_span_sec": 87.85,
+  "quantization_note": "Prometheus scrape interval is 15s; counter span reflects actual sample timestamps.",
+  "before": {
+    "miss": 20.0,
+    "hit": 6.0
+  },
+  "after": {},
+  "delta": {
+    "hit": 0.0,
+    "miss": 0.0
+  },
+  "redis_l2_hit_rate_pct": null,
+  "http_requests_delta_by_instance": {
+    "10.30.2.11:8000": 2463.0,
+    "10.30.2.12:8000": 1397.0
+  },
+  "http_mean_rps_by_instance": {
+    "10.30.2.11:8000": 28.036,
+    "10.30.2.12:8000": 15.902
+  }
+}

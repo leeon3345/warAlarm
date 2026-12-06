@@ -1,0 +1,4 @@
+NAME                           IMAGE                           COMMAND                  SERVICE         CREATED          STATUS                    PORTS
+waralarm_web01_api             war-alarm:release-2026-12-rc4   "uvicorn war_alarm.a…"   api             17 seconds ago   Up 6 seconds (healthy)    10.30.2.11:8000->8000/tcp
+waralarm_web01_node_exporter   prom/node-exporter:v1.8.2       "/bin/node_exporter …"   node_exporter   18 seconds ago   Up 17 seconds             10.30.2.11:9100->9100/tcp
+waralarm_web01_redis           redis:7.4-alpine                "docker-entrypoint.s…"   redis           18 seconds ago   Up 17 seconds (healthy)   10.30.2.11:6379->6379/tcp

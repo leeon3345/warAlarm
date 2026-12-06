@@ -1,0 +1,13 @@
+measure.ratelimit	2026-12-06T15:23:37Z
+s1.pre_smoke	2026-12-06T15:23:40Z
+s1.failover	2026-12-06T15:25:57Z
+s1.upstream_log	2026-12-06T15:25:58Z
+s1.prom	2026-12-06T15:25:58Z
+s1.timeline	2026-12-06T15:25:58Z
+s1.post_smoke	2026-12-06T15:26:00Z
+s4.gitleaks	2026-12-06T15:45:42Z
+s4.egress	2026-12-06T15:46:28Z
+s4.timeline	2026-12-06T15:46:28Z
+collect.scan	2026-12-06T15:49:49Z
+down.destroy	2026-12-06T16:08:00Z
+down.checklist	2026-12-06T16:08:00Z

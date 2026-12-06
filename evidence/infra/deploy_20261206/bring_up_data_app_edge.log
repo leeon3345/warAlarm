@@ -1,0 +1,880 @@
+[22:37:15] log: evidence/infra/deploy_20261206/bring_up_data_app_edge.log
+[22:37:15] === data: web02 (postgres, migrate, api, worker, orchestrator)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 test -f /opt/waralarm/deploy/ncp/web02-data/.env
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo docker image inspect + ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sed -nE 's/^WAR_ALARM_IMAGE=(.*)$/\1/p' /opt/waralarm/deploy/ncp/web02-data/.env | tail -1
+war-alarm:release-2026-12-rc4 >/dev/null
+unknown shorthand flag: 'o' in -o
+
+Usage:  docker image inspect [OPTIONS] IMAGE [IMAGE...]
+
+Run 'docker image inspect --help' for more information
+bash: line 2: war-alarm:release-2026-12-rc4: command not found
+[22:37:17] ERROR: web02: image '+ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sed -nE 's/^WAR_ALARM_IMAGE=(.*)$/\1/p' /opt/waralarm/deploy/ncp/web02-data/.env | tail -1
+war-alarm:release-2026-12-rc4' not loaded - run scripts/deploy/ship_image.sh <tag> and set WAR_ALARM_IMAGE in the host env
+[22:41:38] log: evidence/infra/deploy_20261206/bring_up_data_app_edge.log
+[22:41:38] === data: web02 (postgres, migrate, api, worker, orchestrator)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 test -f /opt/waralarm/deploy/ncp/web02-data/.env
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo docker image inspect war-alarm:release-2026-12-rc4 >/dev/null
+[22:41:40] web02: image war-alarm:release-2026-12-rc4 present
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 cd /opt/waralarm/deploy/ncp/web02-data && sudo env  bash scripts/bootstrap-web02-data.sh
+Backing up 'user.rules' to '/etc/ufw/user.rules.20261206_224141'
+Backing up 'before.rules' to '/etc/ufw/before.rules.20261206_224141'
+Backing up 'after.rules' to '/etc/ufw/after.rules.20261206_224141'
+Backing up 'user6.rules' to '/etc/ufw/user6.rules.20261206_224141'
+Backing up 'before6.rules' to '/etc/ufw/before6.rules.20261206_224141'
+Backing up 'after6.rules' to '/etc/ufw/after6.rules.20261206_224141'
+
+Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
+Default outgoing policy changed to 'allow'
+(be sure to update your rules accordingly)
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Firewall is active and enabled on system startup
+[OK] vm-web02-data bootstrap completed.
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 cd /opt/waralarm/deploy/ncp/web02-data && sudo docker compose up -d --no-build db
+ Image postgres:16-alpine Pulling 
+ 98e9a0326760 Pulling fs layer 0B
+ cc382d912eb7 Pulling fs layer 0B
+ 881fc932939e Pulling fs layer 0B
+ 6cedc56424d1 Pulling fs layer 0B
+ 59b353deb50e Pulling fs layer 0B
+ 7a36a4ed4172 Pulling fs layer 0B
+ 576cb8ef4643 Pulling fs layer 0B
+ 47714f1b82c2 Pulling fs layer 0B
+ 8e5860b895ab Pulling fs layer 0B
+ b9f6a8f632b2 Pulling fs layer 0B
+ 98e9a0326760 Download complete 0B
+ 6cedc56424d1 Download complete 0B
+ cc382d912eb7 Download complete 0B
+ 881fc932939e Download complete 0B
+ 881fc932939e Extracting 1B
+ 881fc932939e Extracting 1B
+ 59b353deb50e Download complete 0B
+ 881fc932939e Extracting 1B
+ b9f6a8f632b2 Download complete 0B
+ 881fc932939e Extracting 1B
+ 576cb8ef4643 Downloading 5.243MB
+ 881fc932939e Extracting 1B
+ 7a36a4ed4172 Download complete 0B
+ 576cb8ef4643 Downloading 12.58MB
+ 881fc932939e Extracting 1B
+ 576cb8ef4643 Downloading 20.97MB
+ 47714f1b82c2 Download complete 0B
+ 881fc932939e Extracting 1B
+ 576cb8ef4643 Downloading 29.36MB
+ 8e5860b895ab Download complete 0B
+ 881fc932939e Extracting 1B
+ 576cb8ef4643 Downloading 37.75MB
+ 881fc932939e Extracting 1B
+ 576cb8ef4643 Downloading 46.14MB
+ 881fc932939e Extracting 1B
+ 576cb8ef4643 Downloading 53.48MB
+ 881fc932939e Extracting 2B
+ 576cb8ef4643 Downloading 66.06MB
+ 881fc932939e Pull complete 0B
+ 576cb8ef4643 Downloading 77.59MB
+ 6cedc56424d1 Pull complete 0B
+ cc382d912eb7 Pull complete 0B
+ 59b353deb50e Pull complete 0B
+ 7a36a4ed4172 Pull complete 0B
+ 576cb8ef4643 Downloading 89.13MB
+ 576cb8ef4643 Downloading 100.7MB
+ 02682a6b40e8 Downloading 42.3kB
+ dada3b93fb98 Download complete 0B
+ 576cb8ef4643 Downloading 111.5MB
+ 02682a6b40e8 Download complete 0B
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Downloading 111.5MB
+ 576cb8ef4643 Download complete 0B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 1B
+ 576cb8ef4643 Extracting 2B
+ 576cb8ef4643 Extracting 2B
+ 576cb8ef4643 Extracting 2B
+ 576cb8ef4643 Extracting 2B
+ 98e9a0326760 Pull complete 0B
+ b9f6a8f632b2 Pull complete 0B
+ 47714f1b82c2 Pull complete 0B
+ 8e5860b895ab Pull complete 0B
+ 576cb8ef4643 Pull complete 0B
+ Image postgres:16-alpine Pulled 
+ Volume web02-data_pg_data Creating 
+ Network web02-data_web02_internal Creating 
+ Volume web02-data_pg_data Created 
+ Network web02-data_web02_internal Created 
+ Container waralarm_web02_db Creating 
+ Container waralarm_web02_db Created 
+ Container waralarm_web02_db Starting 
+ Container waralarm_web02_db Started 
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 for i in $(seq 1 30); do [ "$(cd /opt/waralarm/deploy/ncp/web02-data && sudo docker compose ps --format '{{.Health}}' db)" = healthy ] && { echo 'db healthy'; exit 0; }; sleep 5; done; exit 1
+db healthy
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 cd /opt/waralarm/deploy/ncp/web02-data && sudo docker compose run --rm --no-deps migrate
+ Container web02-data-migrate-run-ac3dd08ca3bc Creating 
+ Container web02-data-migrate-run-ac3dd08ca3bc Created 
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial_schema, Initial OSINT crisis collection and alerting schema (9 core tables).
+INFO  [alembic.runtime.migration] Running upgrade 0001_initial_schema -> 0002_t03_source_state_fields, Add T03 source state tracking and concurrency fields.
+INFO  [alembic.runtime.migration] Running upgrade 0002_t03_source_state_fields -> 0003_t04_record_normalization, Add T04 source records normalization payload and retry queue fields.
+INFO  [alembic.runtime.migration] Running upgrade 0003_t04_record_normalization -> 0004_t05_incident_linking_state, Add T05 incident linking queue, fencing token, and state fields.
+INFO  [alembic.runtime.migration] Running upgrade 0004_t05_incident_linking_state -> 0005_t06_alert_outbox_fencing, Add T06 alert_outbox fencing token and alert_deliveries telemetry fields.
+INFO  [alembic.runtime.migration] Running upgrade 0005_t06_alert_outbox_fencing -> 0006_t08_stage_heartbeats, Add T08 pipeline stage heartbeats table for cross-process watchdog monitoring.
+INFO  [alembic.runtime.migration] Running upgrade 0006_t08_stage_heartbeats -> 0007_t13_map_eligibility, Add B-3 crisis map eligibility gate fields to incidents table.
+INFO  [alembic.runtime.migration] Running upgrade 0007_t13_map_eligibility -> 0008_t13_report_kind, Add B'-5 report_kind field to incidents table.
+INFO  [alembic.runtime.migration] Running upgrade 0008_t13_report_kind -> 0009_t13_incident_event_time, Add ix_incidents_event_time index for map query filtering (T13).
+INFO  [alembic.runtime.migration] Running upgrade 0009_t13_incident_event_time -> 0010_t16_alert_prefs, Add notification_preferences table for outbound Discord/channel filtering.
+INFO  [alembic.runtime.migration] Running upgrade 0010_t16_alert_prefs -> 0011_t17_telemetry_snapshots, Add telemetry_snapshots time-series table for 24h/48h/7d/30d trend and anomaly analysis.
+INFO  [alembic.runtime.migration] Running upgrade 0011_t17_telemetry_snapshots -> 0012_t19_incident_correction, Add correction_note / corrected_at to incidents (T19 Step 4: correction & false-alarm reports).
+INFO  [alembic.runtime.migration] Running upgrade 0012_t19_incident_correction -> 0013_t21_correction_kind, Add correction_kind to incidents (T21 Step 0: alert-text correction vs. incident denial).
+[22:42:07] web02: migrate exited 0
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 cd /opt/waralarm/deploy/ncp/web02-data && sudo docker compose up -d --no-build api worker orchestrator node_exporter
+ Image prom/node-exporter:v1.8.2 Pulling 
+ a7193bcb1fb2 Pulling fs layer 0B
+ 9fa9226be034 Pulling fs layer 0B
+ 1617e25568b2 Pulling fs layer 0B
+ 1617e25568b2 Download complete 0B
+ a7193bcb1fb2 Downloading 2.097MB
+ a7193bcb1fb2 Download complete 0B
+ 9fa9226be034 Download complete 0B
+ 9fa9226be034 Extracting 1B
+ 1617e25568b2 Extracting 1B
+ 9fa9226be034 Pull complete 0B
+ 1617e25568b2 Pull complete 0B
+ a7193bcb1fb2 Extracting 1B
+ a7193bcb1fb2 Pull complete 0B
+ Image prom/node-exporter:v1.8.2 Pulled 
+ Container waralarm_web02_db Running 
+ Volume web02-data_backup_data Creating 
+ Volume web02-data_fulltext_cache Creating 
+ Container waralarm_web02_migrate Creating 
+ Container waralarm_web02_node_exporter Creating 
+ Volume web02-data_backup_data Created 
+ Volume web02-data_fulltext_cache Created 
+ Container waralarm_web02_node_exporter Created 
+ Container waralarm_web02_migrate Created 
+ Container waralarm_web02_api Creating 
+ Container waralarm_web02_worker Creating 
+ Container waralarm_web02_orchestrator Creating 
+ Container waralarm_web02_api Created 
+ Container waralarm_web02_orchestrator Created 
+ Container waralarm_web02_worker Created 
+ Container waralarm_web02_db Waiting 
+ Container waralarm_web02_node_exporter Starting 
+ Container waralarm_web02_db Healthy 
+ Container waralarm_web02_migrate Starting 
+ Container waralarm_web02_node_exporter Started 
+ Container waralarm_web02_migrate Started 
+ Container waralarm_web02_migrate Waiting 
+ Container waralarm_web02_migrate Exited 
+ Container waralarm_web02_worker Starting 
+ Container waralarm_web02_api Starting 
+ Container waralarm_web02_orchestrator Starting 
+ Container waralarm_web02_worker Started 
+ Container waralarm_web02_api Started 
+ Container waralarm_web02_orchestrator Started 
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 for i in $(seq 1 40); do curl -fsS  --max-time 5 http://10.30.2.12:8000/health/ready >/dev/null 2>&1 && { echo 'healthy: http://10.30.2.12:8000/health/ready'; exit 0; }; sleep 5; done; echo 'NOT healthy: http://10.30.2.12:8000/health/ready'; exit 1
+healthy: http://10.30.2.12:8000/health/ready
+NAME                           IMAGE                           COMMAND                  SERVICE         CREATED          STATUS                    PORTS
+waralarm_web02_api             war-alarm:release-2026-12-rc4   "uvicorn war_alarm.a…"   api             9 seconds ago    Up 6 seconds (healthy)    10.30.2.12:8000->8000/tcp
+waralarm_web02_db              postgres:16-alpine              "docker-entrypoint.s…"   db              30 seconds ago   Up 25 seconds (healthy)   10.30.2.12:5432->5432/tcp
+waralarm_web02_node_exporter   prom/node-exporter:v1.8.2       "/bin/node_exporter …"   node_exporter   9 seconds ago    Up 8 seconds              10.30.2.12:9100->9100/tcp
+waralarm_web02_orchestrator    war-alarm:release-2026-12-rc4   "python -m war_alarm…"   orchestrator    9 seconds ago    Up 6 seconds              8000/tcp
+waralarm_web02_worker          war-alarm:release-2026-12-rc4   "python -m war_alarm…"   worker          9 seconds ago    Up 6 seconds              8000/tcp
+[22:42:21] === app: web01 (redis, api)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 test -f /opt/waralarm/deploy/ncp/web01/.env
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 sudo docker image inspect war-alarm:release-2026-12-rc4 >/dev/null
+[22:42:22] web01: image war-alarm:release-2026-12-rc4 present
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 cd /opt/waralarm/deploy/ncp/web01 && sudo env  bash scripts/bootstrap-web01.sh
+Backing up 'user.rules' to '/etc/ufw/user.rules.20261206_224223'
+Backing up 'before.rules' to '/etc/ufw/before.rules.20261206_224223'
+Backing up 'after.rules' to '/etc/ufw/after.rules.20261206_224223'
+Backing up 'user6.rules' to '/etc/ufw/user6.rules.20261206_224223'
+Backing up 'before6.rules' to '/etc/ufw/before6.rules.20261206_224223'
+Backing up 'after6.rules' to '/etc/ufw/after6.rules.20261206_224223'
+
+Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
+Default outgoing policy changed to 'allow'
+(be sure to update your rules accordingly)
+Rules updated
+Rules updated
+Rules updated
+Rules updated
+Firewall is active and enabled on system startup
+[OK] vm-web01 bootstrap completed.
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 cd /opt/waralarm/deploy/ncp/web01 && sudo docker compose up -d --no-build redis api node_exporter
+ Image redis:7.4-alpine Pulling 
+ Image prom/node-exporter:v1.8.2 Pulling 
+ 710f3da1112f Pulling fs layer 0B
+ 4a603bc2424c Pulling fs layer 0B
+ 6c0bde7286d0 Pulling fs layer 0B
+ ad83137ff0b2 Pulling fs layer 0B
+ f55179448640 Pulling fs layer 0B
+ 0e50696bc150 Pulling fs layer 0B
+ 4f4fb700ef54 Pulling fs layer 0B
+ a7193bcb1fb2 Pulling fs layer 0B
+ 1617e25568b2 Pulling fs layer 0B
+ 9fa9226be034 Pulling fs layer 0B
+ 4f4fb700ef54 Download complete 0B
+ 710f3da1112f Download complete 0B
+ 4a603bc2424c Download complete 0B
+ 6c0bde7286d0 Download complete 0B
+ 710f3da1112f Extracting 1B
+ 710f3da1112f Extracting 1B
+ 710f3da1112f Extracting 1B
+ 0e50696bc150 Download complete 0B
+ 710f3da1112f Extracting 1B
+ ad83137ff0b2 Download complete 0B
+ f55179448640 Downloading 1.2MB
+ 710f3da1112f Extracting 1B
+ f55179448640 Downloading 9.437MB
+ 710f3da1112f Extracting 1B
+ f55179448640 Download complete 0B
+ 710f3da1112f Extracting 1B
+ 9fa9226be034 Download complete 0B
+ 9fa9226be034 Extracting 1B
+ 710f3da1112f Extracting 1B
+ 9fa9226be034 Pull complete 0B
+ 710f3da1112f Extracting 1B
+ 710f3da1112f Extracting 1B
+ a7193bcb1fb2 Downloading 3.146MB
+ 710f3da1112f Extracting 2B
+ 710f3da1112f Pull complete 0B
+ a7193bcb1fb2 Download complete 0B
+ 1617e25568b2 Download complete 0B
+ 6c0bde7286d0 Pull complete 0B
+ 1617e25568b2 Extracting 1B
+ ad83137ff0b2 Pull complete 0B
+ dfed3a5d50b9 Download complete 0B
+ 1617e25568b2 Extracting 1B
+ f55179448640 Extracting 1B
+ a7193bcb1fb2 Extracting 1B
+ 1617e25568b2 Pull complete 0B
+ a7193bcb1fb2 Pull complete 0B
+ Image prom/node-exporter:v1.8.2 Pulled 
+ 5864e364268f Download complete 0B
+ 4f4fb700ef54 Pull complete 0B
+ 4a603bc2424c Pull complete 0B
+ 0e50696bc150 Pull complete 0B
+ f55179448640 Pull complete 0B
+ Image redis:7.4-alpine Pulled 
+ Network web01_web01_internal Creating 
+ Network web01_web01_internal Created 
+ Container waralarm_web01_redis Creating 
+ Container waralarm_web01_node_exporter Creating 
+ Container waralarm_web01_node_exporter Created 
+ Container waralarm_web01_redis Created 
+ Container waralarm_web01_api Creating 
+ Container waralarm_web01_api Created 
+ Container waralarm_web01_node_exporter Starting 
+ Container waralarm_web01_redis Starting 
+ Container waralarm_web01_node_exporter Started 
+ Container waralarm_web01_redis Started 
+ Container waralarm_web01_redis Waiting 
+ Container waralarm_web01_redis Healthy 
+ Container waralarm_web01_api Starting 
+ Container waralarm_web01_api Started 
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 for i in $(seq 1 40); do curl -fsS  --max-time 5 http://10.30.2.11:8000/health/ready >/dev/null 2>&1 && { echo 'healthy: http://10.30.2.11:8000/health/ready'; exit 0; }; sleep 5; done; echo 'NOT healthy: http://10.30.2.11:8000/health/ready'; exit 1
+healthy: http://10.30.2.11:8000/health/ready
+NAME                           IMAGE                           COMMAND                  SERVICE         CREATED          STATUS                    PORTS
+waralarm_web01_api             war-alarm:release-2026-12-rc4   "uvicorn war_alarm.a…"   api             17 seconds ago   Up 6 seconds (healthy)    10.30.2.11:8000->8000/tcp
+waralarm_web01_node_exporter   prom/node-exporter:v1.8.2       "/bin/node_exporter …"   node_exporter   18 seconds ago   Up 17 seconds             10.30.2.11:9100->9100/tcp
+waralarm_web01_redis           redis:7.4-alpine                "docker-entrypoint.s…"   redis           18 seconds ago   Up 17 seconds (healthy)   10.30.2.11:6379->6379/tcp
+[22:42:48] === edge: lb (nginx + monitoring)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb test -f /etc/waralarm/certs/fullchain.pem
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb test -f /etc/waralarm/certs/admin_allow.conf
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb cd /opt/waralarm/deploy/ncp/lb-mon && sudo docker compose up -d --no-build
+ Image prom/alertmanager:v0.27.0 Pulling 
+ Image grafana/grafana:11.3.1 Pulling 
+ Image nginx:1.27-alpine Pulling 
+ Image prom/node-exporter:v1.8.2 Pulling 
+ Image prom/prometheus:v2.55.1 Pulling 
+ 61ca4f733c80 Pulling fs layer 0B
+ f18232174bc9 Pulling fs layer 0B
+ 39c2ddfd6010 Pulling fs layer 0B
+ b464cfdf2a63 Pulling fs layer 0B
+ d7e507024086 Pulling fs layer 0B
+ 81bd8ed7ec67 Pulling fs layer 0B
+ 34a64644b756 Pulling fs layer 0B
+ 197eb75867ef Pulling fs layer 0B
+ 4f4fb700ef54 Pulling fs layer 0B
+ 697c2f9afe54 Pulling fs layer 0B
+ 5c5751833485 Pulling fs layer 0B
+ 27aac892fbe9 Pulling fs layer 0B
+ e769c9462d1b Pulling fs layer 0B
+ 9fa9226be034 Pulling fs layer 0B
+ 1617e25568b2 Pulling fs layer 0B
+ 915f3104e60f Pulling fs layer 0B
+ 5d14cfaa511e Pulling fs layer 0B
+ 16819baaa32d Pulling fs layer 0B
+ 557cb0193fc4 Pulling fs layer 0B
+ dfa49a55d740 Pulling fs layer 0B
+ c05f5007886b Pulling fs layer 0B
+ 8821fea706d0 Pulling fs layer 0B
+ da9db072f522 Pulling fs layer 0B
+ eb724a2c4954 Pulling fs layer 0B
+ 082ff8086b23 Pulling fs layer 0B
+ 23133967bfe3 Pulling fs layer 0B
+ f925e29e3973 Pulling fs layer 0B
+ 9fa9226be034 Pulling fs layer 0B
+ 1617e25568b2 Pulling fs layer 0B
+ 25011dfbfdeb Pulling fs layer 0B
+ f6c7e1c85066 Pulling fs layer 0B
+ 67c7af41f1ac Pulling fs layer 0B
+ e2015cdcb081 Pulling fs layer 0B
+ ba920d0bcda2 Pulling fs layer 0B
+ 04d7bae2d3ad Pulling fs layer 0B
+ 8b2021cd7028 Pulling fs layer 0B
+ d0079b8baf74 Pulling fs layer 0B
+ 5c5751833485 Download complete 0B
+ 197eb75867ef Download complete 0B
+ 39c2ddfd6010 Downloading 15.52MB
+ 39c2ddfd6010 Download complete 0B
+ b464cfdf2a63 Download complete 0B
+ d7e507024086 Download complete 0B
+ 81bd8ed7ec67 Download complete 0B
+ 34a64644b756 Download complete 0B
+ 61ca4f733c80 Download complete 0B
+ f18232174bc9 Download complete 0B
+ f18232174bc9 Extracting 1B
+ 4f4fb700ef54 Download complete 0B
+ f18232174bc9 Extracting 1B
+ f18232174bc9 Extracting 1B
+ 697c2f9afe54 Downloading 17.5MB
+ f18232174bc9 Extracting 1B
+ 697c2f9afe54 Downloading 17.5MB
+ f18232174bc9 Extracting 1B
+ 1617e25568b2 Download complete 0B
+ 697c2f9afe54 Download complete 0B
+ f18232174bc9 Extracting 1B
+ 1617e25568b2 Download complete 0B
+ 27aac892fbe9 Download complete 0B
+ e769c9462d1b Downloading 8.389MB
+ f18232174bc9 Extracting 1B
+ e769c9462d1b Download complete 0B
+ 9fa9226be034 Download complete 0B
+ 9fa9226be034 Extracting 1B
+ f18232174bc9 Extracting 1B
+ 9fa9226be034 Download complete 0B
+ 9fa9226be034 Extracting 1B
+ 9fa9226be034 Extracting 1B
+ 1617e25568b2 Extracting 1B
+ 9fa9226be034 Pull complete 0B
+ f18232174bc9 Extracting 1B
+ 1617e25568b2 Extracting 1B
+ 082ff8086b23 Download complete 0B
+ f18232174bc9 Pull complete 0B
+ 9fa9226be034 Extracting 1B
+ 1617e25568b2 Pull complete 0B
+ e769c9462d1b Extracting 1B
+ 9fa9226be034 Extracting 1B
+ 197eb75867ef Pull complete 0B
+ e769c9462d1b Extracting 1B
+ b464cfdf2a63 Pull complete 0B
+ 915f3104e60f Download complete 0B
+ d7e507024086 Pull complete 0B
+ 81bd8ed7ec67 Pull complete 0B
+ 61ca4f733c80 Pull complete 0B
+ 9fa9226be034 Extracting 1B
+ 697c2f9afe54 Extracting 1B
+ 39c2ddfd6010 Extracting 1B
+ 34a64644b756 Pull complete 0B
+ e769c9462d1b Pull complete 0B
+ 9fa9226be034 Extracting 1B
+ 39c2ddfd6010 Extracting 1B
+ 697c2f9afe54 Extracting 1B
+ 16819baaa32d Download complete 0B
+ 5d14cfaa511e Download complete 0B
+ 9fa9226be034 Extracting 1B
+ 39c2ddfd6010 Extracting 1B
+ 697c2f9afe54 Extracting 1B
+ 557cb0193fc4 Downloading 9.437MB
+ 9fa9226be034 Extracting 1B
+ 557cb0193fc4 Downloading 23.56MB
+ c05f5007886b Download complete 0B
+ 39c2ddfd6010 Extracting 1B
+ dfa49a55d740 Download complete 0B
+ 9fa9226be034 Extracting 1B
+ 697c2f9afe54 Extracting 1B
+ 557cb0193fc4 Downloading 40.38MB
+ 697c2f9afe54 Pull complete 0B
+ 39c2ddfd6010 Extracting 1B
+ 9fa9226be034 Extracting 1B
+ 557cb0193fc4 Downloading 56.62MB
+ 8821fea706d0 Downloading 2.097MB
+ 5c5751833485 Pull complete 0B
+ 39c2ddfd6010 Extracting 1B
+ 4f4fb700ef54 Pull complete 0B
+ 9fa9226be034 Extracting 2B
+ 27aac892fbe9 Pull complete 0B
+ 39c2ddfd6010 Pull complete 0B
+ da9db072f522 Download complete 0B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 14.45MB
+ 9fa9226be034 Extracting 2B
+ da9db072f522 Extracting 1B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 33.55MB
+ 9fa9226be034 Extracting 2B
+ da9db072f522 Extracting 1B
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ da9db072f522 Extracting 1B
+ 9fa9226be034 Extracting 2B
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ da9db072f522 Extracting 1B
+ 9fa9226be034 Extracting 2B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ da9db072f522 Extracting 1B
+ f6c7e1c85066 Downloading 2.097MB
+ 9fa9226be034 Extracting 2B
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ f6c7e1c85066 Downloading 29.36MB
+ 9fa9226be034 Extracting 2B
+ da9db072f522 Extracting 1B
+ Image prom/alertmanager:v0.27.0 Pulled 
+ f6c7e1c85066 Downloading 53.89MB
+ f925e29e3973 Downloading 604B
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 9fa9226be034 Extracting 2B
+ da9db072f522 Extracting 1B
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ da9db072f522 Extracting 1B
+ f925e29e3973 Downloading 604B
+ f6c7e1c85066 Downloading 53.89MB
+ 9fa9226be034 Extracting 2B
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ da9db072f522 Extracting 1B
+ f925e29e3973 Downloading 604B
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ d0079b8baf74 Downloading 4.023kB
+ 9fa9226be034 Extracting 2B
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ da9db072f522 Extracting 1B
+ d0079b8baf74 Downloading 4.023kB
+ f925e29e3973 Downloading 604B
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 04d7bae2d3ad Downloading 135.4kB
+ 9fa9226be034 Extracting 3B
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 8.389MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ da9db072f522 Extracting 1B
+ 9fa9226be034 Extracting 3B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ da9db072f522 Extracting 2B
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 33.55MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 04d7bae2d3ad Downloading 135.4kB
+ 9fa9226be034 Extracting 3B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ da9db072f522 Extracting 2B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 9fa9226be034 Extracting 3B
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ da9db072f522 Extracting 2B
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ 9fa9226be034 Extracting 3B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ da9db072f522 Extracting 2B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 9fa9226be034 Extracting 3B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ da9db072f522 Extracting 2B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ 9fa9226be034 Extracting 3B
+ 9261b9aff737 Downloading 872.8kB
+ 2a84448aca9c Downloading 21.14kB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ da9db072f522 Extracting 2B
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 9fa9226be034 Extracting 3B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ da9db072f522 Extracting 2B
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 9fa9226be034 Extracting 3B
+ 9261b9aff737 Downloading 872.8kB
+ 2a84448aca9c Downloading 21.14kB
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ da9db072f522 Extracting 2B
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 9fa9226be034 Extracting 3B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ da9db072f522 Extracting 2B
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 9fa9226be034 Extracting 3B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Downloading 65.67MB
+ da9db072f522 Extracting 2B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ 9fa9226be034 Extracting 4B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ 9261b9aff737 Downloading 872.8kB
+ 2a84448aca9c Downloading 21.14kB
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ 9261b9aff737 Downloading 872.8kB
+ 2a84448aca9c Downloading 21.14kB
+ 9fa9226be034 Extracting 4B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Downloading 135.4kB
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ f925e29e3973 Downloading 604B
+ 9fa9226be034 Extracting 4B
+ da9db072f522 Pull complete 0B
+ 557cb0193fc4 Downloading 65.67MB
+ 8821fea706d0 Downloading 55.51MB
+ eb724a2c4954 Downloading 140B
+ 2a84448aca9c Downloading 21.14kB
+ 9261b9aff737 Downloading 872.8kB
+ eb724a2c4954 Downloading 140B
+ 557cb0193fc4 Download complete 0B
+ 8821fea706d0 Downloading 55.51MB
+ f6c7e1c85066 Downloading 53.89MB
+ 67c7af41f1ac Downloading 2.679kB
+ ba920d0bcda2 Downloading 1.44kB
+ 04d7bae2d3ad Download complete 0B
+ 8b2021cd7028 Downloading 100B
+ d0079b8baf74 Downloading 4.023kB
+ 23133967bfe3 Downloading 722B
+ 25011dfbfdeb Downloading 58.97MB
+ e2015cdcb081 Downloading 3.088kB
+ 9fa9226be034 Extracting 4B
+ 2a84448aca9c Download complete 0B
+ 9261b9aff737 Download complete 0B
+ 8821fea706d0 Download complete 0B
+ eb724a2c4954 Download complete 0B
+ 25011dfbfdeb Download complete 0B
+ e2015cdcb081 Download complete 0B
+ f6c7e1c85066 Download complete 0B
+ 67c7af41f1ac Download complete 0B
+ ba920d0bcda2 Download complete 0B
+ 8b2021cd7028 Download complete 0B
+ d0079b8baf74 Download complete 0B
+ 23133967bfe3 Download complete 0B
+ f925e29e3973 Download complete 0B
+ 9fa9226be034 Extracting 4B
+ a7193bcb1fb2 Pulling fs layer 0B
+ 9fa9226be034 Pulling fs layer 0B
+ 1617e25568b2 Pulling fs layer 0B
+ Image nginx:1.27-alpine Pulled 
+ 082ff8086b23 Extracting 1B
+ 9fa9226be034 Download complete 0B
+ 1617e25568b2 Download complete 0B
+ 25011dfbfdeb Extracting 1B
+ eb724a2c4954 Pull complete 0B
+ 082ff8086b23 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ a7193bcb1fb2 Downloading 9.437MB
+ 082ff8086b23 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 082ff8086b23 Pull complete 0B
+ 5d14cfaa511e Extracting 1B
+ a7193bcb1fb2 Download complete 0B
+ a7193bcb1fb2 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 5d14cfaa511e Pull complete 0B
+ a7193bcb1fb2 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ a7193bcb1fb2 Pull complete 0B
+ Image prom/node-exporter:v1.8.2 Pulled 
+ 16819baaa32d Pull complete 0B
+ c05f5007886b Pull complete 0B
+ 557cb0193fc4 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ 25011dfbfdeb Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ 25011dfbfdeb Pull complete 0B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 1B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 2B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 2B
+ f6c7e1c85066 Extracting 1B
+ 557cb0193fc4 Extracting 2B
+ e2015cdcb081 Pull complete 0B
+ f6c7e1c85066 Pull complete 0B
+ 67c7af41f1ac Pull complete 0B
+ ba920d0bcda2 Pull complete 0B
+ d0079b8baf74 Pull complete 0B
+ f925e29e3973 Pull complete 0B
+ 04d7bae2d3ad Pull complete 0B
+ 8b2021cd7028 Pull complete 0B
+ 23133967bfe3 Pull complete 0B
+ Image prom/prometheus:v2.55.1 Pulled 
+ 557cb0193fc4 Pull complete 0B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 1B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Extracting 2B
+ 8821fea706d0 Pull complete 0B
+ dfa49a55d740 Extracting 1B
+ dfa49a55d740 Extracting 1B
+ dfa49a55d740 Extracting 1B
+ dfa49a55d740 Extracting 1B
+ 915f3104e60f Extracting 1B
+ dfa49a55d740 Pull complete 0B
+ 915f3104e60f Pull complete 0B
+ Image grafana/grafana:11.3.1 Pulled 
+ Container waralarm_tinyproxy Running 
+ Volume lb-mon_prometheus_data Creating 
+ Network lb-mon_lb_mon_internal Creating 
+ Volume lb-mon_alertmanager_data Creating 
+ Volume lb-mon_grafana_data Creating 
+ Volume lb-mon_nginx_cache Creating 
+ Volume lb-mon_prometheus_data Created 
+ Volume lb-mon_nginx_cache Created 
+ Volume lb-mon_alertmanager_data Created 
+ Volume lb-mon_grafana_data Created 
+ Network lb-mon_lb_mon_internal Created 
+ Container waralarm_lb_nginx Creating 
+ Container waralarm_lb_node_exporter Creating 
+ Container waralarm_alertmanager Creating 
+ Container waralarm_lb_node_exporter Created 
+ Container waralarm_alertmanager Created 
+ Container waralarm_prometheus Creating 
+ Container waralarm_lb_nginx Created 
+ Container waralarm_prometheus Created 
+ Container waralarm_grafana Creating 
+ Container waralarm_grafana Created 
+ Container waralarm_alertmanager Starting 
+ Container waralarm_lb_nginx Starting 
+ Container waralarm_lb_node_exporter Starting 
+ Container waralarm_alertmanager Started 
+ Container waralarm_lb_nginx Started 
+ Container waralarm_lb_node_exporter Started 
+ Container waralarm_prometheus Starting 
+ Container waralarm_prometheus Started 
+ Container waralarm_grafana Starting 
+ Container waralarm_grafana Started 
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo docker exec waralarm_lb_nginx nginx -t
+2026/12/06 13:43:12 [warn] 24#24: duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+nginx: [warn] duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+2026/12/06 13:43:12 [warn] 24#24: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb for i in $(seq 1 40); do curl -fsS -k --max-time 5 https://x.x.x.x/health/live >/dev/null 2>&1 && { echo 'healthy: https://x.x.x.x/health/live'; exit 0; }; sleep 5; done; echo 'NOT healthy: https://x.x.x.x/health/live'; exit 1
+healthy: https://x.x.x.x/health/live
+NAME                        IMAGE                                                                                        COMMAND                  SERVICE         CREATED          STATUS         PORTS
+waralarm_alertmanager       prom/alertmanager:v0.27.0                                                                    "/bin/alertmanager -…"   alertmanager    11 seconds ago   Up 1 second    x.x.x.x:9093->9093/tcp
+waralarm_grafana            grafana/grafana:11.3.1                                                                       "/run.sh"                grafana         2 seconds ago    Up 1 second    x.x.x.x:3000->3000/tcp
+waralarm_lb_nginx           nginx:1.27-alpine                                                                            "/docker-entrypoint.…"   nginx           11 seconds ago   Up 1 second    x.x.x.x:80->80/tcp, x.x.x.x:443->443/tcp
+waralarm_lb_node_exporter   prom/node-exporter:v1.8.2                                                                    "/bin/node_exporter …"   node_exporter   11 seconds ago   Up 1 second    x.x.x.x:9100->9100/tcp
+waralarm_prometheus         prom/prometheus:v2.55.1                                                                      "/bin/prometheus --c…"   prometheus      2 seconds ago    Up 1 second    x.x.x.x:9090->9090/tcp
+waralarm_tinyproxy          vimagick/tinyproxy@sha256:72b441b95ee1e641af948f68f09492f9f795ead72b73954414e339168c98ad8c   "tinyproxy -d"           tinyproxy       12 minutes ago   Up 9 minutes   10.30.1.10:8888->8888/tcp
+[22:43:13] [OK] phases done: data app edge

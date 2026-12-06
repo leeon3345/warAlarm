@@ -1,0 +1,225 @@
+{
+    "metrics": {
+        "http_req_receiving": {
+            "avg": 7.145732379375591,
+            "min": 0.011,
+            "med": 2.275,
+            "max": 266.345,
+            "p(90)": 14.861000000000002,
+            "p(95)": 26.653249999999932
+        },
+        "checks": {
+            "passes": 19460,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 8456,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_req_waiting": {
+            "avg": 77.76581657994329,
+            "min": 9.124,
+            "med": 50.827,
+            "max": 835.736,
+            "p(90)": 146.4085,
+            "p(95)": 225.3465
+        },
+        "waralarm_health_ready_duration_ms": {
+            "p(90)": 39.5568,
+            "p(95)": 52.22219999999997,
+            "avg": 25.37555047106327,
+            "min": 9.214,
+            "med": 19.947,
+            "max": 249.408
+        },
+        "http_req_duration{expected_response:true}": {
+            "max": 884.785,
+            "p(90)": 156.31950000000003,
+            "p(95)": 247.75724999999997,
+            "avg": 84.98051218070026,
+            "min": 9.214,
+            "med": 56.174
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 20
+        },
+        "http_reqs": {
+            "count": 8456,
+            "rate": 99.2126940060761
+        },
+        "iterations": {
+            "count": 3668,
+            "rate": 43.035969916542946
+        },
+        "http_req_duration": {
+            "med": 56.174,
+            "max": 884.785,
+            "p(90)": 156.31950000000003,
+            "p(95)": 247.75724999999997,
+            "avg": 84.98051218070026,
+            "min": 9.214
+        },
+        "iteration_duration": {
+            "avg": 397.85755640321685,
+            "min": 252.287125,
+            "med": 340.666833,
+            "max": 1321.345917,
+            "p(90)": 593.0327461,
+            "p(95)": 832.5526335499998
+        },
+        "data_sent": {
+            "count": 1527972,
+            "rate": 17927.41467429661
+        },
+        "data_received": {
+            "rate": 4190021.2304136325,
+            "count": 357119821
+        },
+        "waralarm_incidents_list_duration_ms": {
+            "max": 381.3,
+            "p(90)": 82.5248,
+            "p(95)": 115.40314999999998,
+            "avg": 49.499168756815685,
+            "min": 16.142,
+            "med": 39.8125,
+            "thresholds": {
+                "p(95)<800": false
+            }
+        },
+        "http_req_blocked": {
+            "med": 0.001,
+            "max": 39.583,
+            "p(90)": 0.001,
+            "p(95)": 0.001,
+            "avg": 0.06260052034057327,
+            "min": 0
+        },
+        "http_req_sending": {
+            "med": 0.056,
+            "max": 10.577,
+            "p(90)": 0.108,
+            "p(95)": 0.142,
+            "avg": 0.06896322138126743,
+            "min": 0.012
+        },
+        "waralarm_baseline_cache_leak_total": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count==0": false
+            }
+        },
+        "http_req_tls_handshaking": {
+            "p(95)": 0,
+            "avg": 0.030297894985808895,
+            "min": 0,
+            "med": 0,
+            "max": 20.809,
+            "p(90)": 0
+        },
+        "waralarm_nginx_cache_off_total": {
+            "count": 3668,
+            "rate": 43.035969916542946
+        },
+        "waralarm_http_error_rate": {
+            "passes": 0,
+            "fails": 8456,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "waralarm_map_incidents_duration_ms": {
+            "avg": 94.1161210468919,
+            "min": 31.463,
+            "med": 81.0175,
+            "max": 409.5,
+            "p(90)": 159.48600000000002,
+            "p(95)": 190.89325,
+            "thresholds": {
+                "p(95)<1500": false
+            }
+        },
+        "http_req_connecting": {
+            "med": 0,
+            "max": 19.252,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.03105262535477767,
+            "min": 0
+        },
+        "vus_max": {
+            "value": 20,
+            "min": 20,
+            "max": 20
+        },
+        "waralarm_redis_cache_upstream_disabled_total": {
+            "count": 3668,
+            "rate": 43.035969916542946
+        }
+    },
+    "root_group": {
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "map incidents status is 200": {
+                "name": "map incidents status is 200",
+                "path": "::map incidents status is 200",
+                "id": "37cf96dac153de4f5c78b5e994696c80",
+                "passes": 3668,
+                "fails": 0
+            },
+            "map incidents body has status=success": {
+                "passes": 3668,
+                "fails": 0,
+                "name": "map incidents body has status=success",
+                "path": "::map incidents body has status=success",
+                "id": "abf7e6f3a3745cd05b09ff42dd41544b"
+            },
+            "baseline enforces Nginx X-Cache-Status=OFF": {
+                "id": "bfb735a11351b2c65922078ffa69b61e",
+                "passes": 3668,
+                "fails": 0,
+                "name": "baseline enforces Nginx X-Cache-Status=OFF",
+                "path": "::baseline enforces Nginx X-Cache-Status=OFF"
+            },
+            "baseline enforces Redis X-Redis-Cache=disabled": {
+                "path": "::baseline enforces Redis X-Redis-Cache=disabled",
+                "id": "0f3ba0a4e1c2e24ade89e4b6973af188",
+                "passes": 3668,
+                "fails": 0,
+                "name": "baseline enforces Redis X-Redis-Cache=disabled"
+            },
+            "incidents list status is 200": {
+                "fails": 0,
+                "name": "incidents list status is 200",
+                "path": "::incidents list status is 200",
+                "id": "cbdbf5975352b789e1bdda7644de80b9",
+                "passes": 3668
+            },
+            "health ready is 200": {
+                "path": "::health ready is 200",
+                "id": "c63dcbea45dd96b471c6f8628d73d783",
+                "passes": 743,
+                "fails": 0,
+                "name": "health ready is 200"
+            },
+            "dashboard html is 200": {
+                "fails": 0,
+                "name": "dashboard html is 200",
+                "path": "::dashboard html is 200",
+                "id": "ee8ec986ad80325086d3443ff476d1dd",
+                "passes": 377
+            }
+        },
+        "name": ""
+    }
+}

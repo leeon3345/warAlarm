@@ -1,0 +1,30 @@
+[22:33:58] log: evidence/infra/deploy_20261206/setup_backup_sftp.log
+[22:33:58] 1/5 backup key pair (~/.waralarm/sftp/id_ed25519_backup)
+[22:33:58] created a new key pair
+[22:33:58] key fingerprint: 256 SHA256:iDLRpz0ARKHm6hqphapL/Aa640EKDR67cu4OtbmiMSE waralarm-backup@web02-data (ED25519)
+[22:33:58] 2/5 lb: install authorized key for waralarm-backup
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo stat -c '%U:%G %a %n' /etc/ssh/waralarm_authorized_keys /etc/ssh/waralarm_authorized_keys/waralarm-backup
+root:root 755 /etc/ssh/waralarm_authorized_keys
+root:root 644 /etc/ssh/waralarm_authorized_keys/waralarm-backup
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo stat -c '%U:%G %a %n' /var/backups/waralarm_jail /var/backups/waralarm_jail/incoming
+root:root 755 /var/backups/waralarm_jail
+waralarm-backup:waralarm-backup 700 /var/backups/waralarm_jail/incoming
+[22:33:59] 3/5 web02: install private key and known_hosts into /etc/waralarm/sftp (owner UID 10001)
+[22:33:59] lb host key fingerprint: 256 SHA256:Zm5aAv5DJ/EnKiObKSadOxA5nKuXgToCGhNiyhVhAjY root@localhost (ED25519)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo install -d -m 0700 -o 10001 -g 10001 /etc/waralarm/sftp
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo stat -c '%u:%g %a %n' /etc/waralarm/sftp /etc/waralarm/sftp/id_ed25519_backup /etc/waralarm/sftp/known_hosts
+10001:10001 700 /etc/waralarm/sftp
+10001:10001 600 /etc/waralarm/sftp/id_ed25519_backup
+10001:10001 600 /etc/waralarm/sftp/known_hosts
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web02 sudo setpriv --reuid=10001 --regid=10001 --clear-groups head -c 0 /etc/waralarm/sftp/id_ed25519_backup && echo 'UID 10001 can read the key'
+UID 10001 can read the key
+[22:34:02] 4/5 check: UID of waralarm-backup on the lb vs WAR_ALARM_BACKUP_SFTP_EXPECTED_UID in the web02 .env
+[22:34:02] lb UID of waralarm-backup = 999; web02 .env WAR_ALARM_BACKUP_SFTP_EXPECTED_UID = 999
+[22:34:02] 5/5 check: web02 -> lb sftp put / ls / rm on /incoming with the installed key
+sftp> put /etc/hostname /incoming/.waralarm_probe_20261206223358
+sftp> ls -ln /incoming/.waralarm_probe_20261206223358
+-rw-------    ? 999      987            14 Dec  6 22:34 /incoming/.waralarm_probe_20261206223358
+sftp> rm /incoming/.waralarm_probe_20261206223358
+sftp> ls -ln /incoming
+drwx------    ? root     root        16384 Dec  6 22:18 /incoming/lost+found
+[22:34:03] [OK] backup SFTP ready: web02 can write to and delete from /incoming; next: scripts/deploy/bring_up.sh data app edge

@@ -1,0 +1,18 @@
+[21:01:12] log: evidence/infra/deploy_20261206/push_env_web01.log
+[21:01:12] note: keys not in .env.example (kept as-is): WAR_ALARM_AISSTREAM_API_KEY WAR_ALARM_INSTANCE_NAME 
+[21:01:12] web01: 21 required keys present, no placeholder values
+[21:01:12] --check-only: not copying
+[22:33:54] log: evidence/infra/deploy_20261206/push_env_web01.log
+[22:33:54] note: keys not in .env.example (kept as-is): WAR_ALARM_AISSTREAM_API_KEY WAR_ALARM_INSTANCE_NAME 
+[22:33:54] web01: 21 required keys present, no placeholder values
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 mkdir -p /opt/waralarm/deploy/ncp/web01
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 stat -c '%a %U %n' /opt/waralarm/deploy/ncp/web01/.env
+600 ubuntu /opt/waralarm/deploy/ncp/web01/.env
+[22:33:56] [OK] web01: .env installed (600)
+[23:41:43] log: evidence/infra/deploy_20261206/push_env_web01.log
+[23:41:43] note: keys not in .env.example (kept as-is): WAR_ALARM_AISSTREAM_API_KEY WAR_ALARM_INSTANCE_NAME 
+[23:41:43] web01: 21 required keys present, no placeholder values
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 mkdir -p /opt/waralarm/deploy/ncp/web01
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-web01 stat -c '%a %U %n' /opt/waralarm/deploy/ncp/web01/.env
+600 ubuntu /opt/waralarm/deploy/ncp/web01/.env
+[23:41:45] [OK] web01: .env installed (600)

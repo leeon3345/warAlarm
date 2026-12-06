@@ -1,0 +1,7 @@
+[14:52:54] log: evidence/infra/deploy_20261204/push_env_lb.log
+[14:52:54] lb: 5 required keys present, no placeholder values
+[14:52:54] --check-only: not copying
+[14:56:24] log: evidence/infra/deploy_20261204/push_env_lb.log
+[14:56:24] note: keys not in .env.example (kept as-is): LOADTEST_CIDR 
+[14:56:24] lb: 5 required keys present, no placeholder values
+[14:56:24] --check-only: not copying

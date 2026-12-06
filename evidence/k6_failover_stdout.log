@@ -1,0 +1,1028 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: ~/Desktop/warAlarm/scripts/loadtest/k6_waralarm_loadtest.js
+        output: -
+
+     scenarios: (100.00%) 2 scenarios, 11 max VUs, 2m30s max duration (incl. graceful stop):
+              * rto_probe: 1 looping VUs for 2m0s (exec: probeFailoverRto, gracefulStop: 30s)
+              * steady_failover_load: 10 looping VUs for 2m0s (exec: failoverLoadTick, gracefulStop: 30s)
+
+time="2026-12-07T00:23:54+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570634515,\"probe_end_epoch_ms\":1796570634728,\"ts_iso\":\"2026-12-06T15:23:54.728Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":92.04,\"incidents_ms\":80.26}" source=console
+time="2026-12-07T00:23:54+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570634929,\"probe_end_epoch_ms\":1796570634988,\"ts_iso\":\"2026-12-06T15:23:54.988Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":22.21,\"incidents_ms\":36.44}" source=console
+time="2026-12-07T00:23:55+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570635188,\"probe_end_epoch_ms\":1796570635238,\"ts_iso\":\"2026-12-06T15:23:55.238Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.86,\"incidents_ms\":31.66}" source=console
+time="2026-12-07T00:23:55+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570635439,\"probe_end_epoch_ms\":1796570635486,\"ts_iso\":\"2026-12-06T15:23:55.486Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.88,\"incidents_ms\":29.61}" source=console
+
+running (0m01.0s), 11/11 VUs, 33 complete and 0 interrupted iterations
+rto_probe              [   1% ] 1 VUs   0m01.0s/2m0s
+steady_failover_load   [   1% ] 10 VUs  0m01.0s/2m0s
+time="2026-12-07T00:23:55+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570635687,\"probe_end_epoch_ms\":1796570635727,\"ts_iso\":\"2026-12-06T15:23:55.727Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.75,\"incidents_ms\":20.64}" source=console
+time="2026-12-07T00:23:55+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570635927,\"probe_end_epoch_ms\":1796570635970,\"ts_iso\":\"2026-12-06T15:23:55.970Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.86,\"incidents_ms\":23.42}" source=console
+time="2026-12-07T00:23:56+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570636170,\"probe_end_epoch_ms\":1796570636207,\"ts_iso\":\"2026-12-06T15:23:56.207Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.56,\"incidents_ms\":20.64}" source=console
+time="2026-12-07T00:23:56+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570636408,\"probe_end_epoch_ms\":1796570636458,\"ts_iso\":\"2026-12-06T15:23:56.458Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.38,\"incidents_ms\":31.4}" source=console
+
+running (0m02.0s), 11/11 VUs, 80 complete and 0 interrupted iterations
+rto_probe              [   2% ] 1 VUs   0m02.0s/2m0s
+steady_failover_load   [   2% ] 10 VUs  0m02.0s/2m0s
+time="2026-12-07T00:23:56+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570636658,\"probe_end_epoch_ms\":1796570636708,\"ts_iso\":\"2026-12-06T15:23:56.708Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.6,\"incidents_ms\":31.72}" source=console
+time="2026-12-07T00:23:56+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570636909,\"probe_end_epoch_ms\":1796570636954,\"ts_iso\":\"2026-12-06T15:23:56.954Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.87,\"incidents_ms\":28.25}" source=console
+time="2026-12-07T00:23:57+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570637156,\"probe_end_epoch_ms\":1796570637198,\"ts_iso\":\"2026-12-06T15:23:57.198Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.07,\"incidents_ms\":22.36}" source=console
+time="2026-12-07T00:23:57+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570637399,\"probe_end_epoch_ms\":1796570637447,\"ts_iso\":\"2026-12-06T15:23:57.447Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.96,\"incidents_ms\":32.3}" source=console
+
+running (0m03.0s), 11/11 VUs, 128 complete and 0 interrupted iterations
+rto_probe              [   2% ] 1 VUs   0m03.0s/2m0s
+steady_failover_load   [   2% ] 10 VUs  0m03.0s/2m0s
+time="2026-12-07T00:23:57+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570637648,\"probe_end_epoch_ms\":1796570637696,\"ts_iso\":\"2026-12-06T15:23:57.696Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.98,\"incidents_ms\":30.23}" source=console
+time="2026-12-07T00:23:57+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570637898,\"probe_end_epoch_ms\":1796570637937,\"ts_iso\":\"2026-12-06T15:23:57.937Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.06,\"incidents_ms\":21.61}" source=console
+time="2026-12-07T00:23:58+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570638138,\"probe_end_epoch_ms\":1796570638183,\"ts_iso\":\"2026-12-06T15:23:58.183Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.16,\"incidents_ms\":24.68}" source=console
+time="2026-12-07T00:23:58+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570638384,\"probe_end_epoch_ms\":1796570638421,\"ts_iso\":\"2026-12-06T15:23:58.421Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":11.62,\"incidents_ms\":24.85}" source=console
+
+running (0m04.0s), 11/11 VUs, 175 complete and 0 interrupted iterations
+rto_probe              [   3% ] 1 VUs   0m04.0s/2m0s
+steady_failover_load   [   3% ] 10 VUs  0m04.0s/2m0s
+time="2026-12-07T00:23:58+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570638622,\"probe_end_epoch_ms\":1796570638665,\"ts_iso\":\"2026-12-06T15:23:58.665Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.04,\"incidents_ms\":28.43}" source=console
+time="2026-12-07T00:23:58+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570638866,\"probe_end_epoch_ms\":1796570638912,\"ts_iso\":\"2026-12-06T15:23:58.912Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.22,\"incidents_ms\":26.05}" source=console
+time="2026-12-07T00:23:59+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570639113,\"probe_end_epoch_ms\":1796570639155,\"ts_iso\":\"2026-12-06T15:23:59.155Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.82,\"incidents_ms\":28.63}" source=console
+time="2026-12-07T00:23:59+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570639356,\"probe_end_epoch_ms\":1796570639406,\"ts_iso\":\"2026-12-06T15:23:59.406Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.44,\"incidents_ms\":28.39}" source=console
+
+running (0m05.0s), 11/11 VUs, 222 complete and 0 interrupted iterations
+rto_probe              [   4% ] 1 VUs   0m05.0s/2m0s
+steady_failover_load   [   4% ] 10 VUs  0m05.0s/2m0s
+time="2026-12-07T00:23:59+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570639607,\"probe_end_epoch_ms\":1796570639647,\"ts_iso\":\"2026-12-06T15:23:59.647Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.57,\"incidents_ms\":20.73}" source=console
+time="2026-12-07T00:23:59+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570639847,\"probe_end_epoch_ms\":1796570639898,\"ts_iso\":\"2026-12-06T15:23:59.898Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.3,\"incidents_ms\":29.94}" source=console
+time="2026-12-07T00:24:00+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570640098,\"probe_end_epoch_ms\":1796570640148,\"ts_iso\":\"2026-12-06T15:24:00.148Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.95,\"incidents_ms\":30.11}" source=console
+time="2026-12-07T00:24:00+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570640349,\"probe_end_epoch_ms\":1796570640397,\"ts_iso\":\"2026-12-06T15:24:00.397Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.43,\"incidents_ms\":30.32}" source=console
+
+running (0m06.0s), 11/11 VUs, 270 complete and 0 interrupted iterations
+rto_probe              [   5% ] 1 VUs   0m06.0s/2m0s
+steady_failover_load   [   5% ] 10 VUs  0m06.0s/2m0s
+time="2026-12-07T00:24:00+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570640598,\"probe_end_epoch_ms\":1796570640647,\"ts_iso\":\"2026-12-06T15:24:00.647Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.91,\"incidents_ms\":31.09}" source=console
+time="2026-12-07T00:24:00+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570640848,\"probe_end_epoch_ms\":1796570640886,\"ts_iso\":\"2026-12-06T15:24:00.886Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.14,\"incidents_ms\":19.7}" source=console
+time="2026-12-07T00:24:01+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570641087,\"probe_end_epoch_ms\":1796570641129,\"ts_iso\":\"2026-12-06T15:24:01.129Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.77,\"incidents_ms\":28.83}" source=console
+time="2026-12-07T00:24:01+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570641330,\"probe_end_epoch_ms\":1796570641376,\"ts_iso\":\"2026-12-06T15:24:01.376Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.4,\"incidents_ms\":29.86}" source=console
+
+running (0m07.0s), 11/11 VUs, 317 complete and 0 interrupted iterations
+rto_probe              [   6% ] 1 VUs   0m07.0s/2m0s
+steady_failover_load   [   6% ] 10 VUs  0m07.0s/2m0s
+time="2026-12-07T00:24:01+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570641576,\"probe_end_epoch_ms\":1796570641624,\"ts_iso\":\"2026-12-06T15:24:01.624Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.72,\"incidents_ms\":27.69}" source=console
+time="2026-12-07T00:24:01+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570641825,\"probe_end_epoch_ms\":1796570641877,\"ts_iso\":\"2026-12-06T15:24:01.877Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.6,\"incidents_ms\":31.25}" source=console
+time="2026-12-07T00:24:02+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570642078,\"probe_end_epoch_ms\":1796570642126,\"ts_iso\":\"2026-12-06T15:24:02.126Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.16,\"incidents_ms\":29.73}" source=console
+time="2026-12-07T00:24:02+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570642327,\"probe_end_epoch_ms\":1796570642378,\"ts_iso\":\"2026-12-06T15:24:02.378Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.2,\"incidents_ms\":33.16}" source=console
+
+running (0m08.0s), 11/11 VUs, 364 complete and 0 interrupted iterations
+rto_probe              [   7% ] 1 VUs   0m08.0s/2m0s
+steady_failover_load   [   7% ] 10 VUs  0m08.0s/2m0s
+time="2026-12-07T00:24:02+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570642582,\"probe_end_epoch_ms\":1796570642625,\"ts_iso\":\"2026-12-06T15:24:02.625Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.52,\"incidents_ms\":27.84}" source=console
+time="2026-12-07T00:24:02+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570642826,\"probe_end_epoch_ms\":1796570642869,\"ts_iso\":\"2026-12-06T15:24:02.869Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.89,\"incidents_ms\":23.02}" source=console
+time="2026-12-07T00:24:03+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570643070,\"probe_end_epoch_ms\":1796570643115,\"ts_iso\":\"2026-12-06T15:24:03.115Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.44,\"incidents_ms\":28.32}" source=console
+time="2026-12-07T00:24:03+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570643316,\"probe_end_epoch_ms\":1796570643364,\"ts_iso\":\"2026-12-06T15:24:03.364Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.6,\"incidents_ms\":27.99}" source=console
+
+running (0m09.0s), 11/11 VUs, 410 complete and 0 interrupted iterations
+rto_probe              [   7% ] 1 VUs   0m09.0s/2m0s
+steady_failover_load   [   7% ] 10 VUs  0m09.0s/2m0s
+time="2026-12-07T00:24:03+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570643566,\"probe_end_epoch_ms\":1796570643616,\"ts_iso\":\"2026-12-06T15:24:03.616Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":23.1,\"incidents_ms\":26.7}" source=console
+time="2026-12-07T00:24:03+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570643817,\"probe_end_epoch_ms\":1796570643867,\"ts_iso\":\"2026-12-06T15:24:03.867Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.19,\"incidents_ms\":30.63}" source=console
+time="2026-12-07T00:24:04+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570644067,\"probe_end_epoch_ms\":1796570644113,\"ts_iso\":\"2026-12-06T15:24:04.113Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.54,\"incidents_ms\":26.39}" source=console
+time="2026-12-07T00:24:04+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570644313,\"probe_end_epoch_ms\":1796570644356,\"ts_iso\":\"2026-12-06T15:24:04.356Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.74,\"incidents_ms\":21.67}" source=console
+
+running (0m10.0s), 11/11 VUs, 458 complete and 0 interrupted iterations
+rto_probe              [   8% ] 1 VUs   0m10.0s/2m0s
+steady_failover_load   [   8% ] 10 VUs  0m10.0s/2m0s
+time="2026-12-07T00:24:04+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570644556,\"probe_end_epoch_ms\":1796570644597,\"ts_iso\":\"2026-12-06T15:24:04.597Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.33,\"incidents_ms\":21.44}" source=console
+time="2026-12-07T00:24:04+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570644798,\"probe_end_epoch_ms\":1796570644837,\"ts_iso\":\"2026-12-06T15:24:04.837Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.39,\"incidents_ms\":20.46}" source=console
+time="2026-12-07T00:24:05+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570645037,\"probe_end_epoch_ms\":1796570645086,\"ts_iso\":\"2026-12-06T15:24:05.086Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.5,\"incidents_ms\":29.92}" source=console
+time="2026-12-07T00:24:05+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570645287,\"probe_end_epoch_ms\":1796570645327,\"ts_iso\":\"2026-12-06T15:24:05.327Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.27,\"incidents_ms\":21.07}" source=console
+
+running (0m11.0s), 11/11 VUs, 505 complete and 0 interrupted iterations
+rto_probe              [   9% ] 1 VUs   0m11.0s/2m0s
+steady_failover_load   [   9% ] 10 VUs  0m11.0s/2m0s
+time="2026-12-07T00:24:05+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570645528,\"probe_end_epoch_ms\":1796570645573,\"ts_iso\":\"2026-12-06T15:24:05.573Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.33,\"incidents_ms\":26.29}" source=console
+time="2026-12-07T00:24:05+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570645774,\"probe_end_epoch_ms\":1796570645811,\"ts_iso\":\"2026-12-06T15:24:05.811Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.56,\"incidents_ms\":22.89}" source=console
+time="2026-12-07T00:24:06+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570646012,\"probe_end_epoch_ms\":1796570646054,\"ts_iso\":\"2026-12-06T15:24:06.054Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.54,\"incidents_ms\":27.39}" source=console
+time="2026-12-07T00:24:06+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570646256,\"probe_end_epoch_ms\":1796570646297,\"ts_iso\":\"2026-12-06T15:24:06.297Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.87,\"incidents_ms\":21.36}" source=console
+
+running (0m12.0s), 11/11 VUs, 553 complete and 0 interrupted iterations
+rto_probe              [  10% ] 1 VUs   0m12.0s/2m0s
+steady_failover_load   [  10% ] 10 VUs  0m12.0s/2m0s
+time="2026-12-07T00:24:06+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570646498,\"probe_end_epoch_ms\":1796570646537,\"ts_iso\":\"2026-12-06T15:24:06.537Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.32,\"incidents_ms\":21.27}" source=console
+time="2026-12-07T00:24:06+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570646738,\"probe_end_epoch_ms\":1796570646785,\"ts_iso\":\"2026-12-06T15:24:06.785Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.12,\"incidents_ms\":28.47}" source=console
+time="2026-12-07T00:24:07+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570646985,\"probe_end_epoch_ms\":1796570647027,\"ts_iso\":\"2026-12-06T15:24:07.027Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.1,\"incidents_ms\":21.93}" source=console
+time="2026-12-07T00:24:07+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570647229,\"probe_end_epoch_ms\":1796570647277,\"ts_iso\":\"2026-12-06T15:24:07.277Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.05,\"incidents_ms\":32.21}" source=console
+
+running (0m13.0s), 11/11 VUs, 601 complete and 0 interrupted iterations
+rto_probe              [  11% ] 1 VUs   0m13.0s/2m0s
+steady_failover_load   [  11% ] 10 VUs  0m13.0s/2m0s
+time="2026-12-07T00:24:07+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570647478,\"probe_end_epoch_ms\":1796570647528,\"ts_iso\":\"2026-12-06T15:24:07.528Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.9,\"incidents_ms\":31.94}" source=console
+time="2026-12-07T00:24:07+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570647728,\"probe_end_epoch_ms\":1796570647767,\"ts_iso\":\"2026-12-06T15:24:07.767Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.53,\"incidents_ms\":21.5}" source=console
+time="2026-12-07T00:24:08+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570647967,\"probe_end_epoch_ms\":1796570648017,\"ts_iso\":\"2026-12-06T15:24:08.017Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.72,\"incidents_ms\":28.57}" source=console
+time="2026-12-07T00:24:08+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570648218,\"probe_end_epoch_ms\":1796570648257,\"ts_iso\":\"2026-12-06T15:24:08.257Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.4,\"incidents_ms\":23.01}" source=console
+time="2026-12-07T00:24:08+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570648458,\"probe_end_epoch_ms\":1796570648497,\"ts_iso\":\"2026-12-06T15:24:08.497Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.12,\"incidents_ms\":20.26}" source=console
+
+running (0m14.0s), 11/11 VUs, 648 complete and 0 interrupted iterations
+rto_probe              [  12% ] 1 VUs   0m14.0s/2m0s
+steady_failover_load   [  12% ] 10 VUs  0m14.0s/2m0s
+time="2026-12-07T00:24:08+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570648697,\"probe_end_epoch_ms\":1796570648746,\"ts_iso\":\"2026-12-06T15:24:08.746Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.54,\"incidents_ms\":28.44}" source=console
+time="2026-12-07T00:24:08+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570648947,\"probe_end_epoch_ms\":1796570648989,\"ts_iso\":\"2026-12-06T15:24:08.989Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.13,\"incidents_ms\":22.27}" source=console
+time="2026-12-07T00:24:09+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570649189,\"probe_end_epoch_ms\":1796570649235,\"ts_iso\":\"2026-12-06T15:24:09.235Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.39,\"incidents_ms\":27.55}" source=console
+time="2026-12-07T00:24:09+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570649436,\"probe_end_epoch_ms\":1796570649480,\"ts_iso\":\"2026-12-06T15:24:09.480Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.37,\"incidents_ms\":23.05}" source=console
+
+running (0m15.0s), 11/11 VUs, 695 complete and 0 interrupted iterations
+rto_probe              [  12% ] 1 VUs   0m15.0s/2m0s
+steady_failover_load   [  12% ] 10 VUs  0m15.0s/2m0s
+time="2026-12-07T00:24:09+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570649681,\"probe_end_epoch_ms\":1796570649722,\"ts_iso\":\"2026-12-06T15:24:09.722Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.23,\"incidents_ms\":24.67}" source=console
+time="2026-12-07T00:24:09+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570649923,\"probe_end_epoch_ms\":1796570649971,\"ts_iso\":\"2026-12-06T15:24:09.971Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.96,\"incidents_ms\":32.79}" source=console
+time="2026-12-07T00:24:10+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570650171,\"probe_end_epoch_ms\":1796570650207,\"ts_iso\":\"2026-12-06T15:24:10.207Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.65,\"incidents_ms\":20.18}" source=console
+time="2026-12-07T00:24:10+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570650407,\"probe_end_epoch_ms\":1796570650455,\"ts_iso\":\"2026-12-06T15:24:10.455Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.26,\"incidents_ms\":26.22}" source=console
+
+running (0m16.0s), 11/11 VUs, 741 complete and 0 interrupted iterations
+rto_probe              [  13% ] 1 VUs   0m16.0s/2m0s
+steady_failover_load   [  13% ] 10 VUs  0m16.0s/2m0s
+time="2026-12-07T00:24:10+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570650655,\"probe_end_epoch_ms\":1796570650698,\"ts_iso\":\"2026-12-06T15:24:10.698Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.26,\"incidents_ms\":30.13}" source=console
+time="2026-12-07T00:24:10+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570650898,\"probe_end_epoch_ms\":1796570650948,\"ts_iso\":\"2026-12-06T15:24:10.948Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.77,\"incidents_ms\":31.14}" source=console
+time="2026-12-07T00:24:11+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570651149,\"probe_end_epoch_ms\":1796570651198,\"ts_iso\":\"2026-12-06T15:24:11.198Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.84,\"incidents_ms\":30.05}" source=console
+time="2026-12-07T00:24:11+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570651398,\"probe_end_epoch_ms\":1796570651437,\"ts_iso\":\"2026-12-06T15:24:11.437Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.66,\"incidents_ms\":20.85}" source=console
+
+running (0m17.0s), 11/11 VUs, 789 complete and 0 interrupted iterations
+rto_probe              [  14% ] 1 VUs   0m17.0s/2m0s
+steady_failover_load   [  14% ] 10 VUs  0m17.0s/2m0s
+time="2026-12-07T00:24:11+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570651639,\"probe_end_epoch_ms\":1796570651688,\"ts_iso\":\"2026-12-06T15:24:11.688Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.41,\"incidents_ms\":30.14}" source=console
+time="2026-12-07T00:24:11+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570651888,\"probe_end_epoch_ms\":1796570651936,\"ts_iso\":\"2026-12-06T15:24:11.936Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.84,\"incidents_ms\":29.96}" source=console
+time="2026-12-07T00:24:12+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570652137,\"probe_end_epoch_ms\":1796570652186,\"ts_iso\":\"2026-12-06T15:24:12.186Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.21,\"incidents_ms\":29.12}" source=console
+time="2026-12-07T00:24:12+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570652387,\"probe_end_epoch_ms\":1796570652438,\"ts_iso\":\"2026-12-06T15:24:12.438Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.75,\"incidents_ms\":31.04}" source=console
+
+running (0m18.0s), 11/11 VUs, 837 complete and 0 interrupted iterations
+rto_probe              [  15% ] 1 VUs   0m18.0s/2m0s
+steady_failover_load   [  15% ] 10 VUs  0m18.0s/2m0s
+time="2026-12-07T00:24:12+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570652638,\"probe_end_epoch_ms\":1796570652688,\"ts_iso\":\"2026-12-06T15:24:12.688Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.63,\"incidents_ms\":28.61}" source=console
+time="2026-12-07T00:24:12+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570652889,\"probe_end_epoch_ms\":1796570652940,\"ts_iso\":\"2026-12-06T15:24:12.940Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.93,\"incidents_ms\":33.69}" source=console
+time="2026-12-07T00:24:13+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570653142,\"probe_end_epoch_ms\":1796570653185,\"ts_iso\":\"2026-12-06T15:24:13.185Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.28,\"incidents_ms\":27.12}" source=console
+time="2026-12-07T00:24:13+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570653386,\"probe_end_epoch_ms\":1796570653438,\"ts_iso\":\"2026-12-06T15:24:13.438Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.59,\"incidents_ms\":32.17}" source=console
+
+running (0m19.0s), 11/11 VUs, 883 complete and 0 interrupted iterations
+rto_probe              [  16% ] 1 VUs   0m19.0s/2m0s
+steady_failover_load   [  16% ] 10 VUs  0m19.0s/2m0s
+time="2026-12-07T00:24:13+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570653638,\"probe_end_epoch_ms\":1796570653688,\"ts_iso\":\"2026-12-06T15:24:13.688Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.7,\"incidents_ms\":29.81}" source=console
+time="2026-12-07T00:24:13+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570653888,\"probe_end_epoch_ms\":1796570653937,\"ts_iso\":\"2026-12-06T15:24:13.937Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.42,\"incidents_ms\":29.19}" source=console
+time="2026-12-07T00:24:14+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570654138,\"probe_end_epoch_ms\":1796570654175,\"ts_iso\":\"2026-12-06T15:24:14.175Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.76,\"incidents_ms\":19.96}" source=console
+time="2026-12-07T00:24:14+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570654375,\"probe_end_epoch_ms\":1796570654418,\"ts_iso\":\"2026-12-06T15:24:14.418Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":11.52,\"incidents_ms\":31.2}" source=console
+
+running (0m20.0s), 11/11 VUs, 929 complete and 0 interrupted iterations
+rto_probe              [  17% ] 1 VUs   0m20.0s/2m0s
+steady_failover_load   [  17% ] 10 VUs  0m20.0s/2m0s
+time="2026-12-07T00:24:14+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570654618,\"probe_end_epoch_ms\":1796570654667,\"ts_iso\":\"2026-12-06T15:24:14.667Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.68,\"incidents_ms\":30.48}" source=console
+time="2026-12-07T00:24:14+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570654867,\"probe_end_epoch_ms\":1796570654908,\"ts_iso\":\"2026-12-06T15:24:14.908Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.81,\"incidents_ms\":21.18}" source=console
+time="2026-12-07T00:24:15+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570655108,\"probe_end_epoch_ms\":1796570655156,\"ts_iso\":\"2026-12-06T15:24:15.156Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.92,\"incidents_ms\":29.85}" source=console
+time="2026-12-07T00:24:15+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570655357,\"probe_end_epoch_ms\":1796570655408,\"ts_iso\":\"2026-12-06T15:24:15.408Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.53,\"incidents_ms\":30.77}" source=console
+
+running (0m21.0s), 11/11 VUs, 976 complete and 0 interrupted iterations
+rto_probe              [  17% ] 1 VUs   0m21.0s/2m0s
+steady_failover_load   [  17% ] 10 VUs  0m21.0s/2m0s
+time="2026-12-07T00:24:15+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570655608,\"probe_end_epoch_ms\":1796570655656,\"ts_iso\":\"2026-12-06T15:24:15.656Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.51,\"incidents_ms\":26.5}" source=console
+time="2026-12-07T00:24:15+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570655857,\"probe_end_epoch_ms\":1796570655906,\"ts_iso\":\"2026-12-06T15:24:15.906Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.99,\"incidents_ms\":29.15}" source=console
+time="2026-12-07T00:24:16+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570656108,\"probe_end_epoch_ms\":1796570656146,\"ts_iso\":\"2026-12-06T15:24:16.146Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.44,\"incidents_ms\":20.09}" source=console
+time="2026-12-07T00:24:16+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570656347,\"probe_end_epoch_ms\":1796570656398,\"ts_iso\":\"2026-12-06T15:24:16.398Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.5,\"incidents_ms\":30.5}" source=console
+
+running (0m22.0s), 11/11 VUs, 1023 complete and 0 interrupted iterations
+rto_probe              [  18% ] 1 VUs   0m22.0s/2m0s
+steady_failover_load   [  18% ] 10 VUs  0m22.0s/2m0s
+time="2026-12-07T00:24:16+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570656599,\"probe_end_epoch_ms\":1796570656637,\"ts_iso\":\"2026-12-06T15:24:16.637Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.95,\"incidents_ms\":20.41}" source=console
+time="2026-12-07T00:24:16+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570656838,\"probe_end_epoch_ms\":1796570656888,\"ts_iso\":\"2026-12-06T15:24:16.888Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.16,\"incidents_ms\":31.16}" source=console
+time="2026-12-07T00:24:17+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570657089,\"probe_end_epoch_ms\":1796570657147,\"ts_iso\":\"2026-12-06T15:24:17.147Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":28.18,\"incidents_ms\":29.54}" source=console
+time="2026-12-07T00:24:17+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570657349,\"probe_end_epoch_ms\":1796570657387,\"ts_iso\":\"2026-12-06T15:24:17.387Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.7,\"incidents_ms\":20.91}" source=console
+
+running (0m23.0s), 11/11 VUs, 1069 complete and 0 interrupted iterations
+rto_probe              [  19% ] 1 VUs   0m23.0s/2m0s
+steady_failover_load   [  19% ] 10 VUs  0m23.0s/2m0s
+time="2026-12-07T00:24:17+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570657589,\"probe_end_epoch_ms\":1796570657627,\"ts_iso\":\"2026-12-06T15:24:17.627Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.55,\"incidents_ms\":20.57}" source=console
+time="2026-12-07T00:24:17+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570657829,\"probe_end_epoch_ms\":1796570657868,\"ts_iso\":\"2026-12-06T15:24:17.868Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.69,\"incidents_ms\":21.29}" source=console
+time="2026-12-07T00:24:18+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570658069,\"probe_end_epoch_ms\":1796570658117,\"ts_iso\":\"2026-12-06T15:24:18.117Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.34,\"incidents_ms\":29.92}" source=console
+time="2026-12-07T00:24:18+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570658317,\"probe_end_epoch_ms\":1796570658364,\"ts_iso\":\"2026-12-06T15:24:18.364Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.6,\"incidents_ms\":25.78}" source=console
+
+running (0m24.0s), 11/11 VUs, 1114 complete and 0 interrupted iterations
+rto_probe              [  20% ] 1 VUs   0m24.0s/2m0s
+steady_failover_load   [  20% ] 10 VUs  0m24.0s/2m0s
+time="2026-12-07T00:24:18+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570658565,\"probe_end_epoch_ms\":1796570658608,\"ts_iso\":\"2026-12-06T15:24:18.608Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.76,\"incidents_ms\":29.91}" source=console
+time="2026-12-07T00:24:18+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570658808,\"probe_end_epoch_ms\":1796570658855,\"ts_iso\":\"2026-12-06T15:24:18.855Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.63,\"incidents_ms\":26.44}" source=console
+time="2026-12-07T00:24:19+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570659056,\"probe_end_epoch_ms\":1796570659106,\"ts_iso\":\"2026-12-06T15:24:19.106Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.96,\"incidents_ms\":29.02}" source=console
+time="2026-12-07T00:24:19+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570659306,\"probe_end_epoch_ms\":1796570659349,\"ts_iso\":\"2026-12-06T15:24:19.349Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.28,\"incidents_ms\":22.99}" source=console
+
+running (0m25.0s), 11/11 VUs, 1160 complete and 0 interrupted iterations
+rto_probe              [  21% ] 1 VUs   0m25.0s/2m0s
+steady_failover_load   [  21% ] 10 VUs  0m25.0s/2m0s
+time="2026-12-07T00:24:19+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570659550,\"probe_end_epoch_ms\":1796570659586,\"ts_iso\":\"2026-12-06T15:24:19.586Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.75,\"incidents_ms\":19.71}" source=console
+time="2026-12-07T00:24:19+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570659787,\"probe_end_epoch_ms\":1796570659838,\"ts_iso\":\"2026-12-06T15:24:19.838Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.53,\"incidents_ms\":30.71}" source=console
+time="2026-12-07T00:24:20+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570660038,\"probe_end_epoch_ms\":1796570660087,\"ts_iso\":\"2026-12-06T15:24:20.087Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.75,\"incidents_ms\":29.63}" source=console
+time="2026-12-07T00:24:20+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570660288,\"probe_end_epoch_ms\":1796570660336,\"ts_iso\":\"2026-12-06T15:24:20.336Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.44,\"incidents_ms\":29.7}" source=console
+
+running (0m26.0s), 11/11 VUs, 1209 complete and 0 interrupted iterations
+rto_probe              [  22% ] 1 VUs   0m26.0s/2m0s
+steady_failover_load   [  22% ] 10 VUs  0m26.0s/2m0s
+time="2026-12-07T00:24:20+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570660537,\"probe_end_epoch_ms\":1796570660577,\"ts_iso\":\"2026-12-06T15:24:20.577Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.94,\"incidents_ms\":19.43}" source=console
+time="2026-12-07T00:24:20+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570660779,\"probe_end_epoch_ms\":1796570660824,\"ts_iso\":\"2026-12-06T15:24:20.824Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.59,\"incidents_ms\":27.34}" source=console
+time="2026-12-07T00:24:21+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570661025,\"probe_end_epoch_ms\":1796570661061,\"ts_iso\":\"2026-12-06T15:24:21.061Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":13.02,\"incidents_ms\":23.02}" source=console
+time="2026-12-07T00:24:21+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570661262,\"probe_end_epoch_ms\":1796570661298,\"ts_iso\":\"2026-12-06T15:24:21.298Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.95,\"incidents_ms\":20.02}" source=console
+
+running (0m27.0s), 11/11 VUs, 1257 complete and 0 interrupted iterations
+rto_probe              [  22% ] 1 VUs   0m27.0s/2m0s
+steady_failover_load   [  22% ] 10 VUs  0m27.0s/2m0s
+time="2026-12-07T00:24:21+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570661498,\"probe_end_epoch_ms\":1796570661537,\"ts_iso\":\"2026-12-06T15:24:21.537Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.65,\"incidents_ms\":18.98}" source=console
+time="2026-12-07T00:24:21+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570661738,\"probe_end_epoch_ms\":1796570661786,\"ts_iso\":\"2026-12-06T15:24:21.786Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.3,\"incidents_ms\":29.99}" source=console
+time="2026-12-07T00:24:22+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570661987,\"probe_end_epoch_ms\":1796570662037,\"ts_iso\":\"2026-12-06T15:24:22.037Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.46,\"incidents_ms\":29.96}" source=console
+time="2026-12-07T00:24:22+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570662237,\"probe_end_epoch_ms\":1796570662296,\"ts_iso\":\"2026-12-06T15:24:22.296Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.72,\"incidents_ms\":39.48}" source=console
+
+running (0m28.0s), 11/11 VUs, 1303 complete and 0 interrupted iterations
+rto_probe              [  23% ] 1 VUs   0m28.0s/2m0s
+steady_failover_load   [  23% ] 10 VUs  0m28.0s/2m0s
+time="2026-12-07T00:24:22+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570662497,\"probe_end_epoch_ms\":1796570662546,\"ts_iso\":\"2026-12-06T15:24:22.546Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.46,\"incidents_ms\":29.83}" source=console
+time="2026-12-07T00:24:22+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570662747,\"probe_end_epoch_ms\":1796570662806,\"ts_iso\":\"2026-12-06T15:24:22.806Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.85,\"incidents_ms\":39.45}" source=console
+time="2026-12-07T00:24:23+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570663008,\"probe_end_epoch_ms\":1796570663087,\"ts_iso\":\"2026-12-06T15:24:23.087Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.9,\"incidents_ms\":60.34}" source=console
+time="2026-12-07T00:24:23+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570663288,\"probe_end_epoch_ms\":1796570663348,\"ts_iso\":\"2026-12-06T15:24:23.348Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.72,\"incidents_ms\":38.51}" source=console
+
+running (0m29.0s), 11/11 VUs, 1349 complete and 0 interrupted iterations
+rto_probe              [  24% ] 1 VUs   0m29.0s/2m0s
+steady_failover_load   [  24% ] 10 VUs  0m29.0s/2m0s
+time="2026-12-07T00:24:23+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570663549,\"probe_end_epoch_ms\":1796570663595,\"ts_iso\":\"2026-12-06T15:24:23.595Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.59,\"incidents_ms\":28.41}" source=console
+time="2026-12-07T00:24:23+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570663796,\"probe_end_epoch_ms\":1796570663876,\"ts_iso\":\"2026-12-06T15:24:23.876Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":39.87,\"incidents_ms\":39.78}" source=console
+time="2026-12-07T00:24:24+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570664077,\"probe_end_epoch_ms\":1796570664129,\"ts_iso\":\"2026-12-06T15:24:24.129Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.24,\"incidents_ms\":37.81}" source=console
+time="2026-12-07T00:24:24+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570664330,\"probe_end_epoch_ms\":1796570664377,\"ts_iso\":\"2026-12-06T15:24:24.377Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.89,\"incidents_ms\":30.35}" source=console
+
+running (0m30.0s), 11/11 VUs, 1398 complete and 0 interrupted iterations
+rto_probe              [  25% ] 1 VUs   0m30.0s/2m0s
+steady_failover_load   [  25% ] 10 VUs  0m30.0s/2m0s
+time="2026-12-07T00:24:24+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570664578,\"probe_end_epoch_ms\":1796570664627,\"ts_iso\":\"2026-12-06T15:24:24.627Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.79,\"incidents_ms\":29.9}" source=console
+time="2026-12-07T00:24:24+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570664827,\"probe_end_epoch_ms\":1796570664877,\"ts_iso\":\"2026-12-06T15:24:24.877Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.4,\"incidents_ms\":30.5}" source=console
+time="2026-12-07T00:24:25+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570665078,\"probe_end_epoch_ms\":1796570665127,\"ts_iso\":\"2026-12-06T15:24:25.127Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.72,\"incidents_ms\":30.33}" source=console
+time="2026-12-07T00:24:25+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570665328,\"probe_end_epoch_ms\":1796570665388,\"ts_iso\":\"2026-12-06T15:24:25.388Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.13,\"incidents_ms\":41.29}" source=console
+
+running (0m31.0s), 11/11 VUs, 1445 complete and 0 interrupted iterations
+rto_probe              [  26% ] 1 VUs   0m31.0s/2m0s
+steady_failover_load   [  26% ] 10 VUs  0m31.0s/2m0s
+time="2026-12-07T00:24:25+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570665589,\"probe_end_epoch_ms\":1796570665638,\"ts_iso\":\"2026-12-06T15:24:25.638Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.2,\"incidents_ms\":30.22}" source=console
+time="2026-12-07T00:24:25+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570665839,\"probe_end_epoch_ms\":1796570665886,\"ts_iso\":\"2026-12-06T15:24:25.886Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.82,\"incidents_ms\":29.64}" source=console
+time="2026-12-07T00:24:26+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570666087,\"probe_end_epoch_ms\":1796570666136,\"ts_iso\":\"2026-12-06T15:24:26.136Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.96,\"incidents_ms\":28.96}" source=console
+time="2026-12-07T00:24:26+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570666337,\"probe_end_epoch_ms\":1796570666383,\"ts_iso\":\"2026-12-06T15:24:26.383Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.66,\"incidents_ms\":27.8}" source=console
+
+running (0m32.0s), 11/11 VUs, 1493 complete and 0 interrupted iterations
+rto_probe              [  27% ] 1 VUs   0m32.0s/2m0s
+steady_failover_load   [  27% ] 10 VUs  0m32.0s/2m0s
+time="2026-12-07T00:24:26+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570666584,\"probe_end_epoch_ms\":1796570666622,\"ts_iso\":\"2026-12-06T15:24:26.622Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.44,\"incidents_ms\":23.7}" source=console
+time="2026-12-07T00:24:26+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570666822,\"probe_end_epoch_ms\":1796570666861,\"ts_iso\":\"2026-12-06T15:24:26.861Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":13.77,\"incidents_ms\":24.7}" source=console
+time="2026-12-07T00:24:27+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570667061,\"probe_end_epoch_ms\":1796570667105,\"ts_iso\":\"2026-12-06T15:24:27.105Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.95,\"incidents_ms\":24.26}" source=console
+time="2026-12-07T00:24:27+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570667305,\"probe_end_epoch_ms\":1796570667348,\"ts_iso\":\"2026-12-06T15:24:27.348Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.48,\"incidents_ms\":21.18}" source=console
+
+running (0m33.0s), 11/11 VUs, 1538 complete and 0 interrupted iterations
+rto_probe              [  27% ] 1 VUs   0m33.0s/2m0s
+steady_failover_load   [  27% ] 10 VUs  0m33.0s/2m0s
+time="2026-12-07T00:24:27+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570667548,\"probe_end_epoch_ms\":1796570667584,\"ts_iso\":\"2026-12-06T15:24:27.584Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.95,\"incidents_ms\":20.45}" source=console
+time="2026-12-07T00:24:27+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570667785,\"probe_end_epoch_ms\":1796570667878,\"ts_iso\":\"2026-12-06T15:24:27.878Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":62.61,\"incidents_ms\":30.42}" source=console
+time="2026-12-07T00:24:28+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570668078,\"probe_end_epoch_ms\":1796570668127,\"ts_iso\":\"2026-12-06T15:24:28.127Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.12,\"incidents_ms\":28.97}" source=console
+time="2026-12-07T00:24:28+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570668327,\"probe_end_epoch_ms\":1796570668369,\"ts_iso\":\"2026-12-06T15:24:28.369Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.98,\"incidents_ms\":21.94}" source=console
+
+running (0m34.0s), 11/11 VUs, 1584 complete and 0 interrupted iterations
+rto_probe              [  28% ] 1 VUs   0m34.0s/2m0s
+steady_failover_load   [  28% ] 10 VUs  0m34.0s/2m0s
+time="2026-12-07T00:24:28+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570668569,\"probe_end_epoch_ms\":1796570668608,\"ts_iso\":\"2026-12-06T15:24:28.608Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.61,\"incidents_ms\":22.15}" source=console
+time="2026-12-07T00:24:28+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570668809,\"probe_end_epoch_ms\":1796570668848,\"ts_iso\":\"2026-12-06T15:24:28.848Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.37,\"incidents_ms\":20.29}" source=console
+time="2026-12-07T00:24:29+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570669048,\"probe_end_epoch_ms\":1796570669086,\"ts_iso\":\"2026-12-06T15:24:29.086Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.04,\"incidents_ms\":20.77}" source=console
+time="2026-12-07T00:24:29+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570669287,\"probe_end_epoch_ms\":1796570669327,\"ts_iso\":\"2026-12-06T15:24:29.327Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.08,\"incidents_ms\":19.16}" source=console
+
+running (0m35.0s), 11/11 VUs, 1635 complete and 0 interrupted iterations
+rto_probe              [  29% ] 1 VUs   0m35.0s/2m0s
+steady_failover_load   [  29% ] 10 VUs  0m35.0s/2m0s
+time="2026-12-07T00:24:29+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570669528,\"probe_end_epoch_ms\":1796570669570,\"ts_iso\":\"2026-12-06T15:24:29.570Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.08,\"incidents_ms\":21.42}" source=console
+time="2026-12-07T00:24:29+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570669770,\"probe_end_epoch_ms\":1796570669805,\"ts_iso\":\"2026-12-06T15:24:29.805Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":13.41,\"incidents_ms\":20.74}" source=console
+time="2026-12-07T00:24:30+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570670006,\"probe_end_epoch_ms\":1796570670036,\"ts_iso\":\"2026-12-06T15:24:30.036Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":10.45,\"incidents_ms\":19.21}" source=console
+time="2026-12-07T00:24:30+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570670236,\"probe_end_epoch_ms\":1796570670277,\"ts_iso\":\"2026-12-06T15:24:30.277Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.48,\"incidents_ms\":19.31}" source=console
+
+running (0m36.0s), 11/11 VUs, 1680 complete and 0 interrupted iterations
+rto_probe              [  30% ] 1 VUs   0m36.0s/2m0s
+steady_failover_load   [  30% ] 10 VUs  0m36.0s/2m0s
+time="2026-12-07T00:24:30+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570670478,\"probe_end_epoch_ms\":1796570670518,\"ts_iso\":\"2026-12-06T15:24:30.518Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.02,\"incidents_ms\":20.6}" source=console
+time="2026-12-07T00:24:30+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570670718,\"probe_end_epoch_ms\":1796570670758,\"ts_iso\":\"2026-12-06T15:24:30.758Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.13,\"incidents_ms\":21.17}" source=console
+time="2026-12-07T00:24:30+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570670958,\"probe_end_epoch_ms\":1796570670998,\"ts_iso\":\"2026-12-06T15:24:30.998Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.02,\"incidents_ms\":21.31}" source=console
+time="2026-12-07T00:24:31+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570671199,\"probe_end_epoch_ms\":1796570671237,\"ts_iso\":\"2026-12-06T15:24:31.237Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.45,\"incidents_ms\":20.18}" source=console
+time="2026-12-07T00:24:31+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570671438,\"probe_end_epoch_ms\":1796570671482,\"ts_iso\":\"2026-12-06T15:24:31.482Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.59,\"incidents_ms\":24.62}" source=console
+
+running (0m37.0s), 11/11 VUs, 1727 complete and 0 interrupted iterations
+rto_probe              [  31% ] 1 VUs   0m37.0s/2m0s
+steady_failover_load   [  31% ] 10 VUs  0m37.0s/2m0s
+time="2026-12-07T00:24:31+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570671682,\"probe_end_epoch_ms\":1796570671721,\"ts_iso\":\"2026-12-06T15:24:31.721Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.02,\"incidents_ms\":24.47}" source=console
+time="2026-12-07T00:24:31+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570671922,\"probe_end_epoch_ms\":1796570671957,\"ts_iso\":\"2026-12-06T15:24:31.957Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.95,\"incidents_ms\":18.51}" source=console
+time="2026-12-07T00:24:32+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570672158,\"probe_end_epoch_ms\":1796570672196,\"ts_iso\":\"2026-12-06T15:24:32.196Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.01,\"incidents_ms\":19.32}" source=console
+time="2026-12-07T00:24:32+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570672397,\"probe_end_epoch_ms\":1796570672448,\"ts_iso\":\"2026-12-06T15:24:32.448Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.17,\"incidents_ms\":30.88}" source=console
+
+running (0m38.0s), 11/11 VUs, 1774 complete and 0 interrupted iterations
+rto_probe              [  32% ] 1 VUs   0m38.0s/2m0s
+steady_failover_load   [  32% ] 10 VUs  0m38.0s/2m0s
+time="2026-12-07T00:24:32+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570672648,\"probe_end_epoch_ms\":1796570672688,\"ts_iso\":\"2026-12-06T15:24:32.688Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.66,\"incidents_ms\":19.9}" source=console
+time="2026-12-07T00:24:32+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570672889,\"probe_end_epoch_ms\":1796570672928,\"ts_iso\":\"2026-12-06T15:24:32.928Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.39,\"incidents_ms\":21.06}" source=console
+time="2026-12-07T00:24:33+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570673129,\"probe_end_epoch_ms\":1796570673167,\"ts_iso\":\"2026-12-06T15:24:33.167Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.85,\"incidents_ms\":20.3}" source=console
+time="2026-12-07T00:24:33+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570673368,\"probe_end_epoch_ms\":1796570673407,\"ts_iso\":\"2026-12-06T15:24:33.407Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.81,\"incidents_ms\":20.08}" source=console
+
+running (0m39.0s), 11/11 VUs, 1820 complete and 0 interrupted iterations
+rto_probe              [  32% ] 1 VUs   0m39.0s/2m0s
+steady_failover_load   [  32% ] 10 VUs  0m39.0s/2m0s
+time="2026-12-07T00:24:33+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570673607,\"probe_end_epoch_ms\":1796570673653,\"ts_iso\":\"2026-12-06T15:24:33.653Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.41,\"incidents_ms\":25.65}" source=console
+time="2026-12-07T00:24:33+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570673854,\"probe_end_epoch_ms\":1796570673897,\"ts_iso\":\"2026-12-06T15:24:33.897Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.66,\"incidents_ms\":29.88}" source=console
+time="2026-12-07T00:24:34+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570674097,\"probe_end_epoch_ms\":1796570674147,\"ts_iso\":\"2026-12-06T15:24:34.147Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.14,\"incidents_ms\":29.27}" source=console
+time="2026-12-07T00:24:34+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570674347,\"probe_end_epoch_ms\":1796570674397,\"ts_iso\":\"2026-12-06T15:24:34.397Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.64,\"incidents_ms\":31.77}" source=console
+
+running (0m40.0s), 11/11 VUs, 1869 complete and 0 interrupted iterations
+rto_probe              [  33% ] 1 VUs   0m40.0s/2m0s
+steady_failover_load   [  33% ] 10 VUs  0m40.0s/2m0s
+time="2026-12-07T00:24:34+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570674597,\"probe_end_epoch_ms\":1796570674634,\"ts_iso\":\"2026-12-06T15:24:34.634Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.67,\"incidents_ms\":18.56}" source=console
+time="2026-12-07T00:24:34+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570674835,\"probe_end_epoch_ms\":1796570674867,\"ts_iso\":\"2026-12-06T15:24:34.867Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":13.03,\"incidents_ms\":18.86}" source=console
+time="2026-12-07T00:24:35+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570675068,\"probe_end_epoch_ms\":1796570675108,\"ts_iso\":\"2026-12-06T15:24:35.108Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.05,\"incidents_ms\":21.43}" source=console
+time="2026-12-07T00:24:35+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570675310,\"probe_end_epoch_ms\":1796570675358,\"ts_iso\":\"2026-12-06T15:24:35.358Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.28,\"incidents_ms\":26.87}" source=console
+
+running (0m41.0s), 11/11 VUs, 1913 complete and 0 interrupted iterations
+rto_probe              [  34% ] 1 VUs   0m41.0s/2m0s
+steady_failover_load   [  34% ] 10 VUs  0m41.0s/2m0s
+time="2026-12-07T00:24:35+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570675559,\"probe_end_epoch_ms\":1796570675605,\"ts_iso\":\"2026-12-06T15:24:35.605Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.32,\"incidents_ms\":27.18}" source=console
+time="2026-12-07T00:24:35+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570675806,\"probe_end_epoch_ms\":1796570675850,\"ts_iso\":\"2026-12-06T15:24:35.850Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":11.8,\"incidents_ms\":32.13}" source=console
+time="2026-12-07T00:24:36+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570676051,\"probe_end_epoch_ms\":1796570676109,\"ts_iso\":\"2026-12-06T15:24:36.109Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":27.32,\"incidents_ms\":30.61}" source=console
+time="2026-12-07T00:24:36+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570676309,\"probe_end_epoch_ms\":1796570676363,\"ts_iso\":\"2026-12-06T15:24:36.363Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.64,\"incidents_ms\":34.8}" source=console
+
+running (0m42.0s), 11/11 VUs, 1962 complete and 0 interrupted iterations
+rto_probe              [  35% ] 1 VUs   0m42.0s/2m0s
+steady_failover_load   [  35% ] 10 VUs  0m42.0s/2m0s
+time="2026-12-07T00:24:36+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570676564,\"probe_end_epoch_ms\":1796570676608,\"ts_iso\":\"2026-12-06T15:24:36.608Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.82,\"incidents_ms\":31.28}" source=console
+time="2026-12-07T00:24:36+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570676809,\"probe_end_epoch_ms\":1796570676858,\"ts_iso\":\"2026-12-06T15:24:36.858Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":26.64,\"incidents_ms\":22.28}" source=console
+time="2026-12-07T00:24:37+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570677058,\"probe_end_epoch_ms\":1796570677097,\"ts_iso\":\"2026-12-06T15:24:37.097Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.55,\"incidents_ms\":19.7}" source=console
+time="2026-12-07T00:24:37+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570677297,\"probe_end_epoch_ms\":1796570677339,\"ts_iso\":\"2026-12-06T15:24:37.339Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.34,\"incidents_ms\":22.21}" source=console
+
+running (0m43.0s), 11/11 VUs, 2010 complete and 0 interrupted iterations
+rto_probe              [  36% ] 1 VUs   0m43.0s/2m0s
+steady_failover_load   [  36% ] 10 VUs  0m43.0s/2m0s
+time="2026-12-07T00:24:37+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570677540,\"probe_end_epoch_ms\":1796570677580,\"ts_iso\":\"2026-12-06T15:24:37.580Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.51,\"incidents_ms\":21.45}" source=console
+time="2026-12-07T00:24:37+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570677780,\"probe_end_epoch_ms\":1796570677827,\"ts_iso\":\"2026-12-06T15:24:37.827Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.15,\"incidents_ms\":31.02}" source=console
+time="2026-12-07T00:24:38+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570678028,\"probe_end_epoch_ms\":1796570678068,\"ts_iso\":\"2026-12-06T15:24:38.068Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.87,\"incidents_ms\":21.09}" source=console
+time="2026-12-07T00:24:38+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570678268,\"probe_end_epoch_ms\":1796570678308,\"ts_iso\":\"2026-12-06T15:24:38.308Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.06,\"incidents_ms\":21.26}" source=console
+
+running (0m44.0s), 11/11 VUs, 2056 complete and 0 interrupted iterations
+rto_probe              [  37% ] 1 VUs   0m44.0s/2m0s
+steady_failover_load   [  37% ] 10 VUs  0m44.0s/2m0s
+time="2026-12-07T00:24:38+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570678508,\"probe_end_epoch_ms\":1796570678548,\"ts_iso\":\"2026-12-06T15:24:38.548Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.24,\"incidents_ms\":21.13}" source=console
+time="2026-12-07T00:24:38+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570678748,\"probe_end_epoch_ms\":1796570678798,\"ts_iso\":\"2026-12-06T15:24:38.798Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.83,\"incidents_ms\":30.74}" source=console
+time="2026-12-07T00:24:39+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570678999,\"probe_end_epoch_ms\":1796570679065,\"ts_iso\":\"2026-12-06T15:24:39.065Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.6,\"incidents_ms\":48.19}" source=console
+time="2026-12-07T00:24:39+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570679266,\"probe_end_epoch_ms\":1796570679308,\"ts_iso\":\"2026-12-06T15:24:39.308Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.99,\"incidents_ms\":19.36}" source=console
+
+running (0m45.0s), 11/11 VUs, 2103 complete and 0 interrupted iterations
+rto_probe              [  37% ] 1 VUs   0m45.0s/2m0s
+steady_failover_load   [  37% ] 10 VUs  0m45.0s/2m0s
+time="2026-12-07T00:24:39+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570679509,\"probe_end_epoch_ms\":1796570679568,\"ts_iso\":\"2026-12-06T15:24:39.568Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":28.86,\"incidents_ms\":29.86}" source=console
+time="2026-12-07T00:24:39+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570679769,\"probe_end_epoch_ms\":1796570679807,\"ts_iso\":\"2026-12-06T15:24:39.807Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.92,\"incidents_ms\":20.56}" source=console
+time="2026-12-07T00:24:40+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570680008,\"probe_end_epoch_ms\":1796570680047,\"ts_iso\":\"2026-12-06T15:24:40.047Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.4,\"incidents_ms\":20.4}" source=console
+time="2026-12-07T00:24:40+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570680248,\"probe_end_epoch_ms\":1796570680288,\"ts_iso\":\"2026-12-06T15:24:40.288Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.96,\"incidents_ms\":20.6}" source=console
+
+running (0m46.0s), 11/11 VUs, 2147 complete and 0 interrupted iterations
+rto_probe              [  38% ] 1 VUs   0m46.0s/2m0s
+steady_failover_load   [  38% ] 10 VUs  0m46.0s/2m0s
+time="2026-12-07T00:24:40+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570680488,\"probe_end_epoch_ms\":1796570680538,\"ts_iso\":\"2026-12-06T15:24:40.538Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.5,\"incidents_ms\":31.41}" source=console
+time="2026-12-07T00:24:40+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570680739,\"probe_end_epoch_ms\":1796570680788,\"ts_iso\":\"2026-12-06T15:24:40.788Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.92,\"incidents_ms\":31.24}" source=console
+time="2026-12-07T00:24:41+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570680989,\"probe_end_epoch_ms\":1796570681043,\"ts_iso\":\"2026-12-06T15:24:41.043Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.23,\"incidents_ms\":35.84}" source=console
+time="2026-12-07T00:24:41+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570681244,\"probe_end_epoch_ms\":1796570681288,\"ts_iso\":\"2026-12-06T15:24:41.288Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":24.61,\"incidents_ms\":19.24}" source=console
+
+running (0m47.0s), 11/11 VUs, 2192 complete and 0 interrupted iterations
+rto_probe              [  39% ] 1 VUs   0m47.0s/2m0s
+steady_failover_load   [  39% ] 10 VUs  0m47.0s/2m0s
+time="2026-12-07T00:24:41+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570681489,\"probe_end_epoch_ms\":1796570681527,\"ts_iso\":\"2026-12-06T15:24:41.527Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.73,\"incidents_ms\":20.47}" source=console
+time="2026-12-07T00:24:41+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570681729,\"probe_end_epoch_ms\":1796570681778,\"ts_iso\":\"2026-12-06T15:24:41.778Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.23,\"incidents_ms\":32.11}" source=console
+time="2026-12-07T00:24:42+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570681979,\"probe_end_epoch_ms\":1796570682048,\"ts_iso\":\"2026-12-06T15:24:42.048Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.74,\"incidents_ms\":50.72}" source=console
+time="2026-12-07T00:24:42+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570682249,\"probe_end_epoch_ms\":1796570682296,\"ts_iso\":\"2026-12-06T15:24:42.296Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.73,\"incidents_ms\":28.87}" source=console
+
+running (0m48.0s), 11/11 VUs, 2240 complete and 0 interrupted iterations
+rto_probe              [  40% ] 1 VUs   0m48.0s/2m0s
+steady_failover_load   [  40% ] 10 VUs  0m48.0s/2m0s
+time="2026-12-07T00:24:42+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570682497,\"probe_end_epoch_ms\":1796570682547,\"ts_iso\":\"2026-12-06T15:24:42.547Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.8,\"incidents_ms\":30.15}" source=console
+time="2026-12-07T00:24:42+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570682748,\"probe_end_epoch_ms\":1796570682807,\"ts_iso\":\"2026-12-06T15:24:42.807Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.49,\"incidents_ms\":39.55}" source=console
+time="2026-12-07T00:24:43+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570683007,\"probe_end_epoch_ms\":1796570683067,\"ts_iso\":\"2026-12-06T15:24:43.067Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.6,\"incidents_ms\":39.96}" source=console
+time="2026-12-07T00:24:43+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570683271,\"probe_end_epoch_ms\":1796570683337,\"ts_iso\":\"2026-12-06T15:24:43.337Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":25.82,\"incidents_ms\":39.71}" source=console
+
+running (0m49.0s), 11/11 VUs, 2287 complete and 0 interrupted iterations
+rto_probe              [  41% ] 1 VUs   0m49.0s/2m0s
+steady_failover_load   [  41% ] 10 VUs  0m49.0s/2m0s
+time="2026-12-07T00:24:43+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570683538,\"probe_end_epoch_ms\":1796570683597,\"ts_iso\":\"2026-12-06T15:24:43.597Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.65,\"incidents_ms\":38.37}" source=console
+time="2026-12-07T00:24:43+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570683797,\"probe_end_epoch_ms\":1796570683907,\"ts_iso\":\"2026-12-06T15:24:43.907Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":77.83,\"incidents_ms\":31.47}" source=console
+time="2026-12-07T00:24:44+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570684107,\"probe_end_epoch_ms\":1796570684167,\"ts_iso\":\"2026-12-06T15:24:44.167Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.58,\"incidents_ms\":39.57}" source=console
+time="2026-12-07T00:24:44+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570684368,\"probe_end_epoch_ms\":1796570684428,\"ts_iso\":\"2026-12-06T15:24:44.428Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.07,\"incidents_ms\":41.28}" source=console
+
+running (0m50.0s), 11/11 VUs, 2332 complete and 0 interrupted iterations
+rto_probe              [  42% ] 1 VUs   0m50.0s/2m0s
+steady_failover_load   [  42% ] 10 VUs  0m50.0s/2m0s
+time="2026-12-07T00:24:44+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570684629,\"probe_end_epoch_ms\":1796570684688,\"ts_iso\":\"2026-12-06T15:24:44.688Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.01,\"incidents_ms\":41.17}" source=console
+time="2026-12-07T00:24:44+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570684889,\"probe_end_epoch_ms\":1796570684947,\"ts_iso\":\"2026-12-06T15:24:44.947Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":23.25,\"incidents_ms\":34.68}" source=console
+time="2026-12-07T00:24:45+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570685148,\"probe_end_epoch_ms\":1796570685206,\"ts_iso\":\"2026-12-06T15:24:45.206Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.64,\"incidents_ms\":38.73}" source=console
+time="2026-12-07T00:24:45+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570685406,\"probe_end_epoch_ms\":1796570685467,\"ts_iso\":\"2026-12-06T15:24:45.467Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.46,\"incidents_ms\":40.86}" source=console
+
+running (0m51.0s), 11/11 VUs, 2377 complete and 0 interrupted iterations
+rto_probe              [  42% ] 1 VUs   0m51.0s/2m0s
+steady_failover_load   [  42% ] 10 VUs  0m51.0s/2m0s
+time="2026-12-07T00:24:45+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570685668,\"probe_end_epoch_ms\":1796570685727,\"ts_iso\":\"2026-12-06T15:24:45.727Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.22,\"incidents_ms\":38.27}" source=console
+time="2026-12-07T00:24:45+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570685927,\"probe_end_epoch_ms\":1796570685979,\"ts_iso\":\"2026-12-06T15:24:45.979Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.84,\"incidents_ms\":30.87}" source=console
+time="2026-12-07T00:24:46+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570686180,\"probe_end_epoch_ms\":1796570686237,\"ts_iso\":\"2026-12-06T15:24:46.237Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.12,\"incidents_ms\":38.68}" source=console
+
+running (0m52.0s), 11/11 VUs, 2424 complete and 0 interrupted iterations
+rto_probe              [  43% ] 1 VUs   0m52.0s/2m0s
+steady_failover_load   [  43% ] 10 VUs  0m52.0s/2m0s
+time="2026-12-07T00:24:46+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570686438,\"probe_end_epoch_ms\":1796570686558,\"ts_iso\":\"2026-12-06T15:24:46.558Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.32,\"incidents_ms\":100.1}" source=console
+time="2026-12-07T00:24:46+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570686759,\"probe_end_epoch_ms\":1796570686838,\"ts_iso\":\"2026-12-06T15:24:46.838Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":27.36,\"incidents_ms\":51.26}" source=console
+time="2026-12-07T00:24:47+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570687039,\"probe_end_epoch_ms\":1796570687095,\"ts_iso\":\"2026-12-06T15:24:47.095Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":23.21,\"incidents_ms\":32.49}" source=console
+time="2026-12-07T00:24:47+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570687296,\"probe_end_epoch_ms\":1796570687347,\"ts_iso\":\"2026-12-06T15:24:47.347Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.35,\"incidents_ms\":30.4}" source=console
+
+running (0m53.0s), 11/11 VUs, 2470 complete and 0 interrupted iterations
+rto_probe              [  44% ] 1 VUs   0m53.0s/2m0s
+steady_failover_load   [  44% ] 10 VUs  0m53.0s/2m0s
+time="2026-12-07T00:24:47+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570687548,\"probe_end_epoch_ms\":1796570687605,\"ts_iso\":\"2026-12-06T15:24:47.605Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.18,\"incidents_ms\":38.08}" source=console
+time="2026-12-07T00:24:47+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570687806,\"probe_end_epoch_ms\":1796570687867,\"ts_iso\":\"2026-12-06T15:24:47.867Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.98,\"incidents_ms\":41.06}" source=console
+time="2026-12-07T00:24:48+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570688067,\"probe_end_epoch_ms\":1796570688118,\"ts_iso\":\"2026-12-06T15:24:48.118Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.64,\"incidents_ms\":30.49}" source=console
+time="2026-12-07T00:24:48+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570688319,\"probe_end_epoch_ms\":1796570688367,\"ts_iso\":\"2026-12-06T15:24:48.367Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.06,\"incidents_ms\":29.97}" source=console
+
+running (0m54.0s), 11/11 VUs, 2517 complete and 0 interrupted iterations
+rto_probe              [  45% ] 1 VUs   0m54.0s/2m0s
+steady_failover_load   [  45% ] 10 VUs  0m54.0s/2m0s
+time="2026-12-07T00:24:48+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570688567,\"probe_end_epoch_ms\":1796570688619,\"ts_iso\":\"2026-12-06T15:24:48.619Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.9,\"incidents_ms\":31.08}" source=console
+time="2026-12-07T00:24:48+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570688820,\"probe_end_epoch_ms\":1796570688867,\"ts_iso\":\"2026-12-06T15:24:48.867Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.59,\"incidents_ms\":30.02}" source=console
+time="2026-12-07T00:24:49+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570689068,\"probe_end_epoch_ms\":1796570689121,\"ts_iso\":\"2026-12-06T15:24:49.121Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.14,\"incidents_ms\":34.26}" source=console
+time="2026-12-07T00:24:49+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570689323,\"probe_end_epoch_ms\":1796570689377,\"ts_iso\":\"2026-12-06T15:24:49.377Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":13.96,\"incidents_ms\":40.22}" source=console
+
+running (0m55.0s), 11/11 VUs, 2563 complete and 0 interrupted iterations
+rto_probe              [  46% ] 1 VUs   0m55.0s/2m0s
+steady_failover_load   [  46% ] 10 VUs  0m55.0s/2m0s
+time="2026-12-07T00:24:49+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570689579,\"probe_end_epoch_ms\":1796570689627,\"ts_iso\":\"2026-12-06T15:24:49.627Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":13.2,\"incidents_ms\":35.07}" source=console
+time="2026-12-07T00:24:49+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570689828,\"probe_end_epoch_ms\":1796570689879,\"ts_iso\":\"2026-12-06T15:24:49.879Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.29,\"incidents_ms\":37.74}" source=console
+time="2026-12-07T00:24:50+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570690079,\"probe_end_epoch_ms\":1796570690136,\"ts_iso\":\"2026-12-06T15:24:50.136Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.86,\"incidents_ms\":37.03}" source=console
+time="2026-12-07T00:24:50+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570690336,\"probe_end_epoch_ms\":1796570690384,\"ts_iso\":\"2026-12-06T15:24:50.384Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.43,\"incidents_ms\":29.92}" source=console
+
+running (0m56.0s), 11/11 VUs, 2607 complete and 0 interrupted iterations
+rto_probe              [  47% ] 1 VUs   0m56.0s/2m0s
+steady_failover_load   [  47% ] 10 VUs  0m56.0s/2m0s
+time="2026-12-07T00:24:50+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570690585,\"probe_end_epoch_ms\":1796570690678,\"ts_iso\":\"2026-12-06T15:24:50.678Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":13.43,\"incidents_ms\":80}" source=console
+time="2026-12-07T00:24:50+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570690879,\"probe_end_epoch_ms\":1796570690927,\"ts_iso\":\"2026-12-06T15:24:50.927Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.61,\"incidents_ms\":29.85}" source=console
+time="2026-12-07T00:24:51+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570691128,\"probe_end_epoch_ms\":1796570691178,\"ts_iso\":\"2026-12-06T15:24:51.178Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.76,\"incidents_ms\":31.01}" source=console
+time="2026-12-07T00:24:51+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570691380,\"probe_end_epoch_ms\":1796570691427,\"ts_iso\":\"2026-12-06T15:24:51.427Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17,\"incidents_ms\":29.81}" source=console
+
+running (0m57.0s), 11/11 VUs, 2659 complete and 0 interrupted iterations
+rto_probe              [  47% ] 1 VUs   0m57.0s/2m0s
+steady_failover_load   [  47% ] 10 VUs  0m57.0s/2m0s
+time="2026-12-07T00:24:51+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570691629,\"probe_end_epoch_ms\":1796570691677,\"ts_iso\":\"2026-12-06T15:24:51.677Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.25,\"incidents_ms\":29.8}" source=console
+time="2026-12-07T00:24:51+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570691878,\"probe_end_epoch_ms\":1796570691927,\"ts_iso\":\"2026-12-06T15:24:51.927Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.49,\"incidents_ms\":29.74}" source=console
+time="2026-12-07T00:24:52+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570692128,\"probe_end_epoch_ms\":1796570692187,\"ts_iso\":\"2026-12-06T15:24:52.187Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.3,\"incidents_ms\":39.97}" source=console
+time="2026-12-07T00:24:52+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570692388,\"probe_end_epoch_ms\":1796570692448,\"ts_iso\":\"2026-12-06T15:24:52.448Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":13.37,\"incidents_ms\":47.11}" source=console
+
+running (0m58.0s), 11/11 VUs, 2705 complete and 0 interrupted iterations
+rto_probe              [  48% ] 1 VUs   0m58.0s/2m0s
+steady_failover_load   [  48% ] 10 VUs  0m58.0s/2m0s
+time="2026-12-07T00:24:52+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570692649,\"probe_end_epoch_ms\":1796570692696,\"ts_iso\":\"2026-12-06T15:24:52.696Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.35,\"incidents_ms\":28.47}" source=console
+time="2026-12-07T00:24:52+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570692897,\"probe_end_epoch_ms\":1796570692947,\"ts_iso\":\"2026-12-06T15:24:52.947Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.53,\"incidents_ms\":29.56}" source=console
+time="2026-12-07T00:24:53+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570693148,\"probe_end_epoch_ms\":1796570693217,\"ts_iso\":\"2026-12-06T15:24:53.217Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.07,\"incidents_ms\":48.26}" source=console
+time="2026-12-07T00:24:53+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570693418,\"probe_end_epoch_ms\":1796570693498,\"ts_iso\":\"2026-12-06T15:24:53.498Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.24,\"incidents_ms\":61.42}" source=console
+
+running (0m59.0s), 11/11 VUs, 2749 complete and 0 interrupted iterations
+rto_probe              [  49% ] 1 VUs   0m59.0s/2m0s
+steady_failover_load   [  49% ] 10 VUs  0m59.0s/2m0s
+time="2026-12-07T00:24:53+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570693699,\"probe_end_epoch_ms\":1796570693747,\"ts_iso\":\"2026-12-06T15:24:53.747Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.24,\"incidents_ms\":30.71}" source=console
+time="2026-12-07T00:24:53+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570693948,\"probe_end_epoch_ms\":1796570693997,\"ts_iso\":\"2026-12-06T15:24:53.997Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.58,\"incidents_ms\":32.69}" source=console
+time="2026-12-07T00:24:54+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570694197,\"probe_end_epoch_ms\":1796570694257,\"ts_iso\":\"2026-12-06T15:24:54.257Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.95,\"incidents_ms\":38.39}" source=console
+
+running (1m00.0s), 11/11 VUs, 2797 complete and 0 interrupted iterations
+rto_probe              [  50% ] 1 VUs   1m00.0s/2m0s
+steady_failover_load   [  50% ] 10 VUs  1m00.0s/2m0s
+time="2026-12-07T00:24:54+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570694458,\"probe_end_epoch_ms\":1796570694517,\"ts_iso\":\"2026-12-06T15:24:54.517Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.78,\"incidents_ms\":39.39}" source=console
+time="2026-12-07T00:24:54+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570694717,\"probe_end_epoch_ms\":1796570694768,\"ts_iso\":\"2026-12-06T15:24:54.768Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.1,\"incidents_ms\":28.74}" source=console
+time="2026-12-07T00:24:55+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570694968,\"probe_end_epoch_ms\":1796570695027,\"ts_iso\":\"2026-12-06T15:24:55.027Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.43,\"incidents_ms\":39.39}" source=console
+time="2026-12-07T00:24:55+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570695227,\"probe_end_epoch_ms\":1796570695278,\"ts_iso\":\"2026-12-06T15:24:55.278Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.69,\"incidents_ms\":30.04}" source=console
+
+running (1m01.0s), 11/11 VUs, 2843 complete and 0 interrupted iterations
+rto_probe              [  51% ] 1 VUs   1m01.0s/2m0s
+steady_failover_load   [  51% ] 10 VUs  1m01.0s/2m0s
+time="2026-12-07T00:24:55+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570695479,\"probe_end_epoch_ms\":1796570695518,\"ts_iso\":\"2026-12-06T15:24:55.518Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.96,\"incidents_ms\":21.38}" source=console
+time="2026-12-07T00:24:55+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570695719,\"probe_end_epoch_ms\":1796570695771,\"ts_iso\":\"2026-12-06T15:24:55.771Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.18,\"incidents_ms\":33.46}" source=console
+time="2026-12-07T00:24:56+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570695972,\"probe_end_epoch_ms\":1796570696008,\"ts_iso\":\"2026-12-06T15:24:56.008Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.85,\"incidents_ms\":20.45}" source=console
+time="2026-12-07T00:24:56+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570696209,\"probe_end_epoch_ms\":1796570696248,\"ts_iso\":\"2026-12-06T15:24:56.248Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.42,\"incidents_ms\":20.62}" source=console
+time="2026-12-07T00:24:56+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570696449,\"probe_end_epoch_ms\":1796570696488,\"ts_iso\":\"2026-12-06T15:24:56.488Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.28,\"incidents_ms\":20.95}" source=console
+
+running (1m02.0s), 11/11 VUs, 2889 complete and 0 interrupted iterations
+rto_probe              [  52% ] 1 VUs   1m02.0s/2m0s
+steady_failover_load   [  52% ] 10 VUs  1m02.0s/2m0s
+time="2026-12-07T00:24:56+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570696689,\"probe_end_epoch_ms\":1796570696729,\"ts_iso\":\"2026-12-06T15:24:56.729Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.91,\"incidents_ms\":21.44}" source=console
+time="2026-12-07T00:24:56+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570696929,\"probe_end_epoch_ms\":1796570696968,\"ts_iso\":\"2026-12-06T15:24:56.968Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.65,\"incidents_ms\":21.24}" source=console
+time="2026-12-07T00:24:57+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570697169,\"probe_end_epoch_ms\":1796570697208,\"ts_iso\":\"2026-12-06T15:24:57.208Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.74,\"incidents_ms\":21.22}" source=console
+time="2026-12-07T00:24:57+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570697410,\"probe_end_epoch_ms\":1796570697449,\"ts_iso\":\"2026-12-06T15:24:57.449Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.3,\"incidents_ms\":21.14}" source=console
+
+running (1m03.0s), 11/11 VUs, 2939 complete and 0 interrupted iterations
+rto_probe              [  52% ] 1 VUs   1m03.0s/2m0s
+steady_failover_load   [  52% ] 10 VUs  1m03.0s/2m0s
+time="2026-12-07T00:24:57+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570697650,\"probe_end_epoch_ms\":1796570697688,\"ts_iso\":\"2026-12-06T15:24:57.688Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.01,\"incidents_ms\":20.18}" source=console
+time="2026-12-07T00:24:57+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570697889,\"probe_end_epoch_ms\":1796570697947,\"ts_iso\":\"2026-12-06T15:24:57.947Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.77,\"incidents_ms\":40.04}" source=console
+time="2026-12-07T00:24:58+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570698149,\"probe_end_epoch_ms\":1796570698203,\"ts_iso\":\"2026-12-06T15:24:58.203Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.18,\"incidents_ms\":35.55}" source=console
+time="2026-12-07T00:24:58+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570698404,\"probe_end_epoch_ms\":1796570698458,\"ts_iso\":\"2026-12-06T15:24:58.458Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":22.7,\"incidents_ms\":31}" source=console
+
+running (1m04.0s), 11/11 VUs, 2985 complete and 0 interrupted iterations
+rto_probe              [  53% ] 1 VUs   1m04.0s/2m0s
+steady_failover_load   [  53% ] 10 VUs  1m04.0s/2m0s
+time="2026-12-07T00:24:58+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570698658,\"probe_end_epoch_ms\":1796570698698,\"ts_iso\":\"2026-12-06T15:24:58.698Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.71,\"incidents_ms\":19.53}" source=console
+time="2026-12-07T00:24:58+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570698899,\"probe_end_epoch_ms\":1796570698938,\"ts_iso\":\"2026-12-06T15:24:58.938Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.13,\"incidents_ms\":19.92}" source=console
+time="2026-12-07T00:24:59+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570699138,\"probe_end_epoch_ms\":1796570699197,\"ts_iso\":\"2026-12-06T15:24:59.197Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.05,\"incidents_ms\":40.71}" source=console
+time="2026-12-07T00:24:59+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570699398,\"probe_end_epoch_ms\":1796570699457,\"ts_iso\":\"2026-12-06T15:24:59.457Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":22.66,\"incidents_ms\":36.34}" source=console
+
+running (1m05.0s), 11/11 VUs, 3029 complete and 0 interrupted iterations
+rto_probe              [  54% ] 1 VUs   1m05.0s/2m0s
+steady_failover_load   [  54% ] 10 VUs  1m05.0s/2m0s
+time="2026-12-07T00:24:59+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570699658,\"probe_end_epoch_ms\":1796570699707,\"ts_iso\":\"2026-12-06T15:24:59.707Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.06,\"incidents_ms\":29.68}" source=console
+time="2026-12-07T00:24:59+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570699907,\"probe_end_epoch_ms\":1796570699959,\"ts_iso\":\"2026-12-06T15:24:59.959Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.03,\"incidents_ms\":30.6}" source=console
+time="2026-12-07T00:25:00+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570700160,\"probe_end_epoch_ms\":1796570700207,\"ts_iso\":\"2026-12-06T15:25:00.207Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.23,\"incidents_ms\":30.05}" source=console
+time="2026-12-07T00:25:00+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570700408,\"probe_end_epoch_ms\":1796570700457,\"ts_iso\":\"2026-12-06T15:25:00.457Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.29,\"incidents_ms\":29.93}" source=console
+
+running (1m06.0s), 11/11 VUs, 3076 complete and 0 interrupted iterations
+rto_probe              [  55% ] 1 VUs   1m06.0s/2m0s
+steady_failover_load   [  55% ] 10 VUs  1m06.0s/2m0s
+time="2026-12-07T00:25:00+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570700659,\"probe_end_epoch_ms\":1796570700707,\"ts_iso\":\"2026-12-06T15:25:00.707Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.48,\"incidents_ms\":29.81}" source=console
+time="2026-12-07T00:25:00+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570700909,\"probe_end_epoch_ms\":1796570700958,\"ts_iso\":\"2026-12-06T15:25:00.958Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.41,\"incidents_ms\":31.12}" source=console
+time="2026-12-07T00:25:01+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570701160,\"probe_end_epoch_ms\":1796570701207,\"ts_iso\":\"2026-12-06T15:25:01.207Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.97,\"incidents_ms\":28.35}" source=console
+time="2026-12-07T00:25:01+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570701408,\"probe_end_epoch_ms\":1796570701467,\"ts_iso\":\"2026-12-06T15:25:01.467Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.46,\"incidents_ms\":39.99}" source=console
+
+running (1m07.0s), 11/11 VUs, 3126 complete and 0 interrupted iterations
+rto_probe              [  56% ] 1 VUs   1m07.0s/2m0s
+steady_failover_load   [  56% ] 10 VUs  1m07.0s/2m0s
+time="2026-12-07T00:25:01+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570701668,\"probe_end_epoch_ms\":1796570701725,\"ts_iso\":\"2026-12-06T15:25:01.725Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.3,\"incidents_ms\":37.58}" source=console
+time="2026-12-07T00:25:01+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570701926,\"probe_end_epoch_ms\":1796570701972,\"ts_iso\":\"2026-12-06T15:25:01.972Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.4,\"incidents_ms\":33.34}" source=console
+time="2026-12-07T00:25:02+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570702172,\"probe_end_epoch_ms\":1796570702226,\"ts_iso\":\"2026-12-06T15:25:02.226Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.07,\"incidents_ms\":37.59}" source=console
+time="2026-12-07T00:25:02+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570702427,\"probe_end_epoch_ms\":1796570702479,\"ts_iso\":\"2026-12-06T15:25:02.479Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":13.42,\"incidents_ms\":37.72}" source=console
+
+running (1m08.0s), 11/11 VUs, 3171 complete and 0 interrupted iterations
+rto_probe              [  57% ] 1 VUs   1m08.0s/2m0s
+steady_failover_load   [  57% ] 10 VUs  1m08.0s/2m0s
+time="2026-12-07T00:25:02+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570702679,\"probe_end_epoch_ms\":1796570702737,\"ts_iso\":\"2026-12-06T15:25:02.737Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.34,\"incidents_ms\":38.37}" source=console
+time="2026-12-07T00:25:02+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570702938,\"probe_end_epoch_ms\":1796570702998,\"ts_iso\":\"2026-12-06T15:25:02.998Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.4,\"incidents_ms\":40.47}" source=console
+time="2026-12-07T00:25:03+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570703199,\"probe_end_epoch_ms\":1796570703257,\"ts_iso\":\"2026-12-06T15:25:03.257Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.25,\"incidents_ms\":39.89}" source=console
+time="2026-12-07T00:25:03+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570703458,\"probe_end_epoch_ms\":1796570703509,\"ts_iso\":\"2026-12-06T15:25:03.509Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.06,\"incidents_ms\":30.42}" source=console
+
+running (1m09.0s), 11/11 VUs, 3218 complete and 0 interrupted iterations
+rto_probe              [  57% ] 1 VUs   1m09.0s/2m0s
+steady_failover_load   [  57% ] 10 VUs  1m09.0s/2m0s
+time="2026-12-07T00:25:03+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570703709,\"probe_end_epoch_ms\":1796570703767,\"ts_iso\":\"2026-12-06T15:25:03.767Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.95,\"incidents_ms\":39.87}" source=console
+time="2026-12-07T00:25:04+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570703968,\"probe_end_epoch_ms\":1796570704089,\"ts_iso\":\"2026-12-06T15:25:04.089Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.29,\"incidents_ms\":102.33}" source=console
+time="2026-12-07T00:25:04+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570704289,\"probe_end_epoch_ms\":1796570704339,\"ts_iso\":\"2026-12-06T15:25:04.339Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.98,\"incidents_ms\":29.2}" source=console
+
+running (1m10.0s), 11/11 VUs, 3265 complete and 0 interrupted iterations
+rto_probe              [  58% ] 1 VUs   1m10.0s/2m0s
+steady_failover_load   [  58% ] 10 VUs  1m10.0s/2m0s
+time="2026-12-07T00:25:04+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570704539,\"probe_end_epoch_ms\":1796570704578,\"ts_iso\":\"2026-12-06T15:25:04.578Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.88,\"incidents_ms\":20.31}" source=console
+time="2026-12-07T00:25:04+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570704778,\"probe_end_epoch_ms\":1796570704817,\"ts_iso\":\"2026-12-06T15:25:04.817Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.82,\"incidents_ms\":19.88}" source=console
+time="2026-12-07T00:25:05+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570705018,\"probe_end_epoch_ms\":1796570705058,\"ts_iso\":\"2026-12-06T15:25:05.058Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.36,\"incidents_ms\":20.62}" source=console
+time="2026-12-07T00:25:05+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570705259,\"probe_end_epoch_ms\":1796570705298,\"ts_iso\":\"2026-12-06T15:25:05.298Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.1,\"incidents_ms\":19.75}" source=console
+
+running (1m11.0s), 11/11 VUs, 3313 complete and 0 interrupted iterations
+rto_probe              [  59% ] 1 VUs   1m11.0s/2m0s
+steady_failover_load   [  59% ] 10 VUs  1m11.0s/2m0s
+time="2026-12-07T00:25:05+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570705499,\"probe_end_epoch_ms\":1796570705539,\"ts_iso\":\"2026-12-06T15:25:05.539Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.92,\"incidents_ms\":21.4}" source=console
+time="2026-12-07T00:25:05+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570705740,\"probe_end_epoch_ms\":1796570705785,\"ts_iso\":\"2026-12-06T15:25:05.785Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.58,\"incidents_ms\":27.43}" source=console
+time="2026-12-07T00:25:06+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570705986,\"probe_end_epoch_ms\":1796570706028,\"ts_iso\":\"2026-12-06T15:25:06.028Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.55,\"incidents_ms\":20.45}" source=console
+time="2026-12-07T00:25:06+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570706229,\"probe_end_epoch_ms\":1796570706267,\"ts_iso\":\"2026-12-06T15:25:06.267Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.26,\"incidents_ms\":19.84}" source=console
+
+running (1m12.0s), 11/11 VUs, 3360 complete and 0 interrupted iterations
+rto_probe              [  60% ] 1 VUs   1m12.0s/2m0s
+steady_failover_load   [  60% ] 10 VUs  1m12.0s/2m0s
+time="2026-12-07T00:25:06+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570706468,\"probe_end_epoch_ms\":1796570706519,\"ts_iso\":\"2026-12-06T15:25:06.519Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.65,\"incidents_ms\":31.27}" source=console
+time="2026-12-07T00:25:06+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570706719,\"probe_end_epoch_ms\":1796570706760,\"ts_iso\":\"2026-12-06T15:25:06.760Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.58,\"incidents_ms\":22.23}" source=console
+time="2026-12-07T00:25:07+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570706961,\"probe_end_epoch_ms\":1796570707007,\"ts_iso\":\"2026-12-06T15:25:07.007Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.19,\"incidents_ms\":29.19}" source=console
+time="2026-12-07T00:25:07+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570707207,\"probe_end_epoch_ms\":1796570707249,\"ts_iso\":\"2026-12-06T15:25:07.249Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.59,\"incidents_ms\":22.96}" source=console
+time="2026-12-07T00:25:07+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570707449,\"probe_end_epoch_ms\":1796570707499,\"ts_iso\":\"2026-12-06T15:25:07.499Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.63,\"incidents_ms\":30.41}" source=console
+
+running (1m13.0s), 11/11 VUs, 3410 complete and 0 interrupted iterations
+rto_probe              [  61% ] 1 VUs   1m13.0s/2m0s
+steady_failover_load   [  61% ] 10 VUs  1m13.0s/2m0s
+time="2026-12-07T00:25:07+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570707700,\"probe_end_epoch_ms\":1796570707745,\"ts_iso\":\"2026-12-06T15:25:07.745Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.35,\"incidents_ms\":27.93}" source=console
+time="2026-12-07T00:25:07+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570707946,\"probe_end_epoch_ms\":1796570707997,\"ts_iso\":\"2026-12-06T15:25:07.997Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":22.29,\"incidents_ms\":28.4}" source=console
+time="2026-12-07T00:25:08+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570708199,\"probe_end_epoch_ms\":1796570708249,\"ts_iso\":\"2026-12-06T15:25:08.249Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.39,\"incidents_ms\":32.04}" source=console
+time="2026-12-07T00:25:08+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570708450,\"probe_end_epoch_ms\":1796570708507,\"ts_iso\":\"2026-12-06T15:25:08.507Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":22.66,\"incidents_ms\":34.11}" source=console
+
+running (1m14.0s), 11/11 VUs, 3455 complete and 0 interrupted iterations
+rto_probe              [  62% ] 1 VUs   1m14.0s/2m0s
+steady_failover_load   [  62% ] 10 VUs  1m14.0s/2m0s
+time="2026-12-07T00:25:08+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570708708,\"probe_end_epoch_ms\":1796570708765,\"ts_iso\":\"2026-12-06T15:25:08.765Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":23.38,\"incidents_ms\":33.86}" source=console
+time="2026-12-07T00:25:09+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570708966,\"probe_end_epoch_ms\":1796570709018,\"ts_iso\":\"2026-12-06T15:25:09.018Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.05,\"incidents_ms\":37.54}" source=console
+time="2026-12-07T00:25:09+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570709222,\"probe_end_epoch_ms\":1796570709268,\"ts_iso\":\"2026-12-06T15:25:09.268Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.9,\"incidents_ms\":29.4}" source=console
+
+running (1m15.0s), 11/11 VUs, 3503 complete and 0 interrupted iterations
+rto_probe              [  62% ] 1 VUs   1m15.0s/2m0s
+steady_failover_load   [  62% ] 10 VUs  1m15.0s/2m0s
+time="2026-12-07T00:25:09+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570709469,\"probe_end_epoch_ms\":1796570709517,\"ts_iso\":\"2026-12-06T15:25:09.517Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.82,\"incidents_ms\":29.35}" source=console
+time="2026-12-07T00:25:09+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570709718,\"probe_end_epoch_ms\":1796570709761,\"ts_iso\":\"2026-12-06T15:25:09.761Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.76,\"incidents_ms\":23.6}" source=console
+time="2026-12-07T00:25:10+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570709962,\"probe_end_epoch_ms\":1796570710008,\"ts_iso\":\"2026-12-06T15:25:10.008Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.56,\"incidents_ms\":29.5}" source=console
+time="2026-12-07T00:25:10+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570710208,\"probe_end_epoch_ms\":1796570710248,\"ts_iso\":\"2026-12-06T15:25:10.248Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.72,\"incidents_ms\":20.17}" source=console
+time="2026-12-07T00:25:10+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570710449,\"probe_end_epoch_ms\":1796570710499,\"ts_iso\":\"2026-12-06T15:25:10.499Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.85,\"incidents_ms\":29.52}" source=console
+
+running (1m16.0s), 11/11 VUs, 3548 complete and 0 interrupted iterations
+rto_probe              [  63% ] 1 VUs   1m16.0s/2m0s
+steady_failover_load   [  63% ] 10 VUs  1m16.0s/2m0s
+time="2026-12-07T00:25:10+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570710699,\"probe_end_epoch_ms\":1796570710738,\"ts_iso\":\"2026-12-06T15:25:10.738Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.07,\"incidents_ms\":20.45}" source=console
+time="2026-12-07T00:25:10+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570710938,\"probe_end_epoch_ms\":1796570710989,\"ts_iso\":\"2026-12-06T15:25:10.989Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.04,\"incidents_ms\":31.58}" source=console
+time="2026-12-07T00:25:11+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570711190,\"probe_end_epoch_ms\":1796570711239,\"ts_iso\":\"2026-12-06T15:25:11.239Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.88,\"incidents_ms\":29.6}" source=console
+time="2026-12-07T00:25:11+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570711440,\"probe_end_epoch_ms\":1796570711484,\"ts_iso\":\"2026-12-06T15:25:11.484Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.16,\"incidents_ms\":27.04}" source=console
+
+running (1m17.0s), 11/11 VUs, 3595 complete and 0 interrupted iterations
+rto_probe              [  64% ] 1 VUs   1m17.0s/2m0s
+steady_failover_load   [  64% ] 10 VUs  1m17.0s/2m0s
+time="2026-12-07T00:25:11+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570711686,\"probe_end_epoch_ms\":1796570711723,\"ts_iso\":\"2026-12-06T15:25:11.723Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.93,\"incidents_ms\":23.71}" source=console
+time="2026-12-07T00:25:11+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570711924,\"probe_end_epoch_ms\":1796570711975,\"ts_iso\":\"2026-12-06T15:25:11.975Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":26.43,\"incidents_ms\":24.98}" source=console
+time="2026-12-07T00:25:12+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570712177,\"probe_end_epoch_ms\":1796570712229,\"ts_iso\":\"2026-12-06T15:25:12.229Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":22.28,\"incidents_ms\":29.92}" source=console
+time="2026-12-07T00:25:12+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570712430,\"probe_end_epoch_ms\":1796570712474,\"ts_iso\":\"2026-12-06T15:25:12.474Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.07,\"incidents_ms\":26.26}" source=console
+
+running (1m18.0s), 11/11 VUs, 3641 complete and 0 interrupted iterations
+rto_probe              [  65% ] 1 VUs   1m18.0s/2m0s
+steady_failover_load   [  65% ] 10 VUs  1m18.0s/2m0s
+time="2026-12-07T00:25:12+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570712676,\"probe_end_epoch_ms\":1796570712717,\"ts_iso\":\"2026-12-06T15:25:12.717Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.7,\"incidents_ms\":21.92}" source=console
+time="2026-12-07T00:25:12+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570712919,\"probe_end_epoch_ms\":1796570712964,\"ts_iso\":\"2026-12-06T15:25:12.964Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.46,\"incidents_ms\":26.65}" source=console
+time="2026-12-07T00:25:13+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570713165,\"probe_end_epoch_ms\":1796570713197,\"ts_iso\":\"2026-12-06T15:25:13.197Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.18,\"incidents_ms\":19.59}" source=console
+time="2026-12-07T00:25:13+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570713398,\"probe_end_epoch_ms\":1796570713439,\"ts_iso\":\"2026-12-06T15:25:13.439Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.88,\"incidents_ms\":23.03}" source=console
+
+running (1m19.0s), 11/11 VUs, 3687 complete and 0 interrupted iterations
+rto_probe              [  66% ] 1 VUs   1m19.0s/2m0s
+steady_failover_load   [  66% ] 10 VUs  1m19.0s/2m0s
+time="2026-12-07T00:25:13+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570713640,\"probe_end_epoch_ms\":1796570713699,\"ts_iso\":\"2026-12-06T15:25:13.699Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.8,\"incidents_ms\":41.05}" source=console
+time="2026-12-07T00:25:13+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570713899,\"probe_end_epoch_ms\":1796570713947,\"ts_iso\":\"2026-12-06T15:25:13.947Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.97,\"incidents_ms\":28.92}" source=console
+time="2026-12-07T00:25:14+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570714148,\"probe_end_epoch_ms\":1796570714196,\"ts_iso\":\"2026-12-06T15:25:14.196Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":25.37,\"incidents_ms\":22.46}" source=console
+time="2026-12-07T00:25:14+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570714398,\"probe_end_epoch_ms\":1796570714446,\"ts_iso\":\"2026-12-06T15:25:14.446Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.47,\"incidents_ms\":26.94}" source=console
+
+running (1m20.0s), 11/11 VUs, 3733 complete and 0 interrupted iterations
+rto_probe              [  67% ] 1 VUs   1m20.0s/2m0s
+steady_failover_load   [  67% ] 10 VUs  1m20.0s/2m0s
+time="2026-12-07T00:25:14+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570714648,\"probe_end_epoch_ms\":1796570714689,\"ts_iso\":\"2026-12-06T15:25:14.689Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.05,\"incidents_ms\":21.53}" source=console
+time="2026-12-07T00:25:14+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570714890,\"probe_end_epoch_ms\":1796570714927,\"ts_iso\":\"2026-12-06T15:25:14.927Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.88,\"incidents_ms\":19.25}" source=console
+time="2026-12-07T00:25:15+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570715128,\"probe_end_epoch_ms\":1796570715165,\"ts_iso\":\"2026-12-06T15:25:15.165Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.6,\"incidents_ms\":18.9}" source=console
+time="2026-12-07T00:25:15+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570715365,\"probe_end_epoch_ms\":1796570715399,\"ts_iso\":\"2026-12-06T15:25:15.399Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":13.35,\"incidents_ms\":19.98}" source=console
+
+running (1m21.0s), 11/11 VUs, 3780 complete and 0 interrupted iterations
+rto_probe              [  67% ] 1 VUs   1m21.0s/2m0s
+steady_failover_load   [  67% ] 10 VUs  1m21.0s/2m0s
+time="2026-12-07T00:25:15+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570715599,\"probe_end_epoch_ms\":1796570715638,\"ts_iso\":\"2026-12-06T15:25:15.638Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.47,\"incidents_ms\":20.43}" source=console
+time="2026-12-07T00:25:15+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570715839,\"probe_end_epoch_ms\":1796570715887,\"ts_iso\":\"2026-12-06T15:25:15.887Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.62,\"incidents_ms\":29.83}" source=console
+time="2026-12-07T00:25:16+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570716088,\"probe_end_epoch_ms\":1796570716128,\"ts_iso\":\"2026-12-06T15:25:16.128Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.8,\"incidents_ms\":19.97}" source=console
+time="2026-12-07T00:25:16+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570716329,\"probe_end_epoch_ms\":1796570716377,\"ts_iso\":\"2026-12-06T15:25:16.377Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.04,\"incidents_ms\":29.13}" source=console
+
+running (1m22.0s), 11/11 VUs, 3830 complete and 0 interrupted iterations
+rto_probe              [  68% ] 1 VUs   1m22.0s/2m0s
+steady_failover_load   [  68% ] 10 VUs  1m22.0s/2m0s
+time="2026-12-07T00:25:16+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570716577,\"probe_end_epoch_ms\":1796570716620,\"ts_iso\":\"2026-12-06T15:25:16.620Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.96,\"incidents_ms\":21.89}" source=console
+time="2026-12-07T00:25:16+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570716820,\"probe_end_epoch_ms\":1796570716857,\"ts_iso\":\"2026-12-06T15:25:16.857Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.03,\"incidents_ms\":19.97}" source=console
+time="2026-12-07T00:25:17+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570717058,\"probe_end_epoch_ms\":1796570717098,\"ts_iso\":\"2026-12-06T15:25:17.098Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.94,\"incidents_ms\":19.26}" source=console
+time="2026-12-07T00:25:17+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570717299,\"probe_end_epoch_ms\":1796570717339,\"ts_iso\":\"2026-12-06T15:25:17.339Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.92,\"incidents_ms\":21.16}" source=console
+
+running (1m23.0s), 11/11 VUs, 3875 complete and 0 interrupted iterations
+rto_probe              [  69% ] 1 VUs   1m23.0s/2m0s
+steady_failover_load   [  69% ] 10 VUs  1m23.0s/2m0s
+time="2026-12-07T00:25:17+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570717540,\"probe_end_epoch_ms\":1796570717577,\"ts_iso\":\"2026-12-06T15:25:17.577Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.5,\"incidents_ms\":18.96}" source=console
+time="2026-12-07T00:25:17+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570717777,\"probe_end_epoch_ms\":1796570717809,\"ts_iso\":\"2026-12-06T15:25:17.809Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":10.16,\"incidents_ms\":20.95}" source=console
+time="2026-12-07T00:25:18+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570718009,\"probe_end_epoch_ms\":1796570718059,\"ts_iso\":\"2026-12-06T15:25:18.059Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.29,\"incidents_ms\":31.33}" source=console
+time="2026-12-07T00:25:18+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570718260,\"probe_end_epoch_ms\":1796570718302,\"ts_iso\":\"2026-12-06T15:25:18.302Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.49,\"incidents_ms\":23.31}" source=console
+
+running (1m24.0s), 11/11 VUs, 3922 complete and 0 interrupted iterations
+rto_probe              [  70% ] 1 VUs   1m24.0s/2m0s
+steady_failover_load   [  70% ] 10 VUs  1m24.0s/2m0s
+time="2026-12-07T00:25:18+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570718504,\"probe_end_epoch_ms\":1796570718566,\"ts_iso\":\"2026-12-06T15:25:18.566Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.29,\"incidents_ms\":47.48}" source=console
+time="2026-12-07T00:25:18+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570718767,\"probe_end_epoch_ms\":1796570718815,\"ts_iso\":\"2026-12-06T15:25:18.815Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.63,\"incidents_ms\":27.77}" source=console
+time="2026-12-07T00:25:19+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570719017,\"probe_end_epoch_ms\":1796570719064,\"ts_iso\":\"2026-12-06T15:25:19.064Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.79,\"incidents_ms\":28.82}" source=console
+time="2026-12-07T00:25:19+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570719265,\"probe_end_epoch_ms\":1796570719311,\"ts_iso\":\"2026-12-06T15:25:19.311Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.31,\"incidents_ms\":27.19}" source=console
+
+running (1m25.0s), 11/11 VUs, 3971 complete and 0 interrupted iterations
+rto_probe              [  71% ] 1 VUs   1m25.0s/2m0s
+steady_failover_load   [  71% ] 10 VUs  1m25.0s/2m0s
+time="2026-12-07T00:25:19+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570719511,\"probe_end_epoch_ms\":1796570719548,\"ts_iso\":\"2026-12-06T15:25:19.548Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.6,\"incidents_ms\":19.47}" source=console
+time="2026-12-07T00:25:19+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570719748,\"probe_end_epoch_ms\":1796570719798,\"ts_iso\":\"2026-12-06T15:25:19.798Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.72,\"incidents_ms\":31.86}" source=console
+time="2026-12-07T00:25:20+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570719998,\"probe_end_epoch_ms\":1796570720040,\"ts_iso\":\"2026-12-06T15:25:20.040Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.05,\"incidents_ms\":22.27}" source=console
+time="2026-12-07T00:25:20+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570720240,\"probe_end_epoch_ms\":1796570720278,\"ts_iso\":\"2026-12-06T15:25:20.278Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.49,\"incidents_ms\":18.99}" source=console
+
+running (1m26.0s), 11/11 VUs, 4019 complete and 0 interrupted iterations
+rto_probe              [  72% ] 1 VUs   1m26.0s/2m0s
+steady_failover_load   [  72% ] 10 VUs  1m26.0s/2m0s
+time="2026-12-07T00:25:20+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570720478,\"probe_end_epoch_ms\":1796570720529,\"ts_iso\":\"2026-12-06T15:25:20.529Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.58,\"incidents_ms\":29.77}" source=console
+time="2026-12-07T00:25:20+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570720729,\"probe_end_epoch_ms\":1796570720769,\"ts_iso\":\"2026-12-06T15:25:20.769Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.54,\"incidents_ms\":20.76}" source=console
+time="2026-12-07T00:25:21+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570720970,\"probe_end_epoch_ms\":1796570721008,\"ts_iso\":\"2026-12-06T15:25:21.008Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.59,\"incidents_ms\":19.22}" source=console
+time="2026-12-07T00:25:21+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570721209,\"probe_end_epoch_ms\":1796570721249,\"ts_iso\":\"2026-12-06T15:25:21.249Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.57,\"incidents_ms\":21.31}" source=console
+time="2026-12-07T00:25:21+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570721449,\"probe_end_epoch_ms\":1796570721498,\"ts_iso\":\"2026-12-06T15:25:21.498Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.14,\"incidents_ms\":30.33}" source=console
+
+running (1m27.0s), 11/11 VUs, 4064 complete and 0 interrupted iterations
+rto_probe              [  72% ] 1 VUs   1m27.0s/2m0s
+steady_failover_load   [  72% ] 10 VUs  1m27.0s/2m0s
+time="2026-12-07T00:25:21+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570721700,\"probe_end_epoch_ms\":1796570721737,\"ts_iso\":\"2026-12-06T15:25:21.737Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.04,\"incidents_ms\":19.37}" source=console
+time="2026-12-07T00:25:21+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570721938,\"probe_end_epoch_ms\":1796570721974,\"ts_iso\":\"2026-12-06T15:25:21.974Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.8,\"incidents_ms\":18.61}" source=console
+time="2026-12-07T00:25:22+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570722175,\"probe_end_epoch_ms\":1796570722219,\"ts_iso\":\"2026-12-06T15:25:22.219Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":22.1,\"incidents_ms\":21.16}" source=console
+time="2026-12-07T00:25:22+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570722419,\"probe_end_epoch_ms\":1796570722469,\"ts_iso\":\"2026-12-06T15:25:22.469Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.03,\"incidents_ms\":31.28}" source=console
+
+running (1m28.0s), 11/11 VUs, 4114 complete and 0 interrupted iterations
+rto_probe              [  73% ] 1 VUs   1m28.0s/2m0s
+steady_failover_load   [  73% ] 10 VUs  1m28.0s/2m0s
+time="2026-12-07T00:25:22+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570722669,\"probe_end_epoch_ms\":1796570722719,\"ts_iso\":\"2026-12-06T15:25:22.719Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.88,\"incidents_ms\":30.46}" source=console
+time="2026-12-07T00:25:22+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570722919,\"probe_end_epoch_ms\":1796570722967,\"ts_iso\":\"2026-12-06T15:25:22.967Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.14,\"incidents_ms\":29.1}" source=console
+time="2026-12-07T00:25:23+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570723168,\"probe_end_epoch_ms\":1796570723229,\"ts_iso\":\"2026-12-06T15:25:23.229Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.74,\"incidents_ms\":46.27}" source=console
+time="2026-12-07T00:25:23+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570723430,\"probe_end_epoch_ms\":1796570723477,\"ts_iso\":\"2026-12-06T15:25:23.477Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.89,\"incidents_ms\":28.79}" source=console
+
+running (1m29.0s), 11/11 VUs, 4161 complete and 0 interrupted iterations
+rto_probe              [  74% ] 1 VUs   1m29.0s/2m0s
+steady_failover_load   [  74% ] 10 VUs  1m29.0s/2m0s
+time="2026-12-07T00:25:23+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570723678,\"probe_end_epoch_ms\":1796570723718,\"ts_iso\":\"2026-12-06T15:25:23.718Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.75,\"incidents_ms\":19.91}" source=console
+time="2026-12-07T00:25:23+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570723918,\"probe_end_epoch_ms\":1796570723958,\"ts_iso\":\"2026-12-06T15:25:23.958Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.38,\"incidents_ms\":24.31}" source=console
+time="2026-12-07T00:25:24+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570724158,\"probe_end_epoch_ms\":1796570724209,\"ts_iso\":\"2026-12-06T15:25:24.209Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.08,\"incidents_ms\":31.35}" source=console
+time="2026-12-07T00:25:24+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570724409,\"probe_end_epoch_ms\":1796570724448,\"ts_iso\":\"2026-12-06T15:25:24.448Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.14,\"incidents_ms\":19.37}" source=console
+
+running (1m30.0s), 11/11 VUs, 4207 complete and 0 interrupted iterations
+rto_probe              [  75% ] 1 VUs   1m30.0s/2m0s
+steady_failover_load   [  75% ] 10 VUs  1m30.0s/2m0s
+time="2026-12-07T00:25:24+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570724649,\"probe_end_epoch_ms\":1796570724688,\"ts_iso\":\"2026-12-06T15:25:24.688Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.83,\"incidents_ms\":19.95}" source=console
+time="2026-12-07T00:25:24+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570724888,\"probe_end_epoch_ms\":1796570724929,\"ts_iso\":\"2026-12-06T15:25:24.929Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.06,\"incidents_ms\":21.43}" source=console
+time="2026-12-07T00:25:25+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570725130,\"probe_end_epoch_ms\":1796570725169,\"ts_iso\":\"2026-12-06T15:25:25.169Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.79,\"incidents_ms\":21.1}" source=console
+time="2026-12-07T00:25:25+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570725370,\"probe_end_epoch_ms\":1796570725408,\"ts_iso\":\"2026-12-06T15:25:25.408Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.75,\"incidents_ms\":20.68}" source=console
+
+running (1m31.0s), 11/11 VUs, 4257 complete and 0 interrupted iterations
+rto_probe              [  76% ] 1 VUs   1m31.0s/2m0s
+steady_failover_load   [  76% ] 10 VUs  1m31.0s/2m0s
+time="2026-12-07T00:25:25+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570725610,\"probe_end_epoch_ms\":1796570725647,\"ts_iso\":\"2026-12-06T15:25:25.647Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.18,\"incidents_ms\":19.41}" source=console
+time="2026-12-07T00:25:25+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570725848,\"probe_end_epoch_ms\":1796570725885,\"ts_iso\":\"2026-12-06T15:25:25.885Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.37,\"incidents_ms\":18.83}" source=console
+time="2026-12-07T00:25:26+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570726087,\"probe_end_epoch_ms\":1796570726129,\"ts_iso\":\"2026-12-06T15:25:26.129Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.87,\"incidents_ms\":21.37}" source=console
+time="2026-12-07T00:25:26+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570726330,\"probe_end_epoch_ms\":1796570726369,\"ts_iso\":\"2026-12-06T15:25:26.369Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.73,\"incidents_ms\":21.23}" source=console
+
+running (1m32.0s), 11/11 VUs, 4303 complete and 0 interrupted iterations
+rto_probe              [  77% ] 1 VUs   1m32.0s/2m0s
+steady_failover_load   [  77% ] 10 VUs  1m32.0s/2m0s
+time="2026-12-07T00:25:26+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570726570,\"probe_end_epoch_ms\":1796570726619,\"ts_iso\":\"2026-12-06T15:25:26.619Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.8,\"incidents_ms\":31.49}" source=console
+time="2026-12-07T00:25:26+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570726821,\"probe_end_epoch_ms\":1796570726869,\"ts_iso\":\"2026-12-06T15:25:26.869Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.85,\"incidents_ms\":31.33}" source=console
+time="2026-12-07T00:25:27+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570727071,\"probe_end_epoch_ms\":1796570727119,\"ts_iso\":\"2026-12-06T15:25:27.119Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.99,\"incidents_ms\":31.54}" source=console
+time="2026-12-07T00:25:27+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570727321,\"probe_end_epoch_ms\":1796570727359,\"ts_iso\":\"2026-12-06T15:25:27.359Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.32,\"incidents_ms\":22.96}" source=console
+
+running (1m33.0s), 11/11 VUs, 4348 complete and 0 interrupted iterations
+rto_probe              [  77% ] 1 VUs   1m33.0s/2m0s
+steady_failover_load   [  77% ] 10 VUs  1m33.0s/2m0s
+time="2026-12-07T00:25:27+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570727560,\"probe_end_epoch_ms\":1796570727599,\"ts_iso\":\"2026-12-06T15:25:27.599Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.73,\"incidents_ms\":21.12}" source=console
+time="2026-12-07T00:25:27+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570727799,\"probe_end_epoch_ms\":1796570727847,\"ts_iso\":\"2026-12-06T15:25:27.847Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.98,\"incidents_ms\":28.89}" source=console
+time="2026-12-07T00:25:28+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570728047,\"probe_end_epoch_ms\":1796570728096,\"ts_iso\":\"2026-12-06T15:25:28.096Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.46,\"incidents_ms\":26.73}" source=console
+time="2026-12-07T00:25:28+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570728297,\"probe_end_epoch_ms\":1796570728339,\"ts_iso\":\"2026-12-06T15:25:28.339Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":11.83,\"incidents_ms\":29.9}" source=console
+
+running (1m34.0s), 11/11 VUs, 4395 complete and 0 interrupted iterations
+rto_probe              [  78% ] 1 VUs   1m34.0s/2m0s
+steady_failover_load   [  78% ] 10 VUs  1m34.0s/2m0s
+time="2026-12-07T00:25:28+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570728539,\"probe_end_epoch_ms\":1796570728596,\"ts_iso\":\"2026-12-06T15:25:28.596Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.07,\"incidents_ms\":38.14}" source=console
+time="2026-12-07T00:25:28+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570728797,\"probe_end_epoch_ms\":1796570728842,\"ts_iso\":\"2026-12-06T15:25:28.842Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.42,\"incidents_ms\":24.07}" source=console
+time="2026-12-07T00:25:29+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570729042,\"probe_end_epoch_ms\":1796570729092,\"ts_iso\":\"2026-12-06T15:25:29.092Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.01,\"incidents_ms\":32.4}" source=console
+time="2026-12-07T00:25:29+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570729293,\"probe_end_epoch_ms\":1796570729339,\"ts_iso\":\"2026-12-06T15:25:29.339Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.72,\"incidents_ms\":31.33}" source=console
+
+running (1m35.0s), 11/11 VUs, 4443 complete and 0 interrupted iterations
+rto_probe              [  79% ] 1 VUs   1m35.0s/2m0s
+steady_failover_load   [  79% ] 10 VUs  1m35.0s/2m0s
+time="2026-12-07T00:25:29+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570729540,\"probe_end_epoch_ms\":1796570729578,\"ts_iso\":\"2026-12-06T15:25:29.578Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.89,\"incidents_ms\":24.85}" source=console
+time="2026-12-07T00:25:29+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570729778,\"probe_end_epoch_ms\":1796570729818,\"ts_iso\":\"2026-12-06T15:25:29.818Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.91,\"incidents_ms\":26.35}" source=console
+time="2026-12-07T00:25:30+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570730018,\"probe_end_epoch_ms\":1796570730057,\"ts_iso\":\"2026-12-06T15:25:30.057Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.58,\"incidents_ms\":19.04}" source=console
+time="2026-12-07T00:25:30+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570730257,\"probe_end_epoch_ms\":1796570730298,\"ts_iso\":\"2026-12-06T15:25:30.298Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.11,\"incidents_ms\":19.35}" source=console
+
+running (1m36.0s), 11/11 VUs, 4491 complete and 0 interrupted iterations
+rto_probe              [  80% ] 1 VUs   1m36.0s/2m0s
+steady_failover_load   [  80% ] 10 VUs  1m36.0s/2m0s
+time="2026-12-07T00:25:30+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570730498,\"probe_end_epoch_ms\":1796570730539,\"ts_iso\":\"2026-12-06T15:25:30.539Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.04,\"incidents_ms\":21.59}" source=console
+time="2026-12-07T00:25:30+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570730740,\"probe_end_epoch_ms\":1796570730789,\"ts_iso\":\"2026-12-06T15:25:30.789Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.52,\"incidents_ms\":31.33}" source=console
+time="2026-12-07T00:25:31+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570730990,\"probe_end_epoch_ms\":1796570731036,\"ts_iso\":\"2026-12-06T15:25:31.036Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.19,\"incidents_ms\":27.05}" source=console
+time="2026-12-07T00:25:31+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570731237,\"probe_end_epoch_ms\":1796570731268,\"ts_iso\":\"2026-12-06T15:25:31.268Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.03,\"incidents_ms\":18.97}" source=console
+time="2026-12-07T00:25:31+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570731469,\"probe_end_epoch_ms\":1796570731509,\"ts_iso\":\"2026-12-06T15:25:31.509Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.81,\"incidents_ms\":21.28}" source=console
+
+running (1m37.0s), 11/11 VUs, 4537 complete and 0 interrupted iterations
+rto_probe              [  81% ] 1 VUs   1m37.0s/2m0s
+steady_failover_load   [  81% ] 10 VUs  1m37.0s/2m0s
+time="2026-12-07T00:25:31+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570731709,\"probe_end_epoch_ms\":1796570731761,\"ts_iso\":\"2026-12-06T15:25:31.761Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.9,\"incidents_ms\":31.22}" source=console
+time="2026-12-07T00:25:31+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570731961,\"probe_end_epoch_ms\":1796570731998,\"ts_iso\":\"2026-12-06T15:25:31.998Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.17,\"incidents_ms\":18.89}" source=console
+time="2026-12-07T00:25:32+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570732199,\"probe_end_epoch_ms\":1796570732239,\"ts_iso\":\"2026-12-06T15:25:32.239Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.43,\"incidents_ms\":21.07}" source=console
+time="2026-12-07T00:25:32+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570732440,\"probe_end_epoch_ms\":1796570732479,\"ts_iso\":\"2026-12-06T15:25:32.479Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.43,\"incidents_ms\":22.58}" source=console
+
+running (1m38.0s), 11/11 VUs, 4584 complete and 0 interrupted iterations
+rto_probe              [  82% ] 1 VUs   1m38.0s/2m0s
+steady_failover_load   [  82% ] 10 VUs  1m38.0s/2m0s
+time="2026-12-07T00:25:32+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570732680,\"probe_end_epoch_ms\":1796570732728,\"ts_iso\":\"2026-12-06T15:25:32.728Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.54,\"incidents_ms\":29.6}" source=console
+time="2026-12-07T00:25:32+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570732928,\"probe_end_epoch_ms\":1796570732968,\"ts_iso\":\"2026-12-06T15:25:32.968Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.25,\"incidents_ms\":20.58}" source=console
+time="2026-12-07T00:25:33+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570733169,\"probe_end_epoch_ms\":1796570733214,\"ts_iso\":\"2026-12-06T15:25:33.214Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.95,\"incidents_ms\":26.37}" source=console
+time="2026-12-07T00:25:33+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570733415,\"probe_end_epoch_ms\":1796570733458,\"ts_iso\":\"2026-12-06T15:25:33.458Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.28,\"incidents_ms\":28.64}" source=console
+
+running (1m39.0s), 11/11 VUs, 4633 complete and 0 interrupted iterations
+rto_probe              [  82% ] 1 VUs   1m39.0s/2m0s
+steady_failover_load   [  82% ] 10 VUs  1m39.0s/2m0s
+time="2026-12-07T00:25:33+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570733659,\"probe_end_epoch_ms\":1796570733700,\"ts_iso\":\"2026-12-06T15:25:33.700Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":13.86,\"incidents_ms\":27.37}" source=console
+time="2026-12-07T00:25:33+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570733901,\"probe_end_epoch_ms\":1796570733947,\"ts_iso\":\"2026-12-06T15:25:33.947Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.55,\"incidents_ms\":28.38}" source=console
+time="2026-12-07T00:25:34+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570734148,\"probe_end_epoch_ms\":1796570734190,\"ts_iso\":\"2026-12-06T15:25:34.190Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.21,\"incidents_ms\":23.45}" source=console
+time="2026-12-07T00:25:34+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570734390,\"probe_end_epoch_ms\":1796570734428,\"ts_iso\":\"2026-12-06T15:25:34.428Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.6,\"incidents_ms\":19.72}" source=console
+
+running (1m40.0s), 11/11 VUs, 4679 complete and 0 interrupted iterations
+rto_probe              [  83% ] 1 VUs   1m40.0s/2m0s
+steady_failover_load   [  83% ] 10 VUs  1m40.0s/2m0s
+time="2026-12-07T00:25:34+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570734629,\"probe_end_epoch_ms\":1796570734668,\"ts_iso\":\"2026-12-06T15:25:34.668Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.8,\"incidents_ms\":20.12}" source=console
+time="2026-12-07T00:25:34+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570734869,\"probe_end_epoch_ms\":1796570734923,\"ts_iso\":\"2026-12-06T15:25:34.923Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.17,\"incidents_ms\":34.61}" source=console
+time="2026-12-07T00:25:35+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570735124,\"probe_end_epoch_ms\":1796570735179,\"ts_iso\":\"2026-12-06T15:25:35.179Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.37,\"incidents_ms\":39.65}" source=console
+time="2026-12-07T00:25:35+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570735379,\"probe_end_epoch_ms\":1796570735429,\"ts_iso\":\"2026-12-06T15:25:35.429Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.38,\"incidents_ms\":29.51}" source=console
+
+running (1m41.0s), 11/11 VUs, 4726 complete and 0 interrupted iterations
+rto_probe              [  84% ] 1 VUs   1m41.0s/2m0s
+steady_failover_load   [  84% ] 10 VUs  1m41.0s/2m0s
+time="2026-12-07T00:25:35+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570735630,\"probe_end_epoch_ms\":1796570735679,\"ts_iso\":\"2026-12-06T15:25:35.679Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.64,\"incidents_ms\":31.33}" source=console
+time="2026-12-07T00:25:35+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570735881,\"probe_end_epoch_ms\":1796570735919,\"ts_iso\":\"2026-12-06T15:25:35.919Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.96,\"incidents_ms\":18.91}" source=console
+time="2026-12-07T00:25:36+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570736119,\"probe_end_epoch_ms\":1796570736159,\"ts_iso\":\"2026-12-06T15:25:36.159Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.78,\"incidents_ms\":21.35}" source=console
+time="2026-12-07T00:25:36+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570736360,\"probe_end_epoch_ms\":1796570736409,\"ts_iso\":\"2026-12-06T15:25:36.409Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.49,\"incidents_ms\":29.81}" source=console
+
+running (1m42.0s), 11/11 VUs, 4773 complete and 0 interrupted iterations
+rto_probe              [  85% ] 1 VUs   1m42.0s/2m0s
+steady_failover_load   [  85% ] 10 VUs  1m42.0s/2m0s
+time="2026-12-07T00:25:36+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570736610,\"probe_end_epoch_ms\":1796570736659,\"ts_iso\":\"2026-12-06T15:25:36.659Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.93,\"incidents_ms\":31.54}" source=console
+time="2026-12-07T00:25:36+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570736860,\"probe_end_epoch_ms\":1796570736909,\"ts_iso\":\"2026-12-06T15:25:36.909Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.78,\"incidents_ms\":30.1}" source=console
+time="2026-12-07T00:25:37+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570737110,\"probe_end_epoch_ms\":1796570737180,\"ts_iso\":\"2026-12-06T15:25:37.180Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.27,\"incidents_ms\":50.63}" source=console
+time="2026-12-07T00:25:37+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570737380,\"probe_end_epoch_ms\":1796570737418,\"ts_iso\":\"2026-12-06T15:25:37.418Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.28,\"incidents_ms\":19.81}" source=console
+
+running (1m43.0s), 11/11 VUs, 4821 complete and 0 interrupted iterations
+rto_probe              [  86% ] 1 VUs   1m43.0s/2m0s
+steady_failover_load   [  86% ] 10 VUs  1m43.0s/2m0s
+time="2026-12-07T00:25:37+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570737618,\"probe_end_epoch_ms\":1796570737669,\"ts_iso\":\"2026-12-06T15:25:37.669Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.83,\"incidents_ms\":31.3}" source=console
+time="2026-12-07T00:25:37+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570737871,\"probe_end_epoch_ms\":1796570737989,\"ts_iso\":\"2026-12-06T15:25:37.989Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.95,\"incidents_ms\":101.4}" source=console
+time="2026-12-07T00:25:38+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570738190,\"probe_end_epoch_ms\":1796570738244,\"ts_iso\":\"2026-12-06T15:25:38.244Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.53,\"incidents_ms\":34.09}" source=console
+time="2026-12-07T00:25:38+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570738445,\"probe_end_epoch_ms\":1796570738495,\"ts_iso\":\"2026-12-06T15:25:38.495Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":24.61,\"incidents_ms\":25.73}" source=console
+
+running (1m44.0s), 11/11 VUs, 4868 complete and 0 interrupted iterations
+rto_probe              [  87% ] 1 VUs   1m44.0s/2m0s
+steady_failover_load   [  87% ] 10 VUs  1m44.0s/2m0s
+time="2026-12-07T00:25:38+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570738696,\"probe_end_epoch_ms\":1796570738743,\"ts_iso\":\"2026-12-06T15:25:38.743Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":12.9,\"incidents_ms\":33.83}" source=console
+time="2026-12-07T00:25:38+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570738944,\"probe_end_epoch_ms\":1796570738985,\"ts_iso\":\"2026-12-06T15:25:38.985Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.38,\"incidents_ms\":24.67}" source=console
+time="2026-12-07T00:25:39+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570739187,\"probe_end_epoch_ms\":1796570739239,\"ts_iso\":\"2026-12-06T15:25:39.239Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.57,\"incidents_ms\":32.27}" source=console
+time="2026-12-07T00:25:39+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570739439,\"probe_end_epoch_ms\":1796570739478,\"ts_iso\":\"2026-12-06T15:25:39.478Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.89,\"incidents_ms\":20.12}" source=console
+
+running (1m45.0s), 11/11 VUs, 4913 complete and 0 interrupted iterations
+rto_probe              [  87% ] 1 VUs   1m45.0s/2m0s
+steady_failover_load   [  87% ] 10 VUs  1m45.0s/2m0s
+time="2026-12-07T00:25:39+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570739680,\"probe_end_epoch_ms\":1796570739729,\"ts_iso\":\"2026-12-06T15:25:39.729Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.4,\"incidents_ms\":28.11}" source=console
+time="2026-12-07T00:25:39+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570739930,\"probe_end_epoch_ms\":1796570739969,\"ts_iso\":\"2026-12-06T15:25:39.969Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.9,\"incidents_ms\":20.91}" source=console
+time="2026-12-07T00:25:40+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570740170,\"probe_end_epoch_ms\":1796570740219,\"ts_iso\":\"2026-12-06T15:25:40.219Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.24,\"incidents_ms\":31.36}" source=console
+time="2026-12-07T00:25:40+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570740420,\"probe_end_epoch_ms\":1796570740459,\"ts_iso\":\"2026-12-06T15:25:40.459Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.78,\"incidents_ms\":21}" source=console
+
+running (1m46.0s), 11/11 VUs, 4962 complete and 0 interrupted iterations
+rto_probe              [  88% ] 1 VUs   1m46.0s/2m0s
+steady_failover_load   [  88% ] 10 VUs  1m46.0s/2m0s
+time="2026-12-07T00:25:40+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570740659,\"probe_end_epoch_ms\":1796570740708,\"ts_iso\":\"2026-12-06T15:25:40.708Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.51,\"incidents_ms\":30.38}" source=console
+time="2026-12-07T00:25:40+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570740909,\"probe_end_epoch_ms\":1796570740959,\"ts_iso\":\"2026-12-06T15:25:40.959Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.84,\"incidents_ms\":31.05}" source=console
+time="2026-12-07T00:25:41+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570741160,\"probe_end_epoch_ms\":1796570741208,\"ts_iso\":\"2026-12-06T15:25:41.208Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.36,\"incidents_ms\":29.71}" source=console
+time="2026-12-07T00:25:41+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570741408,\"probe_end_epoch_ms\":1796570741464,\"ts_iso\":\"2026-12-06T15:25:41.464Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.2,\"incidents_ms\":34.06}" source=console
+
+running (1m47.0s), 11/11 VUs, 5008 complete and 0 interrupted iterations
+rto_probe              [  89% ] 1 VUs   1m47.0s/2m0s
+steady_failover_load   [  89% ] 10 VUs  1m47.0s/2m0s
+time="2026-12-07T00:25:41+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570741664,\"probe_end_epoch_ms\":1796570741767,\"ts_iso\":\"2026-12-06T15:25:41.767Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":24.76,\"incidents_ms\":77.2}" source=console
+time="2026-12-07T00:25:42+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570741968,\"probe_end_epoch_ms\":1796570742019,\"ts_iso\":\"2026-12-06T15:25:42.019Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.24,\"incidents_ms\":29.98}" source=console
+time="2026-12-07T00:25:42+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570742221,\"probe_end_epoch_ms\":1796570742262,\"ts_iso\":\"2026-12-06T15:25:42.262Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.89,\"incidents_ms\":24.04}" source=console
+time="2026-12-07T00:25:42+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570742463,\"probe_end_epoch_ms\":1796570742505,\"ts_iso\":\"2026-12-06T15:25:42.505Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.64,\"incidents_ms\":25.13}" source=console
+
+running (1m48.0s), 11/11 VUs, 5055 complete and 0 interrupted iterations
+rto_probe              [  90% ] 1 VUs   1m48.0s/2m0s
+steady_failover_load   [  90% ] 10 VUs  1m48.0s/2m0s
+time="2026-12-07T00:25:42+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570742706,\"probe_end_epoch_ms\":1796570742748,\"ts_iso\":\"2026-12-06T15:25:42.748Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":13.3,\"incidents_ms\":28.77}" source=console
+time="2026-12-07T00:25:42+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570742949,\"probe_end_epoch_ms\":1796570742989,\"ts_iso\":\"2026-12-06T15:25:42.989Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.17,\"incidents_ms\":20.36}" source=console
+time="2026-12-07T00:25:43+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570743189,\"probe_end_epoch_ms\":1796570743228,\"ts_iso\":\"2026-12-06T15:25:43.228Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.68,\"incidents_ms\":19.72}" source=console
+time="2026-12-07T00:25:43+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570743428,\"probe_end_epoch_ms\":1796570743465,\"ts_iso\":\"2026-12-06T15:25:43.465Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.4,\"incidents_ms\":20.87}" source=console
+
+running (1m49.0s), 11/11 VUs, 5102 complete and 0 interrupted iterations
+rto_probe              [  91% ] 1 VUs   1m49.0s/2m0s
+steady_failover_load   [  91% ] 10 VUs  1m49.0s/2m0s
+time="2026-12-07T00:25:43+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570743666,\"probe_end_epoch_ms\":1796570743757,\"ts_iso\":\"2026-12-06T15:25:43.757Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":14.01,\"incidents_ms\":77.59}" source=console
+time="2026-12-07T00:25:44+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570743959,\"probe_end_epoch_ms\":1796570744007,\"ts_iso\":\"2026-12-06T15:25:44.007Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.41,\"incidents_ms\":27.08}" source=console
+time="2026-12-07T00:25:44+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570744208,\"probe_end_epoch_ms\":1796570744249,\"ts_iso\":\"2026-12-06T15:25:44.249Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.51,\"incidents_ms\":20.47}" source=console
+time="2026-12-07T00:25:44+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570744450,\"probe_end_epoch_ms\":1796570744488,\"ts_iso\":\"2026-12-06T15:25:44.488Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.02,\"incidents_ms\":22.85}" source=console
+
+running (1m50.0s), 11/11 VUs, 5148 complete and 0 interrupted iterations
+rto_probe              [  92% ] 1 VUs   1m50.0s/2m0s
+steady_failover_load   [  92% ] 10 VUs  1m50.0s/2m0s
+time="2026-12-07T00:25:44+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570744689,\"probe_end_epoch_ms\":1796570744729,\"ts_iso\":\"2026-12-06T15:25:44.729Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.32,\"incidents_ms\":20.92}" source=console
+time="2026-12-07T00:25:44+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570744930,\"probe_end_epoch_ms\":1796570744988,\"ts_iso\":\"2026-12-06T15:25:44.988Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":33.21,\"incidents_ms\":24.75}" source=console
+time="2026-12-07T00:25:45+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570745188,\"probe_end_epoch_ms\":1796570745229,\"ts_iso\":\"2026-12-06T15:25:45.229Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.57,\"incidents_ms\":20.96}" source=console
+time="2026-12-07T00:25:45+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570745430,\"probe_end_epoch_ms\":1796570745478,\"ts_iso\":\"2026-12-06T15:25:45.478Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.69,\"incidents_ms\":28.56}" source=console
+
+running (1m51.0s), 11/11 VUs, 5195 complete and 0 interrupted iterations
+rto_probe              [  92% ] 1 VUs   1m51.0s/2m0s
+steady_failover_load   [  92% ] 10 VUs  1m51.0s/2m0s
+time="2026-12-07T00:25:45+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570745679,\"probe_end_epoch_ms\":1796570745719,\"ts_iso\":\"2026-12-06T15:25:45.719Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.24,\"incidents_ms\":21}" source=console
+time="2026-12-07T00:25:45+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570745920,\"probe_end_epoch_ms\":1796570745958,\"ts_iso\":\"2026-12-06T15:25:45.958Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.16,\"incidents_ms\":20.27}" source=console
+time="2026-12-07T00:25:46+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570746159,\"probe_end_epoch_ms\":1796570746196,\"ts_iso\":\"2026-12-06T15:25:46.196Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.39,\"incidents_ms\":19.73}" source=console
+time="2026-12-07T00:25:46+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570746397,\"probe_end_epoch_ms\":1796570746438,\"ts_iso\":\"2026-12-06T15:25:46.438Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.51,\"incidents_ms\":20.29}" source=console
+
+running (1m52.0s), 11/11 VUs, 5243 complete and 0 interrupted iterations
+rto_probe              [  93% ] 1 VUs   1m52.0s/2m0s
+steady_failover_load   [  93% ] 10 VUs  1m52.0s/2m0s
+time="2026-12-07T00:25:46+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570746640,\"probe_end_epoch_ms\":1796570746687,\"ts_iso\":\"2026-12-06T15:25:46.687Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.41,\"incidents_ms\":27.04}" source=console
+time="2026-12-07T00:25:46+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570746888,\"probe_end_epoch_ms\":1796570746928,\"ts_iso\":\"2026-12-06T15:25:46.928Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.09,\"incidents_ms\":19.82}" source=console
+time="2026-12-07T00:25:47+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570747132,\"probe_end_epoch_ms\":1796570747177,\"ts_iso\":\"2026-12-06T15:25:47.177Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.53,\"incidents_ms\":29.13}" source=console
+time="2026-12-07T00:25:47+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570747378,\"probe_end_epoch_ms\":1796570747426,\"ts_iso\":\"2026-12-06T15:25:47.426Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.36,\"incidents_ms\":26.25}" source=console
+
+running (1m53.0s), 11/11 VUs, 5289 complete and 0 interrupted iterations
+rto_probe              [  94% ] 1 VUs   1m53.0s/2m0s
+steady_failover_load   [  94% ] 10 VUs  1m53.0s/2m0s
+time="2026-12-07T00:25:47+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570747627,\"probe_end_epoch_ms\":1796570747678,\"ts_iso\":\"2026-12-06T15:25:47.678Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":22.55,\"incidents_ms\":28.73}" source=console
+time="2026-12-07T00:25:47+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570747879,\"probe_end_epoch_ms\":1796570747922,\"ts_iso\":\"2026-12-06T15:25:47.922Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.2,\"incidents_ms\":24.14}" source=console
+time="2026-12-07T00:25:48+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570748123,\"probe_end_epoch_ms\":1796570748169,\"ts_iso\":\"2026-12-06T15:25:48.169Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.17,\"incidents_ms\":25.97}" source=console
+time="2026-12-07T00:25:48+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570748370,\"probe_end_epoch_ms\":1796570748405,\"ts_iso\":\"2026-12-06T15:25:48.405Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":11.78,\"incidents_ms\":23.29}" source=console
+
+running (1m54.0s), 11/11 VUs, 5338 complete and 0 interrupted iterations
+rto_probe              [  95% ] 1 VUs   1m54.0s/2m0s
+steady_failover_load   [  95% ] 10 VUs  1m54.0s/2m0s
+time="2026-12-07T00:25:48+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570748607,\"probe_end_epoch_ms\":1796570748643,\"ts_iso\":\"2026-12-06T15:25:48.643Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":11.22,\"incidents_ms\":25.02}" source=console
+time="2026-12-07T00:25:48+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570748844,\"probe_end_epoch_ms\":1796570748888,\"ts_iso\":\"2026-12-06T15:25:48.888Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":15.87,\"incidents_ms\":28.46}" source=console
+time="2026-12-07T00:25:49+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570749089,\"probe_end_epoch_ms\":1796570749138,\"ts_iso\":\"2026-12-06T15:25:49.138Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.8,\"incidents_ms\":29.38}" source=console
+time="2026-12-07T00:25:49+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570749340,\"probe_end_epoch_ms\":1796570749379,\"ts_iso\":\"2026-12-06T15:25:49.379Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.28,\"incidents_ms\":20.64}" source=console
+
+running (1m55.0s), 11/11 VUs, 5385 complete and 0 interrupted iterations
+rto_probe              [  96% ] 1 VUs   1m55.0s/2m0s
+steady_failover_load   [  96% ] 10 VUs  1m55.0s/2m0s
+time="2026-12-07T00:25:49+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570749580,\"probe_end_epoch_ms\":1796570749626,\"ts_iso\":\"2026-12-06T15:25:49.626Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.32,\"incidents_ms\":27.88}" source=console
+time="2026-12-07T00:25:49+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570749828,\"probe_end_epoch_ms\":1796570749879,\"ts_iso\":\"2026-12-06T15:25:49.879Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.85,\"incidents_ms\":31.25}" source=console
+time="2026-12-07T00:25:50+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570750081,\"probe_end_epoch_ms\":1796570750121,\"ts_iso\":\"2026-12-06T15:25:50.121Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.2,\"incidents_ms\":22.3}" source=console
+time="2026-12-07T00:25:50+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570750321,\"probe_end_epoch_ms\":1796570750366,\"ts_iso\":\"2026-12-06T15:25:50.366Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.32,\"incidents_ms\":28.2}" source=console
+
+running (1m56.0s), 11/11 VUs, 5431 complete and 0 interrupted iterations
+rto_probe              [  97% ] 1 VUs   1m56.0s/2m0s
+steady_failover_load   [  97% ] 10 VUs  1m56.0s/2m0s
+time="2026-12-07T00:25:50+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570750567,\"probe_end_epoch_ms\":1796570750610,\"ts_iso\":\"2026-12-06T15:25:50.610Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.79,\"incidents_ms\":23.49}" source=console
+time="2026-12-07T00:25:50+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570750811,\"probe_end_epoch_ms\":1796570750849,\"ts_iso\":\"2026-12-06T15:25:50.849Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.15,\"incidents_ms\":22.57}" source=console
+time="2026-12-07T00:25:51+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570751050,\"probe_end_epoch_ms\":1796570751091,\"ts_iso\":\"2026-12-06T15:25:51.091Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.93,\"incidents_ms\":22.92}" source=console
+time="2026-12-07T00:25:51+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570751292,\"probe_end_epoch_ms\":1796570751335,\"ts_iso\":\"2026-12-06T15:25:51.335Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.5,\"incidents_ms\":24.99}" source=console
+
+running (1m57.0s), 11/11 VUs, 5480 complete and 0 interrupted iterations
+rto_probe              [  97% ] 1 VUs   1m57.0s/2m0s
+steady_failover_load   [  97% ] 10 VUs  1m57.0s/2m0s
+time="2026-12-07T00:25:51+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570751537,\"probe_end_epoch_ms\":1796570751569,\"ts_iso\":\"2026-12-06T15:25:51.569Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":10.83,\"incidents_ms\":21.5}" source=console
+time="2026-12-07T00:25:51+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570751770,\"probe_end_epoch_ms\":1796570751808,\"ts_iso\":\"2026-12-06T15:25:51.808Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.04,\"incidents_ms\":19.62}" source=console
+time="2026-12-07T00:25:52+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570752008,\"probe_end_epoch_ms\":1796570752047,\"ts_iso\":\"2026-12-06T15:25:52.047Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.39,\"incidents_ms\":21.45}" source=console
+time="2026-12-07T00:25:52+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570752248,\"probe_end_epoch_ms\":1796570752300,\"ts_iso\":\"2026-12-06T15:25:52.300Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":20.14,\"incidents_ms\":31.58}" source=console
+
+running (1m58.0s), 11/11 VUs, 5529 complete and 0 interrupted iterations
+rto_probe              [  98% ] 1 VUs   1m58.0s/2m0s
+steady_failover_load   [  98% ] 10 VUs  1m58.0s/2m0s
+time="2026-12-07T00:25:52+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570752500,\"probe_end_epoch_ms\":1796570752539,\"ts_iso\":\"2026-12-06T15:25:52.539Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18.49,\"incidents_ms\":20.52}" source=console
+time="2026-12-07T00:25:52+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570752740,\"probe_end_epoch_ms\":1796570752777,\"ts_iso\":\"2026-12-06T15:25:52.777Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":16.09,\"incidents_ms\":21.02}" source=console
+time="2026-12-07T00:25:53+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570752978,\"probe_end_epoch_ms\":1796570753030,\"ts_iso\":\"2026-12-06T15:25:53.030Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":21.97,\"incidents_ms\":29.55}" source=console
+time="2026-12-07T00:25:53+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570753230,\"probe_end_epoch_ms\":1796570753270,\"ts_iso\":\"2026-12-06T15:25:53.270Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.91,\"incidents_ms\":21.02}" source=console
+time="2026-12-07T00:25:53+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570753470,\"probe_end_epoch_ms\":1796570753509,\"ts_iso\":\"2026-12-06T15:25:53.509Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.71,\"incidents_ms\":20.72}" source=console
+
+running (1m59.0s), 11/11 VUs, 5574 complete and 0 interrupted iterations
+rto_probe              [  99% ] 1 VUs   1m59.0s/2m0s
+steady_failover_load   [  99% ] 10 VUs  1m59.0s/2m0s
+time="2026-12-07T00:25:53+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570753710,\"probe_end_epoch_ms\":1796570753760,\"ts_iso\":\"2026-12-06T15:25:53.760Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":18,\"incidents_ms\":31.34}" source=console
+time="2026-12-07T00:25:54+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570753960,\"probe_end_epoch_ms\":1796570754007,\"ts_iso\":\"2026-12-06T15:25:54.007Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.63,\"incidents_ms\":28.71}" source=console
+time="2026-12-07T00:25:54+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570754209,\"probe_end_epoch_ms\":1796570754260,\"ts_iso\":\"2026-12-06T15:25:54.260Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":19.87,\"incidents_ms\":30.95}" source=console
+
+running (2m00.0s), 11/11 VUs, 5622 complete and 0 interrupted iterations
+rto_probe              [ 100% ] 1 VUs   2m00.0s/2m0s
+steady_failover_load   [ 100% ] 10 VUs  2m00.0s/2m0s
+time="2026-12-07T00:25:54+09:00" level=info msg="[FAILOVER_PROBE] {\"probe_start_epoch_ms\":1796570754460,\"probe_end_epoch_ms\":1796570754509,\"ts_iso\":\"2026-12-06T15:25:54.509Z\",\"healthy\":true,\"failed_http_requests\":0,\"ready_status\":200,\"incidents_status\":200,\"ready_ms\":17.79,\"incidents_ms\":31.07}" source=console
+
+
+  █ THRESHOLDS 
+
+    waralarm_failover_cached_leak_total
+    ✓ 'count==0' count=0
+
+    waralarm_incidents_list_duration_ms
+    ✓ 'p(95)<2000' p(95)=41.33ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 10300   85.672982/s
+    checks_succeeded...: 100.00% 10300 out of 10300
+    checks_failed......: 0.00%   0 out of 10300
+
+    ✓ failover uncached incidents status is 200
+    ✓ failover incidents bypasses Nginx cache
+
+    CUSTOM
+    waralarm_failover_cached_leak_total...: 0      0/s
+    waralarm_health_ready_duration_ms.....: avg=18.78ms  min=10.16ms  med=18.49ms  max=92.04ms  p(90)=20.95ms  p(95)=22.28ms 
+    waralarm_http_error_rate..............: 0.00%  0 out of 6118
+    waralarm_incidents_list_duration_ms...: avg=32.12ms  min=18.5ms   med=29.62ms  max=268.74ms p(90)=39.37ms  p(95)=41.33ms 
+
+    HTTP
+    http_req_duration.....................: avg=31.07ms  min=10.16ms  med=29.52ms  max=268.74ms p(90)=39.08ms  p(95)=41.05ms 
+      { expected_response:true }..........: avg=31.07ms  min=10.16ms  med=29.52ms  max=268.74ms p(90)=39.08ms  p(95)=41.05ms 
+    http_req_failed.......................: 0.00%  0 out of 6118
+    http_reqs.............................: 6118   50.888088/s
+
+    EXECUTION
+    iteration_duration....................: avg=234.51ms min=221.64ms med=230.44ms max=469.84ms p(90)=242.48ms p(95)=250.61ms
+    iterations............................: 5634   46.862289/s
+    vus...................................: 11     min=11        max=11
+    vus_max...............................: 11     min=11        max=11
+
+    NETWORK
+    data_received.........................: 123 MB 1.0 MB/s
+    data_sent.............................: 760 kB 6.3 kB/s
+
+
+
+
+running (2m00.2s), 00/11 VUs, 5634 complete and 0 interrupted iterations
+rto_probe            ✓ [ 100% ] 1 VUs   2m0s
+steady_failover_load ✓ [ 100% ] 10 VUs  2m0s

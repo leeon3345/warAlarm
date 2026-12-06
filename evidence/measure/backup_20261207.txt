@@ -1,0 +1,20 @@
+# Backup job on vm-web02-data and offload to the lb
+# measured: 2026-12-06T15:01:09Z (UTC)   host: operator PC -> NCP
+# Backup = orchestrator --job backup: pg_dump, AES-256-GCM, manifest, local retention, SFTP offload to the lb chroot (/incoming).
+# BACKUP_JOB_SECONDS = job wall clock including docker exec start-up; the lb copy is looked up in incoming/ and the archive.
+
+BACKUP_SFTP_ENABLED=True
+BACKUP_SCHEDULE_INTERVAL_SEC=21600
+BACKUP_START_UTC=2026-12-06T15:01:11Z
+BACKUP_END_UTC=2026-12-06T15:01:12Z
+2026-12-06 15:01:11,799 [INFO] war_alarm.orchestrator: Triggering single job 'backup'...
+2026-12-06 15:01:11,799 [INFO] war_alarm.orchestrator.scheduler: Executing scheduled backup pipeline...
+2026-12-06 15:01:11,799 [INFO] war_alarm.backup.service: Initiating logical backup (is_weekly=False)
+2026-12-06 15:01:11,932 [ERROR] war_alarm.backup.dumper: Backup creation failed: File or stream is not seekable.
+2026-12-06 15:01:11,932 [ERROR] war_alarm.backup.service: Failed to execute database backup: File or stream is not seekable.
+2026-12-06 15:01:11,932 [ERROR] war_alarm.orchestrator.job: Job 'backup' failed after 0.133s: Backup failed: File or stream is not seekable. (total failures: 1)
+2026-12-06 15:01:11,950 [INFO] war_alarm.orchestrator: Job result: JobExecutionResult(job_name='backup', status=<JobStatus.FAILED: 'failed'>, started_at=datetime.datetime(2026, 12, 6, 15, 1, 11, 799717, tzinfo=datetime.timezone.utc), finished_at=datetime.datetime(2026, 12, 6, 15, 1, 11, 932563, tzinfo=datetime.timezone.utc), duration_seconds=0.132846, error_message='Backup failed: File or stream is not seekable.', skip_reason=None)
+BACKUP_JOB_EXIT=1
+BACKUP_JOB_SECONDS=0.922
+BACKUP_LATEST_JSON=
+BACKUP_ID=

@@ -1,0 +1,4 @@
+# gitleaks control run on a clean clone of a252f312f15c (exit=0)
+[90m3:45PM[0m [32mINF[0m 137 commits scanned.
+[90m3:45PM[0m [32mINF[0m scan completed in 3.5s
+[90m3:45PM[0m [32mINF[0m no leaks found

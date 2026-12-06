@@ -1,0 +1,11 @@
+[00:49:49] log: evidence/infra/deploy_20261207/go_collect.log
+[00:49:49] go.sh collect   (release tag: release-2026-12-rc4)
+[00:49:49] ▶ collect/scan
+scanned 137 text file(s) under evidence/ (new or changed), findings: 0
+[00:49:49] [OK] no public IPv4, key, webhook, private key or home path in the new evidence files
+
+👀 사람이 할 일: 결과를 확인한 뒤 git checkout main → evidence 커밋 (이미지 캡처는 사람이 직접 확인).
+
+[00:49:49] ✔ collect/scan (0 s)
+
+✅ collect 통과. 다음: (NCP 요금 화면 캡처) → scripts/deploy/go.sh down

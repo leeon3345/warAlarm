@@ -1,0 +1,63 @@
+[00:01:09] log: evidence/infra/deploy_20261207/measure_backup.log
+[00:01:09] result file: evidence/measure/backup_20261207.txt
+BACKUP_SFTP_ENABLED=True
+BACKUP_SCHEDULE_INTERVAL_SEC=21600
+BACKUP_START_UTC=2026-12-06T15:01:11Z
+BACKUP_END_UTC=2026-12-06T15:01:12Z
+2026-12-06 15:01:11,799 [INFO] war_alarm.orchestrator: Triggering single job 'backup'...
+2026-12-06 15:01:11,799 [INFO] war_alarm.orchestrator.scheduler: Executing scheduled backup pipeline...
+2026-12-06 15:01:11,799 [INFO] war_alarm.backup.service: Initiating logical backup (is_weekly=False)
+2026-12-06 15:01:11,932 [ERROR] war_alarm.backup.dumper: Backup creation failed: File or stream is not seekable.
+2026-12-06 15:01:11,932 [ERROR] war_alarm.backup.service: Failed to execute database backup: File or stream is not seekable.
+2026-12-06 15:01:11,932 [ERROR] war_alarm.orchestrator.job: Job 'backup' failed after 0.133s: Backup failed: File or stream is not seekable. (total failures: 1)
+2026-12-06 15:01:11,950 [INFO] war_alarm.orchestrator: Job result: JobExecutionResult(job_name='backup', status=<JobStatus.FAILED: 'failed'>, started_at=datetime.datetime(2026, 12, 6, 15, 1, 11, 799717, tzinfo=datetime.timezone.utc), finished_at=datetime.datetime(2026, 12, 6, 15, 1, 11, 932563, tzinfo=datetime.timezone.utc), duration_seconds=0.132846, error_message='Backup failed: File or stream is not seekable.', skip_reason=None)
+BACKUP_JOB_EXIT=1
+BACKUP_JOB_SECONDS=0.922
+BACKUP_LATEST_JSON=
+BACKUP_ID=
+[00:01:12] ERROR: backup job failed (exit 1) - see output above
+[00:08:55] log: evidence/infra/deploy_20261207/measure_backup.log
+[00:08:55] result file: evidence/measure/backup_20261207_000855.txt
+BACKUP_SFTP_ENABLED=True
+BACKUP_SCHEDULE_INTERVAL_SEC=21600
+BACKUP_START_UTC=2026-12-06T15:08:56Z
+BACKUP_END_UTC=2026-12-06T15:08:57Z
+2026-12-06 15:08:57,513 [INFO] paramiko.transport: Connected (version 2.0, client OpenSSH_9.6p1)
+2026-12-06 15:08:57,567 [INFO] paramiko.transport: Authentication (publickey) successful!
+2026-12-06 15:08:57,787 [INFO] paramiko.transport.sftp: [chan 0] Opened sftp connection (server version 3)
+2026-12-06 15:08:57,790 [INFO] paramiko.transport.sftp: [chan 0] sftp session closed.
+2026-12-06 15:08:57,790 [ERROR] war_alarm.backup.service: SFTP offsite sync failed for war_alarm_20261206T150857Z_c70f0f38: SFTP client does not support statvfs for remote path /incoming (fail-closed)
+2026-12-06 15:08:57,790 [ERROR] war_alarm.backup.service: Failed to execute database backup: SFTP sync failed for war_alarm_20261206T150857Z_c70f0f38: SFTP client does not support statvfs for remote path /incoming (fail-closed)
+2026-12-06 15:08:57,790 [ERROR] war_alarm.orchestrator.job: Job 'backup' failed after 0.569s: Backup failed: SFTP sync failed for war_alarm_20261206T150857Z_c70f0f38: SFTP client does not support statvfs for remote path /incoming (fail-closed) (total failures: 1)
+2026-12-06 15:08:57,808 [INFO] war_alarm.orchestrator: Job result: JobExecutionResult(job_name='backup', status=<JobStatus.FAILED: 'failed'>, started_at=datetime.datetime(2026, 12, 6, 15, 8, 57, 221228, tzinfo=datetime.timezone.utc), finished_at=datetime.datetime(2026, 12, 6, 15, 8, 57, 790516, tzinfo=datetime.timezone.utc), duration_seconds=0.569288, error_message='Backup failed: SFTP sync failed for war_alarm_20261206T150857Z_c70f0f38: SFTP client does not support statvfs for remote path /incoming (fail-closed)', skip_reason=None)
+BACKUP_JOB_EXIT=1
+BACKUP_JOB_SECONDS=1.349
+BACKUP_LATEST_JSON={  "backup_id": "war_alarm_20261206T150857Z_c70f0f38",  "created_at_utc": "2026-12-06T15:08:57.221531+00:00",  "status": "verified",  "source_database": "war_alarm",  "ciphertext_sha256": "d051c9e1e32e7482eb40af992b61f52237c391d66b1499c3cf9338b8a34df247",  "key_id_hex": "b27197b595c628a8"}
+BACKUP_ID=war_alarm_20261206T150857Z_c70f0f38
+BACKUP_FILE=1384556 bytes /app/backups/war_alarm_20261206T150857Z_c70f0f38.enc
+BACKUP_FILE=552 bytes /app/backups/war_alarm_20261206T150857Z_c70f0f38.meta.json
+[00:08:58] ERROR: backup job failed (exit 1) - see output above
+[00:15:08] log: evidence/infra/deploy_20261207/measure_backup.log
+[00:15:08] result file: evidence/measure/backup_20261207_001508.txt
+BACKUP_SFTP_ENABLED=True
+BACKUP_SCHEDULE_INTERVAL_SEC=21600
+BACKUP_START_UTC=2026-12-06T15:15:10Z
+BACKUP_END_UTC=2026-12-06T15:15:11Z
+2026-12-06 15:15:11,478 [INFO] war_alarm.backup.sftp: Uploading war_alarm_20261206T151510Z_a6844e08.enc to SFTP offsite (attempt 1/4)
+2026-12-06 15:15:11,512 [INFO] war_alarm.backup.sftp: Verifying remote checksum for /incoming/war_alarm_20261206T151510Z_a6844e08.enc via streaming download fallback
+2026-12-06 15:15:11,794 [INFO] war_alarm.backup.sftp: Uploading war_alarm_20261206T151510Z_a6844e08.meta.json to SFTP offsite
+2026-12-06 15:15:11,799 [INFO] war_alarm.backup.sftp: Verifying remote checksum for /incoming/war_alarm_20261206T151510Z_a6844e08.meta.json via streaming download fallback
+2026-12-06 15:15:11,802 [INFO] war_alarm.backup.sftp: Successfully uploaded and verified backup set war_alarm_20261206T151510Z_a6844e08 to SFTP
+2026-12-06 15:15:11,802 [INFO] paramiko.transport.sftp: [chan 0] sftp session closed.
+2026-12-06 15:15:11,802 [INFO] war_alarm.orchestrator.job: Job 'backup' completed successfully in 0.898s (total successes: 1)
+2026-12-06 15:15:11,818 [INFO] war_alarm.orchestrator: Job result: JobExecutionResult(job_name='backup', status=<JobStatus.SUCCESS: 'success'>, started_at=datetime.datetime(2026, 12, 6, 15, 15, 10, 904820, tzinfo=datetime.timezone.utc), finished_at=datetime.datetime(2026, 12, 6, 15, 15, 11, 802454, tzinfo=datetime.timezone.utc), duration_seconds=0.897634, error_message=None, skip_reason=None)
+BACKUP_JOB_EXIT=0
+BACKUP_JOB_SECONDS=1.708
+BACKUP_LATEST_JSON={  "backup_id": "war_alarm_20261206T151510Z_a6844e08",  "created_at_utc": "2026-12-06T15:15:10.905063+00:00",  "status": "verified",  "source_database": "war_alarm",  "ciphertext_sha256": "a3537ce12e77859d1677645037855c52dad28874a134ed20f9ee8231af9881c2",  "key_id_hex": "b27197b595c628a8"}
+BACKUP_ID=war_alarm_20261206T151510Z_a6844e08
+BACKUP_FILE=1385276 bytes /app/backups/war_alarm_20261206T151510Z_a6844e08.enc
+BACKUP_FILE=552 bytes /app/backups/war_alarm_20261206T151510Z_a6844e08.meta.json
+[00:15:12] looking for war_alarm_20261206T151510Z_a6844e08 on the lb (incoming/ or archive; the archive timer runs every 15 min)
+LB_COPY: -rw------- 1 waralarm-backup waralarm-backup 1385276 Dec  7 00:15 war_alarm_20261206T151510Z_a6844e08.enc
+LB_COPY: -rw------- 1 waralarm-backup waralarm-backup     552 Dec  7 00:15 war_alarm_20261206T151510Z_a6844e08.meta.json
+[00:15:12] [OK] backup war_alarm_20261206T151510Z_a6844e08 is on the lb

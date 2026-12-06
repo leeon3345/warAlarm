@@ -1,0 +1,3 @@
+[DRY-RUN] scanned 0 incidents, correction incidents 0, newly corrected [], already corrected [], relabeled [], mixed 0, unmatched [].
+  kinds: alert_misfire (alerts NOT suppressed) [], incident_denial (alerts suppressed) []
+Nothing was changed. Run with '--apply' to persist these correction links.

@@ -1,0 +1,305 @@
+[00:01:09] log: evidence/infra/deploy_20261207/go_measure.log
+[00:01:09] go.sh measure backup   (release tag: release-2026-12-rc4)
+
+################################################################
+##
+##   🎥 지금 녹화 시작: 07_백업복구      (런북 🎥 [7/8])
+##
+################################################################
+
+[00:01:09] ▶ measure/backup
+[00:01:09] log: evidence/infra/deploy_20261207/measure_backup.log
+[00:01:09] result file: evidence/measure/backup_20261207.txt
+BACKUP_SFTP_ENABLED=True
+BACKUP_SCHEDULE_INTERVAL_SEC=21600
+BACKUP_START_UTC=2026-12-06T15:01:11Z
+BACKUP_END_UTC=2026-12-06T15:01:12Z
+2026-12-06 15:01:11,799 [INFO] war_alarm.orchestrator: Triggering single job 'backup'...
+2026-12-06 15:01:11,799 [INFO] war_alarm.orchestrator.scheduler: Executing scheduled backup pipeline...
+2026-12-06 15:01:11,799 [INFO] war_alarm.backup.service: Initiating logical backup (is_weekly=False)
+2026-12-06 15:01:11,932 [ERROR] war_alarm.backup.dumper: Backup creation failed: File or stream is not seekable.
+2026-12-06 15:01:11,932 [ERROR] war_alarm.backup.service: Failed to execute database backup: File or stream is not seekable.
+2026-12-06 15:01:11,932 [ERROR] war_alarm.orchestrator.job: Job 'backup' failed after 0.133s: Backup failed: File or stream is not seekable. (total failures: 1)
+2026-12-06 15:01:11,950 [INFO] war_alarm.orchestrator: Job result: JobExecutionResult(job_name='backup', status=<JobStatus.FAILED: 'failed'>, started_at=datetime.datetime(2026, 12, 6, 15, 1, 11, 799717, tzinfo=datetime.timezone.utc), finished_at=datetime.datetime(2026, 12, 6, 15, 1, 11, 932563, tzinfo=datetime.timezone.utc), duration_seconds=0.132846, error_message='Backup failed: File or stream is not seekable.', skip_reason=None)
+BACKUP_JOB_EXIT=1
+BACKUP_JOB_SECONDS=0.922
+BACKUP_LATEST_JSON=
+BACKUP_ID=
+[00:01:12] ERROR: backup job failed (exit 1) - see output above
+[00:01:12] ✘ measure/backup (exit 1, 3 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: measure / backup  (exit 1)
+!!  런북 §5에 이 단계와 직접 맞는 행이 없습니다 (로그와 위 출력을 확인).
+!!  로그: evidence/infra/deploy_20261207/go_measure.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh measure backup --from backup
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[00:08:55] log: evidence/infra/deploy_20261207/go_measure.log
+[00:08:55] go.sh measure backup --from backup   (release tag: release-2026-12-rc4)
+[00:08:55] --from backup: earlier sub-steps of measure are not run again
+
+################################################################
+##
+##   🎥 지금 녹화 시작: 07_백업복구      (런북 🎥 [7/8])
+##
+################################################################
+
+[00:08:55] ▶ measure/backup
+[00:08:55] log: evidence/infra/deploy_20261207/measure_backup.log
+[00:08:55] result file: evidence/measure/backup_20261207_000855.txt
+BACKUP_SFTP_ENABLED=True
+BACKUP_SCHEDULE_INTERVAL_SEC=21600
+BACKUP_START_UTC=2026-12-06T15:08:56Z
+BACKUP_END_UTC=2026-12-06T15:08:57Z
+2026-12-06 15:08:57,513 [INFO] paramiko.transport: Connected (version 2.0, client OpenSSH_9.6p1)
+2026-12-06 15:08:57,567 [INFO] paramiko.transport: Authentication (publickey) successful!
+2026-12-06 15:08:57,787 [INFO] paramiko.transport.sftp: [chan 0] Opened sftp connection (server version 3)
+2026-12-06 15:08:57,790 [INFO] paramiko.transport.sftp: [chan 0] sftp session closed.
+2026-12-06 15:08:57,790 [ERROR] war_alarm.backup.service: SFTP offsite sync failed for war_alarm_20261206T150857Z_c70f0f38: SFTP client does not support statvfs for remote path /incoming (fail-closed)
+2026-12-06 15:08:57,790 [ERROR] war_alarm.backup.service: Failed to execute database backup: SFTP sync failed for war_alarm_20261206T150857Z_c70f0f38: SFTP client does not support statvfs for remote path /incoming (fail-closed)
+2026-12-06 15:08:57,790 [ERROR] war_alarm.orchestrator.job: Job 'backup' failed after 0.569s: Backup failed: SFTP sync failed for war_alarm_20261206T150857Z_c70f0f38: SFTP client does not support statvfs for remote path /incoming (fail-closed) (total failures: 1)
+2026-12-06 15:08:57,808 [INFO] war_alarm.orchestrator: Job result: JobExecutionResult(job_name='backup', status=<JobStatus.FAILED: 'failed'>, started_at=datetime.datetime(2026, 12, 6, 15, 8, 57, 221228, tzinfo=datetime.timezone.utc), finished_at=datetime.datetime(2026, 12, 6, 15, 8, 57, 790516, tzinfo=datetime.timezone.utc), duration_seconds=0.569288, error_message='Backup failed: SFTP sync failed for war_alarm_20261206T150857Z_c70f0f38: SFTP client does not support statvfs for remote path /incoming (fail-closed)', skip_reason=None)
+BACKUP_JOB_EXIT=1
+BACKUP_JOB_SECONDS=1.349
+BACKUP_LATEST_JSON={  "backup_id": "war_alarm_20261206T150857Z_c70f0f38",  "created_at_utc": "2026-12-06T15:08:57.221531+00:00",  "status": "verified",  "source_database": "war_alarm",  "ciphertext_sha256": "d051c9e1e32e7482eb40af992b61f52237c391d66b1499c3cf9338b8a34df247",  "key_id_hex": "b27197b595c628a8"}
+BACKUP_ID=war_alarm_20261206T150857Z_c70f0f38
+BACKUP_FILE=1384556 bytes /app/backups/war_alarm_20261206T150857Z_c70f0f38.enc
+BACKUP_FILE=552 bytes /app/backups/war_alarm_20261206T150857Z_c70f0f38.meta.json
+[00:08:58] ERROR: backup job failed (exit 1) - see output above
+[00:08:58] ✘ measure/backup (exit 1, 3 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: measure / backup  (exit 1)
+!!  런북 §5에 이 단계와 직접 맞는 행이 없습니다 (로그와 위 출력을 확인).
+!!  로그: evidence/infra/deploy_20261207/go_measure.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh measure backup --from backup
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[00:15:08] log: evidence/infra/deploy_20261207/go_measure.log
+[00:15:08] go.sh measure backup --from backup   (release tag: release-2026-12-rc4)
+[00:15:08] --from backup: earlier sub-steps of measure are not run again
+
+################################################################
+##
+##   🎥 지금 녹화 시작: 07_백업복구      (런북 🎥 [7/8])
+##
+################################################################
+
+[00:15:08] ▶ measure/backup
+[00:15:08] log: evidence/infra/deploy_20261207/measure_backup.log
+[00:15:08] result file: evidence/measure/backup_20261207_001508.txt
+BACKUP_SFTP_ENABLED=True
+BACKUP_SCHEDULE_INTERVAL_SEC=21600
+BACKUP_START_UTC=2026-12-06T15:15:10Z
+BACKUP_END_UTC=2026-12-06T15:15:11Z
+2026-12-06 15:15:11,478 [INFO] war_alarm.backup.sftp: Uploading war_alarm_20261206T151510Z_a6844e08.enc to SFTP offsite (attempt 1/4)
+2026-12-06 15:15:11,512 [INFO] war_alarm.backup.sftp: Verifying remote checksum for /incoming/war_alarm_20261206T151510Z_a6844e08.enc via streaming download fallback
+2026-12-06 15:15:11,794 [INFO] war_alarm.backup.sftp: Uploading war_alarm_20261206T151510Z_a6844e08.meta.json to SFTP offsite
+2026-12-06 15:15:11,799 [INFO] war_alarm.backup.sftp: Verifying remote checksum for /incoming/war_alarm_20261206T151510Z_a6844e08.meta.json via streaming download fallback
+2026-12-06 15:15:11,802 [INFO] war_alarm.backup.sftp: Successfully uploaded and verified backup set war_alarm_20261206T151510Z_a6844e08 to SFTP
+2026-12-06 15:15:11,802 [INFO] paramiko.transport.sftp: [chan 0] sftp session closed.
+2026-12-06 15:15:11,802 [INFO] war_alarm.orchestrator.job: Job 'backup' completed successfully in 0.898s (total successes: 1)
+2026-12-06 15:15:11,818 [INFO] war_alarm.orchestrator: Job result: JobExecutionResult(job_name='backup', status=<JobStatus.SUCCESS: 'success'>, started_at=datetime.datetime(2026, 12, 6, 15, 15, 10, 904820, tzinfo=datetime.timezone.utc), finished_at=datetime.datetime(2026, 12, 6, 15, 15, 11, 802454, tzinfo=datetime.timezone.utc), duration_seconds=0.897634, error_message=None, skip_reason=None)
+BACKUP_JOB_EXIT=0
+BACKUP_JOB_SECONDS=1.708
+BACKUP_LATEST_JSON={  "backup_id": "war_alarm_20261206T151510Z_a6844e08",  "created_at_utc": "2026-12-06T15:15:10.905063+00:00",  "status": "verified",  "source_database": "war_alarm",  "ciphertext_sha256": "a3537ce12e77859d1677645037855c52dad28874a134ed20f9ee8231af9881c2",  "key_id_hex": "b27197b595c628a8"}
+BACKUP_ID=war_alarm_20261206T151510Z_a6844e08
+BACKUP_FILE=1385276 bytes /app/backups/war_alarm_20261206T151510Z_a6844e08.enc
+BACKUP_FILE=552 bytes /app/backups/war_alarm_20261206T151510Z_a6844e08.meta.json
+[00:15:12] looking for war_alarm_20261206T151510Z_a6844e08 on the lb (incoming/ or archive; the archive timer runs every 15 min)
+LB_COPY: -rw------- 1 waralarm-backup waralarm-backup 1385276 Dec  7 00:15 war_alarm_20261206T151510Z_a6844e08.enc
+LB_COPY: -rw------- 1 waralarm-backup waralarm-backup     552 Dec  7 00:15 war_alarm_20261206T151510Z_a6844e08.meta.json
+[00:15:12] [OK] backup war_alarm_20261206T151510Z_a6844e08 is on the lb
+[00:15:12] ✔ measure/backup (4 s)
+
+✅ measure backup 완료. 다음: scripts/deploy/go.sh s1 && scripts/deploy/go.sh s4
+[00:15:12] log: evidence/infra/deploy_20261207/go_measure.log
+[00:15:12] go.sh measure drill   (release tag: release-2026-12-rc4)
+
+################################################################
+##
+##   🎥 지금 녹화 시작: 07_백업복구      (런북 🎥 [7/8])
+##
+################################################################
+
+[00:15:12] ▶ measure/drill
+[00:15:12] log: evidence/infra/deploy_20261207/measure_drill.log
+[00:15:12] result file: evidence/measure/drill_20261207.txt
+HOST_UTC_NOW=2026-12-06T15:15:13Z
+BACKUP_LATEST_JSON={  "backup_id": "war_alarm_20261206T151510Z_a6844e08",  "created_at_utc": "2026-12-06T15:15:10.905063+00:00",  "status": "verified",  "source_database": "war_alarm",  "ciphertext_sha256": "a3537ce12e77859d1677645037855c52dad28874a134ed20f9ee8231af9881c2",  "key_id_hex": "b27197b595c628a8"}
+BACKUP_SCHEDULE_INTERVAL_SEC=21600
+DRILL_DB_START_SECONDS=6.747
+OPERATIONAL_CLUSTER_ID=7716185838318108705
+DRILL_CLUSTER_ID=7716209885477511201
+=== restore_drill job
+2026-12-06 15:15:21,388 [INFO] war_alarm.orchestrator.scheduler: Executing scheduled disaster recovery drill...
+2026-12-06 15:15:21,389 [INFO] war_alarm.backup.service: Starting DR drill validation for backup war_alarm_20261206T151510Z_a6844e08
+2026-12-06 15:15:21,459 [INFO] war_alarm.backup.restorer: Created ephemeral drill database war_alarm_drill_test with ownership token
+2026-12-06 15:15:22,235 [INFO] war_alarm.backup.restorer: Successfully dropped verified ephemeral drill database war_alarm_drill_test
+2026-12-06 15:15:22,236 [INFO] war_alarm.backup.service: DR drill finished for war_alarm_20261206T151510Z_a6844e08 with status=success
+2026-12-06 15:15:22,236 [INFO] war_alarm.orchestrator.job: Job 'restore_drill' completed successfully in 0.847s (total successes: 1)
+2026-12-06 15:15:22,236 [INFO] war_alarm.orchestrator.scheduler: Scheduled disaster recovery drill completed successfully (tables=True)
+2026-12-06 15:15:22,236 [INFO] war_alarm.orchestrator: Job result: JobExecutionResult(job_name='restore_drill', status=<JobStatus.SUCCESS: 'success'>, started_at=datetime.datetime(2026, 12, 6, 15, 15, 21, 388728, tzinfo=datetime.timezone.utc), finished_at=datetime.datetime(2026, 12, 6, 15, 15, 22, 236174, tzinfo=datetime.timezone.utc), duration_seconds=0.847446, error_message=None, skip_reason=None)
+DRILL_JOB_EXIT=0
+DRILL_JOB_START_EPOCH=1796570120.715206213
+DRILL_JOB_SECONDS=1.608
+=== row-count check (second restore, drill DB dropped afterwards)
+RESTORED_BACKUP_ID=war_alarm_20261206T151510Z_a6844e08
+BACKUP_CREATED_AT_UTC=2026-12-06T15:15:10.905063+00:00
+DRILL_STARTED_AT_UTC=2026-12-06T15:15:22.946598+00:00
+DRILL_FINISHED_AT_UTC=2026-12-06T15:15:23.666233+00:00
+RESTORE_SECONDS=0.720
+DRILL_STATUS=success (ciphertext=True, plaintext=True, schema=True, tables=True, sequences=True, alembic=0013_t21_correction_kind)
+ROWCOUNT_RESULT=PASS
+
+| table | restored | live (after) | written since backup | verdict |
+| :--- | ---: | ---: | ---: | :--- |
+| alembic_version | 1 | 1 | 0 | OK |
+| alert_deliveries | 7 | 7 | 0 | OK |
+| alert_outbox | 7 | 7 | 0 | OK |
+| collection_runs | 497 | 498 | 1 | OK |
+| event_assessments | 1234 | 1234 | 0 | OK |
+| incident_sources | 1234 | 1234 | 0 | OK |
+| incidents | 1168 | 1168 | 0 | OK |
+| notification_preferences | 0 | 0 | 0 | OK |
+| pipeline_stage_heartbeats | 1 | 1 | 0 | OK |
+| source_records | 1234 | 1234 | 0 | OK |
+| source_state | 30 | 30 | 0 | OK |
+| sources | 30 | 30 | 0 | OK |
+| telemetry_snapshots | 16 | 16 | 0 | OK |
+ROWCOUNT_EXIT=0
+CLEANUP=OK (drill container and volume removed)
+
+SUMMARY (definitions in the header)
+RTO_SECONDS=1.6  (drill DB start-up 6.747 s, reported separately)
+RPO_DATA_SECONDS=10  (newest backup 2026-12-06T15:15:10.905063+00:00 -> drill start)
+RPO_BOUND_SECONDS=21600  (backup schedule interval 21600 s)
+DRILL_JOB_EXIT=0  ROWCOUNT_RESULT=PASS  CLEANUP=OK (drill container and volume removed)
+[00:15:24] [OK] drill passed; drill DB removed
+[00:15:24] ✔ measure/drill (12 s)
+
+✅ measure drill 완료. 다음: scripts/deploy/go.sh s1 && scripts/deploy/go.sh s4
+[00:15:24] log: evidence/infra/deploy_20261207/go_measure.log
+[00:15:24] go.sh measure ratelimit   (release tag: release-2026-12-rc4)
+
+################################################################
+##
+##   🎥 지금 녹화 시작: 03_보안      (런북 🎥 [3/8])
+##
+################################################################
+
+[00:15:24] ▶ measure/ratelimit
+[00:15:24] 화면에 보일 방화벽 상태 (런북 clip 3: 보안)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo ufw status numbered
+Status: active
+
+     To                         Action      From
+     --                         ------      ----
+[ 1] 22/tcp                     ALLOW IN    x.x.x.x              # Admin SSH
+[ 2] 80/tcp                     ALLOW IN    Anywhere                   # HTTP 301 redirect
+[ 3] 443/tcp                    ALLOW IN    Anywhere                   # HTTPS TLS ingress
+[ 4] 22/tcp                     ALLOW IN    10.30.2.12                 # web02-data SFTP backup/restore
+[ 5] 8888/tcp                   ALLOW IN    10.30.2.11                 # web01 tinyproxy
+[ 6] 8888/tcp                   ALLOW IN    10.30.2.12                 # web02-data tinyproxy
+
+[00:15:25] log: evidence/infra/deploy_20261207/measure_ratelimit.log
+[00:15:25] result file: evidence/measure/ratelimit_20261207.txt
+lines commented out: 2
+[00:15:26] 1/3 disabling this PC's exempt line(s) on the lb
+2026/12/06 15:15:27 [warn] 29#29: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+2026/12/06 15:15:27 [warn] 35#35: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+2026/12/06 15:15:27 [notice] 35#35: signal process started
+[00:15:29] 2/3 measuring (status codes only)
+Target: https://x.x.x.x/api/v1/incidents?limit=1  (30 req/s for 20s = 600 requests)
+| HTTP status | count |
+|-------------|-------|
+| 200         |   279 |
+| 429         |   321 |
+RESULT: rate limit engaged (429 observed).
+[00:15:54] 3/3 restoring
+[00:15:54] restoring /etc/waralarm/certs/rate_limit_exempt.conf on the lb
+2026/12/06 15:15:54 [warn] 43#43: duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+nginx: [warn] duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+2026/12/06 15:15:54 [warn] 43#43: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+2026/12/06 15:15:55 [warn] 48#48: duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+nginx: [warn] duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+2026/12/06 15:15:55 [warn] 48#48: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+2026/12/06 15:15:55 [notice] 48#48: signal process started
+[00:15:55] [OK] exempt list restored (sha256 matches the original)
+[00:15:55] [OK] rate-limit evidence recorded; the exempt list is back to normal
+~/Desktop/warAlarm/scripts/deploy/measure.sh: line 262: restored: unbound variable
+[00:15:55] ✘ measure/ratelimit (exit 1, 31 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: measure / ratelimit  (exit 1)
+!!  런북 §5 참조: `measure.sh ratelimit` 끝에 `RESTORE FAILED` 큰 경고
+!!  로그: evidence/infra/deploy_20261207/go_measure.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh measure ratelimit --from ratelimit
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[00:23:06] log: evidence/infra/deploy_20261207/go_measure.log
+[00:23:06] go.sh measure ratelimit --from ratelimit   (release tag: release-2026-12-rc4)
+[00:23:06] --from ratelimit: earlier sub-steps of measure are not run again
+
+################################################################
+##
+##   🎥 지금 녹화 시작: 03_보안      (런북 🎥 [3/8])
+##
+################################################################
+
+[00:23:06] ▶ measure/ratelimit
+[00:23:06] 화면에 보일 방화벽 상태 (런북 clip 3: 보안)
++ ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 wa-lb sudo ufw status numbered
+Status: active
+
+     To                         Action      From
+     --                         ------      ----
+[ 1] 22/tcp                     ALLOW IN    x.x.x.x              # Admin SSH
+[ 2] 80/tcp                     ALLOW IN    Anywhere                   # HTTP 301 redirect
+[ 3] 443/tcp                    ALLOW IN    Anywhere                   # HTTPS TLS ingress
+[ 4] 22/tcp                     ALLOW IN    10.30.2.12                 # web02-data SFTP backup/restore
+[ 5] 8888/tcp                   ALLOW IN    10.30.2.11                 # web01 tinyproxy
+[ 6] 8888/tcp                   ALLOW IN    10.30.2.12                 # web02-data tinyproxy
+
+[00:23:07] log: evidence/infra/deploy_20261207/measure_ratelimit.log
+[00:23:07] result file: evidence/measure/ratelimit_20261207_002307.txt
+lines commented out: 2
+[00:23:08] 1/3 disabling this PC's exempt line(s) on the lb
+2026/12/06 15:23:08 [warn] 57#57: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+2026/12/06 15:23:09 [warn] 63#63: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+2026/12/06 15:23:09 [notice] 63#63: signal process started
+[00:23:11] 2/3 measuring (status codes only)
+Target: https://x.x.x.x/api/v1/incidents?limit=1  (30 req/s for 20s = 600 requests)
+| HTTP status | count |
+|-------------|-------|
+| 200         |   285 |
+| 429         |   315 |
+RESULT: rate limit engaged (429 observed).
+[00:23:36] 3/3 restoring
+[00:23:36] restoring /etc/waralarm/certs/rate_limit_exempt.conf on the lb
+2026/12/06 15:23:36 [warn] 72#72: duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+nginx: [warn] duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+2026/12/06 15:23:36 [warn] 72#72: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+2026/12/06 15:23:37 [warn] 78#78: duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+nginx: [warn] duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+2026/12/06 15:23:37 [warn] 78#78: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+2026/12/06 15:23:37 [notice] 78#78: signal process started
+[00:23:37] [OK] exempt list restored (sha256 matches the original)
+[00:23:37] [OK] rate-limit evidence recorded; the exempt list is back to normal
+[00:23:37] ✔ measure/ratelimit (31 s)
+
+✅ measure ratelimit 완료. 다음: scripts/deploy/go.sh s1 && scripts/deploy/go.sh s4

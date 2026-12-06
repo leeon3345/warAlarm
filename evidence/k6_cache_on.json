@@ -1,0 +1,241 @@
+{
+    "root_group": {
+        "checks": {
+            "map incidents status is 200": {
+                "name": "map incidents status is 200",
+                "path": "::map incidents status is 200",
+                "id": "37cf96dac153de4f5c78b5e994696c80",
+                "passes": 4856,
+                "fails": 0
+            },
+            "map incidents body has status=success": {
+                "path": "::map incidents body has status=success",
+                "id": "abf7e6f3a3745cd05b09ff42dd41544b",
+                "passes": 4856,
+                "fails": 0,
+                "name": "map incidents body has status=success"
+            },
+            "cache_on enforces Nginx L1 cache active": {
+                "name": "cache_on enforces Nginx L1 cache active",
+                "path": "::cache_on enforces Nginx L1 cache active",
+                "id": "bd94b14305b2ae5320b054e5b01dccf4",
+                "passes": 4856,
+                "fails": 0
+            },
+            "incidents list status is 200": {
+                "id": "cbdbf5975352b789e1bdda7644de80b9",
+                "passes": 4856,
+                "fails": 0,
+                "name": "incidents list status is 200",
+                "path": "::incidents list status is 200"
+            },
+            "health ready is 200": {
+                "passes": 979,
+                "fails": 0,
+                "name": "health ready is 200",
+                "path": "::health ready is 200",
+                "id": "c63dcbea45dd96b471c6f8628d73d783"
+            },
+            "dashboard html is 200": {
+                "path": "::dashboard html is 200",
+                "id": "ee8ec986ad80325086d3443ff476d1dd",
+                "passes": 493,
+                "fails": 0,
+                "name": "dashboard html is 200"
+            },
+            "cache_on enforces Redis L2 cache active on upstream call": {
+                "passes": 14,
+                "fails": 0,
+                "name": "cache_on enforces Redis L2 cache active on upstream call",
+                "path": "::cache_on enforces Redis L2 cache active on upstream call",
+                "id": "d22b93079c61c112c9450aecc39dbb80"
+            }
+        },
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {}
+    },
+    "metrics": {
+        "waralarm_nginx_cache_updating_or_stale_total": {
+            "count": 21,
+            "rate": 0.24681797274412634
+        },
+        "waralarm_incidents_list_duration_ms": {
+            "min": 16.355,
+            "med": 28.997999999999998,
+            "max": 685.601,
+            "p(90)": 60.0105,
+            "p(95)": 90.54249999999998,
+            "avg": 37.331424217462846,
+            "thresholds": {
+                "p(95)<800": false
+            }
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 20
+        },
+        "waralarm_map_incidents_duration_ms": {
+            "avg": 22.72393348434933,
+            "min": 6.861,
+            "med": 17.0815,
+            "max": 1043.476,
+            "p(90)": 29.341,
+            "p(95)": 44.09349999999989,
+            "thresholds": {
+                "p(95)<250": false
+            }
+        },
+        "http_reqs": {
+            "rate": 131.44820034144328,
+            "count": 11184
+        },
+        "checks": {
+            "passes": 20910,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0.020851305436337626,
+            "min": 0,
+            "med": 0,
+            "max": 14.552,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "http_req_duration": {
+            "min": 6.861,
+            "med": 23.0315,
+            "max": 1294.002,
+            "p(90)": 65.36760000000002,
+            "p(95)": 177.79274999999993,
+            "avg": 42.74369670958521
+        },
+        "waralarm_redis_cache_upstream_hit_total": {
+            "count": 12,
+            "rate": 0.1410388415680722
+        },
+        "waralarm_redis_cache_upstream_miss_total": {
+            "count": 2,
+            "rate": 0.0235064735946787
+        },
+        "http_req_blocked": {
+            "avg": 0.04470770743918608,
+            "min": 0,
+            "med": 0.001,
+            "max": 30.936,
+            "p(90)": 0.001,
+            "p(95)": 0.001
+        },
+        "data_received": {
+            "count": 469914114,
+            "rate": 5523011.856253918
+        },
+        "vus_max": {
+            "value": 20,
+            "min": 20,
+            "max": 20
+        },
+        "waralarm_nginx_cache_hit_total": {
+            "count": 4821,
+            "rate": 56.66235459997301
+        },
+        "waralarm_cache_on_disabled_leak_total": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count==0": false
+            }
+        },
+        "http_req_connecting": {
+            "max": 17.497,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.022761355507868383,
+            "min": 0,
+            "med": 0
+        },
+        "http_req_receiving": {
+            "min": 0.015,
+            "med": 1.767,
+            "max": 1015.931,
+            "p(90)": 14.285600000000002,
+            "p(95)": 38.03649999999996,
+            "avg": 8.756265468526523
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 11184,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "waralarm_health_ready_duration_ms": {
+            "med": 17.718,
+            "max": 476.986,
+            "p(90)": 29.288400000000003,
+            "p(95)": 39.66759999999997,
+            "avg": 21.05884371807966,
+            "min": 9.018
+        },
+        "waralarm_nginx_cache_expired_total": {
+            "count": 14,
+            "rate": 0.1645453151627509
+        },
+        "iteration_duration": {
+            "med": 252.3282505,
+            "max": 2341.083083,
+            "p(90)": 489.1273335,
+            "p(95)": 599.8480625,
+            "avg": 300.27374561861615,
+            "min": 226.938625
+        },
+        "iterations": {
+            "rate": 57.07371788787988,
+            "count": 4856
+        },
+        "http_req_sending": {
+            "avg": 0.06339046852646621,
+            "min": 0.014,
+            "med": 0.055,
+            "max": 4.465,
+            "p(90)": 0.099,
+            "p(95)": 0.127
+        },
+        "http_req_waiting": {
+            "avg": 33.924040772532024,
+            "min": 5.265,
+            "med": 19.721,
+            "max": 935.928,
+            "p(90)": 55.55090000000005,
+            "p(95)": 139.19819999999999
+        },
+        "waralarm_nginx_replayed_response_total": {
+            "count": 4842,
+            "rate": 56.90917257271713
+        },
+        "waralarm_http_error_rate": {
+            "passes": 0,
+            "fails": 11184,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_req_duration{expected_response:true}": {
+            "p(90)": 65.36760000000002,
+            "p(95)": 177.79274999999993,
+            "avg": 42.74369670958521,
+            "min": 6.861,
+            "med": 23.0315,
+            "max": 1294.002
+        },
+        "data_sent": {
+            "count": 1961079,
+            "rate": 23049.025865289455
+        }
+    }
+}

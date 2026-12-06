@@ -1,0 +1,12 @@
+# Rate-limit evidence (nginx limit_req 10r/s burst 30 -> HTTP 429)
+# measured: 2026-12-06T15:15:25Z (UTC)   host: operator PC -> NCP
+# Procedure: (1) comment out the exempt line(s) covering this PC in /etc/waralarm/certs/rate_limit_exempt.conf and reload nginx, (2) scripts/evidence_rate_limit.sh,
+# (3) restore the original file and reload nginx, then verify by checksum. Only status codes are recorded.
+
+Target: https://x.x.x.x/api/v1/incidents?limit=1  (30 req/s for 20s = 600 requests)
+| HTTP status | count |
+|-------------|-------|
+| 200         |   279 |
+| 429         |   321 |
+RESULT: rate limit engaged (429 observed).
+RESTORE=OK (sha256 1a326c9c0c20e7ca1a96e64061a583f965167128c7008e6ae9272b1519da2077)

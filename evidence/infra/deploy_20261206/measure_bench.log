@@ -1,0 +1,783 @@
+[23:48:17] log: evidence/infra/deploy_20261206/measure_bench.log
+[23:48:17] result file: evidence/measure/bench_20261206.txt
+[23:48:18] TLS certificate is self-signed: INSECURE_SKIP_TLS_VERIFY=true
+[23:48:19] this PC is rate-limit exempt on the lb: OK
+[2026-12-06T14:48:19Z] Sequentially applying mode=baseline across vm-web01, vm-web02-data, and vm-lb-mon (traffic will fail gate until all 3 VMs verify)...
+ Container waralarm_web01_api Recreate 
+ Container waralarm_web01_api Recreated 
+ Container waralarm_web01_api Starting 
+ Container waralarm_web01_api Started 
+ Container waralarm_web02_api Recreate 
+ Container waralarm_web02_api Recreated 
+ Container waralarm_web02_api Starting 
+ Container waralarm_web02_api Started 
+ Container waralarm_lb_nginx Recreate 
+ Container waralarm_lb_nginx Recreated 
+ Container waralarm_lb_nginx Starting 
+ Container waralarm_lb_nginx Started 
+[2026-12-06T14:48:24Z] Verifying 3-VM container configuration for mode=baseline...
+2026/12/06 14:48:25 [warn] 22#22: duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+nginx: [warn] duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+2026/12/06 14:48:25 [warn] 22#22: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:46
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:46
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+[2026-12-06T14:48:27Z] Container & direct backend verification passed on all 3 hosts (Nginx=/opt/waralarm/deploy/ncp/lb-mon/nginx/nginx.baseline.conf, Redis=false, verified 10.30.2.11 & 10.30.2.12 directly).
+[2026-12-06T14:48:27Z] Sending 12 public Nginx entrypoint probes to https://x.x.x.x/api/v1/map/incidents (per-backend state verified in verify_container_state)...
+Pre-flight HTTP check passed (12/12 probes consistent with mode=baseline; log=~/Desktop/warAlarm/evidence/preflight_baseline_20261206T144827Z.log).
+[2026-12-06T14:48:29Z] Running k6 MODE=baseline (DURATION=60s, TARGET_VUS=20)...
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: ~/Desktop/warAlarm/scripts/loadtest/k6_waralarm_loadtest.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 20 max VUs, 1m55s max duration (incl. graceful stop):
+              * default: Up to 20 looping VUs for 1m25s over 3 stages (gracefulRampDown: 30s, gracefulStop: 30s)
+
+
+running (0m01.0s), 02/20 VUs, 1 complete and 0 interrupted iterations
+default   [   1% ] 02/20 VUs  0m01.0s/1m25.0s
+
+running (0m02.0s), 03/20 VUs, 7 complete and 0 interrupted iterations
+default   [   2% ] 03/20 VUs  0m02.0s/1m25.0s
+
+running (0m03.0s), 04/20 VUs, 19 complete and 0 interrupted iterations
+default   [   4% ] 04/20 VUs  0m03.0s/1m25.0s
+
+running (0m04.0s), 06/20 VUs, 32 complete and 0 interrupted iterations
+default   [   5% ] 06/20 VUs  0m04.0s/1m25.0s
+
+running (0m05.0s), 07/20 VUs, 50 complete and 0 interrupted iterations
+default   [   6% ] 07/20 VUs  0m05.0s/1m25.0s
+
+running (0m06.0s), 08/20 VUs, 72 complete and 0 interrupted iterations
+default   [   7% ] 08/20 VUs  0m06.0s/1m25.0s
+
+running (0m07.0s), 09/20 VUs, 103 complete and 0 interrupted iterations
+default   [   8% ] 09/20 VUs  0m07.0s/1m25.0s
+
+running (0m08.0s), 11/20 VUs, 130 complete and 0 interrupted iterations
+default   [   9% ] 11/20 VUs  0m08.0s/1m25.0s
+
+running (0m09.0s), 12/20 VUs, 163 complete and 0 interrupted iterations
+default   [  11% ] 12/20 VUs  0m09.0s/1m25.0s
+
+running (0m10.0s), 13/20 VUs, 201 complete and 0 interrupted iterations
+default   [  12% ] 13/20 VUs  0m10.0s/1m25.0s
+
+running (0m11.0s), 14/20 VUs, 237 complete and 0 interrupted iterations
+default   [  13% ] 14/20 VUs  0m11.0s/1m25.0s
+
+running (0m12.0s), 16/20 VUs, 280 complete and 0 interrupted iterations
+default   [  14% ] 16/20 VUs  0m12.0s/1m25.0s
+
+running (0m13.0s), 17/20 VUs, 319 complete and 0 interrupted iterations
+default   [  15% ] 17/20 VUs  0m13.0s/1m25.0s
+
+running (0m14.0s), 18/20 VUs, 364 complete and 0 interrupted iterations
+default   [  16% ] 18/20 VUs  0m14.0s/1m25.0s
+
+running (0m15.0s), 19/20 VUs, 412 complete and 0 interrupted iterations
+default   [  18% ] 19/20 VUs  0m15.0s/1m25.0s
+
+running (0m16.0s), 20/20 VUs, 460 complete and 0 interrupted iterations
+default   [  19% ] 20/20 VUs  0m16.0s/1m25.0s
+
+running (0m17.0s), 20/20 VUs, 510 complete and 0 interrupted iterations
+default   [  20% ] 20/20 VUs  0m17.0s/1m25.0s
+
+running (0m18.0s), 20/20 VUs, 561 complete and 0 interrupted iterations
+default   [  21% ] 20/20 VUs  0m18.0s/1m25.0s
+
+running (0m19.0s), 20/20 VUs, 612 complete and 0 interrupted iterations
+default   [  22% ] 20/20 VUs  0m19.0s/1m25.0s
+
+running (0m20.0s), 20/20 VUs, 660 complete and 0 interrupted iterations
+default   [  24% ] 20/20 VUs  0m20.0s/1m25.0s
+
+running (0m21.0s), 20/20 VUs, 714 complete and 0 interrupted iterations
+default   [  25% ] 20/20 VUs  0m21.0s/1m25.0s
+
+running (0m22.0s), 20/20 VUs, 764 complete and 0 interrupted iterations
+default   [  26% ] 20/20 VUs  0m22.0s/1m25.0s
+
+running (0m23.0s), 20/20 VUs, 817 complete and 0 interrupted iterations
+default   [  27% ] 20/20 VUs  0m23.0s/1m25.0s
+
+running (0m24.0s), 20/20 VUs, 864 complete and 0 interrupted iterations
+default   [  28% ] 20/20 VUs  0m24.0s/1m25.0s
+
+running (0m25.0s), 20/20 VUs, 918 complete and 0 interrupted iterations
+default   [  29% ] 20/20 VUs  0m25.0s/1m25.0s
+
+running (0m26.0s), 20/20 VUs, 969 complete and 0 interrupted iterations
+default   [  31% ] 20/20 VUs  0m26.0s/1m25.0s
+
+running (0m27.0s), 20/20 VUs, 1020 complete and 0 interrupted iterations
+default   [  32% ] 20/20 VUs  0m27.0s/1m25.0s
+
+running (0m28.0s), 20/20 VUs, 1065 complete and 0 interrupted iterations
+default   [  33% ] 20/20 VUs  0m28.0s/1m25.0s
+
+running (0m29.0s), 20/20 VUs, 1120 complete and 0 interrupted iterations
+default   [  34% ] 20/20 VUs  0m29.0s/1m25.0s
+
+running (0m30.0s), 20/20 VUs, 1165 complete and 0 interrupted iterations
+default   [  35% ] 20/20 VUs  0m30.0s/1m25.0s
+
+running (0m31.0s), 20/20 VUs, 1219 complete and 0 interrupted iterations
+default   [  36% ] 20/20 VUs  0m31.0s/1m25.0s
+
+running (0m32.0s), 20/20 VUs, 1266 complete and 0 interrupted iterations
+default   [  38% ] 20/20 VUs  0m32.0s/1m25.0s
+
+running (0m33.0s), 20/20 VUs, 1318 complete and 0 interrupted iterations
+default   [  39% ] 20/20 VUs  0m33.0s/1m25.0s
+
+running (0m34.0s), 20/20 VUs, 1365 complete and 0 interrupted iterations
+default   [  40% ] 20/20 VUs  0m34.0s/1m25.0s
+
+running (0m35.0s), 20/20 VUs, 1413 complete and 0 interrupted iterations
+default   [  41% ] 20/20 VUs  0m35.0s/1m25.0s
+
+running (0m36.0s), 20/20 VUs, 1465 complete and 0 interrupted iterations
+default   [  42% ] 20/20 VUs  0m36.0s/1m25.0s
+
+running (0m37.0s), 20/20 VUs, 1509 complete and 0 interrupted iterations
+default   [  44% ] 20/20 VUs  0m37.0s/1m25.0s
+
+running (0m38.0s), 20/20 VUs, 1558 complete and 0 interrupted iterations
+default   [  45% ] 20/20 VUs  0m38.0s/1m25.0s
+
+running (0m39.0s), 20/20 VUs, 1611 complete and 0 interrupted iterations
+default   [  46% ] 20/20 VUs  0m39.0s/1m25.0s
+
+running (0m40.0s), 20/20 VUs, 1661 complete and 0 interrupted iterations
+default   [  47% ] 20/20 VUs  0m40.0s/1m25.0s
+
+running (0m41.0s), 20/20 VUs, 1704 complete and 0 interrupted iterations
+default   [  48% ] 20/20 VUs  0m41.0s/1m25.0s
+
+running (0m42.0s), 20/20 VUs, 1756 complete and 0 interrupted iterations
+default   [  49% ] 20/20 VUs  0m42.0s/1m25.0s
+
+running (0m43.0s), 20/20 VUs, 1799 complete and 0 interrupted iterations
+default   [  51% ] 20/20 VUs  0m43.0s/1m25.0s
+
+running (0m44.0s), 20/20 VUs, 1837 complete and 0 interrupted iterations
+default   [  52% ] 20/20 VUs  0m44.0s/1m25.0s
+
+running (0m45.0s), 20/20 VUs, 1880 complete and 0 interrupted iterations
+default   [  53% ] 20/20 VUs  0m45.0s/1m25.0s
+
+running (0m46.0s), 20/20 VUs, 1934 complete and 0 interrupted iterations
+default   [  54% ] 20/20 VUs  0m46.0s/1m25.0s
+
+running (0m47.0s), 20/20 VUs, 1980 complete and 0 interrupted iterations
+default   [  55% ] 20/20 VUs  0m47.0s/1m25.0s
+
+running (0m48.0s), 20/20 VUs, 2038 complete and 0 interrupted iterations
+default   [  56% ] 20/20 VUs  0m48.0s/1m25.0s
+
+running (0m49.0s), 20/20 VUs, 2084 complete and 0 interrupted iterations
+default   [  58% ] 20/20 VUs  0m49.0s/1m25.0s
+
+running (0m50.0s), 20/20 VUs, 2133 complete and 0 interrupted iterations
+default   [  59% ] 20/20 VUs  0m50.0s/1m25.0s
+
+running (0m51.0s), 20/20 VUs, 2185 complete and 0 interrupted iterations
+default   [  60% ] 20/20 VUs  0m51.0s/1m25.0s
+
+running (0m52.0s), 20/20 VUs, 2233 complete and 0 interrupted iterations
+default   [  61% ] 20/20 VUs  0m52.0s/1m25.0s
+
+running (0m53.0s), 20/20 VUs, 2276 complete and 0 interrupted iterations
+default   [  62% ] 20/20 VUs  0m53.0s/1m25.0s
+
+running (0m54.0s), 20/20 VUs, 2331 complete and 0 interrupted iterations
+default   [  64% ] 20/20 VUs  0m54.0s/1m25.0s
+
+running (0m55.0s), 20/20 VUs, 2374 complete and 0 interrupted iterations
+default   [  65% ] 20/20 VUs  0m55.0s/1m25.0s
+
+running (0m56.0s), 20/20 VUs, 2428 complete and 0 interrupted iterations
+default   [  66% ] 20/20 VUs  0m56.0s/1m25.0s
+
+running (0m57.0s), 20/20 VUs, 2468 complete and 0 interrupted iterations
+default   [  67% ] 20/20 VUs  0m57.0s/1m25.0s
+
+running (0m58.0s), 20/20 VUs, 2512 complete and 0 interrupted iterations
+default   [  68% ] 20/20 VUs  0m58.0s/1m25.0s
+
+running (0m59.0s), 20/20 VUs, 2567 complete and 0 interrupted iterations
+default   [  69% ] 20/20 VUs  0m59.0s/1m25.0s
+
+running (1m00.0s), 20/20 VUs, 2625 complete and 0 interrupted iterations
+default   [  71% ] 20/20 VUs  1m00.0s/1m25.0s
+
+running (1m01.0s), 20/20 VUs, 2666 complete and 0 interrupted iterations
+default   [  72% ] 20/20 VUs  1m01.0s/1m25.0s
+
+running (1m02.0s), 20/20 VUs, 2714 complete and 0 interrupted iterations
+default   [  73% ] 20/20 VUs  1m02.0s/1m25.0s
+
+running (1m03.0s), 20/20 VUs, 2769 complete and 0 interrupted iterations
+default   [  74% ] 20/20 VUs  1m03.0s/1m25.0s
+
+running (1m04.0s), 20/20 VUs, 2823 complete and 0 interrupted iterations
+default   [  75% ] 20/20 VUs  1m04.0s/1m25.0s
+
+running (1m05.0s), 20/20 VUs, 2867 complete and 0 interrupted iterations
+default   [  76% ] 20/20 VUs  1m05.0s/1m25.0s
+
+running (1m06.0s), 20/20 VUs, 2912 complete and 0 interrupted iterations
+default   [  78% ] 20/20 VUs  1m06.0s/1m25.0s
+
+running (1m07.0s), 20/20 VUs, 2965 complete and 0 interrupted iterations
+default   [  79% ] 20/20 VUs  1m07.0s/1m25.0s
+
+running (1m08.0s), 20/20 VUs, 3014 complete and 0 interrupted iterations
+default   [  80% ] 20/20 VUs  1m08.0s/1m25.0s
+
+running (1m09.0s), 20/20 VUs, 3068 complete and 0 interrupted iterations
+default   [  81% ] 20/20 VUs  1m09.0s/1m25.0s
+
+running (1m10.0s), 20/20 VUs, 3106 complete and 0 interrupted iterations
+default   [  82% ] 20/20 VUs  1m10.0s/1m25.0s
+
+running (1m11.0s), 20/20 VUs, 3165 complete and 0 interrupted iterations
+default   [  84% ] 20/20 VUs  1m11.0s/1m25.0s
+
+running (1m12.0s), 20/20 VUs, 3204 complete and 0 interrupted iterations
+default   [  85% ] 20/20 VUs  1m12.0s/1m25.0s
+
+running (1m13.0s), 20/20 VUs, 3249 complete and 0 interrupted iterations
+default   [  86% ] 20/20 VUs  1m13.0s/1m25.0s
+
+running (1m14.0s), 20/20 VUs, 3299 complete and 0 interrupted iterations
+default   [  87% ] 20/20 VUs  1m14.0s/1m25.0s
+
+running (1m15.0s), 20/20 VUs, 3344 complete and 0 interrupted iterations
+default   [  88% ] 20/20 VUs  1m15.0s/1m25.0s
+
+running (1m16.0s), 19/20 VUs, 3399 complete and 0 interrupted iterations
+default   [  89% ] 19/20 VUs  1m16.0s/1m25.0s
+
+running (1m17.0s), 17/20 VUs, 3445 complete and 0 interrupted iterations
+default   [  91% ] 17/20 VUs  1m17.0s/1m25.0s
+
+running (1m18.0s), 15/20 VUs, 3487 complete and 0 interrupted iterations
+default   [  92% ] 15/20 VUs  1m18.0s/1m25.0s
+
+running (1m19.0s), 13/20 VUs, 3529 complete and 0 interrupted iterations
+default   [  93% ] 13/20 VUs  1m19.0s/1m25.0s
+
+running (1m20.0s), 11/20 VUs, 3568 complete and 0 interrupted iterations
+default   [  94% ] 11/20 VUs  1m20.0s/1m25.0s
+
+running (1m21.0s), 09/20 VUs, 3599 complete and 0 interrupted iterations
+default   [  95% ] 09/20 VUs  1m21.0s/1m25.0s
+
+running (1m22.0s), 08/20 VUs, 3625 complete and 0 interrupted iterations
+default   [  96% ] 08/20 VUs  1m22.0s/1m25.0s
+
+running (1m23.0s), 05/20 VUs, 3646 complete and 0 interrupted iterations
+default   [  98% ] 05/20 VUs  1m23.0s/1m25.0s
+
+running (1m24.0s), 04/20 VUs, 3660 complete and 0 interrupted iterations
+default   [  99% ] 04/20 VUs  1m24.0s/1m25.0s
+
+running (1m25.0s), 01/20 VUs, 3667 complete and 0 interrupted iterations
+default   [ 100% ] 01/20 VUs  1m25.0s/1m25.0s
+
+
+  █ THRESHOLDS 
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+    waralarm_baseline_cache_leak_total
+    ✓ 'count==0' count=0
+
+    waralarm_http_error_rate
+    ✓ 'rate<0.01' rate=0.00%
+
+    waralarm_incidents_list_duration_ms
+    ✓ 'p(95)<800' p(95)=115.4ms
+
+    waralarm_map_incidents_duration_ms
+    ✓ 'p(95)<1500' p(95)=190.89ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 19460   228.320604/s
+    checks_succeeded...: 100.00% 19460 out of 19460
+    checks_failed......: 0.00%   0 out of 19460
+
+    ✓ map incidents status is 200
+    ✓ map incidents body has status=success
+    ✓ baseline enforces Nginx X-Cache-Status=OFF
+    ✓ baseline enforces Redis X-Redis-Cache=disabled
+    ✓ incidents list status is 200
+    ✓ health ready is 200
+    ✓ dashboard html is 200
+
+    CUSTOM
+    waralarm_baseline_cache_leak_total.............: 0      0/s
+    waralarm_health_ready_duration_ms..............: avg=25.37ms  min=9.21ms   med=19.94ms  max=249.4ms  p(90)=39.55ms  p(95)=52.22ms 
+    waralarm_http_error_rate.......................: 0.00%  0 out of 8456
+    waralarm_incidents_list_duration_ms............: avg=49.49ms  min=16.14ms  med=39.81ms  max=381.3ms  p(90)=82.52ms  p(95)=115.4ms 
+    waralarm_map_incidents_duration_ms.............: avg=94.11ms  min=31.46ms  med=81.01ms  max=409.5ms  p(90)=159.48ms p(95)=190.89ms
+    waralarm_nginx_cache_off_total.................: 3668   43.03597/s
+    waralarm_redis_cache_upstream_disabled_total...: 3668   43.03597/s
+
+    HTTP
+    http_req_duration..............................: avg=84.98ms  min=9.21ms   med=56.17ms  max=884.78ms p(90)=156.31ms p(95)=247.75ms
+      { expected_response:true }...................: avg=84.98ms  min=9.21ms   med=56.17ms  max=884.78ms p(90)=156.31ms p(95)=247.75ms
+    http_req_failed................................: 0.00%  0 out of 8456
+    http_reqs......................................: 8456   99.212694/s
+
+    EXECUTION
+    iteration_duration.............................: avg=397.85ms min=252.28ms med=340.66ms max=1.32s    p(90)=593.03ms p(95)=832.55ms
+    iterations.....................................: 3668   43.03597/s
+    vus............................................: 1      min=1         max=20
+    vus_max........................................: 20     min=20        max=20
+
+    NETWORK
+    data_received..................................: 357 MB 4.2 MB/s
+    data_sent......................................: 1.5 MB 18 kB/s
+
+
+
+
+running (1m25.2s), 00/20 VUs, 3668 complete and 0 interrupted iterations
+default ✓ [ 100% ] 00/20 VUs  1m25s
+{"source_metric": "war_alarm_map_cache_requests_total", "scrape_interval_sec": 15, "window_wall_sec": 89, "prometheus_sample_span_sec": 87.85, "quantization_note": "Prometheus scrape interval is 15s; counter span reflects actual sample timestamps.", "before": {"miss": 20.0, "hit": 6.0}, "after": {}, "delta": {"hit": 0.0, "miss": 0.0}, "redis_l2_hit_rate_pct": null, "http_requests_delta_by_instance": {"10.30.2.11:8000": 2463.0, "10.30.2.12:8000": 1397.0}, "http_mean_rps_by_instance": {"10.30.2.11:8000": 28.036, "10.30.2.12:8000": 15.902}}
+[2026-12-06T14:49:57Z] Restoring production cache_on state after baseline...
+[2026-12-06T14:49:57Z] Sequentially applying mode=cache_on across vm-web01, vm-web02-data, and vm-lb-mon (traffic will fail gate until all 3 VMs verify)...
+ Container waralarm_web01_api Recreate 
+ Container waralarm_web01_api Recreated 
+ Container waralarm_web01_api Starting 
+ Container waralarm_web01_api Started 
+ Container waralarm_web02_api Recreate 
+ Container waralarm_web02_api Recreated 
+ Container waralarm_web02_api Starting 
+ Container waralarm_web02_api Started 
+ Container waralarm_lb_nginx Recreate 
+ Container waralarm_lb_nginx Recreated 
+ Container waralarm_lb_nginx Starting 
+ Container waralarm_lb_nginx Started 
+[2026-12-06T14:50:03Z] Verifying 3-VM container configuration for mode=cache_on...
+2026/12/06 14:50:04 [warn] 23#23: duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+nginx: [warn] duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+2026/12/06 14:50:04 [warn] 23#23: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+[2026-12-06T14:50:05Z] Container & direct backend verification passed on all 3 hosts (Nginx=/opt/waralarm/deploy/ncp/lb-mon/nginx/nginx.conf, Redis=true, verified 10.30.2.11 & 10.30.2.12 directly).
+[2026-12-06T14:50:05Z] Sending 12 public Nginx entrypoint probes to https://x.x.x.x/api/v1/map/incidents (per-backend state verified in verify_container_state)...
+Pre-flight HTTP check passed (12/12 probes consistent with mode=cache_on; log=~/Desktop/warAlarm/evidence/preflight_cache_on_20261206T145005Z.log).
+[2026-12-06T14:50:06Z] Sequentially applying mode=cache_on across vm-web01, vm-web02-data, and vm-lb-mon (traffic will fail gate until all 3 VMs verify)...
+ Container waralarm_web01_api Recreate 
+ Container waralarm_web01_api Recreated 
+ Container waralarm_web01_api Starting 
+ Container waralarm_web01_api Started 
+ Container waralarm_web02_api Recreate 
+ Container waralarm_web02_api Recreated 
+ Container waralarm_web02_api Starting 
+ Container waralarm_web02_api Started 
+ Container waralarm_lb_nginx Recreate 
+ Container waralarm_lb_nginx Recreated 
+ Container waralarm_lb_nginx Starting 
+ Container waralarm_lb_nginx Started 
+[2026-12-06T14:50:16Z] Verifying 3-VM container configuration for mode=cache_on...
+2026/12/06 14:50:17 [warn] 24#24: duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+nginx: [warn] duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+2026/12/06 14:50:17 [warn] 24#24: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+[2026-12-06T14:50:18Z] Container & direct backend verification passed on all 3 hosts (Nginx=/opt/waralarm/deploy/ncp/lb-mon/nginx/nginx.conf, Redis=true, verified 10.30.2.11 & 10.30.2.12 directly).
+[2026-12-06T14:50:18Z] Sending 12 public Nginx entrypoint probes to https://x.x.x.x/api/v1/map/incidents (per-backend state verified in verify_container_state)...
+Pre-flight HTTP check passed (12/12 probes consistent with mode=cache_on; log=~/Desktop/warAlarm/evidence/preflight_cache_on_20261206T145018Z.log).
+[2026-12-06T14:50:20Z] Running k6 MODE=cache_on (DURATION=60s, TARGET_VUS=20)...
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: ~/Desktop/warAlarm/scripts/loadtest/k6_waralarm_loadtest.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 20 max VUs, 1m55s max duration (incl. graceful stop):
+              * default: Up to 20 looping VUs for 1m25s over 3 stages (gracefulRampDown: 30s, gracefulStop: 30s)
+
+
+running (0m01.0s), 02/20 VUs, 1 complete and 0 interrupted iterations
+default   [   1% ] 02/20 VUs  0m01.0s/1m25.0s
+
+running (0m02.0s), 03/20 VUs, 7 complete and 0 interrupted iterations
+default   [   2% ] 03/20 VUs  0m02.0s/1m25.0s
+
+running (0m03.0s), 04/20 VUs, 20 complete and 0 interrupted iterations
+default   [   4% ] 04/20 VUs  0m03.0s/1m25.0s
+
+running (0m04.0s), 06/20 VUs, 37 complete and 0 interrupted iterations
+default   [   5% ] 06/20 VUs  0m04.0s/1m25.0s
+
+running (0m05.0s), 07/20 VUs, 56 complete and 0 interrupted iterations
+default   [   6% ] 07/20 VUs  0m05.0s/1m25.0s
+
+running (0m06.0s), 08/20 VUs, 83 complete and 0 interrupted iterations
+default   [   7% ] 08/20 VUs  0m06.0s/1m25.0s
+
+running (0m07.0s), 09/20 VUs, 116 complete and 0 interrupted iterations
+default   [   8% ] 09/20 VUs  0m07.0s/1m25.0s
+
+running (0m08.0s), 11/20 VUs, 152 complete and 0 interrupted iterations
+default   [   9% ] 11/20 VUs  0m08.0s/1m25.0s
+
+running (0m09.0s), 12/20 VUs, 192 complete and 0 interrupted iterations
+default   [  11% ] 12/20 VUs  0m09.0s/1m25.0s
+
+running (0m10.0s), 13/20 VUs, 236 complete and 0 interrupted iterations
+default   [  12% ] 13/20 VUs  0m10.0s/1m25.0s
+
+running (0m11.0s), 14/20 VUs, 283 complete and 0 interrupted iterations
+default   [  13% ] 14/20 VUs  0m11.0s/1m25.0s
+
+running (0m12.0s), 16/20 VUs, 337 complete and 0 interrupted iterations
+default   [  14% ] 16/20 VUs  0m12.0s/1m25.0s
+
+running (0m13.0s), 17/20 VUs, 395 complete and 0 interrupted iterations
+default   [  15% ] 17/20 VUs  0m13.0s/1m25.0s
+
+running (0m14.0s), 18/20 VUs, 454 complete and 0 interrupted iterations
+default   [  16% ] 18/20 VUs  0m14.0s/1m25.0s
+
+running (0m15.0s), 19/20 VUs, 522 complete and 0 interrupted iterations
+default   [  18% ] 19/20 VUs  0m15.0s/1m25.0s
+
+running (0m16.0s), 20/20 VUs, 590 complete and 0 interrupted iterations
+default   [  19% ] 20/20 VUs  0m16.0s/1m25.0s
+
+running (0m17.0s), 20/20 VUs, 659 complete and 0 interrupted iterations
+default   [  20% ] 20/20 VUs  0m17.0s/1m25.0s
+
+running (0m18.0s), 20/20 VUs, 728 complete and 0 interrupted iterations
+default   [  21% ] 20/20 VUs  0m18.0s/1m25.0s
+
+running (0m19.0s), 20/20 VUs, 800 complete and 0 interrupted iterations
+default   [  22% ] 20/20 VUs  0m19.0s/1m25.0s
+
+running (0m20.0s), 20/20 VUs, 869 complete and 0 interrupted iterations
+default   [  24% ] 20/20 VUs  0m20.0s/1m25.0s
+
+running (0m21.0s), 20/20 VUs, 941 complete and 0 interrupted iterations
+default   [  25% ] 20/20 VUs  0m21.0s/1m25.0s
+
+running (0m22.0s), 20/20 VUs, 1003 complete and 0 interrupted iterations
+default   [  26% ] 20/20 VUs  0m22.0s/1m25.0s
+
+running (0m23.0s), 20/20 VUs, 1071 complete and 0 interrupted iterations
+default   [  27% ] 20/20 VUs  0m23.0s/1m25.0s
+
+running (0m24.0s), 20/20 VUs, 1143 complete and 0 interrupted iterations
+default   [  28% ] 20/20 VUs  0m24.0s/1m25.0s
+
+running (0m25.0s), 20/20 VUs, 1211 complete and 0 interrupted iterations
+default   [  29% ] 20/20 VUs  0m25.0s/1m25.0s
+
+running (0m26.0s), 20/20 VUs, 1281 complete and 0 interrupted iterations
+default   [  31% ] 20/20 VUs  0m26.0s/1m25.0s
+
+running (0m27.0s), 20/20 VUs, 1354 complete and 0 interrupted iterations
+default   [  32% ] 20/20 VUs  0m27.0s/1m25.0s
+
+running (0m28.0s), 20/20 VUs, 1420 complete and 0 interrupted iterations
+default   [  33% ] 20/20 VUs  0m28.0s/1m25.0s
+
+running (0m29.0s), 20/20 VUs, 1487 complete and 0 interrupted iterations
+default   [  34% ] 20/20 VUs  0m29.0s/1m25.0s
+
+running (0m30.0s), 20/20 VUs, 1558 complete and 0 interrupted iterations
+default   [  35% ] 20/20 VUs  0m30.0s/1m25.0s
+
+running (0m31.0s), 20/20 VUs, 1625 complete and 0 interrupted iterations
+default   [  36% ] 20/20 VUs  0m31.0s/1m25.0s
+
+running (0m32.0s), 20/20 VUs, 1696 complete and 0 interrupted iterations
+default   [  38% ] 20/20 VUs  0m32.0s/1m25.0s
+
+running (0m33.0s), 20/20 VUs, 1768 complete and 0 interrupted iterations
+default   [  39% ] 20/20 VUs  0m33.0s/1m25.0s
+
+running (0m34.0s), 20/20 VUs, 1836 complete and 0 interrupted iterations
+default   [  40% ] 20/20 VUs  0m34.0s/1m25.0s
+
+running (0m35.0s), 20/20 VUs, 1908 complete and 0 interrupted iterations
+default   [  41% ] 20/20 VUs  0m35.0s/1m25.0s
+
+running (0m36.0s), 20/20 VUs, 1977 complete and 0 interrupted iterations
+default   [  42% ] 20/20 VUs  0m36.0s/1m25.0s
+
+running (0m37.0s), 20/20 VUs, 2045 complete and 0 interrupted iterations
+default   [  44% ] 20/20 VUs  0m37.0s/1m25.0s
+
+running (0m38.0s), 20/20 VUs, 2114 complete and 0 interrupted iterations
+default   [  45% ] 20/20 VUs  0m38.0s/1m25.0s
+
+running (0m39.0s), 20/20 VUs, 2182 complete and 0 interrupted iterations
+default   [  46% ] 20/20 VUs  0m39.0s/1m25.0s
+
+running (0m40.0s), 20/20 VUs, 2254 complete and 0 interrupted iterations
+default   [  47% ] 20/20 VUs  0m40.0s/1m25.0s
+
+running (0m41.0s), 20/20 VUs, 2318 complete and 0 interrupted iterations
+default   [  48% ] 20/20 VUs  0m41.0s/1m25.0s
+
+running (0m42.0s), 20/20 VUs, 2388 complete and 0 interrupted iterations
+default   [  49% ] 20/20 VUs  0m42.0s/1m25.0s
+
+running (0m43.0s), 20/20 VUs, 2459 complete and 0 interrupted iterations
+default   [  51% ] 20/20 VUs  0m43.0s/1m25.0s
+
+running (0m44.0s), 20/20 VUs, 2527 complete and 0 interrupted iterations
+default   [  52% ] 20/20 VUs  0m44.0s/1m25.0s
+
+running (0m45.0s), 20/20 VUs, 2595 complete and 0 interrupted iterations
+default   [  53% ] 20/20 VUs  0m45.0s/1m25.0s
+
+running (0m46.0s), 20/20 VUs, 2664 complete and 0 interrupted iterations
+default   [  54% ] 20/20 VUs  0m46.0s/1m25.0s
+
+running (0m47.0s), 20/20 VUs, 2734 complete and 0 interrupted iterations
+default   [  55% ] 20/20 VUs  0m47.0s/1m25.0s
+
+running (0m48.0s), 20/20 VUs, 2802 complete and 0 interrupted iterations
+default   [  56% ] 20/20 VUs  0m48.0s/1m25.0s
+
+running (0m49.0s), 20/20 VUs, 2876 complete and 0 interrupted iterations
+default   [  58% ] 20/20 VUs  0m49.0s/1m25.0s
+
+running (0m50.0s), 20/20 VUs, 2942 complete and 0 interrupted iterations
+default   [  59% ] 20/20 VUs  0m50.0s/1m25.0s
+
+running (0m51.0s), 20/20 VUs, 3006 complete and 0 interrupted iterations
+default   [  60% ] 20/20 VUs  0m51.0s/1m25.0s
+
+running (0m52.0s), 20/20 VUs, 3077 complete and 0 interrupted iterations
+default   [  61% ] 20/20 VUs  0m52.0s/1m25.0s
+
+running (0m53.0s), 20/20 VUs, 3141 complete and 0 interrupted iterations
+default   [  62% ] 20/20 VUs  0m53.0s/1m25.0s
+
+running (0m54.0s), 20/20 VUs, 3182 complete and 0 interrupted iterations
+default   [  64% ] 20/20 VUs  0m54.0s/1m25.0s
+
+running (0m55.0s), 20/20 VUs, 3218 complete and 0 interrupted iterations
+default   [  65% ] 20/20 VUs  0m55.0s/1m25.0s
+
+running (0m56.0s), 20/20 VUs, 3256 complete and 0 interrupted iterations
+default   [  66% ] 20/20 VUs  0m56.0s/1m25.0s
+
+running (0m57.0s), 20/20 VUs, 3320 complete and 0 interrupted iterations
+default   [  67% ] 20/20 VUs  0m57.0s/1m25.0s
+
+running (0m58.0s), 20/20 VUs, 3380 complete and 0 interrupted iterations
+default   [  68% ] 20/20 VUs  0m58.0s/1m25.0s
+
+running (0m59.0s), 20/20 VUs, 3434 complete and 0 interrupted iterations
+default   [  69% ] 20/20 VUs  0m59.0s/1m25.0s
+
+running (1m00.0s), 20/20 VUs, 3499 complete and 0 interrupted iterations
+default   [  71% ] 20/20 VUs  1m00.0s/1m25.0s
+
+running (1m01.0s), 20/20 VUs, 3560 complete and 0 interrupted iterations
+default   [  72% ] 20/20 VUs  1m01.0s/1m25.0s
+
+running (1m02.0s), 20/20 VUs, 3632 complete and 0 interrupted iterations
+default   [  73% ] 20/20 VUs  1m02.0s/1m25.0s
+
+running (1m03.0s), 20/20 VUs, 3703 complete and 0 interrupted iterations
+default   [  74% ] 20/20 VUs  1m03.0s/1m25.0s
+
+running (1m04.0s), 20/20 VUs, 3757 complete and 0 interrupted iterations
+default   [  75% ] 20/20 VUs  1m04.0s/1m25.0s
+
+running (1m05.0s), 20/20 VUs, 3825 complete and 0 interrupted iterations
+default   [  76% ] 20/20 VUs  1m05.0s/1m25.0s
+
+running (1m06.0s), 20/20 VUs, 3897 complete and 0 interrupted iterations
+default   [  78% ] 20/20 VUs  1m06.0s/1m25.0s
+
+running (1m07.0s), 20/20 VUs, 3945 complete and 0 interrupted iterations
+default   [  79% ] 20/20 VUs  1m07.0s/1m25.0s
+
+running (1m08.0s), 20/20 VUs, 3994 complete and 0 interrupted iterations
+default   [  80% ] 20/20 VUs  1m08.0s/1m25.0s
+
+running (1m09.0s), 20/20 VUs, 4055 complete and 0 interrupted iterations
+default   [  81% ] 20/20 VUs  1m09.0s/1m25.0s
+
+running (1m10.0s), 20/20 VUs, 4125 complete and 0 interrupted iterations
+default   [  82% ] 20/20 VUs  1m10.0s/1m25.0s
+
+running (1m11.0s), 20/20 VUs, 4185 complete and 0 interrupted iterations
+default   [  84% ] 20/20 VUs  1m11.0s/1m25.0s
+
+running (1m12.0s), 20/20 VUs, 4257 complete and 0 interrupted iterations
+default   [  85% ] 20/20 VUs  1m12.0s/1m25.0s
+
+running (1m13.0s), 20/20 VUs, 4328 complete and 0 interrupted iterations
+default   [  86% ] 20/20 VUs  1m13.0s/1m25.0s
+
+running (1m14.0s), 20/20 VUs, 4387 complete and 0 interrupted iterations
+default   [  87% ] 20/20 VUs  1m14.0s/1m25.0s
+
+running (1m15.0s), 20/20 VUs, 4461 complete and 0 interrupted iterations
+default   [  88% ] 20/20 VUs  1m15.0s/1m25.0s
+
+running (1m16.0s), 19/20 VUs, 4535 complete and 0 interrupted iterations
+default   [  89% ] 19/20 VUs  1m16.0s/1m25.0s
+
+running (1m17.0s), 17/20 VUs, 4591 complete and 0 interrupted iterations
+default   [  91% ] 17/20 VUs  1m17.0s/1m25.0s
+
+running (1m18.0s), 15/20 VUs, 4648 complete and 0 interrupted iterations
+default   [  92% ] 15/20 VUs  1m18.0s/1m25.0s
+
+running (1m19.0s), 13/20 VUs, 4701 complete and 0 interrupted iterations
+default   [  93% ] 13/20 VUs  1m19.0s/1m25.0s
+
+running (1m20.0s), 11/20 VUs, 4743 complete and 0 interrupted iterations
+default   [  94% ] 11/20 VUs  1m20.0s/1m25.0s
+
+running (1m21.0s), 09/20 VUs, 4779 complete and 0 interrupted iterations
+default   [  95% ] 09/20 VUs  1m21.0s/1m25.0s
+
+running (1m22.0s), 07/20 VUs, 4810 complete and 0 interrupted iterations
+default   [  96% ] 07/20 VUs  1m22.0s/1m25.0s
+
+running (1m23.0s), 05/20 VUs, 4832 complete and 0 interrupted iterations
+default   [  98% ] 05/20 VUs  1m23.0s/1m25.0s
+
+running (1m24.0s), 03/20 VUs, 4847 complete and 0 interrupted iterations
+default   [  99% ] 03/20 VUs  1m24.0s/1m25.0s
+
+running (1m25.0s), 01/20 VUs, 4855 complete and 0 interrupted iterations
+default   [ 100% ] 01/20 VUs  1m25.0s/1m25.0s
+
+
+  █ THRESHOLDS 
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+    waralarm_cache_on_disabled_leak_total
+    ✓ 'count==0' count=0
+
+    waralarm_http_error_rate
+    ✓ 'rate<0.01' rate=0.00%
+
+    waralarm_incidents_list_duration_ms
+    ✓ 'p(95)<800' p(95)=90.54ms
+
+    waralarm_map_incidents_duration_ms
+    ✓ 'p(95)<250' p(95)=44.09ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 20910   245.760181/s
+    checks_succeeded...: 100.00% 20910 out of 20910
+    checks_failed......: 0.00%   0 out of 20910
+
+    ✓ map incidents status is 200
+    ✓ map incidents body has status=success
+    ✓ cache_on enforces Nginx L1 cache active
+    ✓ incidents list status is 200
+    ✓ health ready is 200
+    ✓ dashboard html is 200
+    ✓ cache_on enforces Redis L2 cache active on upstream call
+
+    CUSTOM
+    waralarm_cache_on_disabled_leak_total..........: 0      0/s
+    waralarm_health_ready_duration_ms..............: avg=21.05ms  min=9.01ms   med=17.71ms  max=476.98ms p(90)=29.28ms  p(95)=39.66ms 
+    waralarm_http_error_rate.......................: 0.00%  0 out of 11184
+    waralarm_incidents_list_duration_ms............: avg=37.33ms  min=16.35ms  med=28.99ms  max=685.6ms  p(90)=60.01ms  p(95)=90.54ms 
+    waralarm_map_incidents_duration_ms.............: avg=22.72ms  min=6.86ms   med=17.08ms  max=1.04s    p(90)=29.34ms  p(95)=44.09ms 
+    waralarm_nginx_cache_expired_total.............: 14     0.164545/s
+    waralarm_nginx_cache_hit_total.................: 4821   56.662355/s
+    waralarm_nginx_cache_updating_or_stale_total...: 21     0.246818/s
+    waralarm_nginx_replayed_response_total.........: 4842   56.909173/s
+    waralarm_redis_cache_upstream_hit_total........: 12     0.141039/s
+    waralarm_redis_cache_upstream_miss_total.......: 2      0.023506/s
+
+    HTTP
+    http_req_duration..............................: avg=42.74ms  min=6.86ms   med=23.03ms  max=1.29s    p(90)=65.36ms  p(95)=177.79ms
+      { expected_response:true }...................: avg=42.74ms  min=6.86ms   med=23.03ms  max=1.29s    p(90)=65.36ms  p(95)=177.79ms
+    http_req_failed................................: 0.00%  0 out of 11184
+    http_reqs......................................: 11184  131.4482/s
+
+    EXECUTION
+    iteration_duration.............................: avg=300.27ms min=226.93ms med=252.32ms max=2.34s    p(90)=489.12ms p(95)=599.84ms
+    iterations.....................................: 4856   57.073718/s
+    vus............................................: 1      min=1          max=20
+    vus_max........................................: 20     min=20         max=20
+
+    NETWORK
+    data_received..................................: 470 MB 5.5 MB/s
+    data_sent......................................: 2.0 MB 23 kB/s
+
+
+
+
+running (1m25.1s), 00/20 VUs, 4856 complete and 0 interrupted iterations
+default ✓ [ 100% ] 00/20 VUs  1m25s
+{"source_metric": "war_alarm_map_cache_requests_total", "scrape_interval_sec": 15, "window_wall_sec": 88, "prometheus_sample_span_sec": 88.0, "quantization_note": "Prometheus scrape interval is 15s; counter span reflects actual sample timestamps.", "before": {}, "after": {"hit": 8.0}, "delta": {"hit": 8.0}, "redis_l2_hit_rate_pct": 100.0, "http_requests_delta_by_instance": {"10.30.2.11:8000": 993.0, "10.30.2.12:8000": 1318.0}, "http_mean_rps_by_instance": {"10.30.2.11:8000": 11.284, "10.30.2.12:8000": 14.977}}
+[2026-12-06T14:51:48Z] Sequentially applying mode=cache_on across vm-web01, vm-web02-data, and vm-lb-mon (traffic will fail gate until all 3 VMs verify)...
+ Container waralarm_web01_api Recreate 
+ Container waralarm_web01_api Recreated 
+ Container waralarm_web01_api Starting 
+ Container waralarm_web01_api Started 
+ Container waralarm_web02_api Recreate 
+ Container waralarm_web02_api Recreated 
+ Container waralarm_web02_api Starting 
+ Container waralarm_web02_api Started 
+ Container waralarm_lb_nginx Recreate 
+ Container waralarm_lb_nginx Recreated 
+ Container waralarm_lb_nginx Starting 
+ Container waralarm_lb_nginx Started 
+[2026-12-06T14:51:54Z] Verifying 3-VM container configuration for mode=cache_on...
+2026/12/06 14:51:54 [warn] 24#24: duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+nginx: [warn] duplicate network "x.x.x.x/32", value: "1", old value: "1" in /etc/nginx/certs/rate_limit_exempt.conf:2
+2026/12/06 14:51:54 [warn] 24#24: the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: [warn] the "listen ... http2" directive is deprecated, use the "http2" directive instead in /etc/nginx/nginx.conf:53
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+[2026-12-06T14:51:56Z] Container & direct backend verification passed on all 3 hosts (Nginx=/opt/waralarm/deploy/ncp/lb-mon/nginx/nginx.conf, Redis=true, verified 10.30.2.11 & 10.30.2.12 directly).
+[2026-12-06T14:51:56Z] Sending 12 public Nginx entrypoint probes to https://x.x.x.x/api/v1/map/incidents (per-backend state verified in verify_container_state)...
+Pre-flight HTTP check passed (12/12 probes consistent with mode=cache_on; log=~/Desktop/warAlarm/evidence/preflight_cache_on_20261206T145156Z.log).
+[2026-12-06T14:51:58Z] Starting k6 MODE=failover (DURATION=120s, FAILOVER_VUS=10, RECOVERY_STREAK=5)...
+[2026-12-06T14:51:58Z] Waiting 20s pre-fault warm-up before stopping waralarm_web01_api...
+[2026-12-06T14:52:18Z] Injecting fault on wa-web01: docker stop waralarm_web01_api (fault_start_epoch_ms=1796568738753)...
+waralarm_web01_api
+[2026-12-06T14:52:20Z] Fault stop completed on wa-web01 (fault_done_epoch_ms=1796568740124).
+[2026-12-06T14:52:20Z] Holding fault for 75s and polling Prometheus every 10s...
+[2026-12-06T14:53:36Z] Restoring waralarm_web01_api on wa-web01...
+waralarm_web01_api
+Failover drill summary written to ~/Desktop/warAlarm/evidence/failover_drill_summary.json (무중단 전환 (장애 구간 HTTP 실패 0건))
+[23:54:01] [OK] benchmark finished

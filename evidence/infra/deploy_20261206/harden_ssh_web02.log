@@ -1,0 +1,27 @@
+[22:17:22] log: evidence/infra/deploy_20261206/harden_ssh_web02.log
+[22:17:22] 1/4 creating operator account via administrator password login
+Warning: Permanently added '10.30.2.12' (ED25519) to the list of known hosts.
+info: Adding user `ubuntu' ...
+info: Selecting UID/GID from range 1000 to 59999 ...
+info: Adding new group `ubuntu' (1001) ...
+info: Adding new user `ubuntu' (1001) with group `ubuntu (1001)' ...
+info: Creating home directory `/home/ubuntu' ...
+info: Copying files from `/etc/skel' ...
+info: Adding new user `ubuntu' to supplemental / extra groups `users' ...
+info: Adding user `ubuntu' to group `users' ...
+[info] sshd values BEFORE hardening (image defaults; record them in docs/DEPLOY_RUNBOOK.md s2):
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+[OK] operator 'ubuntu' ready (key installed, sudo configured).
+[22:17:24] 2/4 verifying key login
+[22:17:25] key login OK
+[22:17:25] 3/4 disabling password and root login
++ ssh wa-web02 sudo bash -s < scripts/deploy/remote/harden_sshd.sh
+[OK] sshd reloaded. Effective values:
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+[22:17:25] 4/4 verifying that the administrator password no longer works
+[22:17:25] [OK] web02: key-only SSH (user ubuntu), root/password login refused

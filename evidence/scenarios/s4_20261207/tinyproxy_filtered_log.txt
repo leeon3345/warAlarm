@@ -1,0 +1,3 @@
+NOTICE    Dec 06 15:42:51.522 [1]: Proxying refused on filtered domain "www.war.gov"
+CONNECT   Dec 06 15:45:49.727 [1]: Request (file descriptor 8): CONNECT example.org:443 HTTP/1.1
+NOTICE    Dec 06 15:45:49.727 [1]: Proxying refused on filtered domain "example.org"

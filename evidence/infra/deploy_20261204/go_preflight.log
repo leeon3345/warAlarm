@@ -1,0 +1,105 @@
+[14:52:54] log: evidence/infra/deploy_20261204/go_preflight.log
+[14:52:54] go.sh preflight   (release tag: release-2026-12-rc4)
+[14:52:54] ▶ preflight/tools
+[14:52:54] ERROR: missing tools: k6
+[14:52:54] ✘ preflight/tools (exit 1, 0 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: preflight / tools  (exit 1)
+!!  런북 §5에 이 단계와 직접 맞는 행이 없습니다 (로그와 위 출력을 확인).
+!!  로그: evidence/infra/deploy_20261204/go_preflight.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh preflight --from tools
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[14:52:54] ▶ preflight/ncp_env
+[14:52:54] ncp.env: 10 keys
+[14:52:54] ncp.env: all 9 required keys present
+[14:52:54] ✔ preflight/ncp_env (0 s)
+[14:52:54] ▶ preflight/env_files
+[14:52:54] == push_env.sh lb --check-only
+[14:52:54] log: evidence/infra/deploy_20261204/push_env_lb.log
+[14:52:54] lb: 5 required keys present, no placeholder values
+[14:52:54] --check-only: not copying
+[14:52:54] == push_env.sh web01 --check-only
+[14:52:54] log: evidence/infra/deploy_20261204/push_env_web01.log
+[14:52:54] note: keys not in .env.example (kept as-is): WAR_ALARM_AISSTREAM_API_KEY WAR_ALARM_INSTANCE_NAME 
+[14:52:54] web01: 21 required keys present, no placeholder values
+[14:52:54] --check-only: not copying
+[14:52:54] == push_env.sh web02 --check-only
+[14:52:54] log: evidence/infra/deploy_20261204/push_env_web02.log
+[14:52:54] PLACEHOLDER / empty values for keys (fill in real values):
+    - WAR_ALARM_BACKUP_SFTP_EXPECTED_UID
+[14:52:54] note: keys not in .env.example (kept as-is): WAR_ALARM_DISCORD_DISASTER_WEBHOOK_URL WAR_ALARM_DISCORD_GLOBAL_WEBHOOK_URL WAR_ALARM_DISCORD_HYBRID_WEBHOOK_URL WAR_ALARM_DISCORD_KOREA_SECURITY_WEBHOOK_URL WAR_ALARM_DISCORD_WEBHOOK_URL WAR_ALARM_GEMINI_API_KEY WAR_ALARM_GFW_API_TOKEN WAR_ALARM_INSTANCE_NAME WAR_ALARM_KODIS_API_KEY 
+[14:52:54] ERROR: web02: env validation failed, nothing copied
+[14:52:54] web02: only WAR_ALARM_BACKUP_SFTP_EXPECTED_UID is open - allowed here, the app stage writes it after the lb bootstrap
+[14:52:54] ERROR: web01.env: WAR_ALARM_IMAGE is neither war-alarm:release-2026-12-rc4 nor war-alarm:latest (value not printed) - the VM would run another image
+[14:52:54] ✘ preflight/env_files (exit 1, 0 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: preflight / env_files  (exit 1)
+!!  런북 §5 참조: `push_env.sh`가 MISSING / PLACEHOLDER 출력
+!!  로그: evidence/infra/deploy_20261204/go_preflight.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh preflight --from env_files
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[14:52:54] ▶ preflight/git
+[14:52:54] HEAD == release-2026-12-rc4 (a252f312f15c), work tree clean - compare the hash with docs/REPORT.md section 3
+[14:52:54] ✔ preflight/git (0 s)
+[14:52:54] ▶ preflight/ip
+[14:52:54] terraform.tfvars admin_ssh_cidr: this PC is covered -> OK
+[14:52:54] lb.env LOADTEST_CIDR: not set -> MISMATCH
+[14:52:54] ERROR: this PC's public IP does not match - fix the entry above and apply it (terraform.tfvars -> infra, lb.env -> push_env.sh lb)
+[14:52:54] ✘ preflight/ip (exit 1, 0 s)
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!  실패: preflight / ip  (exit 1)
+!!  런북 §5에 이 단계와 직접 맞는 행이 없습니다 (로그와 위 출력을 확인).
+!!  로그: evidence/infra/deploy_20261204/go_preflight.log
+!!  고친 뒤 이어서: scripts/deploy/go.sh preflight --from ip
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[14:52:54] ▶ preflight/backend
+[14:52:54] terraform backend: initialised
+[14:52:54] ✔ preflight/backend (0 s)
+
+❌ preflight 실패 항목: tools env_files ip — 모두 고친 뒤 다시 실행하세요 (go.sh preflight)
+[14:56:22] log: evidence/infra/deploy_20261204/go_preflight.log
+[14:56:22] go.sh preflight   (release tag: release-2026-12-rc4)
+[14:56:22] ▶ preflight/tools
+[14:56:22] tools: terraform docker openssl python3 curl ssh scp tar git k6 present
+[14:56:24] docker daemon and buildx: OK
+[14:56:24] ✔ preflight/tools (2 s)
+[14:56:24] ▶ preflight/ncp_env
+[14:56:24] ncp.env: 10 keys
+[14:56:24] ncp.env: all 9 required keys present
+[14:56:24] ✔ preflight/ncp_env (0 s)
+[14:56:24] ▶ preflight/env_files
+[14:56:24] == push_env.sh lb --check-only
+[14:56:24] log: evidence/infra/deploy_20261204/push_env_lb.log
+[14:56:24] note: keys not in .env.example (kept as-is): LOADTEST_CIDR 
+[14:56:24] lb: 5 required keys present, no placeholder values
+[14:56:24] --check-only: not copying
+[14:56:24] == push_env.sh web01 --check-only
+[14:56:24] log: evidence/infra/deploy_20261204/push_env_web01.log
+[14:56:24] note: keys not in .env.example (kept as-is): WAR_ALARM_AISSTREAM_API_KEY WAR_ALARM_INSTANCE_NAME 
+[14:56:24] web01: 21 required keys present, no placeholder values
+[14:56:24] --check-only: not copying
+[14:56:24] == push_env.sh web02 --check-only
+[14:56:24] log: evidence/infra/deploy_20261204/push_env_web02.log
+[14:56:24] PLACEHOLDER / empty values for keys (fill in real values):
+    - WAR_ALARM_BACKUP_SFTP_EXPECTED_UID
+[14:56:24] note: keys not in .env.example (kept as-is): WAR_ALARM_DISCORD_DISASTER_WEBHOOK_URL WAR_ALARM_DISCORD_GLOBAL_WEBHOOK_URL WAR_ALARM_DISCORD_HYBRID_WEBHOOK_URL WAR_ALARM_DISCORD_KOREA_SECURITY_WEBHOOK_URL WAR_ALARM_DISCORD_WEBHOOK_URL WAR_ALARM_GEMINI_API_KEY WAR_ALARM_GFW_API_TOKEN WAR_ALARM_INSTANCE_NAME WAR_ALARM_KODIS_API_KEY 
+[14:56:24] ERROR: web02: env validation failed, nothing copied
+[14:56:24] web02: only WAR_ALARM_BACKUP_SFTP_EXPECTED_UID is open - allowed here, the app stage writes it after the lb bootstrap
+[14:56:24] web01: WAR_ALARM_IMAGE points at the release image: OK
+[14:56:24] web02: WAR_ALARM_IMAGE points at the release image: OK
+[14:56:24] ✔ preflight/env_files (0 s)
+[14:56:24] ▶ preflight/git
+[14:56:24] HEAD == release-2026-12-rc4 (a252f312f15c), work tree clean - compare the hash with docs/REPORT.md section 3
+[14:56:24] ✔ preflight/git (0 s)
+[14:56:24] ▶ preflight/ip
+[14:56:24] terraform.tfvars admin_ssh_cidr: this PC is covered -> OK
+[14:56:24] lb.env LOADTEST_CIDR: this PC is covered -> OK
+[14:56:24] ✔ preflight/ip (0 s)
+[14:56:24] ▶ preflight/backend
+[14:56:24] terraform backend: initialised
+[14:56:25] ✔ preflight/backend (0 s)
+
+✅ preflight 통과. 다음: scripts/deploy/go.sh infra
