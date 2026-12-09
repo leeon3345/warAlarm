@@ -129,9 +129,17 @@ CPU는 위기 150 req/s에서 API 4 워커(인스턴스당 `--workers 2`)가 나
 
 | 호스트 | 고정 사설 IP | 서브넷 / 공인 IP | VM 스펙 (`KVM`) | 스토리지 (`CB1` 총 100 GB) | 주요 역할 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `vm-lb-mon` | `10.30.1.10` | Public (`10.30.1.0/24`), 공인 IP 1개 | `c2-g3` (`2 vCPU / 4 GB`) | 루트 `/` `30 GB` + 추가 볼륨 `10 GB` (`/var/backups/waralarm_jail/incoming`) | Nginx(TLS 종단/L7 LB/L1 캐시), Tinyproxy(`:8888`), Prometheus/Alertmanager/Grafana(`127.0.0.1`, 대시보드 프로비저닝 `waralarm-ops`), `node_exporter`, SFTP Chroot/아카이브 |
-| `vm-web01` | `10.30.2.11` | Private (`10.30.2.0/24`), 없음 | `c2-g3` (`2 vCPU / 4 GB`) | 루트 `/` `20 GB` | FastAPI `api #1`(`:8000`), Redis 7.4(`:6379`), `node_exporter`(`:9100`) |
-| `vm-web02-data` | `10.30.2.12` | Private (`10.30.2.0/24`), 없음 | `s2-g3` (`2 vCPU / 8 GB`) | 루트 `/` `40 GB` | 1회성 `migrate`, PostgreSQL 16(`:5432`), FastAPI `api #2`(`:8000`), `worker`(수집·정규화·분류 모듈 포함), `orchestrator`, `node_exporter`(`:9100`) |
+| `vm-lb-mon` | `10.30.1.10` | Public (`10.30.1.0/24`), 공인 IP 1개 | `s2-g3a` (`2 vCPU / 8 GB`) | 루트 `/` `30 GB` + 추가 볼륨 `10 GB` (`/var/backups/waralarm_jail/incoming`) | Nginx(TLS 종단/L7 LB/L1 캐시), Tinyproxy(`:8888`), Prometheus/Alertmanager/Grafana(`127.0.0.1`, 대시보드 프로비저닝 `waralarm-ops`), `node_exporter`, SFTP Chroot/아카이브 |
+| `vm-web01` | `10.30.2.11` | Private (`10.30.2.0/24`), 없음 | `s2-g3a` (`2 vCPU / 8 GB`) | 루트 `/` `20 GB` | FastAPI `api #1`(`:8000`), Redis 7.4(`:6379`), `node_exporter`(`:9100`) |
+| `vm-web02-data` | `10.30.2.12` | Private (`10.30.2.0/24`), 없음 | `s2-g3a` (`2 vCPU / 8 GB`) | 루트 `/` `40 GB` | 1회성 `migrate`, PostgreSQL 16(`:5432`), FastAPI `api #2`(`:8000`), `worker`(수집·정규화·분류 모듈 포함), `orchestrator`, `node_exporter`(`:9100`) |
+
+> **실배포 확인 (2026-12-06, NCP 콘솔)**: 세 VM 모두 콘솔 표기 `s2-g3a`(KVM G3, 2 vCPU/8 GB)로 생성됐다. 설계 단계의 `c2-g3`(lb·web01, 2 vCPU/4 GB)와 달라 위 표를 실배포 기준으로 고쳤다(비용은 §8 실측 기준). 스토리지는 계획대로 `CB1` 30+20+40 GB와 SFTP 수신용 10 GB(`/dev/vdb`)다. 캡처의 공인 IP·담당자는 가렸다.
+
+![[캡처 1] vm-lb-mon — Public 서브넷, s2-g3a, CB1 30 GB + waralarm-sftp-incoming 10 GB](../evidence/infra/ncp_console_lb_20261206.png)
+
+![[캡처 2] vm-web01 — Private 서브넷, 공인 IP 없음, CB1 20 GB](../evidence/infra/ncp_console_web01_20261206.png)
+
+![[캡처 3] vm-web02-data — Private 서브넷, 공인 IP 없음, CB1 40 GB](../evidence/infra/ncp_console_web02_20261206.png)
 
 ### 2.2 아키텍처 구성도
 
@@ -397,6 +405,16 @@ CPU는 위기 150 req/s에서 API 4 워커(인스턴스당 `--workers 2`)가 나
 
 > **출처**: `deploy/ncp/lb-mon/prometheus/prometheus.yml`(스크레이프 대상 `waralarm-api` 2개·`node` 3개, 15 s), `alerts.yml`(규칙 5개와 `for`), `alertmanager/alertmanager.yml`(수신자 `ops-webhook-placeholder` → `127.0.0.1:5001`), `lb-mon/docker-compose.yml`(포트 127.0.0.1 바인딩), `grafana/dashboards/waralarm-ops.json`(stat 6 + timeseries 8 + text 2). **읽는 법**: Prometheus 쪽 알람은 **`ALERTS`로만 확인**하고(S1), 사람에게 가는 Discord 알림은 앱의 `alert_outbox` 경로(그림 5)다. Alertmanager 외부 수신자 연결은 §10 한계로 남겼다.
 
+앱 쪽 운영 관측은 관리자 콘솔(`/admin`, nginx 관리자 CIDR + HTTP Basic)에서 본다. 아래는 NCP 배포본에서 찍은 화면이다(2026-12-06 15:5x UTC).
+
+![[캡처 4] 관리자 콘솔 개요 — 활성 사건 1,174건, 출처 신선도 25/27, Outbox 대기 0 · Dead-Letter 0 · 발송 7건](../evidence/infra/admin_overview_20261207.png)
+
+![[캡처 5] 출처 신선도 — 25개 FRESH, UN News(Peace & Security) DOWN(연속 실패 10)](../evidence/infra/admin_freshness_20261207.png)
+
+![[캡처 6] 수집 장애 로그 — 미 국방부 RSS는 www.war.gov 리다이렉트가 egress 허용 목록 밖이라 tinyproxy `403 Filtered`, UN 피드는 원본 404](../evidence/infra/admin_ingest_failures_20261207.png)
+
+> **읽는 법**: 장애 2곳은 모두 출처 쪽 변경이다. 국방부 건은 egress default-deny가 설계대로 동작한 결과이며(허용 목록 갱신 필요), 현재 분류가 `other`로 잡히는 점(→ `proxy_denied`)과 함께 후속 수정 목록에 올렸다. URL 쿼리스트링은 저장 단계에서 `***`로 가려진다.
+
 ### 6.1 API 서버 페일오버 실측 (`vm-web01` 중단 시)
 - **실측 절차**: Nginx L1(5s) 마스킹을 배제하기 위해 `MODE=failover`에서는 비캐시 경로(`GET /api/v1/incidents?limit=20`, `GET /health/ready`)만 호출하며 `docker stop waralarm_web01_api` 전후 타임라인·Prometheus `query_range`(`step=5s`)·인스턴스 증분을 `evidence/failover_drill_summary.json`에 집계한다.
 - **판정 기준 3가지**:
@@ -413,6 +431,14 @@ CPU는 위기 150 req/s에서 API 4 워커(인스턴스당 `--workers 2`)가 나
   - **장애 주입 완료(`fault_done_epoch_ms`) 후 안정화 시간 (`fault_done_to_first_ok_ms` / `fault_done_to_stabilized_confirmed_ms`)**: `[실측 대기]`
   - **지연·중단 상세 (`post_stop_degraded_probe_count` / `during_stop_degraded_probe_count` / `fault_window_outage_rto_ms`)**: `[실측 대기]`
   - **Prometheus 타임라인 (`15s` 스크레이프·평가 기준 `0~15초` 관측 오차 포함 `up == 0` 전이, 구간별 `10.30.2.11`→`10.30.2.12` 증분·RPS, `WarAlarmApiDown` `pending`/`firing`·해제)**: `[실측 대기]`
+
+**S1 실측 캡처 (2026-12-06 15:24~15:26 UTC = 12-07 00:24~00:26 KST, `go.sh s1 --fresh`)**: `docker stop` 15:24:14 → 정지 완료 15:24:15 → 5회 연속 성공 15:24:17(`fault_done_to_stabilized_confirmed_ms=1193`), 장애 구간 실패 0건. `WarAlarmApiDown` pending 15:24:43 → firing 15:25:43(`for: 1m`) → 복구 15:25:36 후 15:25:53 마지막 관측(`evidence/scenarios/s1_20261207/timeline.md`).
+
+![[캡처 7] up{job="waralarm-api"} — web01(10.30.2.11)만 0으로 떨어지고 web02(10.30.2.12)는 1 유지](../evidence/scenarios/s1_20261207/prom_1_up.png)
+
+![[캡처 8] 인스턴스별 요청 증분 — web01이 끊긴 동안 web02가 계속 처리 (절대값은 §10의 2-worker 왜곡으로 참고용, 전환 형태만 근거)](../evidence/scenarios/s1_20261207/prom_2_requests_by_instance.png)
+
+![[캡처 9] ALERTS{alertname="WarAlarmApiDown"} — web01 인스턴스 pending → firing](../evidence/scenarios/s1_20261207/prom_3_alerts.png)
 
 ### 6.2 암호화 오프사이트 백업·아카이브·격리 복구 드릴 (T26 자동화 반영)
 - **절차 및 구현**: ① [`setup_backup_sftp.sh`](../scripts/deploy/setup_backup_sftp.sh)(ed25519 키 + `99-waralarm-sftp.conf` `restrict` + `known_hosts` 검증) → ② `measure-backup.sh`(`pg_dump` → HKDF/AES-256-GCM `.enc` → SFTP Chroot 전송 → 15분 주기 `waralarm-archive.sh` SHA-256 검증·14일/최소 5개 보관) → ③ `measure-drill.sh`(opt-in `db-drill` `:5433` 기동 → `system_identifier` 상이 검증·`restore_drill` → `drill_rowcount.py` 10개 테이블 대조 → `EXIT` 트랩 자동 삭제).
@@ -470,7 +496,7 @@ CPU는 위기 150 req/s에서 API 4 워커(인스턴스당 `--workers 2`)가 나
 | Object Storage (`.tfstate` + 아카이브 참고) | < 1 GB | 저장 28원/GB-월(1 PB 이하), PUT/LIST 1만 건당 45원, GET 1만 건당 4원 | **≈ 28원** | NCP Object Storage 요금표 (VPC→OS 인바운드 무료) |
 | 아웃바운드 트래픽 | 평시 `15 req/s × 응답 크기` | 인바운드 무료, 서버 기본(대당 512 GB×3) + 계정당 1 TB 무료 합산 후 초과 시 100원/GB(5 TB 이하) | **0원(추정)** *(실 응답 크기 `[실측 대기]`)* | 산식: `15 req/s × 20 KB(가정) × 86,400 × 30 ÷ 1024² ≈ 742 GB/월` → 무료 제공량 내 |
 | **월 추정 합계** | | | **약 230,300원/월** *(CB1 제외 218,780원, VAT 포함 약 253,330원)* | 실습 1일(8시간 운영 후 `destroy`) 예상: `(92×2 + 115 + 5.6 + 스토리지 시간분) × 8h ≈ 2,560원` |
-| **실제 청구액** | | | **`[실측 대기]`** | 배포 당일 NCP 콘솔 이용 요금 캡처 |
+| **실제 청구액** | | | **사용금액 1,380원 → 크레딧 차감 후 청구 0원** | 2026-12-06 21:06 ~ 12-07 01:06 (약 3.9시간, VAT 별도) · 캡처 10·11 |
 
 **사용자당 비용** = 월 추정 비용(`230,300원`) ÷ 가정 사용자 수 (실제 청구액 확정 시 재계산 `[실측 대기]`):
 
@@ -481,8 +507,16 @@ CPU는 위기 150 req/s에서 API 4 워커(인스턴스당 `--workers 2`)가 나
 
 **무료 외부 API 쿼터를 넘을 때**: Gemini 무료 티어는 일일 한도(`llm_daily_max_requests`, 호스트 단위 예산 캡)를 넘으면 **비용이 아니라 규칙 엔진 폴백**으로 바뀐다(오탐률 0/6 → 2/6, §9.3 `t14_deterministic` 행). 유료 전환 시에는 호출 수 × 토큰 단가가 월 비용에 더해진다(배포 기본값 `WAR_ALARM_LLM_ENABLED=false`로 비용 0원 유지). GFW·AISStream은 무료 키의 한도를 넘으면 해상 분석 카드가 "표본 부족"이 되고 수집 공백을 0으로 읽지 않는 커버리지 필터가 해당 구간을 제외한다(비용 증가 없음, 정보량 감소).
 
+![[캡처 10] NCP Cost Explorer 서비스별 상세 — Server 115원/시간 × 3대(s2-g3a), 기본 블록 스토리지 0.16원/GB·시간, Public IP 5.6원/시간 (공인 IP 마스킹)](../evidence/infra/billing_20261207.png)
+
+![[캡처 11] 크레딧 사용 내역 — Server 1,350원 · 블록 스토리지 20원 · Public IP 10원](../evidence/infra/billing_credit_20261207.png)
+
+> **읽는 법**: 과금은 분 단위로 반영됐다(VM 3대 가동 합계 약 703분 × 115원/60분 ≈ 1,347원). 21:06~21:14 행은 재현성 검증(§3.2)의 첫 `apply` 분이다.
+
 ### 8.2 자원 정리
-- **실습 종료 자원 정리 (`go.sh down` → `terraform destroy`)**: `[실측 대기 — 공인 IP 반납 및 버킷/상태 정리 캡처 기입 예정]` — 절차는 [`docs/DEPLOY_RUNBOOK.md`](DEPLOY_RUNBOOK.md) §0 및 §4의 10)번.
+- **실습 종료 자원 정리 (`go.sh down` → `terraform destroy`)**: 2026-12-07 01:08 `Destroy complete`(1차 시도는 lb에 마운트된 10 GB 블록 스토리지 반납 거부로 실패 → 콘솔에서 lb 정지 후 재시도, §10), 이후 콘솔에서 서버 0대 확인(캡처 12). Terraform 상태 버킷(Object Storage)은 의도적으로 유지하며 과제 종료 후 서브 계정 키와 함께 정리한다 — 절차는 [`docs/DEPLOY_RUNBOOK.md`](DEPLOY_RUNBOOK.md) §0 및 §4의 10)번.
+
+![[캡처 12] destroy 후 NCP 대시보드 — 서비스 이용 현황에 Server 없음(Object Storage는 상태 버킷)](../evidence/infra/ncp_dashboard_after_down_20261207.png)
 
 ---
 
@@ -494,6 +528,8 @@ CPU는 위기 150 req/s에서 API 4 워커(인스턴스당 `--workers 2`)가 나
   1. **Tier 1 (결정론적 안전망, 지연 0ms)**: 역사·기념 보도, 비안보·생활 보도, 한국어 복합어 부분 매치(예: `"불교전통"`, `"학교전담"`)를 규칙 단계에서 사전 배제하고, 실제 발생지(`occurred_at`·`targeted`)와 단순 언급지(`mentioned`)를 분리 집계해 후속 보도로 기존 적격 사건이 강등되지 않도록 유지한다.
   2. **Tier 2 (무료 Gemini REST 배치 검증기)**: 별도 AI SDK 없이 `httpx`로 Google Gemini Interactions API(`POST /v1/interactions`, `gemini-3.5-flash-lite`, `x-goog-api-key` 헤더, `store=false`)를 호출한다. **3단계 비차단 처리**(짧은 읽기 → DB 트랜잭션 밖 배치 호출 → 결과 커밋)와 SHA-256 **7일 로컬 디스크 캐시**, 호스트 단위 일일 요청 예산 상한, 지명사전 역검증을 적용해 비용·지연·지명 오승격을 동시에 통제한다.
 - **실제 Gemini 연동 검증 (`scripts/verify_gemini_live.py`)**: 2026-11-20 무료 티어 계정 라이브 검증에서 `https://generativelanguage.googleapis.com/v1/interactions` (`gemini-3.5-flash-lite`) 응답 시간 **`7,748ms`**, HTTP `200` 확인 — 70년 전 유해 기사는 비활성(`historical_event`)으로 제외하고 평양 순안 미사일 발사는 활성 위험(`war_geopolitics`, 발생지)으로 정확히 분류함(운영 기본값은 `WAR_ALARM_LLM_ENABLED=false` 유지, 시크릿 스캔으로 키 하드코딩 차단).
+
+![[캡처 13] NCP 배포본 관리자 AI 상태 — gemini-3.5-flash-lite 24시간 32/0, 쿨다운 없음, 규칙 대체 0 (모델 폴백 체인 4단)](../evidence/infra/admin_ai_20261207.png)
 
 ### 9.2 4대 위험 분야 통합 · 글로벌 무료 공식 피드 및 좌표 확장 (`T14-3` ~ `T14-4`)
 - **평가·API·UI 통합 (`T14-3`)**: 전쟁·지정학 외 **사이버 보안·금융 거시·질병 보건** 활성 AI 사건을 최대 `HIGH` 상한으로 승격하고, 사건 목록·상세 API에 위험 분야(`risk_domain`)·전구(`theater`)·위치 역할(`location_role`)·AI 판정(`ai_classification`)을 노출한다. 상황판과 상세 감사 카드에는 **"정보 제공 전용 · 투자/종목 추천 아님"** 고지와 판정 사유·영향 분야를 함께 표시한다.
@@ -538,6 +574,10 @@ CPU는 위기 150 req/s에서 API 4 워커(인스턴스당 `--workers 2`)가 나
 - **링커 지역 편중 (`T24`)**: 지역 비중(0.7)으로 무관 기사 병합 가능(`#4216`, 정정 연결은 T24 수정 완료 · 병합 기준 변경은 회귀 위험으로 보류; 실DB 구 정정 9건 사람 정리 대기).
 - **한반도 긴장도 지수 데이터·가시 범위 한계 (`T28`)**: ① 보도 지표는 파이프라인 경보급 판정 건수 기반이라 수집·분류 오류가 반영됨, ② 군용 항공(ADS-B)은 미·한 군용기 중심이며 북·중·러는 거의 미노출, ③ 지진 플래그는 USGS 24h 피드만 있어 7일 재생 불가, ④ 초기·재배포 직후 기준선 부족으로 `"축적 중"` 구간이 발생하며 임계값은 로컬 7일(169h) 재생 1회로 정해 실서버 재검토 필요, ⑤ FAA 공항 통제는 미국 공항 표시 전용(정기 폐쇄는 회색 분리).
 - **관리자 AI 상태 스냅샷 지연 (`T28B`)**: AI 쿨다운·일일 사용량은 워커 프로세스 메모리를 이벤트마다 Redis로 게시한 스냅샷이므로 무이벤트 구간에서는 스냅샷이 오래될 수 있음(탭에 스냅샷 시각 표기로 완화).
+
+- **멀티 worker 메트릭 왜곡 (배포 당일 발견)**: api 컨테이너가 `uvicorn --workers 2`인데 prometheus_client 멀티프로세스 모드가 없어, 스크레이프마다 다른 worker의 카운터를 읽는다. Prometheus가 이를 카운터 리셋으로 해석해 `rate`/`increase`가 부풀려진다(부하가 없을 때도 web02 `unmatched` ≈ 42 rps로 보였으나 실제 접근 로그는 분당 15건 안팎). k6로 잰 성능·S1 판정은 클라이언트 측 값이라 영향이 없고, Prometheus 기반 요청 수·캐시 비율 그래프는 형태만 참고한다. 같은 원인으로 map 등 일부 경로가 `unmatched` 라벨로 잡혀 SLO 경로별 패널이 비었다. 개선: 멀티프로세스 수집 또는 컨테이너당 worker 1.
+
+![[캡처 14] 부하 없는 구간의 topk 경로별 rate — web02 `unmatched` 42.7 rps (실제 트래픽 아님)](../evidence/infra/prom_metric_distortion_topk_20261207.png)
 
 ---
 
