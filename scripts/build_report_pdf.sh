@@ -160,6 +160,20 @@ def img_repl(m):
 
 processed = re.sub(r"^!\[(\[그림 \d+\][^\]]*)\]\((img/diagram_\d+\.svg)\)\s*$", img_repl, processed, flags=re.M)
 
+import html as _html
+def shot_repl(m):
+    cap, rel = m.group(1), m.group(2)
+    alt = _html.escape(cap, quote=True)
+    fc = re.sub(r"`([^`]+)`", r"<code>\1</code>", _html.escape(cap, quote=False))
+    return (
+        f'\n<figure class="shot-card">\n'
+        f'  <img src="{rel}" alt="{alt}" />\n'
+        f'  <figcaption>{fc}</figcaption>\n'
+        f'</figure>\n'
+    )
+
+processed = re.sub(r"^!\[(\[캡처 \d+\][^\]]*)\]\((\.\./evidence/[^)]+\.(?:png|jpg))\)\s*$", shot_repl, processed, flags=re.M)
+
 kpi_strip = """
 <div class="kpi-strip">
   <div class="kpi-card kpi-dark">
@@ -178,9 +192,9 @@ kpi_strip = """
     <div class="kpi-sub">Checkov 42/0/7 · 교차브라우저 16/16 PASS</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-val">rc4 대기</div>
-    <div class="kpi-lbl">클라우드 실측 단계</div>
-    <div class="kpi-sub">go.sh 원커맨드 · k6/페일오버/RPO·RTO 실측 대기</div>
+    <div class="kpi-val">0건 · 1.2 s</div>
+    <div class="kpi-lbl">web01 정지 시 실패 · 안정화</div>
+    <div class="kpi-sub">지도 p95 191→44 ms · RPO 10 s · RTO 1.6 s</div>
   </div>
 </div>
 """
@@ -289,7 +303,7 @@ CSS = """
   size: A4;
   margin: 18mm 15mm 18mm 15mm;
   @top-right {
-    content: "2026. 12. 03";
+    content: "2026. 12. 10";
     font-family: "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
     font-size: 7.5pt;
     color: #94a3b8;
@@ -706,9 +720,13 @@ html, body {
   color: #f8fafc;
   font-weight: 700;
   text-align: left;
-  padding: 4.5pt 6pt;
+  padding: 2.6pt 5pt;
+  line-height: 1.25;
+  font-size: 7.8pt;
   border: none;
-  overflow-wrap: anywhere;
+  vertical-align: middle;
+  word-break: keep-all;
+  overflow-wrap: normal;
 }
 .report-body th:first-child { border-top-left-radius: 4pt; }
 .report-body th:last-child { border-top-right-radius: 4pt; }
@@ -823,11 +841,37 @@ html, body {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 146pt;
+  max-height: 230pt;
   object-fit: contain;
   background: #0f172a;
   border-radius: 3pt;
   border: 1px solid #cbd5e1;
+}
+.shot-card {
+  margin: 6pt 0 9pt 0;
+  padding: 5pt;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6pt;
+  page-break-inside: avoid;
+  text-align: center;
+}
+.shot-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 175mm;
+  object-fit: contain;
+  margin: 0 auto;
+  border-radius: 3pt;
+  border: 1px solid #cbd5e1;
+}
+.shot-card figcaption {
+  margin-top: 4pt;
+  font-size: 7.6pt;
+  line-height: 1.4;
+  color: #475569;
+  text-align: center;
 }
 .fig-grid-2 figcaption {
   margin-top: 4pt;
@@ -862,7 +906,7 @@ def wrap_html(fragment: str) -> str:
         <h1 class="cover-title">흩어진 위기 신호를,<br/>사건 단위로 묶고 검증해<br/>중단 없이 전달합니다</h1>
         <p class="cover-sub">한반도·동북아 및 글로벌 공개 OSINT와 정량 텔레메트리를 수집·중복 제거·규칙/AI 이중 판정하고, NCP 3-VM 망 분리·L1/L2 캐시·암호화 SFTP 백업으로 운영 재현성을 검증한 위기정보 관제 플랫폼</p>
         <div class="badge-row">
-          <span class="badge-primary">최종 보고서 초안 · 실측 대기</span>
+          <span class="badge-primary">최종 보고서 · NCP 실측 반영</span>
           <span class="badge-outline">release-2026-12-rc4 · 3-VM HA · 27 활성 출처 · PG pytest 917/0</span>
         </div>
       </div>
@@ -880,12 +924,12 @@ def wrap_html(fragment: str) -> str:
         <tr><td class="meta-k">소속 / 학번</td><td class="meta-v">컴퓨터공학과 · 32203345</td></tr>
         <tr><td class="meta-k">작성자</td><td class="meta-v">이온</td></tr>
         <tr><td class="meta-k">프로젝트</td><td class="meta-v">war-alarm (FastAPI + PostgreSQL 16 + NCP 3-VM)</td></tr>
-        <tr><td class="meta-k">작성일</td><td class="meta-v">2026. 12. 03</td></tr>
+        <tr><td class="meta-k">작성일</td><td class="meta-v">2026. 12. 10</td></tr>
       </table>
       <div class="cover-stat-card">
-        <div class="cover-stat-kicker">사전 검증 · 정적 게이트 요약</div>
-        <div class="cover-stat-big">pytest 917 · Checkov 42/0</div>
-        <div class="cover-stat-sub">CI Green (Run 46554948018) · .tflock 6/6 PASS<br/>교차브라우저 16/16 PASS · 클라우드 실측 대기</div>
+        <div class="cover-stat-kicker">NCP 실측 요약 (2026-12-06~07)</div>
+        <div class="cover-stat-big">무중단 전환 · RTO 1.6 s</div>
+        <div class="cover-stat-sub">k6 cache_on 131 RPS · 지도 p95 44 ms · 오류 0 %<br/>pytest 917 · Checkov 42/0 · 실청구 1,380원</div>
       </div>
     </div>
   </section>
@@ -894,7 +938,7 @@ def wrap_html(fragment: str) -> str:
     <h1 class="toc-title"><span class="slash-accent"></span>목차 <span class="toc-en">(Contents)</span></h1>
     {toc_html}
     <div class="toc-note">
-      <strong>실측 반영 안내:</strong> 본 문서는 <code>release-2026-12-rc4</code> 기준 구현·정적 검증·로컬 품질 감사(T27 포함)를 반영한 최종 초안입니다. NCP 클라우드 배포(<code>go.sh infra/app</code>), <code>k6</code> 부하·페일오버, 백업·복구 RPO/RTO, 시나리오 S1·S4 실측값 및 실제 과금 내역은 <code>[실측 대기]</code> 표기 위치에 <code>docs/REPORT_FILL_MAP.md</code> 및 <code>scripts/fill_report.py</code>를 통해 반영합니다.
+      <strong>실측 안내:</strong> NCP 배포·부하·페일오버·백업 복구·S1/S4·과금은 2026-12-06 21:04 ~ 12-07 01:08 KST에 <code>release-2026-12-rc4</code>(<code>a252f31</code>)로 측정했고, 종료 후 자원을 모두 삭제했습니다. 캡처의 공인 IP·계정 정보는 가렸습니다.
     </div>
   </section>
 

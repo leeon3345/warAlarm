@@ -1,0 +1,169 @@
+
+       _               _
+   ___| |__   ___  ___| | _______   __
+  / __| '_ \ / _ \/ __| |/ / _ \ \ / /
+ | (__| | | |  __/ (__|   < (_) \ V /
+  \___|_| |_|\___|\___|_|\_\___/ \_/
+
+By Prisma Cloud | version: 3.4.14 
+
+terraform scan results:
+
+Passed checks: 42, Failed checks: 0, Skipped checks: 7
+
+Check: CKV_NCP_12: "An inbound Network ACL rule should not allow ALL ports."
+	PASSED for resource: ncloud_network_acl_rule.public
+	File: /main.tf:90-332
+Check: CKV_NCP_10: "Ensure no NACL allow inbound from 0.0.0.0:0 to port 22"
+	PASSED for resource: ncloud_network_acl_rule.public
+	File: /main.tf:90-332
+Check: CKV_NCP_8: "Ensure no NACL allow inbound from 0.0.0.0:0 to port 20"
+	PASSED for resource: ncloud_network_acl_rule.public
+	File: /main.tf:90-332
+Check: CKV_NCP_9: "Ensure no NACL allow inbound from 0.0.0.0:0 to port 21"
+	PASSED for resource: ncloud_network_acl_rule.public
+	File: /main.tf:90-332
+Check: CKV_NCP_11: "Ensure no NACL allow inbound from 0.0.0.0:0 to port 3389"
+	PASSED for resource: ncloud_network_acl_rule.public
+	File: /main.tf:90-332
+Check: CKV_NCP_WARALARM_1: "Ensure NCP NACL and ACG inbound ALLOW rules never expose SSH or internal ports to 0.0.0.0/0 or ::/0"
+	PASSED for resource: ncloud_network_acl_rule.public
+	File: /main.tf:90-332
+Check: CKV_NCP_WARALARM_2: "Ensure every NCP Network ACL defines explicit 197/198/199 DROP rules and stays within 40 rules"
+	PASSED for resource: ncloud_network_acl_rule.public
+	File: /main.tf:90-332
+Check: CKV_NCP_12: "An inbound Network ACL rule should not allow ALL ports."
+	PASSED for resource: ncloud_network_acl_rule.private
+	File: /main.tf:334-576
+Check: CKV_NCP_10: "Ensure no NACL allow inbound from 0.0.0.0:0 to port 22"
+	PASSED for resource: ncloud_network_acl_rule.private
+	File: /main.tf:334-576
+Check: CKV_NCP_8: "Ensure no NACL allow inbound from 0.0.0.0:0 to port 20"
+	PASSED for resource: ncloud_network_acl_rule.private
+	File: /main.tf:334-576
+Check: CKV_NCP_9: "Ensure no NACL allow inbound from 0.0.0.0:0 to port 21"
+	PASSED for resource: ncloud_network_acl_rule.private
+	File: /main.tf:334-576
+Check: CKV_NCP_11: "Ensure no NACL allow inbound from 0.0.0.0:0 to port 3389"
+	PASSED for resource: ncloud_network_acl_rule.private
+	File: /main.tf:334-576
+Check: CKV_NCP_WARALARM_1: "Ensure NCP NACL and ACG inbound ALLOW rules never expose SSH or internal ports to 0.0.0.0/0 or ::/0"
+	PASSED for resource: ncloud_network_acl_rule.private
+	File: /main.tf:334-576
+Check: CKV_NCP_WARALARM_2: "Ensure every NCP Network ACL defines explicit 197/198/199 DROP rules and stays within 40 rules"
+	PASSED for resource: ncloud_network_acl_rule.private
+	File: /main.tf:334-576
+Check: CKV_NCP_2: "Ensure every access control groups rule has a description"
+	PASSED for resource: ncloud_access_control_group.lb_mon
+	File: /main.tf:581-585
+Check: CKV_NCP_2: "Ensure every access control groups rule has a description"
+	PASSED for resource: ncloud_access_control_group.web01
+	File: /main.tf:587-591
+Check: CKV_NCP_2: "Ensure every access control groups rule has a description"
+	PASSED for resource: ncloud_access_control_group.web02_data
+	File: /main.tf:593-597
+Check: CKV_NCP_5: "Ensure no access control groups allow inbound from 0.0.0.0:0 to port 3389"
+	PASSED for resource: ncloud_access_control_group_rule.lb_mon
+	File: /main.tf:599-724
+Check: CKV_NCP_2: "Ensure every access control groups rule has a description"
+	PASSED for resource: ncloud_access_control_group_rule.lb_mon
+	File: /main.tf:599-724
+Check: CKV_NCP_4: "Ensure no access control groups allow inbound from 0.0.0.0:0 to port 22"
+	PASSED for resource: ncloud_access_control_group_rule.lb_mon
+	File: /main.tf:599-724
+Check: CKV_NCP_WARALARM_1: "Ensure NCP NACL and ACG inbound ALLOW rules never expose SSH or internal ports to 0.0.0.0/0 or ::/0"
+	PASSED for resource: ncloud_access_control_group_rule.lb_mon
+	File: /main.tf:599-724
+Check: CKV_NCP_5: "Ensure no access control groups allow inbound from 0.0.0.0:0 to port 3389"
+	PASSED for resource: ncloud_access_control_group_rule.web01
+	File: /main.tf:726-793
+Check: CKV_NCP_2: "Ensure every access control groups rule has a description"
+	PASSED for resource: ncloud_access_control_group_rule.web01
+	File: /main.tf:726-793
+Check: CKV_NCP_25: "Ensure no access control groups allow inbound from 0.0.0.0:0 to port 80"
+	PASSED for resource: ncloud_access_control_group_rule.web01
+	File: /main.tf:726-793
+Check: CKV_NCP_4: "Ensure no access control groups allow inbound from 0.0.0.0:0 to port 22"
+	PASSED for resource: ncloud_access_control_group_rule.web01
+	File: /main.tf:726-793
+Check: CKV_NCP_3: "Ensure no security group rules allow outbound traffic to 0.0.0.0/0"
+	PASSED for resource: ncloud_access_control_group_rule.web01
+	File: /main.tf:726-793
+Check: CKV_NCP_WARALARM_1: "Ensure NCP NACL and ACG inbound ALLOW rules never expose SSH or internal ports to 0.0.0.0/0 or ::/0"
+	PASSED for resource: ncloud_access_control_group_rule.web01
+	File: /main.tf:726-793
+Check: CKV_NCP_5: "Ensure no access control groups allow inbound from 0.0.0.0:0 to port 3389"
+	PASSED for resource: ncloud_access_control_group_rule.web02_data
+	File: /main.tf:795-868
+Check: CKV_NCP_2: "Ensure every access control groups rule has a description"
+	PASSED for resource: ncloud_access_control_group_rule.web02_data
+	File: /main.tf:795-868
+Check: CKV_NCP_25: "Ensure no access control groups allow inbound from 0.0.0.0:0 to port 80"
+	PASSED for resource: ncloud_access_control_group_rule.web02_data
+	File: /main.tf:795-868
+Check: CKV_NCP_4: "Ensure no access control groups allow inbound from 0.0.0.0:0 to port 22"
+	PASSED for resource: ncloud_access_control_group_rule.web02_data
+	File: /main.tf:795-868
+Check: CKV_NCP_3: "Ensure no security group rules allow outbound traffic to 0.0.0.0/0"
+	PASSED for resource: ncloud_access_control_group_rule.web02_data
+	File: /main.tf:795-868
+Check: CKV_NCP_WARALARM_1: "Ensure NCP NACL and ACG inbound ALLOW rules never expose SSH or internal ports to 0.0.0.0/0 or ::/0"
+	PASSED for resource: ncloud_access_control_group_rule.web02_data
+	File: /main.tf:795-868
+Check: CKV_NCP_WARALARM_3: "Ensure NCP servers use CB1 root storage <= 40 GB and Public IPs bind only to lb_mon"
+	PASSED for resource: ncloud_server.lb_mon
+	File: /main.tf:947-963
+Check: CKV_NCP_WARALARM_3: "Ensure NCP servers use CB1 root storage <= 40 GB and Public IPs bind only to lb_mon"
+	PASSED for resource: ncloud_public_ip.lb_mon
+	File: /main.tf:975-979
+Check: CKV_NCP_WARALARM_3: "Ensure NCP servers use CB1 root storage <= 40 GB and Public IPs bind only to lb_mon"
+	PASSED for resource: ncloud_server.web01
+	File: /main.tf:981-997
+Check: CKV_NCP_WARALARM_3: "Ensure NCP servers use CB1 root storage <= 40 GB and Public IPs bind only to lb_mon"
+	PASSED for resource: ncloud_server.web02_data
+	File: /main.tf:999-1015
+Check: CKV2_NCP_WARALARM_1: "Enforce KVM hypervisor, CB1 volume type, and bounded storage size on NCP block storage"
+	PASSED for resource: ncloud_block_storage.lb_mon_incoming
+	Severity: MEDIUM
+	File: /main.tf:965-973
+Check: CKV_NCP_26: "Ensure Access Control Group has Access Control Group Rule attached"
+	PASSED for resource: ncloud_access_control_group.lb_mon
+	File: /main.tf:581-585
+Check: CKV_NCP_26: "Ensure Access Control Group has Access Control Group Rule attached"
+	PASSED for resource: ncloud_access_control_group.web01
+	File: /main.tf:587-591
+Check: CKV_NCP_26: "Ensure Access Control Group has Access Control Group Rule attached"
+	PASSED for resource: ncloud_access_control_group.web02_data
+	File: /main.tf:593-597
+Check: CKV_NCP_22: "Ensure a route table for the public subnets is created."
+	PASSED for resource: ncloud_route_table_association.public
+	File: /main.tf:73-76
+Check: CKV_NCP_25: "Ensure no access control groups allow inbound from 0.0.0.0:0 to port 80"
+	SKIPPED for resource: ncloud_access_control_group_rule.lb_mon
+	Suppress comment: Stateful ACG on edge LB allows inbound 80/443 strictly for TLS redirect and HTTPS ingress to Nginx (L7 reverse proxy); SSH 22 is locked to admin_ssh_cidr
+	File: /main.tf:599-724
+Check: CKV_NCP_3: "Ensure no security group rules allow outbound traffic to 0.0.0.0/0"
+	SKIPPED for resource: ncloud_access_control_group_rule.lb_mon
+	Suppress comment: Outbound 80/443 to 0.0.0.0/0 is required strictly so vm-lb-mon's tinyproxy allowlist container can resolve/reach dynamic CDN IPs for upstream OS feeds and alert webhooks; lb_mon_internal Docker network and host apt traffic cannot bypass tinyproxy
+	File: /main.tf:599-724
+Check: CKV_NCP_6: "Ensure Server instance is encrypted."
+	SKIPPED for resource: ncloud_server.lb_mon
+	Suppress comment: NCP createServerInstances only supports is_encrypted_base_block_storage_volume for RHV server images; Stage 3 uses KVM (g3/CB1) instances where setting that RHV-only flag fails provisioning
+	File: /main.tf:947-963
+Check: CKV_NCP_23: "Ensure Server instance should not have public IP."
+	SKIPPED for resource: ncloud_public_ip.lb_mon
+	Suppress comment: Single public IP is intentionally allocated strictly for the vm-lb-mon edge reverse proxy; vm-web01 and vm-web02-data remain private without public IPs
+	File: /main.tf:975-979
+Check: CKV_NCP_6: "Ensure Server instance is encrypted."
+	SKIPPED for resource: ncloud_server.web01
+	Suppress comment: NCP createServerInstances only supports is_encrypted_base_block_storage_volume for RHV server images; Stage 3 uses KVM (g3/CB1) instances where setting that RHV-only flag fails provisioning
+	File: /main.tf:981-997
+Check: CKV_NCP_6: "Ensure Server instance is encrypted."
+	SKIPPED for resource: ncloud_server.web02_data
+	Suppress comment: NCP createServerInstances only supports is_encrypted_base_block_storage_volume for RHV server images; Stage 3 uses KVM (g3/CB1) instances where setting that RHV-only flag fails provisioning
+	File: /main.tf:999-1015
+Check: CKV_NCP_22: "Ensure a route table for the public subnets is created."
+	SKIPPED for resource: ncloud_route_table_association.private
+	Suppress comment: False positive on private route table association — ncloud_route_table.private intentionally omits IGW/NAT routes to block direct Internet egress from private VMs
+	File: /main.tf:78-82
+

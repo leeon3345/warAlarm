@@ -1242,7 +1242,7 @@ def build_diagram_10() -> str:
 
     parts.append(txt(30, 333, "측정 지점:  DRILL_DB_START_SECONDS (기동)  |  RTO_SECONDS (restore_drill 단독)  |  RPO_DATA / RPO_BOUND_SECONDS", fill="#065f46", size=9.0, weight=600, mono=True))
 
-    parts.append(txt(20, 378, "증빙 파일:  evidence/measure/backup_<날짜>.txt   ·   evidence/measure/drill_<날짜>.txt  (§6.2 실측 대기 슬롯과 1:1 매핑)", fill="#475569", size=9.2))
+    parts.append(txt(20, 378, "증빙 파일:  evidence/measure/backup_<날짜>.txt   ·   evidence/measure/drill_<날짜>.txt  (§6.2 M1~M4 결과표)", fill="#475569", size=9.2))
     parts.append("</svg>")
     return "\n".join(parts)
 
@@ -1391,7 +1391,7 @@ def build_diagram_12() -> str:
         "경계(3) 이상: 보도 + 센서 복합 또는 지진",
         "로컬 7일 169h 재생: 정상 116 · 관심 40 · 주의 13",
         "경계(3)·심각(4) 로컬 7일 재생 결과: 각 0시간",
-        "실서버 배포 24h~7일 긴장도: [실측 대기]",
+        "실서버: 배포 4h 미만 → 7일 기준선 미축적",
         "단일 상수 정의: tension_index.py ↔ /about",
     ], "#334155", size=8.9, dy=21, dot_fill="#7c3aed"))
 

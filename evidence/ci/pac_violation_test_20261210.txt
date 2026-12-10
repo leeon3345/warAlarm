@@ -1,0 +1,17 @@
+# PaC violation test (2026-12-10): temporary copy of terraform/ with 3 intentional violations
+#  1) lb_mon ACG SSH 22 from 0.0.0.0/0  2) web01 root 100 GB  3) extra public IP on web01
+# original terraform/ unchanged
+terraform scan results:
+
+Passed checks: 10, Failed checks: 3, Skipped checks: 0
+
+Check: CKV_NCP_WARALARM_1: "Ensure NCP NACL and ACG inbound ALLOW rules never expose SSH or internal ports to 0.0.0.0/0 or ::/0"
+	FAILED for resource: ncloud_access_control_group_rule.lb_mon
+	File: /main.tf:599-724
+Check: CKV_NCP_WARALARM_3: "Ensure NCP servers use CB1 root storage <= 40 GB and Public IPs bind only to lb_mon"
+	FAILED for resource: ncloud_server.web01
+	File: /main.tf:981-997
+Check: CKV_NCP_WARALARM_3: "Ensure NCP servers use CB1 root storage <= 40 GB and Public IPs bind only to lb_mon"
+	FAILED for resource: ncloud_public_ip.web01_extra
+	File: /main.tf:1017-1019
+
