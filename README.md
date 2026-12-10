@@ -30,7 +30,7 @@
 
 - **수집기 ([`src/war_alarm/collector/`](src/war_alarm/collector/))**: RSS/Atom(`RSSCollectorAdapter`) 및 JSON Feed/API(`JSONCollectorAdapter`) 수집, 커서 페이지네이션 전달/종료 가드, `ETag`/`Last-Modified` 조건부 요청, Full Jitter 지수 백오프, **30개 기본 OSINT 출처 시드(활성 27 · 공식 11 · 상류 종료 등으로 비활성 3)**
 - **정규화·사건 병합·규칙/AI 이중 판정 ([`src/war_alarm/pipeline/`](src/war_alarm/pipeline/), [`src/war_alarm/engine/`](src/war_alarm/engine/))**: `FOR UPDATE SKIP LOCKED` + `claim_generation` 펜싱 기반 영속 큐, 한반도·글로벌 2계층 가제티어 좌표 정밀도(`exact`/`representative`/`area`) 정규화, 정정 보도 2분류(`경보 문자 정정`/`정정 보도`), 4대 위험 분야(`war_geopolitics`·`finance_macro`·`cyber_security`·`disease_health`), 결정론적 규칙 엔진 + 무료 Gemini REST(`store=false`, Fail-Open, 7일 디스크 캐시) 및 AI 이견 보류 정책
-- **알림 아웃박스 ([`src/war_alarm/notifier/`](src/war_alarm/notifier/))**: 동일 트랜잭션 Outbox 적재, Telegram · Discord · Slack 어댑터 및 비프로덕션 `mock` 채널
+- **알림 아웃박스 ([`src/war_alarm/notifier/`](src/war_alarm/notifier/))**: 동일 트랜잭션 Outbox 적재, Discord 웹훅 어댑터(토픽 채널 5개, 운영에서 연결된 유일한 채널) 및 비프로덕션 `mock` 채널 (Telegram 어댑터 코드는 남아 있으나 미사용)
 - **관제 API · 웹 대시보드 ([`src/war_alarm/api/`](src/war_alarm/api/), [`src/war_alarm/web/`](src/war_alarm/web/))**: FastAPI API (`/health/live`, `/health/ready`, `/api/v1/{status,sources,incidents,map/incidents,alerts/status,analysis/maritime}`, `/metrics`), Fail-open L2 캐시(`redis://` 또는 비프로덕션 `memory://`), **관리 표면 503 fail-closed**(production에서 `WAR_ALARM_ADMIN_PASSWORD` 미설정 시 `/admin`·`PUT /api/v1/alerts/preferences` 차단 및 `/docs`·`/openapi.json` 비활성), 자체 호스팅 `Leaflet 1.9.4` + 인라인 SVG 차트 대시보드(`/`, `/about`, `/incidents/{id}`, `/admin`)
 - **오케스트레이터 · 백업·복구 · CLI ([`src/war_alarm/orchestrator/`](src/war_alarm/orchestrator/), [`src/war_alarm/backup/`](src/war_alarm/backup/), [`src/war_alarm/cli.py`](src/war_alarm/cli.py))**: 6시간 암호화 백업(HKDF/AES-256-GCM + Paramiko SFTP Chroot), 격리 복구 드릴(`db-drill` + 10개 테이블 행 수 대조), 60초 Watchdog 및 운영 CLI(`war-alarm`)
 
@@ -47,7 +47,7 @@ warAlarm/
 │   ├── pipeline/                # 원문 정규화, 본문 추출, 정정 감지, 영속 처리 워커
 │   ├── engine/                  # 사건 연결기(Linker), 규칙 정의·위험 분야 분류·AI 오버레이·Outbox 적재
 │   ├── analysis/                # 해상 동향 커버리지 필터 분석 등 보조 분석 모듈
-│   ├── notifier/                # AlertOutbox 배달 워커 및 Telegram/Webhook(Discord·Slack)/Mock 어댑터
+│   ├── notifier/                # AlertOutbox 배달 워커 및 Discord 웹훅/Mock 어댑터 (Telegram 어댑터는 미사용)
 │   ├── orchestrator/            # 백업·복구 드릴·Watchdog 주기 작업 스케줄러 및 데몬 CLI
 │   ├── backup/                  # pg_dump/pg_restore, AES-256-GCM 스트리밍 암호화, SFTP 전송, 보존 정책
 │   ├── monitoring/              # Watchdog, 외부 Heartbeat, 텔레메트리 신호(ADS-B/해상/지진/시장), 마스킹

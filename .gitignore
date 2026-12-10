@@ -49,3 +49,7 @@ backend.hcl
 .ruff_cache/
 .mypy_cache/
 .hypothesis/
+
+# demo video originals and edits (too large for the repo; link from README)
+video_raw/
+video_out/

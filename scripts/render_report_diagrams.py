@@ -189,14 +189,6 @@ def img_icon(name: str, cx: float, cy: float, size: float = 22.0) -> str:
     )
 
 
-def icon_chat_trio(cx: float, cy: float, size: float = 15.0) -> str:
-    return (
-        img_icon("telegram", cx - 19, cy, size)
-        + img_icon("discord", cx, cy, size)
-        + img_icon("slack", cx + 19, cy, size)
-    )
-
-
 def icon_alert(cx: float, cy: float) -> str:
     return (
         f'<g transform="translate({cx - 12},{cy - 12})">'
@@ -408,13 +400,13 @@ def build_diagram_01() -> str:
     parts.append(pill(608, 332, 186, 20, "AI 장애 시 룰 단독 Fail-Open", "#ede9fe", "#5b21b6", border="#c4b5fd", size=8.5))
     parts.append(conn([(804, 272), (824, 272)], "#059669", "grn", sw=1.8))
 
-    # Alert Delivery (official Telegram, Discord, Slack PNG icons)
+    # Alert Delivery (Discord webhooks only: 5 topic channels)
     parts.append(rbox(826, 188, 108, 172, "#ecfdf5", stroke="#059669", sw=1.2, rx=7))
     parts.append(txt(880, 206, "경보 발송기", fill="#065f46", size=9.8, weight=800, anchor="middle"))
-    parts.append(icon_chat_trio(880, 230, size=15))
+    parts.append(img_icon("discord", 880, 230, 18))
     parts.append(txt(880, 254, "orchestrator", fill="#0f172a", size=9.0, weight=700, anchor="middle", mono=True))
-    parts.append(txt(880, 273, "Telegram", fill="#047857", size=8.9, weight=700, anchor="middle"))
-    parts.append(txt(880, 289, "Discord · Slack", fill="#047857", size=8.9, weight=700, anchor="middle"))
+    parts.append(txt(880, 273, "Discord 웹훅", fill="#047857", size=8.9, weight=700, anchor="middle"))
+    parts.append(txt(880, 289, "토픽 채널 5개", fill="#047857", size=8.9, weight=700, anchor="middle"))
     parts.append(rbox(834, 304, 92, 44, "#ffffff", stroke="#86efac", sw=1.0, rx=5))
     parts.append(txt(880, 321, "CRITICAL 이견:", fill="#be123c", size=8.2, weight=700, anchor="middle"))
     parts.append(txt(880, 336, "[AI 이견] 배지 동반", fill="#334155", size=8.1, anchor="middle"))
@@ -728,8 +720,8 @@ def build_diagram_05() -> str:
             "지명사전 미검증 시 '좌표 미검증' 표기",
             "발송 대기열(Outbox) 트랜잭션 안전 적재",
         ]),
-        ("6", "알림 발송 & 실시간 상황판", "#059669", "#f0fdf4", icon_chat_trio(r1x[2] + 35, 258, 14), 66, [
-            "알림 발송기 → Discord/Slack/Telegram",
+        ("6", "알림 발송 & 실시간 상황판", "#059669", "#f0fdf4", img_icon("discord", r1x[2] + 35, 258, 16), 66, [
+            "알림 발송기 → Discord 토픽 채널 5개",
             "CRITICAL 이견 건: [AI 이견] 배지 동반",
             "지도 API: Nginx L1(5s) / Redis L2(30s)",
             "위치 정밀도·센서 맥락·관리자 신선도 표시",
@@ -1060,7 +1052,7 @@ def build_diagram_08() -> str:
     parts.append(txt(870, 229, "placeholder :5001", fill="#9f1239", size=8.9, weight=700, anchor="middle", mono=True))
     parts.append(txt(870, 246, "외부 웹훅 미연결", fill="#be123c", size=8.4, weight=600, anchor="middle"))
 
-    # Right Bottom: App Incident Alerts (Explicitly Separate Path: outbox -> tinyproxy -> Discord/Telegram)
+    # Right Bottom: App Incident Alerts (Explicitly Separate Path: outbox -> tinyproxy -> Discord)
     parts.append(rbox(616, 272, 316, 74, "#ecfdf5", stroke="#059669", sw=1.2, rx=8, dash="5,3"))
     parts.append(pill(626, 280, 176, 18, "앱 사건 알림 (별개 경로)", "#059669", "#ffffff", size=8.6))
     parts.append(rbox(626, 306, 86, 30, "#ffffff", stroke="#6ee7b7", sw=0.9, rx=5))
@@ -1070,8 +1062,7 @@ def build_diagram_08() -> str:
     parts.append(txt(754, 324, ":8888", fill="#047857", size=8.3, weight=700, mono=True))
     parts.append(conn([(786, 321), (804, 321)], "#059669", "grn", sw=1.5))
     parts.append(img_icon("discord", 820, 321, 19))
-    parts.append(img_icon("telegram", 841, 321, 17))
-    parts.append(txt(855, 324, "Discord·TG", fill="#0f172a", size=8.4, weight=700))
+    parts.append(txt(834, 324, "Discord 채널", fill="#0f172a", size=8.4, weight=700))
 
     # Clean orthogonal non-crossing arrows
     parts.append(conn([(284, 97), (326, 116)], "#7c3aed", "vio", sw=1.6))
