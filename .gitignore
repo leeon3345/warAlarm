@@ -53,3 +53,6 @@ backend.hcl
 # demo video originals and edits (too large for the repo; link from README)
 video_raw/
 video_out/
+
+# demo video ships in the submission zip (scripts/package_submission.sh), not in git history
+demo/

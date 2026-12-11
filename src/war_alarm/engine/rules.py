@@ -442,7 +442,6 @@ CAUTION_KEYWORDS: tuple[str, ...] = (
     "curfew",
     "travel restriction",
     "courageous channel",  # USFK noncombatant evacuation operation (NEO) exercise
-    "호우주의보",
     "태풍주의보",
     "산불 대응 1단계",
     "화재 대응 1단계",
@@ -455,8 +454,11 @@ CAUTION_KEYWORDS: tuple[str, ...] = (
 )
 
 # 일상 건조·기상 특보(산불·태풍·호우·홍수 등 심각한 복합 재난 없는 순수 기상특보)는 경미(LOW) 등급으로 분류한다.
-# (태풍·호우·홍수·산사태 특보 및 여타 '*경보'는 CAUTION/HIGH 유지)
+# (태풍·홍수·산사태 주의보와 여타 '*경보'는 CAUTION/HIGH 유지)
+# 2026-12-11: 호우주의보 단독은 LOW. 침수·고립·대피·인명 피해 같은 피해 단서가 함께 있거나 호우경보면 CAUTION 이상.
 ROUTINE_WEATHER_ADVISORY_KEYWORDS: tuple[str, ...] = (
+    "호우주의보",
+    "호우 주의보",
     "건조경보",
     "건조 경보",
     "건조주의보",
@@ -493,7 +495,36 @@ _SERIOUS_WEATHER_OR_DISASTER_CUES: tuple[str, ...] = (
     "산사태",
     "대피",
     "경보",
+    "사망",
+    "실종",
+    "인명 피해",
+    "도로 통제",
 )
+
+# 2026-12-11: 에어쇼·방산 전시·열병식·무기 공개 같은 '능력 과시' 보도는 사건이 아니므로 LOW로 낮춘다.
+# 단, 실제 발사·사격·교전·피해 같은 사건 단서가 함께 있으면 기존 판정을 유지한다.
+_CAPABILITY_DISPLAY_RE = re.compile(
+    r"(?:에어\s*쇼|airshow|air\s+show|방산\s*전시|방위산업\s*전시|무기\s*전시|국제\s*방산|"
+    r"defen[cs]e\s+(?:expo|exhibition)|arms\s+(?:fair|expo)|열병식|military\s+parade|군사\s*퍼레이드|"
+    r"시제기\s*공개|무기\s*공개|공개\s*시연)",
+    re.IGNORECASE,
+)
+_REAL_EVENT_CUE_RE = re.compile(
+    r"(?:발사(?:했|하였|됐|되었|한\s*것으로)|쏘아\s*올|사격|격추|교전|포격|공습|피격|폭발|사망|부상|침범|도발|추락|"
+    r"\blaunched\b|\bfired\b|shot\s+down|\bstrikes?\b|\battacked\b|\bkilled\b|\bcrash(?:ed)?\b)",
+    re.IGNORECASE,
+)
+
+
+# 북한 관련 능력 과시(열병식·신무기 공개)는 사건은 아니지만 안보상 의미가 커서 CAUTION으로 남긴다.
+_NORTH_KOREA_CUE_RE = re.compile(r"(?:북한|북측|조선중앙통신|김정은|평양|\bnorth\s+korea|\bdprk\b|\bpyongyang\b|\bkim\s+jong)", re.IGNORECASE)
+
+
+def is_capability_display_report(text: str | None) -> bool:
+    """True for airshow / defense-expo / parade / weapon-unveiling reports without a real event cue."""
+    if not text:
+        return False
+    return _CAPABILITY_DISPLAY_RE.search(text) is not None and _REAL_EVENT_CUE_RE.search(text) is None
 
 # 인명 피해·대피·대형 확산 없는 소규모 농축산/외부 창고 화재(돼지우리·돈사·축사 등)는 LOW로 분류한다.
 _MINOR_PROPERTY_OR_LIVESTOCK_FIRE_RE = re.compile(
@@ -1045,6 +1076,22 @@ def _evaluate_keyword_severity(
         _NEGATED_OR_CONDITIONAL_CLEARANCE_RE.search(content_text)
         or _NEGATED_OR_CONDITIONAL_CLEARANCE_RE.search(lower)
     )
+
+    # 0. Capability display (airshow, defense expo, parade, weapon unveiling) without a real event -> LOW
+    if is_capability_display_report(content_text):
+        m = _CAPABILITY_DISPLAY_RE.search(content_text)
+        term = m.group(0) if m else "display"
+        if _NORTH_KOREA_CUE_RE.search(content_text):
+            return (
+                SeverityLevel.CAUTION,
+                [term],
+                f"North Korean capability display (no real event) kept as CAUTION: '{term}'",
+            )
+        return (
+            SeverityLevel.LOW,
+            [term],
+            f"Capability display report without a real event cue classified as LOW: '{term}'",
+        )
 
     # 1. Check for CRITICAL crisis keywords
     def _matches_critical_kw(kw: str) -> bool:

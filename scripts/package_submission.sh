@@ -48,7 +48,7 @@ elif [[ docs/REPORT.md -nt docs/REPORT.pdf ]]; then
 fi
 
 # ---- 1. stage ----------------------------------------------------------------------------------------------------
-INCLUDE=(README.md docs terraform src migrations deploy scripts tests scenarios evidence wiki tasks ai-log.md THIRD_PARTY.md
+INCLUDE=(README.md docs demo terraform src migrations deploy scripts tests scenarios evidence wiki tasks ai-log.md THIRD_PARTY.md
          LICENSE pyproject.toml Dockerfile docker-compose.yml alembic.ini .github .gitignore .gitleaksignore)
 EXCLUDES=(
   --include='.env.example' --include='*.tfvars.example'
