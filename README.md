@@ -82,7 +82,7 @@ warAlarm/
 ├── docker-compose.yml           # 로컬 개발용 Docker Compose 스택 (`postgres`, `redis`, `app` 프로파일)
 ├── alembic.ini                  # Alembic 마이그레이션 설정
 ├── pyproject.toml               # 패키지 메타데이터, 의존성, `war-alarm` 콘솔 엔트리포인트, pytest/ruff/mypy 설정
-├── ai-log.md                    # AI 역할·사전지침·준수 내역(§0) 및 오류 교정 사례 20건(§1)
+├── ai-log.md                    # AI 역할·사전지침·준수 내역(§0) 및 오류 교정 사례 23건(§1)
 ├── LICENSE                      # MIT 라이선스
 └── THIRD_PARTY.md               # 서드파티 오픈소스·외부 API·공개 피드 라이선스 고지
 ```

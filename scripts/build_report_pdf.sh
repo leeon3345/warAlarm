@@ -187,8 +187,8 @@ kpi_strip = """
     <div class="kpi-sub">공식 11 · 글로벌 4대 분야 · 302s 평균 폴링</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-val">1,077 / 0</div>
-    <div class="kpi-lbl">PG 포함 pytest 통과</div>
+    <div class="kpi-val">1,077 passed</div>
+    <div class="kpi-lbl">PG 포함 pytest (실패 0 · skip 26)</div>
     <div class="kpi-sub">Checkov 42/0/7 · 교차브라우저 16/16 PASS</div>
   </div>
   <div class="kpi-card">
@@ -318,11 +318,13 @@ CSS = """
 @page cover {
   size: A4;
   margin: 0;
+  background: #0b0e17;
   @top-right { content: none; }
   @bottom-center { content: none; }
 }
 @page :first {
   margin: 0;
+  background: #0b0e17;
   @top-right { content: none; }
   @bottom-center { content: none; }
 }
