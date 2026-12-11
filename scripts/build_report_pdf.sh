@@ -194,7 +194,7 @@ kpi_strip = """
   <div class="kpi-card">
     <div class="kpi-val">0건 · 1.2 s</div>
     <div class="kpi-lbl">web01 정지 시 실패 · 안정화</div>
-    <div class="kpi-sub">지도 p95 191→44 ms · RPO 10 s · RTO 1.6 s</div>
+    <div class="kpi-sub">지도 p95 191→44 ms · RPO 10 s · RTO 8.3 s</div>
   </div>
 </div>
 """
@@ -944,7 +944,7 @@ def wrap_html(fragment: str) -> str:
       </table>
       <div class="cover-stat-card">
         <div class="cover-stat-kicker">NCP 실측 요약 (2026-12-06~07)</div>
-        <div class="cover-stat-big">무중단 전환 · RTO 1.6 s</div>
+        <div class="cover-stat-big">무중단 전환 · RTO 8.3 s</div>
         <div class="cover-stat-sub">k6 cache_on 131 RPS · 지도 p95 44 ms · 오류 0 %<br/>pytest 1,077 · Checkov 42/0 · 실청구 1,380원</div>
       </div>
     </div>
