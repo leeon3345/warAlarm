@@ -2,8 +2,8 @@
 
 이미 보도·발표된 한반도·동북아 및 글로벌 공개 위기정보(OSINT)를 주기 수집·정규화·사건 병합·규칙/AI 이중 판정·중복 방지 알림(Outbox)으로 구조화해 상황판으로 전달하는 관제 시스템입니다. *(사건을 미리 예측하는 조기경보나 투자·종목 추천 서비스가 아닌, 공개 사실 기반 등급 분류·정리 전용 서비스입니다.)*
 
-- **공개 저장소**: `[공개 전환 후 기입]` *(+2점 가산 항목)* — **공개로 바꾸기 전에 반드시 gitleaks를 다시 실행**하세요. 워크트리가 아니라 **일반 `git clone` 사본**에서 `gitleaks detect`를 돌려야 합니다(워크트리에서는 스캔이 실패해도 "no leaks found"가 출력됩니다). `scripts/package_submission.sh`가 같은 방식으로 검사합니다.
-- **시연 영상**: 제출 zip의 [`demo/warAlarm_demo.mp4`](demo/warAlarm_demo.mp4) (3분 20초 · 1080p · 자막 포함 · 공인 IP·계정 정보·외부 사이트 광고 가림) · 온라인: `[유튜브 일부공개 링크 기입]`
+- **공개 저장소**: https://github.com/leeon3345/warAlarm *(공개 전 일반 `git clone` 사본에서 gitleaks 검사 — `scripts/package_submission.sh`가 같은 방식으로 검사)*
+- **시연 영상**: 제출 zip의 [`demo/warAlarm_demo.mp4`](demo/warAlarm_demo.mp4) (3분 20초 · 1080p · 자막 포함 · 공인 IP·계정 정보·외부 사이트 광고 가림) · 온라인: [YouTube (일부공개)](https://youtu.be/sI0QYP6tc_8)
 - **리포트**: [`docs/REPORT.md`](docs/REPORT.md) · PDF [`docs/REPORT.pdf`](docs/REPORT.pdf) (`scripts/build_report_pdf.sh`) · 채점 대조표 [`docs/GRADING_CHECKLIST.md`](docs/GRADING_CHECKLIST.md) · 채우기 지도 [`docs/REPORT_FILL_MAP.md`](docs/REPORT_FILL_MAP.md)
 - **운영 · 시나리오**: 배포 당일 런북 [`docs/DEPLOY_RUNBOOK.md`](docs/DEPLOY_RUNBOOK.md) · 시나리오 [`scenarios/`](scenarios/)
 - **배포 대상 태그**: `release-2026-12-rc4` (이 태그로 2026-12-06~07 NCP에 배포·실측 후 전부 `destroy`. 실측 후 고친 3건(지표 경로 라벨, `proxy_denied` 분류, preflight `ADMIN_SSH_CIDR` 대조)은 `main`에만 있고 재배포하지 않음)
