@@ -4,7 +4,7 @@
 #   scripts/deploy/go.sh <stage> [--dry-run] [--from <sub-step>] [--list]
 #
 #   preflight   tools, ncp.env key count, env files (push_env --check-only x3), HEAD == release tag and clean tree,
-#               this PC's public IP vs admin_ssh_cidr / LOADTEST_CIDR (OK / mismatch only), terraform backend
+#               this PC's public IP vs admin_ssh_cidr / ADMIN_SSH_CIDR / LOADTEST_CIDR (OK / mismatch only), terraform backend
 #   infra       init -> plan -> (yes) apply -> (yes) destroy -> plan -> apply   (reproducibility proof, both timed)
 #   app         root passwords, ssh config, harden, sync, env, certs, egress, backup-SFTP UID, image, bring-up, smoke
 #   measure     bench -> backup -> drill -> ratelimit (RUNBOOK 4-7 order);  `measure <item>` runs one of them
@@ -417,7 +417,7 @@ step_preflight_git() {
 
 step_preflight_ip() {
   if ! is_real; then
-    log "[dry-run] would compare this PC's public IP with terraform.tfvars admin_ssh_cidr and lb.env LOADTEST_CIDR (prints OK/mismatch only)"
+    log "[dry-run] would compare this PC's public IP with terraform.tfvars admin_ssh_cidr and lb.env ADMIN_SSH_CIDR / LOADTEST_CIDR (prints OK/mismatch only)"
     return 0
   fi
   local pc tfvars="$TF_DIR/terraform.tfvars" cidr bad=0
@@ -426,6 +426,10 @@ step_preflight_ip() {
   cidr="$(sed -nE 's/^[[:space:]]*admin_ssh_cidr[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' "$tfvars" | head -1)"
   check_cidr "terraform.tfvars admin_ssh_cidr" "$pc" "$cidr" || bad=1
   [[ -f "$ENV_DIR/lb.env" ]] || die "$ENV_DIR/lb.env not found"
+  # ADMIN_SSH_CIDR in lb.env is what bootstrap-lb-mon.sh writes into UFW (port 22) and admin_allow.conf.
+  # S1 postmortem (2026-12-06): it was left at the .env.example value and locked the operator out of SSH.
+  cidr="$(sed -E 's/#.*//' "$ENV_DIR/lb.env" | sed -nE 's/^[[:space:]]*ADMIN_SSH_CIDR=(.*)$/\1/p' | tail -1 | tr -d "\"' 	")"
+  check_cidr "lb.env ADMIN_SSH_CIDR" "$pc" "$cidr" || bad=1
   cidr="$(sed -E 's/#.*//' "$ENV_DIR/lb.env" | sed -nE 's/^[[:space:]]*LOADTEST_CIDR=(.*)$/\1/p' | tail -1 | tr -d "\"' 	")"
   check_cidr "lb.env LOADTEST_CIDR" "$pc" "$cidr" || bad=1
   [[ "$bad" == "0" ]] || die "this PC's public IP does not match - fix the entry above and apply it (terraform.tfvars -> infra, lb.env -> push_env.sh lb)"

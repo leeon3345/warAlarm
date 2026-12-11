@@ -32,7 +32,7 @@
 
 ---
 
-## 1. AI 오류 및 교정 사례 (검증 완료 20건)
+## 1. AI 오류 및 교정 사례 (검증 완료 23건)
 
 ### 사례 1. KVM `g3` 인스턴스에 RHV 전용 블록 디스크 암호화 플래그 오적용
 - **발생 단계**: NCP 3-VM Terraform IaC 작성 (`terraform/main.tf`)
@@ -239,6 +239,27 @@
 
 ---
 
-## 2. Stage 4 ~ Stage 5 클라우드 실배포 중 추가 기록 (대기)
+### 사례 21. `go.sh preflight`가 `lb.env`의 `ADMIN_SSH_CIDR`를 검사하지 않음
+- **발생 단계**: NCP 실배포 당일(2026-12-06), `go.sh app` 중 lb 부트스트랩 직후.
+- **AI 오류 내용**: 설계 세션이 만든 `go.sh preflight`의 IP 단계는 `terraform.tfvars`의 `admin_ssh_cidr`와 `lb.env`의 `LOADTEST_CIDR`만 이 PC의 IP와 대조했다. 그런데 UFW 22번 규칙과 `admin_allow.conf`를 만드는 값은 `lb.env`의 `ADMIN_SSH_CIDR`이다. 이 값이 `.env.example`의 예시값(`203.0.113.10/32`)으로 남아 있었고, preflight는 통과했다.
+- **발견 근거 및 원인**: 부트스트랩 직후 lb SSH가 끊겨 NCP 콘솔로 UFW를 확인하고 발견했다(리포트 캡처 7). 원인은 "Terraform 변수 = 운영자 CIDR"로만 보고, 같은 의미의 값이 env 파일에 한 번 더 있는 것을 놓친 것이다.
+- **조치 및 재발 방지**: 당일은 콘솔에서 규칙을 추가해 복구했다. 2026-12-11에 preflight가 `lb.env` `ADMIN_SSH_CIDR`도 대조하도록 고치고 회귀 테스트(`test_preflight_ip_check_catches_example_admin_ssh_cidr_in_lb_env`)를 추가했다. 전후: `evidence/ci/scenario_fixes_20261211.txt` (3).
 
-> 실제 NCP 클라우드 배포(`terraform apply`), `k6` 부하 측정, 백업·복구 드릴 및 시나리오 S1/S4 수행 과정에서 추가 오류나 예상치 못한 동작이 발생하면 §1의 형식(발생 단계 / AI 오류 내용 / 발견 근거 및 원인 / 조치 및 재발 방지)으로 **사례 21부터** 이어서 §1에 추가하고 헤더의 건수를 갱신합니다. (현재 기록된 사례: 1~20)
+### 사례 22. 지표 경로 라벨이 하위 라우터 기준 상대 경로로 기록됨
+- **발생 단계**: T27 Grafana 대시보드 프로비저닝 → NCP 실배포 당일 확인(2026-12-06).
+- **AI 오류 내용**: Prometheus 미들웨어가 `scope["route"].path`를 라벨로 썼는데, FastAPI가 하위 라우터를 중첩 포함해 이 값이 접두사 없는 상대 경로였다(`/api/v1/incidents` → `""` → `unmatched`, `/api/v1/map/incidents` → `/incidents`). AI가 만든 Grafana SLO 패널은 `path="/api/v1/..."`로 조회해 배포 당일 "No data"였다(리포트 캡처 9). 로컬 테스트는 라벨 값 자체를 검사하지 않아 통과했다.
+- **발견 근거 및 원인**: 배포 당일 Grafana 화면과 `prom_*_http_requests.json`의 `path` 라벨 목록을 대조해 발견, 2026-12-11 로컬 PG에서 `/metrics` 출력으로 재현했다. 원인은 프레임워크 동작을 확인하지 않고 "route.path = 전체 경로"로 가정한 것이다.
+- **조치 및 재발 방지**: `metrics_path_label()`로 전체 경로 템플릿을 쓰게 고치고 `tests/test_metrics_path_label.py`를 추가했다. 전후: `evidence/ci/metrics_path_label_20261211.txt`. 대시보드 쿼리를 만들면 실제 `/metrics` 출력과 대조하는 단계를 통과 게이트에 넣는다.
+
+### 사례 23. 시연 영상 마스킹에서 브라우저 상태 표시줄의 공인 IP 누락
+- **발생 단계**: 시연 영상 편집(2026-12-09).
+- **AI 오류 내용**: AI가 녹화본의 개인정보를 가리면서 상황판 소개 클립을 "로컬 화면"으로 가정해 하단 상태 표시줄(링크 hover 시 lb 공인 IP 노출)을 마스킹 대상에서 뺐다.
+- **발견 근거 및 원인**: 완성본을 OCR로 다시 훑는 과정에서 IP 형태 문자열을 발견했다. 원인은 화면 내용을 확인하지 않고 클립 성격을 추정한 것이다.
+- **조치 및 재발 방지**: 해당 구간에 영역 블러를 넣어 모든 길이의 영상을 다시 만들고 OCR로 읽히는 문자가 없는지 재확인했다. 마스킹 결과는 사람 눈 검토와 함께 OCR 자동 재검사를 거친다.
+
+---
+
+## 2. Stage 4 ~ Stage 5 클라우드 실배포 기록
+
+- 2026-12-06 21:04 ~ 12-07 01:08 KST NCP 실배포·측정·S1/S4·`destroy`를 수행했고, 이 과정에서 드러난 AI 오류는 §1 사례 21~23으로 옮겼다.
+- 실배포 중 AI 사용 방식: 설계 세션은 NCP에 접속하지 않고 명령만 안내했고(로그는 `| wamask`로 마스킹한 출력만 공유), `apply`/`destroy`·키 입력은 사람이 실행했다. 실측 수치는 사람이 `evidence/`에 남긴 파일을 AI가 읽어 리포트에 옮기고, 사람이 원본과 대조했다.

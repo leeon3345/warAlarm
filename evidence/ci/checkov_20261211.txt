@@ -1,11 +1,15 @@
 
+
        _               _
    ___| |__   ___  ___| | _______   __
   / __| '_ \ / _ \/ __| |/ / _ \ \ / /
  | (__| | | |  __/ (__|   < (_) \ V /
   \___|_| |_|\___|\___|_|\_\___/ \_/
 
-By Prisma Cloud | version: 3.4.14 
+By Prisma Cloud | version: 3.4.5 
+Update available 3.4.5 -> 3.4.14
+Run pip3 install -U checkov to update 
+
 
 terraform scan results:
 

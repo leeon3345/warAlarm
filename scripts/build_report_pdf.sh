@@ -187,7 +187,7 @@ kpi_strip = """
     <div class="kpi-sub">공식 11 · 글로벌 4대 분야 · 302s 평균 폴링</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-val">917 / 0</div>
+    <div class="kpi-val">1,077 / 0</div>
     <div class="kpi-lbl">PG 포함 pytest 통과</div>
     <div class="kpi-sub">Checkov 42/0/7 · 교차브라우저 16/16 PASS</div>
   </div>
@@ -303,7 +303,7 @@ CSS = """
   size: A4;
   margin: 18mm 15mm 18mm 15mm;
   @top-right {
-    content: "2026. 12. 10";
+    content: "2026. 12. 11";
     font-family: "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
     font-size: 7.5pt;
     color: #94a3b8;
@@ -642,6 +642,14 @@ html, body {
   margin: 12pt 0 5pt 0;
   page-break-after: avoid;
 }
+.report-body h4 {
+  font-size: 9.4pt;
+  font-weight: 700;
+  color: #334155;
+  margin: 9pt 0 4pt 0;
+  page-break-after: avoid;
+  break-after: avoid;
+}
 .report-body p {
   margin: 4.5pt 0;
 }
@@ -735,12 +743,18 @@ html, body {
   border: none;
   border-bottom: 1px solid #e2e8f0;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .report-body td code, .report-body th code {
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
+.report-body th code {
+  background: rgba(255,255,255,0.14);
+  color: #f8fafc;
+  border-color: rgba(255,255,255,0.22);
+}
+.report-body tbody tr:last-child { break-before: avoid; page-break-before: avoid; }
 .report-body tbody tr:nth-child(even) td {
   background: #fafbfd;
 }
@@ -907,7 +921,7 @@ def wrap_html(fragment: str) -> str:
         <p class="cover-sub">한반도·동북아 및 글로벌 공개 OSINT와 정량 텔레메트리를 수집·중복 제거·규칙/AI 이중 판정하고, NCP 3-VM 망 분리·L1/L2 캐시·암호화 SFTP 백업으로 운영 재현성을 검증한 위기정보 관제 플랫폼</p>
         <div class="badge-row">
           <span class="badge-primary">최종 보고서 · NCP 실측 반영</span>
-          <span class="badge-outline">release-2026-12-rc4 · 3-VM HA · 27 활성 출처 · PG pytest 917/0</span>
+          <span class="badge-outline">release-2026-12-rc4 · 3-VM HA · 27 활성 출처 · PG pytest 1,077 passed</span>
         </div>
       </div>
     </div>
@@ -924,12 +938,12 @@ def wrap_html(fragment: str) -> str:
         <tr><td class="meta-k">소속 / 학번</td><td class="meta-v">컴퓨터공학과 · 32203345</td></tr>
         <tr><td class="meta-k">작성자</td><td class="meta-v">이온</td></tr>
         <tr><td class="meta-k">프로젝트</td><td class="meta-v">war-alarm (FastAPI + PostgreSQL 16 + NCP 3-VM)</td></tr>
-        <tr><td class="meta-k">작성일</td><td class="meta-v">2026. 12. 10</td></tr>
+        <tr><td class="meta-k">작성일</td><td class="meta-v">2026. 12. 11</td></tr>
       </table>
       <div class="cover-stat-card">
         <div class="cover-stat-kicker">NCP 실측 요약 (2026-12-06~07)</div>
         <div class="cover-stat-big">무중단 전환 · RTO 1.6 s</div>
-        <div class="cover-stat-sub">k6 cache_on 131 RPS · 지도 p95 44 ms · 오류 0 %<br/>pytest 917 · Checkov 42/0 · 실청구 1,380원</div>
+        <div class="cover-stat-sub">k6 cache_on 131 RPS · 지도 p95 44 ms · 오류 0 %<br/>pytest 1,077 · Checkov 42/0 · 실청구 1,380원</div>
       </div>
     </div>
   </section>

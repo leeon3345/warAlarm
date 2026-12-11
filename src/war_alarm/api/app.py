@@ -8,13 +8,14 @@ import logging
 from pathlib import Path
 import time
 import traceback
-from typing import AsyncIterator
+from typing import Any, AsyncIterator, Mapping
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.routing import Mount
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -128,6 +129,35 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         close_redis_client(getattr(app.state, "redis_client", None))
 
 
+def metrics_path_label(scope: Mapping[str, Any]) -> str:
+    """Return the full route *template* for the ``path`` metric label (bounded cardinality).
+
+    FastAPI nests included routers, so ``scope["route"].path`` is relative to the router prefix
+    (``/api/v1/incidents`` -> ``""``, ``/api/v1/map/incidents`` -> ``"/incidents"``). That made the Grafana SLO
+    panels (``path="/api/v1/..."``) show "No data" on NCP (2026-12-06). The router prefixes are static, so the
+    leading segments of the concrete path are the prefix and the trailing ones are replaced by the template.
+    """
+    concrete = str(scope.get("path") or "")
+    route = scope.get("route")
+    if route is None:
+        return "/metrics" if concrete == "/metrics" else "unmatched"
+    if isinstance(route, Mount):
+        return getattr(route, "path", "") or "unmatched"
+    template = getattr(route, "path_format", None)
+    if template is None:
+        template = getattr(route, "path", None)
+    if template is None:
+        return "unmatched"
+    if ":path}" in template:
+        return template or "unmatched"
+    t_segs = [seg for seg in template.strip("/").split("/") if seg]
+    c_segs = [seg for seg in concrete.strip("/").split("/") if seg]
+    if len(t_segs) > len(c_segs):
+        return template or "unmatched"
+    label = "/" + "/".join(c_segs[: len(c_segs) - len(t_segs)] + t_segs)
+    return label
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure a production-ready FastAPI application instance (T07)."""
     cfg = settings or get_settings()
@@ -196,10 +226,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return response
         finally:
             duration = time.perf_counter() - start
-            route = request.scope.get("route")
-            route_path = getattr(route, "path", None)
-            if not route_path:
-                route_path = "/metrics" if request.url.path == "/metrics" else "unmatched"
+            route_path = metrics_path_label(request.scope)
             metrics: MetricsCollector | None = getattr(app.state, "metrics", None)
             if metrics is not None:
                 metrics.record_http_request(

@@ -1,0 +1,33 @@
+# Scenario-driven fixes: before/after (2026-12-11, local; NCP resources already destroyed, no redeploy)
+
+## (1) S1 observability - Prometheus path label (src/war_alarm/api/app.py metrics_path_label)
+## BEFORE (HEAD 0a0d213: scope['route'].path)
+war_alarm_http_requests_total{method="GET",path="/incidents",status="200"} 1.0
+war_alarm_http_requests_total{method="GET",path="unmatched",status="200"} 1.0
+war_alarm_http_requests_total{method="GET",path="/health/ready",status="200"} 1.0
+## AFTER (metrics_path_label)
+war_alarm_http_requests_total{method="GET",path="/api/v1/map/incidents",status="200"} 1.0
+war_alarm_http_requests_total{method="GET",path="/api/v1/incidents",status="200"} 1.0
+war_alarm_http_requests_total{method="GET",path="/health/ready",status="200"} 1.0
+
+## (2) S4 egress - ingest failure class (src/war_alarm/monitoring/ops_log.py classify_ingest_error)
+input: failure_type=unknown, message="Unexpected error fetching https://www.defense.gov/DesktopModules/ArticleCS/RSS.ashx?*** 403 Filtered" (NCP admin console, capture 12; 22 entries in 24 h)
+BEFORE: other
+AFTER : proxy_denied
+
+## (3) deploy-day SSH lockout - go.sh preflight ip (lb.env ADMIN_SSH_CIDR left at .env.example value)
+input: tfvars admin_ssh_cidr=<this PC>/32, lb.env ADMIN_SSH_CIDR=<.env.example value, TEST-NET-3 /32>, LOADTEST_CIDR=<this PC>/32
+### BEFORE
+▶ preflight/ip
+terraform.tfvars admin_ssh_cidr: this PC is covered -> OK
+lb.env LOADTEST_CIDR: this PC is covered -> OK
+✔ preflight/ip (0 s)
+### AFTER
+▶ preflight/ip
+terraform.tfvars admin_ssh_cidr: this PC is covered -> OK
+lb.env ADMIN_SSH_CIDR: this PC is NOT covered -> MISMATCH
+lb.env LOADTEST_CIDR: this PC is covered -> OK
+✘ preflight/ip (exit 1, 0 s)
+
+## regression tests: tests/test_metrics_path_label.py, tests/test_t28b_ops_observability.py, tests/test_t27_one_command_deploy.py::test_preflight_ip_check_catches_example_admin_ssh_cidr_in_lb_env
+## full suite: evidence/ci/pytest_pg_20261211.txt (1077 passed, 26 skipped)

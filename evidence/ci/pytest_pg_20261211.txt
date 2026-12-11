@@ -1,0 +1,284 @@
+# pytest full run with PostgreSQL 16 (2026-12-11)
+# env: container, Python 3.13.18, PostgreSQL 16.15, WAR_ALARM_TEST_DATABASE_URL=postgresql+psycopg://<user>@127.0.0.1:5432/war_alarm_test
+# source: git archive of HEAD 0a0d213 + 2026-12-11 fixes (metrics path label, proxy_denied, preflight ADMIN_SSH_CIDR)
+# skips: 25 = Playwright browsers not installed in this container, 1 = shellcheck not installed
+# command: python -m pytest -q -p no:cacheprovider -rs
+
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.7.0
+rootdir: <repo>
+configfile: pyproject.toml
+testpaths: tests
+plugins: hypothesis-6.173.0, anyio-4.16.0
+collected 1103 items
+
+tests/test_alert_outbox_and_notifier.py ................................ [  2%]
+............                                                             [  3%]
+tests/test_api_and_dashboard.py .................                        [  5%]
+tests/test_article_age_gate_and_map_filtering.py .............           [  6%]
+tests/test_backup_and_recovery.py .............................          [  9%]
+tests/test_checkpoint_and_state.py ................                      [ 10%]
+tests/test_collector.py ......................                           [ 12%]
+tests/test_cross_source_clustering.py .........                          [ 13%]
+tests/test_deployment_and_governance.py .....                            [ 14%]
+tests/test_domain_and_config.py ..........                               [ 14%]
+tests/test_engine_and_linking.py ....................................... [ 18%]
+...........                                                              [ 19%]
+tests/test_false_positive_safety_net.py .........................        [ 21%]
+tests/test_gazetteer_normalization.py .................................. [ 24%]
+........................................................................ [ 31%]
+..                                                                       [ 31%]
+tests/test_heartbeat_and_watchdog.py ..............                      [ 32%]
+tests/test_integrated_fault_injection.py ......                          [ 33%]
+tests/test_korea_theater_filter_and_discord.py ...............           [ 34%]
+tests/test_llm_classifier_pipeline.py ............                       [ 35%]
+tests/test_llm_config_and_security.py ......                             [ 36%]
+tests/test_local_runtime_completeness.py ............                    [ 37%]
+tests/test_map_api_and_coordinates.py ...............                    [ 38%]
+tests/test_metrics_path_label.py ..                                      [ 38%]
+tests/test_ncp_app_extensions.py ........                                [ 39%]
+tests/test_ncp_infra_and_deploy.py ..........                            [ 40%]
+tests/test_normalization_and_queue.py ...................                [ 42%]
+tests/test_property_based_invariants.py .....                            [ 42%]
+tests/test_scheduler_and_orchestrator.py .............                   [ 43%]
+tests/test_schema_and_constraints.py .......                             [ 44%]
+tests/test_sea_area_homonym_mapping.py ....................              [ 46%]
+tests/test_seed_sources_and_usfk_vocabulary.py ......................... [ 48%]
+                                                                         [ 48%]
+tests/test_t14_3_domain_evaluator_and_ui.py .....                        [ 49%]
+tests/test_t14_4_global_feeds_and_coordinates.py ........                [ 49%]
+tests/test_t14_5_benchmark_and_governance_docs.py ..                     [ 50%]
+tests/test_t15_scope_disaster_and_admin_split.py .....................   [ 51%]
+tests/test_t17_telemetry_timeseries_and_tankers.py ........              [ 52%]
+tests/test_t19_admin_lockdown.py ................                        [ 54%]
+tests/test_t19_ai_dissent.py .............                               [ 55%]
+tests/test_t19_correction_reports.py ..........................          [ 57%]
+tests/test_t19_display_noise_and_time.py .........................       [ 59%]
+tests/test_t19_incident_consolidation.py .........                       [ 60%]
+tests/test_t19b_dissent_dispatch.py ...                                  [ 61%]
+tests/test_t20_step1_filters.py ......                                   [ 61%]
+tests/test_t20_step3_grouping.py .................                       [ 63%]
+tests/test_t20_step5_sensor_insight.py .........                         [ 63%]
+tests/test_t20_step6_about.py .....                                      [ 64%]
+tests/test_t21_correction_kinds.py .........................             [ 66%]
+tests/test_t21_maritime_analysis.py .................................... [ 69%]
+.                                                                        [ 69%]
+tests/test_t21_osm_referrer_hotfix.py ...........                        [ 70%]
+tests/test_t21_static_assets.py .................                        [ 72%]
+tests/test_t21_ui_check_script.py ......                                 [ 73%]
+tests/test_t23_deploy_scripts.py .s..................                    [ 74%]
+tests/test_t24_correction_false_positives.py .............               [ 76%]
+tests/test_t26_backup_drill_readiness.py ............                    [ 77%]
+tests/test_t27_accidental_keyword_substrings.py ........................ [ 79%]
+......                                                                   [ 79%]
+tests/test_t27_data_status_screens.py ............                       [ 80%]
+tests/test_t27_one_command_deploy.py .............................       [ 83%]
+tests/test_t28_tension_index.py ........................................ [ 87%]
+                                                                         [ 87%]
+tests/test_t28_tension_integration.py .................................. [ 90%]
+.                                                                        [ 90%]
+tests/test_t28b_country_risk.py ........................                 [ 92%]
+tests/test_t28b_evidence_modal_browser.py ssssssssssssssss               [ 94%]
+tests/test_t28b_ops_observability.py ..............................      [ 96%]
+tests/test_t28b_ui_and_admin.py ....                                     [ 97%]
+tests/test_t30_performance_cache.py .......................              [ 99%]
+tests/test_t30_scope_switch_browser.py sssssssss                         [100%]
+
+=============================== warnings summary ===============================
+tests/test_gazetteer_normalization.py::test_public_domain_fulltext_fetcher_whitelist_caching_ratelimit_and_failopen
+  <venv>/lib/python3.13/site-packages/urllib3/contrib/socks.py:50: DependencyWarning: SOCKS support in urllib3 requires the installation of optional dependencies: specifically, PySocks.  For more information, see https://urllib3.readthedocs.io/en/latest/advanced-usage.html#socks-proxies
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_t23_deploy_scripts.py:42: shellcheck not installed
+SKIPPED [1] tests/test_t28b_evidence_modal_browser.py:83: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t28b_evidence_modal_browser.py:83: webkit is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/webkit-2405/pw_run.sh
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [3] tests/test_t28b_evidence_modal_browser.py:94: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [3] tests/test_t28b_evidence_modal_browser.py:94: webkit is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/webkit-2405/pw_run.sh
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t28b_evidence_modal_browser.py:109: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t28b_evidence_modal_browser.py:109: webkit is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/webkit-2405/pw_run.sh
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t28b_evidence_modal_browser.py:119: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t28b_evidence_modal_browser.py:119: webkit is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/webkit-2405/pw_run.sh
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t28b_evidence_modal_browser.py:133: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t28b_evidence_modal_browser.py:133: webkit is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/webkit-2405/pw_run.sh
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t28b_evidence_modal_browser.py:142: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t28b_evidence_modal_browser.py:142: webkit is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/webkit-2405/pw_run.sh
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t30_scope_switch_browser.py:85: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t30_scope_switch_browser.py:98: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t30_scope_switch_browser.py:112: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t30_scope_switch_browser.py:144: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t30_scope_switch_browser.py:164: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t30_scope_switch_browser.py:294: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t30_scope_switch_browser.py:317: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t30_scope_switch_browser.py:332: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+SKIPPED [1] tests/test_t30_scope_switch_browser.py:344: chromium is not installed: BrowserType.launch: Executable doesn't exist at <pw-browsers>/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     playwright install                                     ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+================= 1077 passed, 26 skipped, 1 warning in 47.69s =================

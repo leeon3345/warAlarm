@@ -1,0 +1,10 @@
+# Prometheus path label before/after (2026-12-11, local PG 16, FastAPI 0.167.0)
+# requests: GET /api/v1/map/incidents?days=7, GET /api/v1/incidents?limit=1, GET /health/ready
+## BEFORE (HEAD 0a0d213: scope['route'].path)
+war_alarm_http_requests_total{method="GET",path="/incidents",status="200"} 1.0
+war_alarm_http_requests_total{method="GET",path="unmatched",status="200"} 1.0
+war_alarm_http_requests_total{method="GET",path="/health/ready",status="200"} 1.0
+## AFTER (metrics_path_label)
+war_alarm_http_requests_total{method="GET",path="/api/v1/map/incidents",status="200"} 1.0
+war_alarm_http_requests_total{method="GET",path="/api/v1/incidents",status="200"} 1.0
+war_alarm_http_requests_total{method="GET",path="/health/ready",status="200"} 1.0

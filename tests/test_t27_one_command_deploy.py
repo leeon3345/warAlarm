@@ -322,6 +322,25 @@ def test_preflight_ip_check_prints_only_ok_or_mismatch(tmp_path: Path) -> None:
     assert pc not in out and other not in out and "198.51.100" not in out and "203.0.113" not in out
 
 
+def test_preflight_ip_check_catches_example_admin_ssh_cidr_in_lb_env(tmp_path: Path) -> None:
+    """Regression (2026-12-06 deploy): lb.env ADMIN_SSH_CIDR left at the .env.example value locked SSH (UFW)."""
+    repo = _make_repo(tmp_path)
+    (repo / "terraform").mkdir()
+    pc = "198.51.100.23"
+    example = "203.0.113.10"  # deploy/ncp/lb-mon/.env.example value
+    (repo / "terraform" / "terraform.tfvars").write_text(f'admin_ssh_cidr = "{pc}/32"\n', encoding="utf-8")
+    env = {**_isolated_env(tmp_path), "K6_PC_IP": pc}
+    (tmp_path / "wadir" / "env" / "lb.env").write_text(
+        f"ADMIN_SSH_CIDR={example}/32\nLOADTEST_CIDR={pc}/32\n", encoding="utf-8"
+    )
+    result = _run([BASH, str(repo / "scripts" / "deploy" / "go.sh"), "preflight", "--from", "ip"], env, cwd=repo)
+    out = result.stdout + result.stderr
+    assert result.returncode == 1, out
+    assert "lb.env ADMIN_SSH_CIDR: this PC is NOT covered -> MISMATCH" in out
+    assert "lb.env LOADTEST_CIDR: this PC is covered -> OK" in out
+    assert pc not in out and example not in out
+
+
 def test_app_uid_step_writes_only_that_key_without_printing_it(tmp_path: Path) -> None:
     repo = _make_repo(tmp_path)
     uid = "48273"

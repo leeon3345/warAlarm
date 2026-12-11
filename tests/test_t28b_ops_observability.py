@@ -54,6 +54,11 @@ ROOT = Path(__file__).resolve().parents[1]
         ("parse_error", "bad xml", "parse_error"),
         ("empty_anomaly", "", "empty_feed"),
         ("unknown", "boom", "other"),
+        (
+            "unknown",
+            "Unexpected error fetching https://www.defense.gov/DesktopModules/ArticleCS/RSS.ashx?*** 403 Filtered",
+            "proxy_denied",
+        ),
         ("network_error", "HTTP 502 Unexpected Status Code", "http_5xx"),
         ("network_error", "something odd", "other"),
     ],

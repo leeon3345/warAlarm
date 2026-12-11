@@ -36,7 +36,7 @@
       "name": "ui-crossbrowser-optional",
       "passed": true,
       "duration_ms": 94176,
-      "summary": "webkit   about            1440x900  -                 0       0        0  PASS | webkit   about            375x812   -                 0       0        0  PASS | 16/16 combinations passed; screenshots in /Users/leeon/Desktop/warAlarm/.claude/worktrees/t21-browser-maritime-analysis-3e56f2/evidence/ui_t21"
+      "summary": "webkit   about            1440x900  -                 0       0        0  PASS | webkit   about            375x812   -                 0       0        0  PASS | 16/16 combinations passed; screenshots in <repo>/evidence/ui_t21"
     }
   ]
 }

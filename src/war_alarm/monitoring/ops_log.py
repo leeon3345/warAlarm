@@ -93,6 +93,10 @@ def classify_ingest_error(failure_type: Any, message: str | None = None) -> str:
             code = int(m.group(1))
             return "http_5xx" if code >= 500 else "http_4xx" if 400 <= code < 500 else "other"
         return "other"
+    # UNKNOWN / anything else: httpx.ProxyError ("403 Filtered" from tinyproxy) is not a NetworkError, so the
+    # collector reports it as UNKNOWN. Seen on NCP 2026-12-06 (U.S. DoD RSS redirect outside the allowlist).
+    if any(h in msg for h in _PROXY_HINTS):
+        return "proxy_denied"
     return "other"
 
 

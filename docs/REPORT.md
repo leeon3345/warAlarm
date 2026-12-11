@@ -3,11 +3,15 @@
 > [!NOTE]
 > 최종본. NCP 실배포·실측은 2026-12-06 21:04 ~ 12-07 01:08 KST에 `release-2026-12-rc4`(`a252f31`)로 수행했고, 종료 후 자원을 모두 `destroy`했다. 캡처의 공인 IP·계정 정보는 가렸다.
 
+| 과목 | 학번 · 작성자 | 작성일 | 핵심 수치 |
+| :--- | :--- | :--- | :--- |
+| 인프라 설계 및 구축 (2026-2) | 32203345 · 이온 | 2026-12-11 | web01 정지 시 실패 0건·안정화 1.2 s · 지도 p95 191→44 ms · RPO 10 s / RTO 1.6 s · 실청구 1,380원 |
+
 ---
 
 ## 1. 시스템 개요 및 전환 배경
 
-- **목적**: 공개 OSINT(RSS·공식 보도자료)와 텔레메트리(ADS-B/AIS)를 수집 → 중복 제거 → 규칙/AI 이중 검증 → 좌표화해 상황판 지도(`Leaflet 1.9.4`)와 Discord 토픽 채널 5개로 전달하는 **정보 제공 전용(비예측·비투자)** 위기정보 관제 플랫폼.
+- **목적**: 공개 OSINT(RSS·공식 보도자료)와 텔레메트리(ADS-B/AIS)를 수집 → 중복 제거 → 규칙/AI 이중 검증 → 좌표화해 상황판 지도(`Leaflet 1.9.4`)와 Discord 토픽 채널 5개로 전달하는 **순수 정보 제공 전용(비예측·비투자)** 위기정보 관제 플랫폼.
 - **전환(OCI 단일 VM → NCP VPC 3-VM)**: ① 공인 IP는 `vm-lb-mon` 1개뿐, 사설 VM 2대는 IGW/NAT 없이 `tinyproxy` allowlist로만 외부 접근 ② nginx `least_conn` + L1 캐시 5 s + Redis L2 30 s(0.5 s fail-open) ③ `pg_dump` → AES-256-GCM `.enc` → SFTP 오프사이트 + 격리 복구 드릴.
 
 ### 1.1 설계 우선순위 (1순위 가용성, 2순위 성능·확장)와 트레이드오프
@@ -25,6 +29,8 @@
 | 무료 Gemini + 규칙 하이브리드 | 추가 비용 0원, AI 장애에도 규칙으로 계속 동작 | 일일 무료 한도 초과분은 규칙 판정만 받음 |
 | 사설망 `tinyproxy` allowlist | SSRF·키 유출 아웃바운드 차단 | 새 피드마다 allowlist 갱신 필요(테스트로 불일치 차단) |
 | 단일 리전 3-VM | 예산 안에서 API 이중화 | DB는 단일 노드 → DB 손실 시 백업 복원(RPO/RTO)에 의존 |
+
+**3·4순위에서 양보한 것**: 보안·규제(3순위)는 망 분리·egress 차단·관리 표면 인증까지만 하고, KVM 볼륨 기본 암호화 미지원은 위험 수용(공개 데이터만 저장, 백업은 `.enc`로 보완)했으며 접근 기록 장기 보존은 범위 밖으로 뒀다. 비용(4순위)은 VM 3대(월 약 26.8만 원)를 쓰는 대신 DB 이중화·관리형 서비스는 포기했고, 유료 LLM 대신 무료 Gemini + 규칙 폴백을 택했다.
 
 ### 1.2 문제와 사용자 · 요구사항 연결
 
@@ -71,7 +77,7 @@
 | 초당 요청 | 평시 **15 req/s**, 위기 **150 req/s** | 사용자 × 0.3 |
 | 활성 출처 / 폴링 | **27 / 30**(공식 11), 평균 302 s → 8,688회/일 | `sources` |
 | 신규 레코드 | 평균 **1,186건/일** | 로컬 안정 4일 |
-| 저장 증가 | 약 5.4 KB/건 → **8.8 MB/일, 1년 3.2 GB**(위기 3배 9.7 GB) | DB 47 MB / 9.55일 외삽 |
+| 저장 증가 | DB 47 MB ÷ 기사 6,194건 = **약 8.0 KB/건**(평가·사건·수집 이력·인덱스 포함) × 1,186건/일 = **약 9.5 MB/일, 1년 3.5 GB**(위기 3배 10.4 GB) | sizing Q5·Q7 |
 
 | VM (모두 `s2-g3a` 2 vCPU / 8 GB) | 컨테이너 메모리 한도 합 | 비율 |
 | :--- | :--- | :--- |
@@ -79,7 +85,7 @@
 | `vm-web01` | Redis 640 + api 1,200 + exporter 128 = 1,968 MB | 24 % |
 | `vm-lb-mon` | nginx·tinyproxy·Prometheus·Alertmanager·Grafana·exporter = 1,536 MB | 19 % |
 
-**결론**: 메모리·디스크는 평시·위기 모두 충분하다(DB 1년 3.2 GB는 루트 40 GB의 8 %). 실측에서 20 VU로 cache_on 131 RPS를 실패 0 %로 처리해 위기 가정(150 req/s)에 근접했고, 지도 요청의 약 99 %가 nginx L1에서 끝나 DB까지 가지 않았다. 남은 병목 후보는 CPU와 PostgreSQL 단일 노드다(§11.4). VM별 CPU 피크는 따로 수집하지 못했다.
+**결론**: 메모리·디스크는 평시·위기 모두 충분하다(DB 1년 3.5 GB는 루트 40 GB의 9 %). 실측에서 20 VU로 cache_on 131 RPS를 실패 0 %로 처리해 위기 가정(150 req/s)에 근접했고, 지도 요청의 약 99 %가 nginx L1에서 끝나 DB까지 가지 않았다. 남은 병목 후보는 CPU와 PostgreSQL 단일 노드다(§11.4). VM별 CPU 피크는 따로 수집하지 못했다.
 
 ---
 
@@ -87,13 +93,13 @@
 
 ### 2.1 호스트 · 스토리지 표
 
-| 호스트 | 고정 사설 IP | 서브넷 / 공인 IP | VM 스펙 (`KVM`) | 스토리지 (`CB1` 총 100 GB) | 주요 역할 |
+| 호스트 | 사설 IP | 서브넷 / 공인 IP | 스펙 (2 vCPU·8 GB) | 스토리지 (CB1 총 100 GB) | 주요 역할 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `vm-lb-mon` | `10.30.1.10` | Public (`10.30.1.0/24`), 공인 IP 1개 | `s2-g3a` (`2 vCPU / 8 GB`) | 루트 `/` `30 GB` + 추가 볼륨 `10 GB` (`/var/backups/waralarm_jail/incoming`) | Nginx(TLS 종단/L7 LB/L1 캐시), Tinyproxy(`:8888`), Prometheus/Alertmanager/Grafana(`127.0.0.1`, 대시보드 프로비저닝 `waralarm-ops`), `node_exporter`, SFTP Chroot/아카이브 |
-| `vm-web01` | `10.30.2.11` | Private (`10.30.2.0/24`), 없음 | `s2-g3a` (`2 vCPU / 8 GB`) | 루트 `/` `20 GB` | FastAPI `api #1`(`:8000`), Redis 7.4(`:6379`), `node_exporter`(`:9100`) |
-| `vm-web02-data` | `10.30.2.12` | Private (`10.30.2.0/24`), 없음 | `s2-g3a` (`2 vCPU / 8 GB`) | 루트 `/` `40 GB` | 1회성 `migrate`, PostgreSQL 16(`:5432`), FastAPI `api #2`(`:8000`), `worker`(수집·정규화·분류 모듈 포함), `orchestrator`, `node_exporter`(`:9100`) |
+| `vm-lb-mon` | `10.30.1.10` | Public (`10.30.1.0/24`), 공인 IP 1개 | s2‑g3a | 루트 30 GB + 추가 10 GB(SFTP 수신 볼륨) | Nginx(TLS 종단/L7 LB/L1 캐시), Tinyproxy(`:8888`), Prometheus/Alertmanager/Grafana(`127.0.0.1`, 대시보드 프로비저닝 `waralarm-ops`), `node_exporter`, SFTP Chroot/아카이브 |
+| `vm-web01` | `10.30.2.11` | Private (`10.30.2.0/24`), 없음 | s2‑g3a | 루트 20 GB | FastAPI `api #1`(`:8000`), Redis 7.4(`:6379`), `node_exporter`(`:9100`) |
+| `vm-web02-data` | `10.30.2.12` | Private (`10.30.2.0/24`), 없음 | s2‑g3a | 루트 40 GB | 1회성 `migrate`, PostgreSQL 16(`:5432`), FastAPI `api #2`(`:8000`), `worker`(수집·정규화·분류 모듈 포함), `orchestrator`, `node_exporter`(`:9100`) |
 
-> 설계 때는 lb·web01을 `c2-g3`(4 GB)로 잡았으나 실제로는 세 대 모두 `s2-g3a`로 생성돼 표를 실배포 기준으로 고쳤다(비용도 §8 실측 기준).
+> 설계 때는 lb·web01을 `c2-g3`(4 GB)로 잡았으나 실제로는 세 대 모두 `s2-g3a`로 생성돼 표를 실배포 기준으로 고쳤다(비용도 §8 실측 기준). `apply` 전 plan 출력(`evidence/infra/deploy_20261206/go_infra.log`)에 이미 세 대 모두 `server_spec_code = "s2-g3a"`로 나와 있었는데 plan 검토 때 놓쳤다. 즉 Terraform이 설계와 다르게 만든 것이 아니라 입력한 스펙 값이 그대로 반영된 것이다.
 
 ![[캡처 1] NCP Server 목록 — 3대 모두 s2-g3a 운영중, 공인 IP는 vm-lb-mon에만 (공인 IP·계정명 가림)](../evidence/infra/ncp_server_list_20261206.png)
 
@@ -103,16 +109,20 @@
     <figcaption>[캡처 2] vm-lb-mon — Public, s2-g3a, CB1 30 GB + SFTP 수신 10 GB</figcaption>
   </figure>
   <figure>
-    <img src="../evidence/infra/ncp_console_web01_20261206.png" alt="[캡처 3] vm-web01 — Private, 공인 IP 없음, CB1 20 GB" />
-    <figcaption>[캡처 3] vm-web01 — Private, 공인 IP 없음, CB1 20 GB</figcaption>
+    <img src="../evidence/infra/ncp_console_web01_20261206.png" alt="[캡처 3] vm-web01 — Private, CB1 20 GB" />
+    <figcaption>[캡처 3] vm-web01 — Private, CB1 20 GB (공인 IP 칸은 작성자가 일괄 가림. 공인 IP는 lb 1개뿐: 캡처 1, 정책 <code>CKV_NCP_WARALARM_3</code>)</figcaption>
   </figure>
+</div>
+<div class="fig-grid-2">
   <figure>
     <img src="../evidence/infra/ncp_console_web02_20261206.png" alt="[캡처 4] vm-web02-data — Private, 공인 IP 없음, CB1 40 GB" />
     <figcaption>[캡처 4] vm-web02-data — Private, 공인 IP 없음, CB1 40 GB</figcaption>
   </figure>
+  <figure>
+    <img src="../evidence/infra/ncp_dashboard_usage_20261206.png" alt="[캡처 5] 배포 직후 NCP 대시보드" />
+    <figcaption>[캡처 5] 배포 직후 NCP 대시보드 — CPU 0.13 %·MEM 2.3~2.6 %·DISK 10.6~21.3 %(유휴), Server 3·Public IP 1</figcaption>
+  </figure>
 </div>
-
-![[캡처 5] 배포 직후 NCP 대시보드 — VM별 CPU 0.13 % · MEM 2.3~2.6 % · DISK 10.6~21.3 %(유휴 시점), Server 3 · Public IP 1](../evidence/infra/ncp_dashboard_usage_20261206.png)
 
 ### 2.2 아키텍처 구성도
 
@@ -152,8 +162,8 @@
 | `vm-lb-mon`(공인 IP 1개) | 외부 접근 전부 중단, 같은 VM의 모니터링·SFTP·프록시도 정지 | 무상태라 Terraform 재생성(재`apply` 294 s), 인증서·설정 스크립트화 | 과제 조건상 공인 IP 1개 |
 | PostgreSQL 단일 | 조회·수집 중단(`/health/ready` 503), 캐시된 지도만 잠시 응답 | 6 h 암호화 백업 + 복구 드릴(RTO 1.6 s 실측) | 관리형·복제 DB는 비용 증가, 기사는 재수집 가능 |
 | Redis 단일 | 지연만 증가(0.5 s 후 DB 직접 조회) | 캐시 오류 알람, L1이 1차 방어 | 캐시라 데이터 손실 없음 |
-| `worker` 단일 | 수집 정지 → 데이터가 낡음(API는 200이라 가용성 지표에 안 잡힘) | 관리자 신선도 표, 워커 정지 알람 개선안(S1 §8) | `SKIP LOCKED`라 2대 운영 가능하나 메모리·LLM 한도 공유 |
-| `orchestrator` 단일 | 백업·발송 정지(아웃박스에 쌓임) | 아웃박스·백업 신선도 지표 | 상태가 DB에 있어 재기동 후 재개 |
+| `worker` 단일 | 수집·Discord 알림 발송 정지 → 데이터가 낡고 아웃박스에 쌓임(API는 200이라 가용성 지표에 안 잡힘) | 관리자 신선도 표·아웃박스 대기 수, 워커 정지 알람 개선안(§7) | `SKIP LOCKED`라 2대 운영 가능하나 메모리·LLM 한도 공유 |
+| `orchestrator` 단일 | 6 h 백업·복구 드릴 정지 → RPO가 늘어남 | 백업 신선도 지표 | 상태가 DB에 있어 재기동 후 재개 |
 | `tinyproxy` 단일 | 외부 호출 전부 실패(조회는 정상) | `restart: unless-stopped` | egress 단일 통로가 보안 설계의 핵심 |
 | 외부(OSM 타일·Gemini·피드) | 배경 지도·AI 판정·해당 출처만 영향 | 타일 URL 설정화, 규칙 폴백, 출처별 서킷 브레이커 | 무료 서비스 |
 
@@ -218,13 +228,13 @@
 
 ![[캡처 7] vm-lb-mon UFW 규칙 — 22/tcp는 운영자 /32와 web02(SFTP)만, 80·443은 공개, 8888(tinyproxy)은 web01·web02 사설 IP만 (운영자 공인 IP 가림)](../evidence/infra/ufw_lb_20261206.png)
 
-> 배포 당일 `ADMIN_SSH_CIDR`가 예시값으로 남아 UFW가 운영자 SSH를 막았고, NCP 콘솔에서 규칙을 추가해 복구했다. preflight에 이 값 검사를 추가하는 것을 후속 과제로 남겼다.
+> 배포 당일 `ADMIN_SSH_CIDR`가 예시값으로 남아 UFW가 운영자 SSH를 막았고, NCP 콘솔에서 규칙을 추가해 복구했다. 2026-12-11에 `go.sh preflight`가 `lb.env`의 `ADMIN_SSH_CIDR`도 이 PC의 IP와 대조하도록 고쳤다(§7 개선 ③).
 
 ### 4.2 CI 파이프라인 & 커스텀 Policy-as-Code
 
 - **Checkov 커스텀 정책 4종**(`terraform/policies/`): 0.0.0.0/0 SSH 금지, NACL DROP 규칙 강제, 루트 `CB1 ≤ 40 GB`·공인 IP 1개, 추가 스토리지 상한.
 - **CI 실패 → 조치 → 통과**: 입력 키 오타로 커스텀 정책이 조용히 스킵되던 문제(사례 3), 공유 러너 벽시계 단언 실패(사례 18)를 고쳐 **최종 Run `46554948018` 전 Job 통과**([화면 1]).
-- **정책이 실제로 걸러지는지 시험**: `terraform/` 복사본에 위반 3개(lb ACG SSH 0.0.0.0/0, web01 루트 100 GB, web01 공인 IP 추가)를 넣고 돌리면 커스텀 정책이 3건 모두 FAILED를 낸다([화면 2], `evidence/ci/pac_violation_test_20261210.txt`). 위반 입력 단위 테스트도 있다(`tests/test_ncp_infra_and_deploy.py`).
+- **정책이 실제로 걸러지는지 시험**: `terraform/` 복사본에 위반 3개(lb ACG SSH 0.0.0.0/0, web01 루트 100 GB, web01 공인 IP 추가)를 넣고 돌리면 커스텀 정책이 3건 모두 FAILED를 낸다([화면 2], `evidence/ci/pac_violation_test_20261211.txt`). 위반 입력 단위 테스트도 있다(`tests/test_ncp_infra_and_deploy.py`).
 
 ### 4.3 정적 분석 결과
 
@@ -234,7 +244,7 @@
 | `terraform fmt -check` · `validate`(`-backend=false`) · `tflint --recursive` | 모두 통과 | — | — | `infra-ci.yml` |
 | **gitleaks** v8.21.2 | 로컬: 일반 clone 기준 `85 commits scanned, no leaks found`(2026-11-27, 브랜치 `rc2` 후보) / CI: `fetch-depth: 0` 전 이력 | 과거 테스트 픽스처 5건 오탐은 정확한 fingerprint만 `.gitleaksignore`에 등록 | 워크트리에서는 이력을 못 보고도 "no leaks"가 나와 일반 clone 사본에서만 실행 | ai-log 사례 3, `scripts/package_submission.sh` |
 | **ruff**(보안 `S` 규칙 포함) · **mypy** | 통과 / 0 / 0 | 사례 13: 도입 중 잠재 런타임 오류 수정 | — | `scripts/verify_all.py` |
-| **pytest** (PostgreSQL 포함) | **917 passed, 0 skipped**(`main` `c0de9db`, 2026-12-03 로컬 PostgreSQL 16 · rc2 시점 835) | — | 오프라인(PG 없음)에서는 PG 전용 54건이 skip(의도) | `scripts/output/verification_summary.md` |
+| **pytest** (PostgreSQL 16 포함) | **1,077 passed, 26 skipped**(2026-12-11 재실행, 수정 3건 포함 · `c0de9db` 시점 917/0) | 실배포 후 수정 3건의 회귀 테스트 추가(§7) | skip 26건은 Playwright 브라우저(25)·shellcheck(1) 미설치 환경 탓. CI에는 PG가 없어 PG 테스트는 로컬에서만 실행 | `evidence/ci/pytest_pg_20261211.txt` |
 | **시크릿 리터럴 스캔** (`verify_all.py`) | 통과(`AIza` 리터럴 0건) | — | — | `scripts/verify_all.py` |
 | **교차 브라우저 점검** (Chromium + WebKit) | **16 / 16 PASS**(잘린 요소·콘솔 오류·외부 요청 0) | KPI 고정 높이 클리핑 수정(T21) | — | `evidence/ui_final/13_crossbrowser_table.txt` |
 
@@ -244,8 +254,8 @@
     <figcaption>[화면 1] GitHub Actions CI 전 Job 통과 (Run 46554948018 — Terraform fmt/validate/tflint·Checkov·Gitleaks·Pytest)</figcaption>
   </figure>
   <figure>
-    <img src="../evidence/ci/checkov_pac_20261210.png" alt="[화면 2] Checkov 결과 42/0/7, 일부러 규칙을 어긴 복사본에서는 커스텀 정책 3건 FAILED (실제 출력 요약, 원문은 evidence/ci/*.txt)" />
-    <figcaption>[화면 2] Checkov 결과 42/0/7, 일부러 규칙을 어긴 복사본에서는 커스텀 정책 3건 FAILED (실제 출력 요약, 원문은 <code>evidence/ci/*.txt</code>)</figcaption>
+    <img src="../evidence/ci/checkov_pac_20261211.png" alt="[화면 2] Checkov 3.4.5 출력 발췌 — 42/0/7, 위반 복사본에서 커스텀 정책 3건 FAILED" />
+    <figcaption>[화면 2] Checkov 3.4.5 출력 발췌 — 42/0/7, 일부러 규칙을 어긴 복사본에서 커스텀 정책 3건 FAILED (전체 출력: <code>evidence/ci/checkov_20261211.txt</code>)</figcaption>
   </figure>
 </div>
 
@@ -282,7 +292,7 @@
 
 ### 5.1 클라우드 부하 테스트
 
-- **조건**: k6 20 VU × 60 s, 대상 4종(지도 API `days=7`, 비캐시 사건 목록, `/health/ready`, SSR `/`). `go.sh measure bench`가 3-VM 모드 전환 → 내부·외부 헤더 12/12 확인 후에만 k6를 시작한다(혼합 상태 측정 방지).
+- **조건**: k6 20 VU, 유지 60 s(램프업 15 s·다운 10 s 포함 총 85 s), 대상 4종(지도 API `days=7`, 비캐시 사건 목록, `/health/ready`, SSR `/`). `go.sh measure bench`가 3-VM 모드 전환 → 내부·외부 헤더 12/12 확인 후에만 k6를 시작한다(혼합 상태 측정 방지).
 - **L2 적중률 기준**: nginx 헤더 왜곡을 피하려고 Prometheus `war_alarm_map_cache_requests_total` 증분으로 계산. baseline은 Redis·메모리 캐시를 모두 끈 상태(`X-Redis-Cache: disabled`).
 
 | 지표 (2026-12-06 NCP) | baseline (캐시 OFF) | cache_on (L1 + L2) | 변화 |
@@ -293,9 +303,9 @@
 | 전체 p95 | 247.8 ms | 177.8 ms | −28 % |
 | 오류율 (`http_req_failed`) | 0 % | 0 % | — |
 | nginx L1 HIT | 0 %(전수 OFF 확인) | **약 99 %**(4,821 / 4,856) | — |
-| Redis L2 적중 | 0 %(disabled 확인) | 100 %(8/8, L1 미스만 도달) | — |
+| Redis L2 적중 | 0 %(disabled 확인) | k6 헤더 기준 **85.7 %**(12 hit / 2 miss) · Prometheus 증분 기준 100 %(8/8) | — |
 
-**분석**: 지도 응답은 L1에서 거의 다 끝나 p95가 4분의 1로 줄었고(SLO 150 ms 충족), DB를 덜 쓰게 되면서 비캐시 경로도 같이 빨라졌다. Redis까지 내려온 요청은 8건뿐이라 이번 부하에서 L2의 기여는 작고, L2는 L1 만료 직후 DB 쏠림을 막는 2차 방어로 본다. 재현: `k6 run -e BASE_URL=https://<LB> -e MODE=baseline|cache_on scripts/loadtest/k6_waralarm_loadtest.js`.
+**분석**: 지도 응답은 L1에서 거의 다 끝나 p95가 4분의 1로 줄었고(SLO 150 ms 충족), DB를 덜 쓰게 되면서 비캐시 경로도 같이 빨라졌다. Redis까지 내려온 요청은 14건뿐이라(두 기준의 차이는 §10의 멀티 worker 카운터 왜곡) 이번 부하에서 L2의 기여는 작고, L2는 L1 만료 직후 DB 쏠림을 막는 2차 방어로 본다. 재현: `k6 run -e BASE_URL=https://<LB> -e MODE=baseline|cache_on scripts/loadtest/k6_waralarm_loadtest.js`.
 
 ![[캡처 8] go.sh measure bench 종료 화면 — cache_on 전환·3-VM 검증·12/12 사전 점검 후 페일오버 드릴까지 345 s, "무중단 전환(장애 구간 HTTP 실패 0건)"](../evidence/measure/bench_terminal_20261206.png)
 
@@ -324,7 +334,7 @@
 
 Prometheus(15 s 스크레이프)가 api 2대·노드 3대를 수집하고 Grafana로 본다. Alertmanager 외부 수신자는 아직 없어 Prometheus 알람은 `ALERTS`로만 확인하고(§10), 사람에게 가는 Discord 알림은 앱의 `alert_outbox` 경로다.
 
-![[캡처 9] Grafana "warAlarm 운영" 대시보드(SSH 터널) — up 2/2, 캐시 결과별 rate. 상단 SLO p95 패널의 "No data"는 경로 라벨 불일치(§10)](../evidence/infra/grafana_ops_20261206.png)
+![[캡처 9] Grafana "warAlarm 운영" 대시보드(SSH 터널) — up 2/2, 캐시 결과별 rate. 상단 SLO p95 패널의 "No data"는 경로 라벨 버그(§10, 12-11 수정)](../evidence/infra/grafana_ops_20261206.png)
 
 앱 쪽 운영 관측은 관리자 콘솔(`/admin`, nginx 관리자 CIDR + HTTP Basic)에서 본다. 아래는 NCP 배포본에서 찍은 화면이다(2026-12-06 15:5x UTC).
 
@@ -341,9 +351,9 @@ Prometheus(15 s 스크레이프)가 api 2대·노드 3대를 수집하고 Grafan
   </figure>
 </div>
 
-> **읽는 법**: 장애 2곳은 모두 출처 쪽 변경이다. 국방부 건은 egress default-deny가 설계대로 동작한 결과이며(허용 목록 갱신 필요), 현재 분류가 `other`로 잡히는 점(→ `proxy_denied`)과 함께 후속 수정 목록에 올렸다. URL 쿼리스트링은 저장 단계에서 `***`로 가려진다.
+> **읽는 법**: 장애 2곳은 모두 출처 쪽 변경이다. 국방부 건은 egress default-deny가 설계대로 동작한 결과이며(허용 목록 갱신 필요), 분류가 `other`로 잡히던 문제는 12-11에 `proxy_denied`로 고쳤다(§7 개선 ②). URL 쿼리스트링은 저장 단계에서 `***`로 가려진다.
 
-![[캡처 13] Discord 알림 수신 — 토픽 채널 5개(한반도-안보경보·재난-경보·사이버-보건-경제·글로벌-안보 + 기본), 심각도·사실 확인·판정 근거·원문 링크를 담은 임베드](../evidence/infra/discord_alert_channel.png)
+![[캡처 13] Discord 알림 형식 예시(11-21 사전 검증 때 받은 메시지. NCP 발송 7건은 캡처 10과 드릴 행 수 대조의 `alert_deliveries` 7로 확인) — 토픽 채널 5개(한반도-안보경보·재난-경보·사이버-보건-경제·글로벌-안보 + 기본), 심각도·사실 확인·판정 근거·원문 링크를 담은 임베드](../evidence/infra/discord_alert_channel.png)
 
 ### 6.1 API 서버 페일오버 실측 (S1, `vm-web01` 중단)
 
@@ -377,15 +387,16 @@ nginx가 web01 연결 실패를 `proxy_next_upstream`으로 web02에 재시도�
 
 `pg_dump` → HKDF/AES-256-GCM `.enc` → lb SFTP chroot 전송(15분마다 SHA-256 검증·14일/최소 5개 보관). 드릴은 별도 `db-drill`(:5433)에 복원해 행 수를 대조하고 끝나면 자동 삭제한다.
 
-![[그림 10] 백업·오프사이트·복구 드릴 흐름 — M1~M4 = RPO·RTO 측정 지점](img/diagram_10.svg)
+![[그림 10] 백업·오프사이트·복구 드릴 흐름 — M1~M4 = 아래 표의 측정 지점](img/diagram_10.svg)
 
 | 측정 지점 (2026-12-07, `evidence/measure/`) | 결과 |
 | :--- | :--- |
-| M1 백업 소요 / 암호문 크기 | **1.708 s** / 1,385,276 B |
-| M2 lb 사본 도착(`LB_COPY`) | 확인(`.enc` + `.meta.json`, 00:15) |
-| M3 RPO data / bound | **10 s** / 21,600 s(6 h) |
-| M4 RTO(`restore_drill` 잡) | **1.6 s**(드릴 DB 기동 6.7 s 별도) |
-| 검증 | 행 수 대조 PASS, 드릴 DB `system_identifier` 상이, alembic `0013`, 정리 OK |
+| M1 `pg_dump` 백업 소요 / 암호문 크기 | **1.708 s** / 1,385,276 B |
+| M2 lb 사본 도착·검증(`LB_COPY`) | 확인(`.enc` + `.meta.json`, 00:15) |
+| M3 드릴 DB 기동 | 6.7 s |
+| M4 복원(`restore_drill` 잡) = **RTO** | **1.6 s** |
+| RPO data / bound | **10 s** / 21,600 s(6 h) |
+| 검증 | 13개 테이블 행 수 대조 PASS, 드릴 DB `system_identifier` 상이, alembic `0013`, 정리 OK |
 
 **한계**: 드릴은 web02의 로컬 최신 백업을 복원한다. lb 오프사이트 사본은 도착만 확인했고, 거기서 꺼내 복원하는 경로는 문서화된 수동 절차다.
 
@@ -402,36 +413,64 @@ nginx가 web01 연결 실패를 `proxy_next_upstream`으로 web02에 재시도�
 | 자동 조치 | nginx `proxy_next_upstream`이 web02로 재시도 | `tinyproxy` `FilterDefaultDeny`가 403, 사설 VM은 직접 경로 없음 |
 | 설계 변경 | Terraform 변경 없음(api 이중화는 사전 설계). 개선안: 워커 하트비트 + 정지 알람, Alertmanager 수신자 연결 | Terraform 변경 없음(private 라우트 테이블에 IGW·NAT 없음, ACG 8888은 web01·web02만). 개선안: 장애 유형 `proxy_denied` 분류 |
 
-**타임라인 (2026-12-07 KST)**
+#### 타임라인 (2026-12-07 KST)
 
-| 시나리오 | 시각 | 본 것 → 한 것 |
+| 카드 | 시각 | 본 것 → 한 것 |
 | :-: | :--- | :--- |
 | S1 | 00:23:54 | k6 failover 부하 시작(10 VU, 비캐시 경로) |
 | S1 | 00:24:14 | `docker stop waralarm_web01_api` |
 | S1 | 00:24:15 → 00:24:17 | 154 ms 뒤 web02가 첫 응답, 5회 연속 성공으로 안정화(1.19 s) |
 | S1 | 00:24:33 | Prometheus `up` web01 = 0 |
-| S1 | 00:24:43 / 00:25:43 | `WarAlarmApiDown` pending / firing |
-| S1 | 00:25:36 → 00:25:48 | web01 재기동 완료 → `up` = 1, 알람 해제 |
+| S1 | 00:24:43 | `WarAlarmApiDown` pending |
+| S1 | 00:25:36 | web01 재기동 완료(`docker start` 후 healthy) |
+| S1 | 00:25:43 | `WarAlarmApiDown` firing — 재기동 뒤에 관측됨(15 s 스크레이프 지연) |
+| S1 | 00:25:48 → 00:25:53 | `up` = 1, 알람 마지막 관측 후 해제 |
 | S4 | 00:45:38 | 전용 브랜치에 더미 키 커밋 |
 | S4 | 00:45:41 | gitleaks 탐지(1건) → 폐기 선언, 임시 clone·브랜치 삭제(push 없음) |
 | S4 | 00:46:27 | web02 api 컨테이너에서 비인가 도메인 요청 → 프록시 403 |
 | S4 | 00:46:28 | tinyproxy 차단 로그 확인, 로테이션 절차 완료 기록 |
 
-**대응 전후 수치 비교**
+S4 원문 로그 발췌(`evidence/scenarios/s4_20261207/`, IP 가림):
+
+```text
+# gitleaks_detect_output.txt  (gitleaks v8.21.2 detect --redact, 더미 키 커밋 clone)
+INF 138 commits scanned.   WRN leaks found: 1   exit=1
+# gitleaks_control_clean.txt  (대조군: a252f31 clean clone)
+INF 137 commits scanned.   INF no leaks found   exit=0
+# egress_proxy_denied.txt  (waralarm_web02_api 컨테이너에서 curl)
+curl: (56) CONNECT tunnel failed, response 403      -> proxy  (expect 403)       : PASS
+curl: (28) Connection timed out after 10002 ms      -> direct (expect failure)   : PASS
+allowed 200                                         -> allowed (control, 2xx)    : PASS
+# tinyproxy_filtered_log.txt
+NOTICE Dec 06 15:45:49.727 [1]: Proxying refused on filtered domain "example.org"
+NOTICE Dec 06 15:42:51.522 [1]: Proxying refused on filtered domain "www.war.gov"   <- 미 국방부 RSS 리다이렉트(캡처 12)
+```
+
+#### 대응 전후 수치 비교
 
 | 비교 | 전 | 후 |
 | :--- | :--- | :--- |
 | S1 요청 처리 | 정지 전 web01·web02 분산 | 정지 중 web02 단독, 실패 0건·p95 41.1 ms → 복구 후 24 s 동안 web01 55건 / web02 146건으로 재분산 |
-| S1 사용자 영향 | 정지~복구 82 s(00:24:14 → 00:25:36) | 그 82 s 동안 실패 0건, 지연(> 500 ms) 0건 |
+| S1 사용자 영향 | 정지~복구 82 s(00:24:14 → 00:25:36). 이중화 전 구조(OCI 단일 VM)였다면 이 82 s가 그대로 중단 | 82 s 동안 실패 0건, 지연(> 500 ms) 0건 |
 | S4 시크릿 스캔 | 대조군 커밋: 탐지 0건 | 더미 키 커밋: 탐지 1건(3 s) |
 | S4 외부 통신 | 허용 도메인(`www.who.int`): 200 | 비인가 도메인: 프록시 403, 직접 연결 타임아웃 |
 
-**포스트모템**
+#### 개선 설계와 적용 (2026-12-11, 코드 수정 + 회귀 테스트)
 
-| | 근본 원인 · 드러난 문제 | 재발 방지 |
+시나리오에서 드러난 결함 3건을 코드로 고치고, 같은 입력으로 전후를 비교했다(`evidence/ci/scenario_fixes_20261211.txt`). NCP 자원은 이미 정리해 재배포 검증은 하지 않았고, Terraform 변경은 없다(망 분리·egress 차단은 원래 설계에 있음).
+
+| # | 계기 | 수정 | 전 | 후 |
+| :-: | :--- | :--- | :--- | :--- |
+| ① | S1 관측: Grafana SLO p95 패널 "No data"(캡처 9) | `api/app.py` 지표 경로 라벨을 전체 경로 템플릿으로(`metrics_path_label`) | `/api/v1/map/incidents` → `"/incidents"`, `/api/v1/incidents` → `"unmatched"` | 각각 `"/api/v1/map/incidents"`, `"/api/v1/incidents"` → 대시보드 쿼리와 일치 |
+| ② | S4 egress: 국방부 피드 차단이 `other`로 집계(캡처 12) | `monitoring/ops_log.py` UNKNOWN 오류도 프록시 힌트를 보고 분류 | `other` 22건 | `proxy_denied` 22건 |
+| ③ | 배포 당일 SSH 잠김(§4.1) | `go.sh preflight`가 `lb.env` `ADMIN_SSH_CIDR`도 대조 | 예시값(`203.0.113.10/32`)이 그대로 통과 | `ADMIN_SSH_CIDR ... MISMATCH`로 배포 전 중단 |
+
+#### 포스트모템
+
+| 카드 | 근본 원인 · 드러난 문제 | 재발 방지 |
 | :-: | :--- | :--- |
-| S1 | 주입한 장애(컨테이너 정지) 자체는 이중화로 흡수했다. 다만 ① 알람이 정지 89 s 뒤에야 firing(15 s 스크레이프 + `for: 1m`) ② 알람이 외부로 나가지 않음(Alertmanager 수신자 없음) ③ 워커가 조용히 멈추면 감지 수단이 없음 | Alertmanager → Discord 운영 채널 연결, 워커 하트비트 + 정지 알람 규칙, `for` 단축 검토 |
-| S4 | 키를 코드에 넣는 실수를 가정. egress는 설계대로 막혔지만, 워크트리에서 gitleaks를 돌리면 이력을 못 보고도 "no leaks"가 나오는 문제를 발견 | 스캔은 일반 clone에서만(패키징 스크립트 강제), CI gitleaks 전 이력, 실제 키는 레포 밖 `~/.waralarm/`에만 |
+| S1 | 주입한 장애(컨테이너 정지) 자체는 이중화로 흡수했다. 다만 ① 알람이 정지 89 s 뒤에야 firing(15 s 스크레이프 + `for: 1m`) ② 알람이 외부로 나가지 않음(Alertmanager 수신자 없음) ③ 워커가 조용히 멈추면 감지 수단이 없음 ④ SLO 패널이 경로 라벨 버그로 비어 있었음 | ④는 개선 ①로 수정. 남은 일: Alertmanager → Discord 운영 채널 연결, 워커 하트비트 + 정지 알람 규칙, `for` 단축 검토 |
+| S4 | 키를 코드에 넣는 실수를 가정. egress는 설계대로 막혔지만 ① 워크트리에서 gitleaks를 돌리면 이력을 못 보고도 "no leaks"가 나옴 ② 프록시 차단이 `other`로 집계돼 원인 파악이 늦어짐 | ②는 개선 ②로 수정. 스캔은 일반 clone에서만(패키징 스크립트 강제), CI gitleaks 전 이력, 실제 키는 레포 밖 `~/.waralarm/`에만 |
 
 ![[그림 11] S4 — 더미 시크릿 커밋 탐지(A)·비인가 아웃바운드 차단(B)·폐기 로테이션(C) 시퀀스](img/diagram_11.svg)
 
@@ -481,7 +520,7 @@ NCP 공시 요금(VAT 별도)과 실제 청구 화면(캡처 17)의 시간 단�
 규칙 필터는 "포격"·"유해"·"미사일" 같은 단어만 보고 70년 전 전사자 유해 발굴, 생활 기사까지 고위험으로 올리는 문제가 있었다.
 
 1. **Tier 1 규칙 안전망(지연 0 ms)**: 역사·기념·생활 보도와 복합어 부분 매치(`불교전통`의 `교전`)를 사전 배제하고, 실제 발생지와 단순 언급지를 분리한다.
-2. **Tier 2 무료 Gemini 배치 검증**: SDK 없이 `httpx`로 `gemini-3.5-flash-lite` 호출. DB 트랜잭션 밖 배치 호출, SHA-256 7일 캐시, 일일 예산 상한, 지명사전 역검증. 라이브 검증(2026-11-20)에서 응답 7.7 s, 유해 기사 제외·미사일 발사 기사 위험 분류를 확인했다.
+2. **Tier 2 무료 Gemini 배치 검증**: SDK 없이 `httpx`로 `gemini-3.5-flash-lite` 호출. DB 트랜잭션 밖 배치 호출, SHA-256 7일 캐시, 일일 예산 상한, 지명사전 역검증. 라이브 검증(2026-11-20)에서 응답 7,748ms, 유해 기사 제외·미사일 발사 기사 위험 분류를 확인했다.
 
 ![[캡처 20] NCP 배포본 관리자 AI 상태 — gemini-3.5-flash-lite 24시간 32/0, 쿨다운 없음, 규칙 대체 0 (모델 폴백 체인 4단)](../evidence/infra/admin_ai_20261207.png)
 
@@ -493,7 +532,7 @@ NCP 공시 요금(VAT 별도)과 실제 청구 화면(캡처 17)의 시간 단�
 
 ### 9.3 오탐률 개선 실측
 
-오프라인 벤치마크 16건(적대적·4대 분야) + 연합뉴스 실기사 83건 대조, AI 모드는 `MockTransport`로 재현(`scripts/output/t14_false_positive_benchmark.json`).
+오프라인 벤치마크 16건(적대적·4대 분야) + 연합뉴스 실기사 83건 대조, AI 모드는 `MockTransport`로 재현(`evidence/t14_benchmark_after_t19.txt`, T19 규칙 보강 후 재측정).
 
 | 비교 모드 | 오탐 트랩 지도 노출 (`map_eligible`) | 전체 오탐·오경보율 (지도 또는 비-INFO) | 실제 위기 지도 재현율 (위치 포함) | 4대 분야 비물리 지표 정확도 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -520,6 +559,7 @@ NCP 공시 요금(VAT 별도)과 실제 청구 화면(캡처 17)의 시간 단�
 
 - **Alertmanager 외부 수신자 없음**: 수신자가 placeholder(`127.0.0.1:5001`)뿐이라 Prometheus 알람은 `ALERTS`·Grafana에서만 보인다. 웹훅 시크릿·egress 결정이 필요해 범위 밖으로 남겼다(그림 8).
 - **멀티 worker 메트릭 왜곡(배포 당일 발견)**: api가 `uvicorn --workers 2`인데 prometheus_client 멀티프로세스 모드가 없어, 스크레이프마다 다른 worker 카운터를 읽고 Prometheus가 이를 리셋으로 해석해 `rate`가 부풀었다(무부하에서도 web02 `unmatched` ≈ 42 rps, 실제 접근 로그는 분당 15건 안팎). k6·S1 판정은 클라이언트 측 값이라 영향이 없고, Prometheus 요청 그래프는 형태만 참고한다. 개선: 멀티프로세스 수집 또는 컨테이너당 worker 1.
+- **지표 경로 라벨 버그(배포 당일 발견, 12-11 수정)**: FastAPI 하위 라우터의 상대 경로가 라벨로 기록돼 `/api/v1/incidents`는 `unmatched`, 지도 API는 `/incidents`로 집계됐고, 그래서 Grafana SLO p95 패널(`path="/api/v1/..."`)이 "No data"였다(캡처 9). 전체 경로로 고쳤다(§7 개선 ①). 같은 캡처의 `Map cache outcomes`에서 `error`(최대 0.58 req/s)는 Redis 읽기 예외 뒤 DB로 폴백한 건수다. fail-open이라 사용자 응답에는 영향이 없었지만(k6 실패 0 %), 당일 Redis 로그를 남기지 않아 원인은 확인하지 못했다(값 자체도 위 멀티 worker 왜곡으로 부풀었을 수 있음).
 - **destroy 1차 실패**: lb에 마운트된 추가 볼륨을 NCP가 반납 거부 → 서버 정지 후 재시도(§8.2). `go.sh down`에 언마운트 단계 추가 필요.
 - **장기 사건 분할 · 링커 편중**: 링커(2 h 창, 유사도 ≥ 0.55)가 보수적이라 하루짜리 사건이 나뉘거나, 지역 가중치(0.7) 때문에 무관 기사가 묶일 수 있다.
 - **허브 좌표 중첩**: 세부 좌표가 없는 기사는 도시·초크포인트 허브로 매핑돼 1 km 셀 중첩 11곳, 사이버·정책 사건의 기관 소재지 매핑이 남아 있다(미검증 좌표는 `needs_review` 표시).
@@ -611,14 +651,14 @@ NCP 공시 요금(VAT 별도)과 실제 청구 화면(캡처 17)의 시간 단�
 | :--- | :--- |
 | API 키·비밀번호·tfvars 비입력 | **준수.** NCP 키·env는 저장소 밖 `~/.waralarm/`에 본인만 입력. 스크립트는 값을 출력하지 않고(`push_env.sh --check-only`는 키 이름만), 증빙은 `mask()`로 IP·`ncp_iam_`·홈 경로를 가렸다. |
 | 자동 실행·자동 승인 끄기 | **부분 준수.** 개발 세션은 파일 편집과 로컬 테스트 실행을 자동 승인으로 두고, **커밋·push·중요 결정만 사람에게 확인받도록** 운영했다. 보완 통제: ① NCP 접속·`apply/destroy` 지시서 금지(사람 직접 실행), ② main 병합 전 diff·게이트·설계 세션 교차 리뷰, ③ push·태그 사람 직접 실행. |
-| 결과물 직접 확인·설명 | **준수.** §12.2 검증 도구 + §12.3 오류 사례 20건으로 근거를 남겼다. |
+| 결과물 직접 확인·설명 | **준수.** §12.2 검증 도구 + §12.3 오류 사례 23건으로 근거를 남겼다. |
 
 ### 12.2 결과 확인 방법
 
 | 방법 | 무엇을 확인하나 | 증거 |
 | :--- | :--- | :--- |
 | `verify_all.py` | ruff·mypy·시크릿 스캔·pytest·E2E 스모크(+선택 UI 점검)를 한 명령으로 | `scripts/output/verification_summary.md` |
-| PostgreSQL 포함 pytest | SQLite로는 안 보이는 PG 동작(skipped 0 강제) | `917 passed, 0 skipped` |
+| PostgreSQL 포함 pytest | SQLite로는 안 보이는 PG 동작(PG 연결 실패 시 skip 대신 실패) | `1,077 passed, 26 skipped`(브라우저 미설치 skip) |
 | 교차 브라우저 점검 | Chromium·WebKit에서 잘림·콘솔 오류·외부 요청 | `evidence/ui_final/13_crossbrowser_table.txt` |
 | **사람의 브라우저 확인** | 실제 화면·타일·모바일 확인(스크린샷 직접 확인) | `evidence/ui_final/` |
 | 탐침 스크립트 | 동작 가설을 직접 검증: `verify_state_lock.sh`(원격 상태 잠금), `evidence_admin_lockdown.sh`, `ui_crossbrowser_check.py`(수정 전 코드에서 8/12로 실패해 점검 자체가 버그를 잡음을 확인) | `evidence/infra/`, `evidence/ui_t21/` |
@@ -626,7 +666,7 @@ NCP 공시 요금(VAT 별도)과 실제 청구 화면(캡처 17)의 시간 단�
 
 AI 스크립트의 `PASS` 출력만으로는 완료로 보지 않고, 실제 HTTP 응답·dry-run 전후 비교·브라우저 스크린샷으로 교차 확인했다.
 
-### 12.3 AI가 틀린 사례 (대표 3건, 전체 20건은 [`ai-log.md`](../ai-log.md))
+### 12.3 AI가 틀린 사례 (대표 3건, 전체 23건은 [`ai-log.md`](../ai-log.md))
 
 | 사례 | AI가 틀린 것 | 어떻게 발견했나 | 조치·재발 방지 |
 | :--- | :--- | :--- | :--- |
@@ -643,9 +683,9 @@ AI 스크립트의 `PASS` 출력만으로는 완료로 보지 않고, 실제 HTT
 | 구분 | 내용 |
 | :--- | :--- |
 | **잘한 점** | 배포 당일 명령 30여 개를 `go.sh` 8단계로 묶고 시각·로그를 자동 기록해, 배포 → 부하·페일오버·백업 측정 → S1/S4 → destroy를 약 4시간(실청구 1,380원)에 끝냈다. 페일오버를 비캐시 경로로 재도록 설계해 캐시가 장애를 가리지 않았고, egress default-deny가 미 국방부 피드의 미허가 리다이렉트를 실제로 막아 설계대로 동작함을 확인했다. |
-| **아쉬운 점** | preflight가 `ADMIN_SSH_CIDR` 예시값을 못 잡아 배포 중 SSH가 잠겼고 콘솔로 복구했다. VM이 설계(`c2-g3`)와 다른 `s2-g3a`로 생성된 것도 배포 후 콘솔에서야 알았다. Alertmanager 수신자·워커 정지 알람은 구현하지 못했고, 운영 시간이 짧아 월 가용성은 재지 못했다. |
-| **AI와 일하며** | 설계 세션(지시서·리뷰)·개발 세션(구현·테스트)·사람(승인·배포·키 입력)으로 역할을 나누고 통과 게이트를 둔 것이 효과가 컸다. 그래도 AI의 "PASS"가 틀린 경우가 20건 있었고(CI 입력 키 오타로 정책이 조용히 스킵된 사례 등), 시연 영상 마스킹에서도 AI가 브라우저 상태 표시줄의 공인 IP를 처음에 놓쳐 OCR 재검사로 잡았다. 결과는 출력 메시지가 아니라 실제 응답·화면으로 확인해야 한다. |
-| **다음에 바꿀 점** | ① 메트릭은 처음부터 멀티프로세스 수집(또는 컨테이너당 worker 1) ② preflight에 env 실값·VM 스펙 검사 추가 ③ `go.sh down`에 볼륨 언마운트 단계 ④ DB 읽기 복제본으로 DB SPOF 완화 |
+| **아쉬운 점** | preflight가 `ADMIN_SSH_CIDR` 예시값을 못 잡아 배포 중 SSH가 잠겼고 콘솔로 복구했다(12-11 수정). VM이 설계(`c2-g3`)와 다른 `s2-g3a`로 생성된 것도 plan에 이미 나와 있었는데 배포 후 콘솔에서야 알았다. Alertmanager 수신자·워커 정지 알람은 구현하지 못했고, 운영 시간이 짧아 월 가용성은 재지 못했다. |
+| **AI와 일하며** | 설계 세션(지시서·리뷰)·개발 세션(구현·테스트)·사람(승인·배포·키 입력)으로 역할을 나누고 통과 게이트를 둔 것이 효과가 컸다. 그래도 AI가 틀린 경우가 23건 있었고(CI 입력 키 오타로 정책이 조용히 스킵된 사례 등), 시연 영상 마스킹에서도 AI가 브라우저 상태 표시줄의 공인 IP를 처음에 놓쳐 OCR 재검사로 잡았다. 결과는 출력 메시지가 아니라 실제 응답·화면으로 확인해야 한다. |
+| **다음에 바꿀 점** | ① 메트릭은 처음부터 멀티프로세스 수집(또는 컨테이너당 worker 1) ② preflight에 plan의 VM 스펙과 설계값 대조 추가(`ADMIN_SSH_CIDR` 대조는 반영) ③ `go.sh down`에 볼륨 언마운트 단계 ④ DB 읽기 복제본으로 DB SPOF 완화 |
 | **실측 후 놀란 점** | L1 5초 캐시만으로 지도 요청의 99 %가 끝나 p95가 191 → 44 ms로 줄었고 Redis까지 간 요청은 8건뿐이었다. 페일오버 안정화는 목표 30 s보다 훨씬 짧은 1.2 s였다. 반대로 Prometheus에는 부하가 없는데도 42 rps가 찍혀, 지표도 검증 대상이라는 걸 알았다. |
 
 
@@ -673,7 +713,7 @@ REPORT·README·`wiki/OPERATIONS.md`·`scenarios/`·코드 간 숫자와 정책�
 | 출처 수 | README 구버전 "10개" | "30개(활성 27)"로 정정 |
 | 알람 전달 경로 | 구성도에 Prometheus → 외부 알람 화살표, 실제 수신자 없음 | 화살표 제거, 그림 8·§10에 명시 |
 | 5432 허용 출발지 | "web01만" 표기, 실제는 web01·web02 자신 | §2.4 문구 정정 |
-| 테스트 통과 수 | 835(rc2) → 917(`c0de9db`) | 표지·README·§4.3 갱신 |
+| 테스트 통과 수 | 835(rc2) → 917(`c0de9db`) → 1,077(12-11 재실행) | 표지·README·§4.3 갱신 |
 | 표지 과목명 | "인프라와 설계" | "인프라 설계 및 구축"으로 수정 |
 | VM 스펙 | 설계 `c2-g3`, 실배포 `s2-g3a` | §1.4·§2.1·§8.1 실배포 기준으로 갱신 |
 | 시딩 대상 문구 | OPERATIONS cheat sheet "10종" | 미수정(이력 문서) — 실제 수는 `sources` 테이블 기준 |

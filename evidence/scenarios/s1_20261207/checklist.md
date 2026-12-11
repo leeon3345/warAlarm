@@ -14,5 +14,5 @@
 - [x] `nginx_upstream_log.txt`
 - [x] `smoke_before.txt`
 - [x] `timeline.md`
-- [ ] Prometheus 캡처 3장 (사람)
+- [x] Prometheus 캡처 3장 (사람) — `prom_1_up.png`, `prom_2_requests_by_instance.png`, `prom_3_alerts.png`
 - [x] `smoke_after.txt`

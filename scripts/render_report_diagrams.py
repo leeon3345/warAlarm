@@ -287,7 +287,7 @@ def build_diagram_01() -> str:
     # LEFT ZONE — Box B: Edge Ingress (vm-lb-mon Public)
     parts.append(rbox(22, 224, 176, 172, "#f0fdf4", stroke="#059669", sw=1.2, rx=7))
     parts.append(txt(110, 242, "Edge LB (vm-lb-mon)", fill="#065f46", size=10.3, weight=800, anchor="middle"))
-    parts.append(txt(110, 255, "Public 10.30.1.10 · c2-g3", fill="#047857", size=8.4, weight=600, anchor="middle", mono=True))
+    parts.append(txt(110, 255, "Public 10.30.1.10 · s2-g3a", fill="#047857", size=8.4, weight=600, anchor="middle", mono=True))
     parts.append(img_icon("firewall", 56, 280, 22))
     parts.append(txt(56, 304, "NACL · ACG", fill="#0f172a", size=8.6, weight=700, anchor="middle"))
     parts.append(txt(56, 316, "10 r/s(429)", fill="#64748b", size=8.1, anchor="middle"))
@@ -404,7 +404,7 @@ def build_diagram_01() -> str:
     parts.append(rbox(826, 188, 108, 172, "#ecfdf5", stroke="#059669", sw=1.2, rx=7))
     parts.append(txt(880, 206, "경보 발송기", fill="#065f46", size=9.8, weight=800, anchor="middle"))
     parts.append(img_icon("discord", 880, 230, 18))
-    parts.append(txt(880, 254, "orchestrator", fill="#0f172a", size=9.0, weight=700, anchor="middle", mono=True))
+    parts.append(txt(880, 254, "worker 아웃박스", fill="#0f172a", size=9.0, weight=700, anchor="middle", mono=True))
     parts.append(txt(880, 273, "Discord 웹훅", fill="#047857", size=8.9, weight=700, anchor="middle"))
     parts.append(txt(880, 289, "토픽 채널 5개", fill="#047857", size=8.9, weight=700, anchor="middle"))
     parts.append(rbox(834, 304, 92, 44, "#ffffff", stroke="#86efac", sw=1.0, rx=5))
@@ -432,6 +432,7 @@ def build_diagram_01() -> str:
     parts.append(conn([(494, 360), (494, 399)], "#e11d48", "rose", sw=1.3))
     parts.append(conn([(672, 360), (672, 399)], "#059669", "grn", sw=1.3))
     parts.append(conn([(850, 360), (850, 399)], "#7c3aed", "vio", sw=1.3))
+    parts.append(txt(856, 384, "orchestrator(web02) 백업", fill="#6d28d9", size=7.6, weight=700))
 
     # LANE 4: CI/CD · IaC 원커맨드 자동화
     parts.append(txt(230, 513, "CI/CD · IaC 원커맨드 자동화 (무결성 검증 · 재현 배포)", fill="#334155", size=9.8, weight=700))
@@ -533,7 +534,7 @@ def build_diagram_03() -> str:
     parts = [svg_header(W, H, defs)]
     parts.append(rbox(2, 2, W - 4, H - 4, "#ffffff", stroke="#cbd5e1", sw=1.1, rx=10))
     parts.append(txt(20, 26, "1단계 · CI 자동 검증 파이프라인 (.github/workflows/infra-ci.yml)", fill="#0f172a", size=13.5, weight=800))
-    parts.append(txt(W - 20, 26, "push / pull_request (main) · concurrency 직렬 실행", fill="#475569", size=9.6, anchor="end", mono=True))
+    parts.append(txt(W - 20, 26, "push / pull_request (main) → 3 parallel jobs (A·B·C)", fill="#475569", size=9.6, anchor="end", mono=True))
 
     parts.append(rbox(16, 38, 928, 188, "#f8fafc", stroke="#64748b", sw=1.1, rx=8, dash="5,3"))
 
@@ -565,8 +566,8 @@ def build_diagram_03() -> str:
         ("5", "정적·단위·Compose", "#0284c7", img_icon("docker", 778, 74, 22), [
             "bash -n · compose -q",
             "ruff check · mypy",
-            "pytest 전체 (AIza 스캔)",
-            "PG 포함 pytest 전수 통과",
+            "pytest (AIza 스캔 포함)",
+            "CI엔 PG 없음 → PG 테스트 skip",
         ]),
     ]
     cw, gap, sx = 166, 17, 26
@@ -577,12 +578,17 @@ def build_diagram_03() -> str:
         parts.append(txt(x + 36, 73, title, fill="#0f172a", size=9.2, weight=700))
         parts.append(step_badge(x + cw - 15, 68, num, bg=acc, r=8.2))
         parts.append(bullets(x + 10, 108, items, "#334155", size=9.2, dy=22, dot_fill=acc))
-        if idx < len(stages) - 1:
+        if idx < 2:  # push -> job A (terraform -> checkov are sequential steps of one job)
             parts.append(conn([(x + cw + 2, 130), (x + cw + gap - 2, 130)], "#475569", "slate", sw=1.6))
+    job_labels = [(1, 2, "Job A · terraform-and-pac"), (3, 3, "Job B · secrets-scan"), (4, 4, "Job C · pytest-suite")]
+    for a, b, lab in job_labels:
+        x0 = sx + a * (cw + gap)
+        x1 = sx + b * (cw + gap) + cw
+        parts.append(txt((x0 + x1) / 2, 222, lab, fill="#475569", size=8.6, weight=700, anchor="middle", mono=True))
 
     parts.append(rbox(16, 236, 928, 46, "#ecfdf5", stroke="#059669", sw=1.2, rx=8))
     parts.append(pill(28, 248, 198, 22, "최종 Green CI (infra-ci.yml)", "#059669", "#ffffff", size=9.0))
-    parts.append(txt(238, 263, "전 Job Green + PG pytest 통과 → 릴리스 태그 발행", fill="#065f46", size=10.0, weight=700))
+    parts.append(txt(238, 263, "전 Job Green (+ 로컬 PG 16 전수 pytest) → 릴리스 태그", fill="#065f46", size=10.0, weight=700))
     parts.append(conn([(600, 259), (632, 259)], "#059669", "grn", sw=1.8))
     parts.append(pill(638, 247, 294, 24, "2단계 실배포: go.sh 8단계 (§3.2 [그림 7])", "#ffffff", "#5b21b6", border="#7c3aed", size=9.4))
     parts.append("</svg>")
@@ -1224,7 +1230,7 @@ def build_diagram_10() -> str:
         ("db-drill 기동", "--profile drill (PG 16)", "[M3] 127.0.0.1:5433", "#2496ed", "docker"),
         ("Fail-Closed 격리 검증", "system_identifier 상이", "war_alarm 존재 시 거부", "#e11d48", "firewall"),
         ("restore_drill 실행", "암호문·평문 SHA-256", "[M4] pg_restore 복구", "#336791", "postgresql"),
-        ("drill_rowcount.py", "10개 핵심 테이블", "행 수 일치 대조 → DROP", "#059669", "__check__"),
+        ("drill_rowcount.py", "13개 테이블", "행 수 일치 대조 → DROP", "#059669", "__check__"),
         ("EXIT 트랩 자동 정리", "db-drill + pg_drill_data", "볼륨 제거(CLEANUP=OK)", "#7c3aed", "storage"),
     ]
     for i, (t, s1, s2, acc, ico) in enumerate(dr_nodes):

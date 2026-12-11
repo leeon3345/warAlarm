@@ -1,0 +1,61 @@
+# PaC violation test (2026-12-11, checkov 3.4.5): temporary copy of terraform/ with 3 intentional violations
+#  1) lb_mon ACG SSH 22 from 0.0.0.0/0  2) web01 root 100 GB  3) extra public IP on web01
+# original terraform/ unchanged
+
+
+       _               _
+   ___| |__   ___  ___| | _______   __
+  / __| '_ \ / _ \/ __| |/ / _ \ \ / /
+ | (__| | | |  __/ (__|   < (_) \ V /
+  \___|_| |_|\___|\___|_|\_\___/ \_/
+
+By Prisma Cloud | version: 3.4.5 
+Update available 3.4.5 -> 3.4.14
+Run pip3 install -U checkov to update 
+
+
+terraform scan results:
+
+Passed checks: 10, Failed checks: 3, Skipped checks: 0
+
+Check: CKV_NCP_WARALARM_1: "Ensure NCP NACL and ACG inbound ALLOW rules never expose SSH or internal ports to 0.0.0.0/0 or ::/0"
+	PASSED for resource: ncloud_network_acl_rule.public
+	File: /main.tf:90-332
+Check: CKV_NCP_WARALARM_2: "Ensure every NCP Network ACL defines explicit 197/198/199 DROP rules and stays within 40 rules"
+	PASSED for resource: ncloud_network_acl_rule.public
+	File: /main.tf:90-332
+Check: CKV_NCP_WARALARM_1: "Ensure NCP NACL and ACG inbound ALLOW rules never expose SSH or internal ports to 0.0.0.0/0 or ::/0"
+	PASSED for resource: ncloud_network_acl_rule.private
+	File: /main.tf:334-576
+Check: CKV_NCP_WARALARM_2: "Ensure every NCP Network ACL defines explicit 197/198/199 DROP rules and stays within 40 rules"
+	PASSED for resource: ncloud_network_acl_rule.private
+	File: /main.tf:334-576
+Check: CKV_NCP_WARALARM_1: "Ensure NCP NACL and ACG inbound ALLOW rules never expose SSH or internal ports to 0.0.0.0/0 or ::/0"
+	PASSED for resource: ncloud_access_control_group_rule.web01
+	File: /main.tf:726-793
+Check: CKV_NCP_WARALARM_1: "Ensure NCP NACL and ACG inbound ALLOW rules never expose SSH or internal ports to 0.0.0.0/0 or ::/0"
+	PASSED for resource: ncloud_access_control_group_rule.web02_data
+	File: /main.tf:795-868
+Check: CKV_NCP_WARALARM_3: "Ensure NCP servers use CB1 root storage <= 40 GB and Public IPs bind only to lb_mon"
+	PASSED for resource: ncloud_server.lb_mon
+	File: /main.tf:947-963
+Check: CKV_NCP_WARALARM_3: "Ensure NCP servers use CB1 root storage <= 40 GB and Public IPs bind only to lb_mon"
+	PASSED for resource: ncloud_public_ip.lb_mon
+	File: /main.tf:975-979
+Check: CKV_NCP_WARALARM_3: "Ensure NCP servers use CB1 root storage <= 40 GB and Public IPs bind only to lb_mon"
+	PASSED for resource: ncloud_server.web02_data
+	File: /main.tf:999-1015
+Check: CKV2_NCP_WARALARM_1: "Enforce KVM hypervisor, CB1 volume type, and bounded storage size on NCP block storage"
+	PASSED for resource: ncloud_block_storage.lb_mon_incoming
+	Severity: MEDIUM
+	File: /main.tf:965-973
+Check: CKV_NCP_WARALARM_1: "Ensure NCP NACL and ACG inbound ALLOW rules never expose SSH or internal ports to 0.0.0.0/0 or ::/0"
+	FAILED for resource: ncloud_access_control_group_rule.lb_mon
+	File: /main.tf:599-724
+Check: CKV_NCP_WARALARM_3: "Ensure NCP servers use CB1 root storage <= 40 GB and Public IPs bind only to lb_mon"
+	FAILED for resource: ncloud_server.web01
+	File: /main.tf:981-997
+Check: CKV_NCP_WARALARM_3: "Ensure NCP servers use CB1 root storage <= 40 GB and Public IPs bind only to lb_mon"
+	FAILED for resource: ncloud_public_ip.web01_extra
+	File: /main.tf:1017-1019
+

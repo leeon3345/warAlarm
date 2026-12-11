@@ -56,7 +56,7 @@ EXCLUDES=(
   --exclude='.terraform/' --exclude='*.pem' --exclude='*.key' --exclude='.venv/' --exclude='.cache/' --exclude='.claude/'
   --exclude='demo.db' --exclude='backups/' --exclude='__pycache__/' --exclude='.pytest_cache/' --exclude='.mypy_cache/'
   --exclude='.ruff_cache/' --exclude='.hypothesis/' --exclude='node_modules/' --exclude='dist/' --exclude='.DS_Store'
-  --exclude='.REPORT_build*'
+  --exclude='.REPORT_build*' --exclude='backend.hcl'
 )
 present=()
 for item in "${INCLUDE[@]}"; do
@@ -69,7 +69,7 @@ log "staged $(find "$STAGE" -type f | wc -l | tr -d ' ') files"
 rm -f "$ZIP"
 (cd "$STAGE" && zip -qr -X "$ZIP" .)
 unzip -Z1 "$ZIP" > "$TMP/listing.txt"
-FORBIDDEN='(^|/)\.env$|(^|/)\.env\.[^/]*$|\.tfstate|\.tfvars$|\.tfplan$|(^|/)\.terraform/|\.pem$|\.key$|(^|/)\.venv/|(^|/)\.cache/|(^|/)\.claude/|(^|/)demo\.db$|(^|/)backups/|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.hypothesis|node_modules|(^|/)dist/'
+FORBIDDEN='(^|/)\.env$|(^|/)\.env\.[^/]*$|\.tfstate|\.tfvars$|\.tfplan$|(^|/)\.terraform/|\.pem$|\.key$|(^|/)\.venv/|(^|/)\.cache/|(^|/)\.claude/|(^|/)demo\.db$|(^|/)backups/|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.hypothesis|node_modules|(^|/)dist/|(^|/)backend\.hcl$'
 bad="$(grep -E "$FORBIDDEN" "$TMP/listing.txt" | grep -v -E '(^|/)\.env\.example$' || true)"
 if [[ -n "$bad" ]]; then
   printf 'FORBIDDEN entries found inside the zip:\n%s\n' "$bad" >&2
