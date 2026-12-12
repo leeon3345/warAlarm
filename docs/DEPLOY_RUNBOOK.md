@@ -119,7 +119,7 @@ terraform apply waralarm.tfplan                                    # 시작/종�
 terraform destroy -var-file=terraform.tfvars      # 소요 시간 기록
 terraform plan -var-file=terraform.tfvars -out=waralarm.tfplan && terraform apply waralarm.tfplan   # 소요 시간 기록
 ```
-- 증거: 두 번째 apply 결과와 두 번의 소요 시간 → `docs/REPORT.md` §3.2 `[실측 대기]`
+- 증거: 두 번째 apply 결과와 두 번의 소요 시간 → `docs/REPORT.md` §3.2 (2026-12-07 반영 완료)
 - VM이 새로 만들어졌으므로 `~/.ssh/known_hosts.waralarm`과 `~/.waralarm/root_pw/*`는 다시 만든다(4번이 처리)
 
 ### 4) SSH 설정과 접속 확인
@@ -194,7 +194,7 @@ scripts/deploy/measure.sh ratelimit   # 예외 줄 해제 → 200/429 분포 →
 - 🎥 [6/8] **S4** — 화면: 같은 배치에 장애 주입 터미널 추가, 복구 시각이 보이게 / 가릴 것: 공인 IP, `docker exec`로 출력되는 환경변수, 웹훅 URL
 
 ### 9) 비용 확인
-- [ ] NCP 콘솔 이용 요금 화면 캡처 → `docs/REPORT.md` §8의 `[실측 대기]`
+- [ ] NCP 콘솔 이용 요금 화면 캡처 → `docs/REPORT.md` §8 (2026-12-07 반영 완료)
 
 ### 10) 종료
 - 🎥 [8/8] **정리** — 화면: `terraform destroy` 완료 메시지와 콘솔의 서버·공인 IP·블록 스토리지 목록이 비어 있는 화면 / 가릴 것: 공인 IP(삭제 전 화면), 계정 이메일·서브 계정 키 화면

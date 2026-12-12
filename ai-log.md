@@ -10,7 +10,7 @@
 
 | 주체 | 맡은 일 | 맡기지 않은 일 |
 | :--- | :--- | :--- |
-| **설계·리뷰 세션** (Claude, claude.ai 프로젝트) | 코드 감사와 과제 요건 대조, 지시서(`docs/T18~T26`) 작성, 개발 세션 완료 보고 검토와 병합 판단, NCP 설정 단계 안내, 상태 잠금 검증 스크립트(`scripts/infra/verify_state_lock.sh`) 작성, 에러 메시지 해석 | 실제 키·env 값 열람, push·태그 |
+| **설계·리뷰 세션** (Claude, claude.ai 프로젝트) | 코드 감사와 과제 요건 대조, 지시서(`tasks/T18~T30`) 작성, 개발 세션 완료 보고 검토와 병합 판단, NCP 설정 단계 안내, 상태 잠금 검증 스크립트(`scripts/infra/verify_state_lock.sh`) 작성, 에러 메시지 해석 | 실제 키·env 값 열람, push·태그 |
 | **개발 세션** (Claude Code) | 지시서 범위 안의 구현·테스트·문서, 통과 게이트 실행, 완료 보고 작성 | 실제 NCP 접속, `terraform apply/destroy`, main 병합·push |
 | **사람(본인)** | 요구사항·우선순위 결정, 지시서 승인, diff·게이트 결과 확인 후 병합·push·태그, 키 발급과 env 작성, `terraform plan/apply/destroy`, 브라우저 실화면 확인, 측정 실행 | — |
 
@@ -20,7 +20,7 @@
 
 - `wiki/PROJECT_GUIDELINE.md`: 프로젝트 기준 문서. 핵심 원칙은 "사용자의 명시적 승인 없이 기존 코드를 수정·삭제·이동하거나 명령을 실행하지 않는다".
 - `wiki/SESSION_HANDOFF.md`, `wiki/DECISIONS.md`: 세션 간 인계와 결정 기록.
-- 지시서(`tasks/T04~T13`, `docs/T18~T26`)는 모두 **목적 → 현재 빈틈 → 절대 하지 말 것 → Step별 To-Do → 통과 게이트 → 완료 보고 양식** 순서로 쓴다(REPORT §12.1).
+- 지시서(`tasks/T04~T30`)는 모두 **목적 → 현재 빈틈 → 절대 하지 말 것 → Step별 To-Do → 통과 게이트 → 완료 보고 양식** 순서로 쓴다(REPORT §12.1).
 
 ### 0.3 과제의 "지킬 것" 준수 내역
 
