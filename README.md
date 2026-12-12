@@ -6,7 +6,7 @@
 | 바로가기 | |
 | :--- | :--- |
 | 📄 리포트 | [`docs/REPORT.pdf`](docs/REPORT.pdf) · [`docs/REPORT.md`](docs/REPORT.md) |
-| 🎬 시연 영상 (3분 25초) | [YouTube (일부공개)](https://youtu.be/AUuDYOiHJMM) · 제출 zip의 [`demo/warAlarm_demo.mp4`](demo/warAlarm_demo.mp4) |
+| 🎬 시연 영상 (3분 25초) | [YouTube](https://youtu.be/AUuDYOiHJMM) · 제출 zip의 [`demo/warAlarm_demo.mp4`](demo/warAlarm_demo.mp4) |
 | 🧪 시나리오 | [`scenarios/`](scenarios/) — S1 부하 중 `vm-web01` 정지 · S4 더미 키 유출 + 비인가 외부 통신 |
 | 🤖 AI 활용 기록 | [`ai-log.md`](ai-log.md) — 역할 분담·사전 지침, AI 오류 교정 사례 23건 |
 | 🚀 배포 런북 | [`docs/DEPLOY_RUNBOOK.md`](docs/DEPLOY_RUNBOOK.md) — `go.sh` 원커맨드 배포·측정 절차 |
