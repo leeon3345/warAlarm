@@ -77,7 +77,7 @@
 | 초당 요청 | 평시 **15 req/s**, 위기 **150 req/s** | 사용자 × 0.3 |
 | 활성 출처 / 폴링 | **27 / 30**(공식 11), 평균 302 s → 8,688회/일 | `sources` |
 | 신규 레코드 | 평균 **1,186건/일** | 로컬 안정 4일 |
-| 저장 증가 | DB 47 MB ÷ 기사 6,194건 = **약 8.0 KB/건**(평가·사건·수집 이력·인덱스 포함) × 1,186건/일 = **약 9.5 MB/일, 1년 3.5 GB**(위기 3배 10.4 GB) | sizing Q5·Q7 |
+| 저장 증가 | DB 47 MiB(49,503,255 B) ÷ 기사 6,194건 = **약 8.0 KB/건**(평가·사건·수집 이력·인덱스 포함) × 1,186건/일 = **약 9.5 MB/일, 1년 3.5 GB**(위기 3배 10.4 GB) | sizing Q5·Q7 |
 
 | VM (모두 `s2-g3a` 2 vCPU / 8 GB) | 컨테이너 메모리 한도 합 | 비율 |
 | :--- | :--- | :--- |
@@ -244,7 +244,7 @@
 | `terraform fmt -check` · `validate`(`-backend=false`) · `tflint --recursive` | 모두 통과 | — | — | `infra-ci.yml` |
 | **gitleaks** v8.21.2 | 로컬: 일반 clone 기준 `85 commits scanned, no leaks found`(2026-11-27, 브랜치 `rc2` 후보) / CI: `fetch-depth: 0` 전 이력 | 과거 테스트 픽스처 5건 오탐은 정확한 fingerprint만 `.gitleaksignore`에 등록 | 워크트리에서는 이력을 못 보고도 "no leaks"가 나와 일반 clone 사본에서만 실행 | ai-log 사례 3, `scripts/package_submission.sh` |
 | **ruff**(보안 `S` 규칙 포함) · **mypy** | 통과 / 0 / 0 | 사례 13: 도입 중 잠재 런타임 오류 수정 | — | `scripts/verify_all.py` |
-| **pytest** (PostgreSQL 16 포함) | **1,077 passed, 26 skipped**(2026-12-11 재실행, 수정 3건 포함 · `c0de9db` 시점 917/0) | 실배포 후 수정 3건의 회귀 테스트 추가(§7) | skip 26건은 Playwright 브라우저(25)·shellcheck(1) 미설치 환경 탓. CI에는 PG가 없어 PG 테스트는 로컬에서만 실행 | `evidence/ci/pytest_pg_20261211.txt` |
+| **pytest** (PostgreSQL 16 포함) | **1,077 passed, 26 skipped**(2026-12-11 재실행, 수정 3건 포함 · `test_t31` 추가 전 기준 · `c0de9db` 시점 917/0) | 실배포 후 수정 3건의 회귀 테스트 추가(§7) | skip 26건은 Playwright 브라우저(25)·shellcheck(1) 미설치 환경 탓. CI에는 PG가 없어 PG 테스트는 로컬에서만 실행 | `evidence/ci/pytest_pg_20261211.txt` |
 | **시크릿 리터럴 스캔** (`verify_all.py`) | 통과(`AIza` 리터럴 0건) | — | — | `scripts/verify_all.py` |
 | **교차 브라우저 점검** (Chromium + WebKit) | **16 / 16 PASS**(잘린 요소·콘솔 오류·외부 요청 0) | KPI 고정 높이 클리핑 수정(T21) | — | `evidence/ui_final/13_crossbrowser_table.txt` |
 
@@ -489,7 +489,7 @@ NCP 공시 요금(VAT 별도)과 실제 청구 화면(캡처 17)의 시간 단�
 | 블록 스토리지 `CB1` | 100 GB | 0.16원/GB·시 | 11,680원 |
 | 공인 IP | 1 | 5.6원/시 | 4,088원 |
 | Object Storage(상태 파일) | < 1 GB | 28원/GB·월 | ≈ 28원 |
-| 아웃바운드 트래픽 | 평시 약 742 GB/월(응답 20 KB 가정) | 서버당 512 GB + 계정 1 TB 무료 | 0원 |
+| 아웃바운드 트래픽 | 평시 약 742 GB/월(응답 20 KB, 30일 기준) | 서버당 512 GB + 계정 1 TB 무료 | 0원 |
 | **합계** | | | **약 267,600원/월**(VAT 포함 약 294,400원) |
 | **실제 청구** | 3.9시간 운영 | | **사용 1,380원 → 크레딧 차감 후 0원** |
 

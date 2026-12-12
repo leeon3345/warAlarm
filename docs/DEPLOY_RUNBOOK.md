@@ -1,5 +1,7 @@
 # NCP 배포 당일 런북 (T23)
 
+> 배포 전에 쓴 절차서다. 2026-12-06 ~ 07 NCP에서 이 절차대로 실행을 마쳤다(총 약 3.9시간, `measure.sh bench` 345 s). 실측 결과와 해석은 [`REPORT.md`](REPORT.md)가 기준이고, 아래 "아직 실행하지 않았다"·"추정" 같은 문구는 작성 당시 상태 그대로 둔다.
+
 ## 0. 간단 경로 (T27: 원커맨드 래퍼 `scripts/deploy/go.sh`)
 
 배포 당일 사람이 치는 명령은 **단계별 1개**다. 사람이 하는 일은 `go.sh <단계>` 실행, `yes` 확인, 화면 녹화, 화면 캡처뿐이다. 래퍼는 아래 §4의 명령을 순서대로 실행하고, 실패하면 막힌 하위 단계와 §5의 해당 행 제목을 보여 준 뒤 멈춘다.
@@ -19,7 +21,7 @@ git checkout main   # → evidence 커밋
 
 | 단계 | 하는 일 (요약) | 사람이 하는 것 | 녹화 (런북 🎥) |
 | :--- | :--- | :--- | :--- |
-| `preflight` | 도구, `ncp.env` 키 개수, env 파일 3개, 태그·깨끗함, 이 PC 공인 IP ↔ `admin_ssh_cidr`·`LOADTEST_CIDR`, backend. 실패 항목을 한꺼번에 보고 | 불일치 항목 수정 | — |
+| `preflight` | 도구, `ncp.env` 키 개수, env 파일 3개, 태그·깨끗함, 이 PC 공인 IP ↔ `admin_ssh_cidr`·`LOADTEST_CIDR`·`lb.env`의 `ADMIN_SSH_CIDR`(12-11 추가), backend. 실패 항목을 한꺼번에 보고 | 불일치 항목 수정 | — |
 | `infra` | init → plan(추가 수 요약) → `yes` → apply → "재현성 destroy→apply?" `yes` → destroy(terraform 자체 확인) → plan → apply. 소요 시간 자동 기록 | `yes` 2~3번 | `02_인프라` |
 | `app` | §4의 4)~6): root 비번, SSH, 강화, 동기화, env, 인증서, egress, **백업 SFTP UID 자동 기입**, 이미지(태그 자동), 기동, smoke(`--insecure` 자동), post_deploy | 대기, 브라우저 확인 | `01_서비스소개`(smoke부터) |
 | `measure` | bench → backup → drill → ratelimit. `measure <항목>`으로 하나만 | 대기 | `04_성능`, `07_백업복구`, `03_보안` |
@@ -182,7 +184,7 @@ scripts/deploy/measure.sh ratelimit   # 예외 줄 해제 → 200/429 분포 →
 - `bench`: `BASE_URL`은 `terraform output`에서 읽고(화면에 IP를 찍지 않는다) SSH는 `wa-lb`/`wa-web01`/`wa-web02` 별칭과 `PROXY_JUMP=none`, `REMOTE_REPO_DIR=/opt/waralarm`, 인증서가 자체서명이면 `INSECURE_SKIP_TLS_VERIFY=true`(자동 판별)로 넘긴다. 별칭을 쓰는 이유는 `ssh ubuntu@<IP>`가 `known_hosts.waralarm` 설정을 타지 않아 BatchMode에서 호스트 키 확인으로 멈추기 때문이다. 이 PC의 공인 IP는 `https://checkip.amazonaws.com`에서 조회한다(이 PC의 주소만 조회. 건너뛰려면 `K6_PC_IP=<ip>`).
 - 기대 출력: `bench` — `this PC is rate-limit exempt on the lb: OK` → 모드별 k6 요약 → `[OK] benchmark finished` / `backup` — `BACKUP_JOB_EXIT=0`, `BACKUP_ID=...`, `LB_COPY: ... .enc`·`.meta.json`(lb `incoming/` 또는 15분 주기 아카이브), `[OK] backup ... is on the lb` / `drill` — `DRILL_JOB_EXIT=0`, `ROWCOUNT_RESULT=PASS`, `CLEANUP=OK`, 요약의 `RTO_SECONDS`·`RPO_DATA_SECONDS`·`RPO_BOUND_SECONDS`, `[OK] drill passed` / `ratelimit` — 상태 코드 표, `RESULT: rate limit engaged (429 observed).`, `RESTORE=OK`
 - 증거(IP는 `x.x.x.x`로 마스킹): `evidence/measure/{bench,backup,drill,ratelimit}_<날짜>.txt`(같은 날 재실행하면 `_HHMMSS`가 붙는다), 콘솔 로그 `evidence/infra/deploy_<날짜>/measure_<항목>.log`. bench의 세부 파일은 `run_ncp_benchmark.sh`가 `evidence/`에 만든다.
-- **RPO·RTO 산정 방식**(`drill_*.txt` 머리말에도 적힌다): **RTO** = `orchestrator --job restore_drill`의 소요 시간(임시 드릴 DB 생성 → 복호화·`pg_restore` → SHA-256·카탈로그·권한 감사 → 드릴 DB 삭제). 드릴 PostgreSQL 기동 시간은 따로 적는다. VM 전손 복구는 여기에 VM·스택 재구성 시간이 더해진다(`wiki/OPERATIONS.md` §4). **RPO(데이터)** = 드릴 시작 − 최신 백업의 `created_at_utc`. **RPO(상한)** = max(백업 주기 21600초, RPO 데이터): 백업 직전에 장애가 나면 한 주기만큼의 행을 잃으므로 상한은 주기 이상이다. 보고서에는 둘을 구분해서 쓴다.
+- **RPO·RTO 산정 방식**(`drill_*.txt` 머리말에도 적힌다): **RTO** = `orchestrator --job restore_drill`의 소요 시간(임시 드릴 DB 생성 → 복호화·`pg_restore` → SHA-256·카탈로그·권한 감사 → 드릴 DB 삭제). 드릴 PostgreSQL 기동 시간은 따로 적는다(`DRILL_DB_START_SECONDS`). 리포트의 RTO는 둘을 더한 종단 시간이다(2026-12-07 실측: 기동 6.7 s + 복원 잡 1.6 s = **8.3 s**). VM 전손 복구는 여기에 VM·스택 재구성 시간이 더해진다(`wiki/OPERATIONS.md` §4). **RPO(데이터)** = 드릴 시작 − 최신 백업의 `created_at_utc`. **RPO(상한)** = max(백업 주기 21600초, RPO 데이터): 백업 직전에 장애가 나면 한 주기만큼의 행을 잃으므로 상한은 주기 이상이다. 보고서에는 둘을 구분해서 쓴다.
 - **드릴이 하는 일과 하지 않는 일**: 최신 백업을 web02 로컬 볼륨(`backup_data`)에서 별도 클러스터(`db-drill`)로 복원해 검증한다. lb에서 내려받아 복원하는 경로(`python -m war_alarm.cli backup fetch-sftp`, lb에서 `waralarm-stage-restore.sh` 선행)는 자동화하지 않았다. lb 쪽 보관은 `measure.sh backup`의 `LB_COPY`로 확인한다. 행 수 대조는 "복원본 ≤ 운영 DB 현재 행 수"를 판정하고(운영 DB는 백업 뒤에도 쌓이므로 차이는 백업 이후 행 수) 표로 남긴다. 복원본이 더 크거나 테이블이 없으면 FAIL이다.
 - 드릴이 실패해도 `measure-drill.sh`의 EXIT trap이 드릴 DB 컨테이너와 볼륨을 지운다. 앱의 안전장치(별도 서버, `system_identifier` 불일치, 운영 DB 이름 부재, `war_alarm_drill_` 접두사)가 거부하면 `FATAL:` 메시지가 그대로 출력된다(§5 표).
 - 🎥 [4/8] **성능** — 화면: 왼쪽에 `measure.sh bench` 진행, 오른쪽에 Grafana(부하 구간의 RPS·p95) / 가릴 것: 공인 IP, Grafana 관리자 비밀번호, 주소창의 IP

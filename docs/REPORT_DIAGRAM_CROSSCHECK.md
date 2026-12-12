@@ -43,7 +43,7 @@
 | Prometheus·Alertmanager·Grafana 포트가 `127.0.0.1` 바인딩 | `deploy/ncp/lb-mon/docker-compose.yml` | 일치 |
 | Grafana 패널: 차트 14(stat 6·timeseries 8) + 텍스트 2("LLM … 미수집") | `deploy/ncp/lb-mon/grafana/dashboards/waralarm-ops.json` | 일치 |
 | 워커·오케스트레이터는 스크레이프 대상 아님 | `prometheus.yml`에 해당 job 없음, T27 inbox §2(워커 `/metrics` 없음) | 일치 |
-| 앱 사건 알림 경로(outbox → orchestrator → tinyproxy → 웹훅) | `src/war_alarm/notifier/`, `tinyproxy/allowlist.txt`(`discord.com`) | 일치 |
+| 앱 사건 알림 경로(outbox → worker → tinyproxy → 웹훅) | `src/war_alarm/notifier/`, `tinyproxy/allowlist.txt`(`discord.com`) | 일치 |
 
 ## 그림 9 — S1 페일오버 시퀀스
 
@@ -64,8 +64,8 @@
 | 드릴 입력은 web02 로컬 최신 백업 | `backup/service.py` `restore_drill()`(`backup_dir`, `latest_backup_id`) | 일치 |
 | 드릴 순서: 암호문 SHA-256 → 복호화 스트림 → `pg_restore --jobs=1` → 카탈로그·권한 감사 → 행 수 → 드릴 DB 삭제 | `backup/restorer.py` 머리 docstring·`restore_and_verify`, `measure-drill.sh`, `drill_rowcount.py` | 일치 |
 | `db-drill` `127.0.0.1:5433`, 프로파일 `drill` | `deploy/ncp/web02-data/docker-compose.yml` | 일치 |
-| lb `archive.timer` 15분, SHA-256·원자 이동, 보존 14일·최소 5개 | `deploy/ncp/lb-mon/systemd/waralarm-archive.timer`(`OnUnitActiveSec=15min`), `scripts/waralarm-archive.sh` | 일치 |
-| 수동 복구 경로: `stage-restore.sh` → `backup fetch-sftp` → `pg_restore` | `scripts/waralarm-stage-restore.sh`, `src/war_alarm/cli.py`(`fetch-sftp`), `wiki/OPERATIONS.md` §4 | 일치 |
+| lb `archive.timer` 15분, SHA-256·원자 이동, 보존 14일·최소 5개 | `deploy/ncp/lb-mon/systemd/waralarm-archive.timer`(`OnUnitActiveSec=15min`), `deploy/ncp/lb-mon/scripts/waralarm-archive.sh` | 일치 |
+| 수동 복구 경로: `stage-restore.sh` → `backup fetch-sftp` → `pg_restore` | `deploy/ncp/lb-mon/scripts/waralarm-stage-restore.sh`, `src/war_alarm/cli.py`(`fetch-sftp`), `wiki/OPERATIONS.md` §4 | 일치 |
 | M1~M4 정의 | `scripts/deploy/measure.sh` 머리말, `measure-backup.sh`, `measure-drill.sh` | 일치 |
 
 ## 그림 11 — S4 시퀀스

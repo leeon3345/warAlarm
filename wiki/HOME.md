@@ -1,5 +1,7 @@
 # WAR-ALARM Wiki (HOME)
 
+> 이 위키는 초기 설계·구현 단계(2026-11)의 기록이다. 최종 NCP 실배포·실측 기준은 [`docs/REPORT.md`](../docs/REPORT.md)와 [`README.md`](../README.md)를 본다.
+
 OSINT 위기정보 수집·알림 시스템(WAR-ALARM)의 위키 첫 페이지입니다.
 기준 문서는 [PROJECT_GUIDELINE.md](PROJECT_GUIDELINE.md)이며, 본 위키는 같은 문서 제13.1절 권장 구조를 따릅니다.
 

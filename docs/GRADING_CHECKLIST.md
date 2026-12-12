@@ -18,7 +18,7 @@
 | | fmt·validate 통과와 변수 분리 | §3.1, §4.2 | `.github/workflows/infra-ci.yml`, `terraform/*.example`, `evidence/ci/green_run.png` | 충족 |
 | **④ 검증·수치 (15)** | 부하 테스트와 병목 분석 | §5 | `evidence/k6_baseline.json`, `evidence/k6_cache_on.json` | 충족 |
 | | 장애 주입과 페일오버 측정 | §6.1, §7 | `evidence/failover_drill_summary.json`, `evidence/scenarios/s1_20261207/` | 충족 |
-| | SLI·SLO 정의와 달성 여부 | §1.3 | 위 측정 파일 | 충족 (미측정 2행은 △로 표시) |
+| | SLI·SLO 정의와 달성 여부 | §1.3 | 위 측정 파일 | 충족 (월 가용성·수집 신선도 2행 △, 경보 발송 지연은 미측정으로 표시) |
 | | 백업·복구와 RPO·RTO | §6.2 | `evidence/measure/drill_20261207.txt` (RPO 10 s, RTO 8.3 s) | 충족 |
 | **⑤ 보안 (10)** | 접근 제어·최소 권한·네트워크 분리 | §4.1, §4.4 | `/admin` 401·`/docs` 404 스모크, 레이트 리밋 429 실측 | 충족 |
 | | Terraform 정적 분석과 조치 | §4.3, 부록 A.1 | `evidence/ci/checkov_20261211.txt` (42 / 0 / 7, 스킵 사유 7건) | 충족 |
@@ -34,7 +34,7 @@
 | | 재현과 대응 증거 (타임라인·로그·캡처) | §7 | `evidence/scenarios/s1_20261207/`, `s4_20261207/` | 충족 |
 | | 개선 설계와 전후 수치 비교 | §7 | `evidence/ci/scenario_fixes_20261211.txt` | 충족 |
 | | 포스트모템 | §7 | `scenarios/` 각 문서 포스트모템 절 | 충족 |
-| **가산 (+2)** | 공개 저장소 주소 | README | https://github.com/leeon3345/warAlarm | 마감 후 공개 전환 |
+| **가산 (+2)** | 공개 저장소 주소 | README | https://github.com/leeon3345/warAlarm | README에 주소 기재 (채점 전 공개 전환) |
 
 ## 저장소 구성 (안내서 4장 예시 대비)
 

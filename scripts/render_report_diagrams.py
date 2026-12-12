@@ -1246,7 +1246,7 @@ def build_diagram_10() -> str:
         if i < len(dr_nodes) - 1:
             parts.append(conn([(dx + bw + 2, 275), (dx + bw + bgap - 2, 275)], "#059669", "grn", sw=1.6))
 
-    parts.append(txt(30, 333, "측정 지점:  DRILL_DB_START_SECONDS (기동)  |  RTO_SECONDS (restore_drill 단독)  |  RPO_DATA / RPO_BOUND_SECONDS", fill="#065f46", size=9.0, weight=600, mono=True))
+    parts.append(txt(30, 333, "측정 지점:  DRILL_DB_START_SECONDS (기동)  +  RTO_SECONDS (복원 잡)  =  RTO 8.3 s  |  RPO_DATA / RPO_BOUND_SECONDS", fill="#065f46", size=9.0, weight=600, mono=True))
 
     parts.append(txt(20, 378, "증빙 파일:  evidence/measure/backup_<날짜>.txt   ·   evidence/measure/drill_<날짜>.txt  (§6.2 M1~M4 결과표)", fill="#475569", size=9.2))
     parts.append("</svg>")

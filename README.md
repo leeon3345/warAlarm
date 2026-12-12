@@ -122,7 +122,7 @@ PYTHONPATH=src .venv/bin/war-alarm --help
 | 구분 | 결과 | 근거 |
 | :--- | :--- | :--- |
 | NCP 클라우드 실측 (12-06 21:04 ~ 12-07 01:08 KST, 이후 전부 `destroy`) | 재현성 · k6 부하/페일오버 · 백업/복구 드릴 · 레이트 리밋 429 · 시나리오 S1/S4 · 실청구 요금 | `evidence/infra/`, `evidence/k6_*.json`, `evidence/measure/`, `evidence/scenarios/` |
-| pytest (PostgreSQL 16 포함, 12-11) | **1,077 passed, 26 skipped** (skip: 브라우저 · shellcheck 미설치) | `evidence/ci/pytest_pg_20261211.txt` |
+| pytest (PostgreSQL 16 포함, 12-11) | **1,077 passed, 26 skipped** (skip: 브라우저 · shellcheck 미설치, 등급 조정 테스트 `test_t31` 추가 전 실행) | `evidence/ci/pytest_pg_20261211.txt` |
 | Terraform 정적 분석 · 정책 | Checkov 3.4.5 **42 / 0 / 7**, 커스텀 정책 위반 시험 3건 FAILED(의도대로 차단) | `evidence/ci/checkov_20261211.txt`, `pac_violation_test_20261211.txt` |
 | CI (GitHub Actions `infra-ci.yml`) | 전 Job 통과 (CI에는 PostgreSQL이 없어 PG 테스트는 로컬 실행) | `evidence/ci/green_run.png` |
 | 원격 상태 잠금 (`.tflock`) | 6/6 PASS | `evidence/infra/state_lock_20261126_235806.log` |
