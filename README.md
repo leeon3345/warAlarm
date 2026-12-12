@@ -61,13 +61,20 @@
 
 ## 실행 방법
 
-### 1) 오프라인 목 실행 (DB·Redis·인터넷 불필요)
+### 1) 대시보드 바로 보기 — 샘플 데이터 (DB·Redis·API 키 불필요)
+
+**Python 3.12 이상**이 필요합니다(`python3 --version`으로 확인, 3.11 이하라면 `python3.12`로 실행).
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python scripts/run_local_mock.py --smoke                              # 파이프라인 엔드투엔드 점검
-.venv/bin/python scripts/run_local_mock.py --serve --host 127.0.0.1 --port 8000  # 샘플 데이터로 상황판 띄우기
+git clone https://github.com/leeon3345/warAlarm.git && cd warAlarm   # 제출 zip이면 압축을 푼 폴더에서 시작
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/python scripts/run_local_mock.py --serve --host 127.0.0.1 --port 8000
 ```
+
+브라우저에서 **http://127.0.0.1:8000** 을 열면 상황판이 뜹니다(소개 `/about`). 오프라인 샘플 피드를 수집·판정한 결과를 `.cache/local_mock/`의 SQLite에 넣어 띄우는 방식이라, 실제 수집 데이터 대신 예시 사건이 보입니다. 지도 타일과 센서·시장 카드는 인터넷이 연결돼 있을 때만 채워집니다.
+
+파이프라인 전체를 자동 점검만 하려면 `.venv/bin/python scripts/run_local_mock.py --smoke`를 실행합니다(수집 → 판정 → API 응답까지 확인 후 종료).
 
 ### 2) 로컬 Docker Compose 전체 스택
 
