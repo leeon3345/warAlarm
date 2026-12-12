@@ -15,9 +15,13 @@
 
 ![WarAlarm 3-VM 아키텍처 구성도](docs/img/diagram_01.svg)
 
-| 한반도 상황판 (긴장도 지수 · 등급별 위기 지도) | 글로벌 범위 (위험 마커 · 군용기 ADS-B · 하이브리드 요약) |
-| :-: | :-: |
-| ![한반도 상황판 메인 화면](docs/img/screen_korea.png) | ![글로벌 범위 상황판](docs/img/screen_global.png) |
+**한반도 상황판** — 긴장도 지수 · 등급별 위기 지도 · 연안 AIS 선박
+
+![한반도 상황판 메인 화면](docs/img/screen_korea.png)
+
+**글로벌 범위** — 위험 마커 · 군용기 ADS-B · 하이브리드 위험 요약
+
+![글로벌 범위 상황판](docs/img/screen_global.png)
 
 ---
 
